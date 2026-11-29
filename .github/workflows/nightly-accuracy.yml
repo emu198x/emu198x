@@ -563,11 +563,9 @@ jobs:
           cargo test --release -p machine-sinclair-zx-spectrum-128k \
             --test contention_oracle -- --include-ignored --nocapture
 
-      - name: Memory contention differential vs FUSE, +2A (ratchet 149185)
-        # A floor to work down from, not a near-miss to protect: this gate
-        # undercharges everywhere and its offset sweep is flat, so no phase
-        # fixes it (#856). The ratchet stops it getting worse while that is
-        # addressed.
+      - name: Memory contention differential vs FUSE, +2A (ratchet)
+        # The oracle owns the threshold and prints it on failure.
+        # See #2348 for the unresolved contention phase and scoring origin.
         #
         # It needs the +3 ROM set, which is why that was added to the
         # corpus — without it this harness returns early and passes
