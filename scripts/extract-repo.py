@@ -205,7 +205,14 @@ def rewrite_manifest(path: pathlib.Path, moving: set[str], used: set[str]) -> li
     # The comment above a helper's path dependency explains why it was a path.
     for helper in PUBLISHED_HELPERS:
         text = re.sub(rf"(?:^#.*\n)+(?={re.escape(helper)} = \")", "", text, flags=re.M)
-    used.update(re.findall(r"^([A-Za-z0-9_-]+) = \{ workspace = true", text, re.M))
+    manifest = tomllib.loads(text)
+    for table in (manifest, *manifest.get("target", {}).values()):
+        for kind in ("dependencies", "dev-dependencies", "build-dependencies"):
+            used.update(
+                name
+                for name, spec in table.get(kind, {}).items()
+                if isinstance(spec, dict) and spec.get("workspace") is True
+            )
     path.write_text(text)
     return warnings
 
