@@ -137,6 +137,29 @@ class RewriteManifest(unittest.TestCase):
         self.assertNotIn("unpublished", text)
         self.assertEqual(used, {"serde_json"})
 
+    def test_workspace_dependencies_are_recognized_in_each_cargo_spelling(self) -> None:
+        _, used, _ = rewrite(
+            """\
+            [package]
+            name = "a"
+            version = "0.1.0"
+            edition.workspace = true
+
+            [dependencies]
+            serde.workspace = true
+            inline = { features = ["derive"], workspace = true }
+            ordinary = "1"
+
+            [build-dependencies.build-helper]
+            workspace = true
+
+            [target.'cfg(unix)'.dev-dependencies]
+            unix-helper.workspace = true
+            """,
+            moving={"a"},
+        )
+        self.assertEqual(used, {"serde", "inline", "build-helper", "unix-helper"})
+
     def test_an_unpublished_version_is_reported(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             path = pathlib.Path(tmp) / "a" / "Cargo.toml"
