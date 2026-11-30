@@ -45,7 +45,7 @@ updates:
     # cargo-dist owns .github/workflows/release.yml and validates it byte-for-byte
     # with `dist generate --check`. A Dependabot *major* bump of these actions
     # there fails that check — they can't be applied without upgrading cargo-dist
-    # itself (release.yml pins e.g. actions/checkout@v6, which 0.32.0 emits). So
+    # itself (release.yml pins e.g. actions/checkout@v6, which 0.34.0 emits). So
     # ignore majors for the dist-managed actions; bump them via a cargo-dist
     # upgrade + `dist generate`. Minor/patch and all other actions still flow.
     ignore:
