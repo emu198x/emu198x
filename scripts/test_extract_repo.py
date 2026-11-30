@@ -263,6 +263,50 @@ class GeneratedCi(unittest.TestCase):
         self.assertNotIn("linux-packages", self.ci({"serde"}))
 
 
+class CarriedAttributes(unittest.TestCase):
+    RULES = textwrap.dedent(
+        """\
+        # Generated text is compared byte-for-byte.
+        /crates/emu198x-moving/tests/golden/*.txt text eol=lf
+        /crates/emu198x-staying/tests/golden/*.txt text eol=lf
+        /test-data/moving/*.state binary
+        /test-data/staying/*.state binary
+        """
+    )
+
+    def carried(self, crates: list[str], data: list[str]) -> str | None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / ".gitattributes").write_text(self.RULES)
+            with unittest.mock.patch.object(extract_repo, "ROOT", root):
+                return extract_repo.attributes(crates, data)
+
+    def test_a_moving_crates_rules_go_with_it_and_no_others(self) -> None:
+        carried = self.carried(["emu198x-moving"], [])
+        self.assertIn("/crates/emu198x-moving/tests/golden/*.txt text eol=lf", carried)
+        self.assertNotIn("emu198x-staying", carried)
+        self.assertNotIn("test-data", carried)
+
+    def test_a_carried_data_file_takes_the_rule_its_path_matches(self) -> None:
+        carried = self.carried(["emu198x-other"], ["test-data/moving/boot.state"])
+        self.assertIn("/test-data/moving/*.state binary", carried)
+        self.assertNotIn("staying", carried)
+
+    def test_nothing_to_carry_writes_no_file(self) -> None:
+        self.assertIsNone(self.carried(["emu198x-other"], ["test-data/other/x.bin"]))
+
+    def test_every_queued_crates_rules_are_carried(self) -> None:
+        repos = tomllib.loads((ROOT / "scripts" / "extract-repos.toml").read_text())["repo"]
+        rules = (ROOT / ".gitattributes").read_text().splitlines()
+        for repo in repos:
+            carried = extract_repo.attributes(repo["crates"], repo.get("data", [])) or ""
+            for crate in repo["crates"]:
+                for rule in rules:
+                    if rule.lstrip("/").startswith(f"crates/{crate}/"):
+                        with self.subTest(repo=repo["name"], rule=rule):
+                            self.assertIn(rule, carried)
+
+
 class GeneratedGuidance(unittest.TestCase):
     def test_extracted_guidance_requires_accuracy_without_banning_bus_shapes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

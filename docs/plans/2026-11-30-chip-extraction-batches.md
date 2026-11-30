@@ -69,3 +69,7 @@ corpus that only runs privately is reported as not run, not as passing.
   release has to exceed. Re-check the registry before step 6.
 - The flagship and the new repository must not both publish the crate. Step
   7 removes it from the flagship, so its release stops publishing it.
+- Byte-exact fixtures need their `.gitattributes` rules. The S-PPU's oracle
+  goldens lost theirs in the pilot and had to get it back by PR;
+  `extract-repo.py` now carries every rule under a moving crate or its data,
+  which covers the YM2610, YM2413 and YM2612 goldens still queued.
