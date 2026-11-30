@@ -3,7 +3,7 @@
 use std::io::{Cursor, Read};
 
 pub use format198x_snk_neo_geo_romset::RomSet;
-use format198x_snk_neo_geo_romset::from_files;
+use format198x_snk_neo_geo_romset::{from_files, is_rom_filename};
 use thiserror::Error;
 
 /// Why a Neo Geo cartridge archive could not be loaded.
@@ -28,12 +28,16 @@ pub fn from_zip(bytes: &[u8]) -> Result<RomSet, RomSetError> {
     let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).map_err(zip_error)?;
     let mut files = Vec::new();
     for index in 0..archive.len() {
-        let mut entry = archive.by_index(index).map_err(zip_error)?;
+        let entry = archive.by_index_data(index).map_err(zip_error)?;
         if entry.is_dir() {
             continue;
         }
-        // The format crate alone decides which names represent ROMs.
-        let name = entry.name().map_err(zip_error)?.into_owned();
+        let name = entry.name().map_err(zip_error)?;
+        if !is_rom_filename(&name) {
+            continue;
+        }
+        let name = name.into_owned();
+        let mut entry = archive.by_index(index).map_err(zip_error)?;
         let mut contents = Vec::new();
         entry
             .read_to_end(&mut contents)
@@ -51,7 +55,7 @@ pub fn is_zip(bytes: &[u8]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use std::io::Write;
+    use std::io::{Read, Write};
 
     use format198x_snk_neo_geo_romset::RomSetError as LayoutError;
 
@@ -82,6 +86,25 @@ mod tests {
         assert_eq!(set.p, [2, 1]);
         assert_eq!(set.c, [3, 4]);
         assert!(!is_zip(b"NEO"));
+    }
+
+    #[test]
+    fn a_zip_archive_skips_unreadable_non_rom_entries() {
+        let mut bytes = archive(&[("p1.p1", &[1, 2]), ("readme.txt", b"hello")]);
+        let (start, size) = {
+            let mut zip = zip::ZipArchive::new(Cursor::new(&bytes)).expect("ZIP");
+            let readme = zip.by_name("readme.txt").expect("readme entry");
+            (
+                usize::try_from(readme.data_start().expect("readme data")).expect("data offset"),
+                usize::try_from(readme.compressed_size()).expect("compressed size"),
+            )
+        };
+        bytes[start..start + size].fill(0xff);
+
+        let mut zip = zip::ZipArchive::new(Cursor::new(&bytes)).expect("ZIP");
+        let mut readme = zip.by_name("readme.txt").expect("readme entry");
+        assert!(readme.read_to_end(&mut Vec::new()).is_err());
+        assert_eq!(from_zip(&bytes).expect("ROM set").p, [2, 1]);
     }
 
     #[test]
