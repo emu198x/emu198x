@@ -1487,7 +1487,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-atari-gtia"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "postcard",
  "serde",
@@ -1495,7 +1495,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-atari-maria"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde-big-array",
@@ -1631,7 +1631,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-commodore-agnus-ocs"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde",
 ]
@@ -1646,7 +1646,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-commodore-denise-aga"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "emu198x-commodore-denise-ecs",
  "emu198x-commodore-denise-ocs",
@@ -1663,7 +1663,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-commodore-denise-ocs"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde",
  "serde-big-array",
@@ -2262,7 +2262,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-nintendo-s-ppu"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde",
  "serde-big-array",

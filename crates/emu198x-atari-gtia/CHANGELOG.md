@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-30
+
+### Changed
+
+- Collision latches are updated by iterating the player and missile arrays
+  rather than indexing them, for Rust 1.100's Clippy. The missile arrays are
+  sized by `NUM_MISSILES`. No change in behaviour.
+
 ## [0.1.1] - 2026-11-03
 
 ### Added

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-30
+
+### Changed
+
+- Sprite DMA is cleared at field end by assigning the whole array rather than
+  looping over it, for Rust 1.100's Clippy. No change in behaviour.
+
 ## [0.1.1] - 2026-11-03
 
 ### Changed
