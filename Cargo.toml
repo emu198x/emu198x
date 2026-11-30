@@ -41,7 +41,6 @@ members = [
     "crates/emu198x-gtk-window",
     "crates/emu198x-pointer",
     "crates/emu198x-win-menu",
-    "crates/emu198x-atari-sio",
     "crates/format-atari-st-msa",
     "crates/format-atari-st-st",
     "crates/format-acorn-uef",
@@ -120,8 +119,6 @@ members = [
     "crates/machine-sinclair-zx-spectrum-plus2a",
     "crates/machine-sinclair-zx-spectrum-plus2b",
     "crates/machine-sinclair-zx-spectrum-plus3",
-    "crates/emu198x-atari-st-shifter",
-    "crates/emu198x-atari-st-glue-mmu",
     "crates/emu198x-commodore-paula-8364",
     "crates/emu198x-commodore-agnus-ocs",
     "crates/emu198x-commodore-agnus-ecs",
@@ -257,11 +254,6 @@ members = [
     "crates/motorola-68030",
     "crates/motorola-68040",
     "crates/motorola-68k-common",
-    "crates/emu198x-atari-antic",
-    "crates/emu198x-atari-gtia",
-    "crates/emu198x-atari-maria",
-    "crates/emu198x-atari-pokey",
-    "crates/emu198x-atari-tia",
     "crates/emu198x-sega-315-5124",
     "crates/emu198x-sinclair-zx81-ula",
     "crates/runtime-commodore-c64",
@@ -490,8 +482,3 @@ lto = false
 # breaking shell release means republishing the family against it first.
 [patch.crates-io]
 emu198x-shell = { path = "crates/emu198x-shell" }
-# The Atari 7800 family (emu198x/atari-7800) takes these chips from crates.io;
-# its binary here builds them from source.
-emu198x-atari-maria = { path = "crates/emu198x-atari-maria" }
-emu198x-atari-pokey = { path = "crates/emu198x-atari-pokey" }
-emu198x-atari-tia = { path = "crates/emu198x-atari-tia" }

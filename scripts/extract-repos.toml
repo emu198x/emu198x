@@ -97,46 +97,6 @@ consumers = "Used by the Sega Mega Drive, and by the YM2610 for the SNK Neo Geo;
 coverage_floor = 99
 
 [[repo]]
-name = "atari-tia"
-crates = ["emu198x-atari-tia"]
-summary = "The Atari TIA, the 2600's video and sound chip."
-consumers = "Used by the Atari 2600 and 7800."
-# 85.08% line coverage on 2026-10-25.
-coverage_floor = 85
-
-[[repo]]
-name = "atari-gtia"
-crates = ["emu198x-atari-gtia"]
-summary = "The Atari GTIA video output chip."
-consumers = "Used by the Atari 5200 and 800XL, and by ANTIC."
-# 96.65% line coverage on 2026-10-25.
-coverage_floor = 96
-
-[[repo]]
-name = "atari-antic"
-crates = ["emu198x-atari-antic"]
-summary = "The Atari ANTIC display list processor."
-consumers = "Used by the Atari 5200 and 800XL."
-# 97.20% line coverage on 2026-10-25.
-coverage_floor = 97
-
-[[repo]]
-name = "atari-maria"
-crates = ["emu198x-atari-maria"]
-summary = "The Atari 7800's MARIA display processor."
-consumers = "Used by the Atari 7800."
-# 99.47% line coverage on 2026-10-25.
-coverage_floor = 99
-
-[[repo]]
-name = "atari-pokey"
-crates = ["emu198x-atari-pokey"]
-summary = "The Atari POKEY sound and I/O chip."
-consumers = "Used by the Atari 5200, 7800 and 800XL; Play198x's SAP playback is a planned consumer."
-# 94.66% line coverage on 2026-10-25.
-coverage_floor = 94
-
-[[repo]]
 name = "commodore-agnus"
 crates = ["emu198x-commodore-agnus-ocs", "emu198x-commodore-agnus-ecs", "emu198x-commodore-agnus-aga"]
 summary = "Commodore's Agnus line: the OCS Agnus, the ECS Super Agnus and the AGA Alice, each built on the one before."
@@ -216,30 +176,6 @@ summary = "The Yamaha YM2413 (OPLL) FM synthesis chip and the Konami VRC7 core."
 consumers = "Used by the MSX's MSX-MUSIC and FM-PAC and the Master System's FM Sound Unit; the NES VRC7 is its other target, and Play198x's VGM playback a planned consumer."
 # 100.00% line coverage on 2026-10-25.
 coverage_floor = 99
-
-[[repo]]
-name = "atari-st-shifter"
-crates = ["emu198x-atari-st-shifter"]
-summary = "The Atari ST Shifter: palette, resolution and the bitplane-to-pixel shift registers."
-consumers = "Used by the Atari ST."
-# 98.59% line coverage on 2026-10-25.
-coverage_floor = 98
-
-[[repo]]
-name = "atari-st-glue-mmu"
-crates = ["emu198x-atari-st-glue-mmu"]
-summary = "The Atari ST GLUE and MMU: video timing, the video counter and fetch, DRAM mapping and the DMA address counter."
-consumers = "Used by the Atari ST."
-# 96.86% line coverage on 2026-10-25.
-coverage_floor = 96
-
-[[repo]]
-name = "atari-sio"
-crates = ["emu198x-atari-sio"]
-summary = "The Atari 8-bit SIO serial bus and the disk drives on it, at byte granularity."
-consumers = "Used by the Atari 800XL."
-# 94.53% line coverage on 2026-10-25.
-coverage_floor = 94
 
 [[repo]]
 name = "commodore-amiga-autoconfig"
