@@ -14,9 +14,14 @@ on:
       - main
   pull_request:
 
+# A newer push supersedes a PR's run, so it is cancelled. A run on main is
+# left to finish: the macOS and Windows builds take about 45 minutes, so
+# cancelling on every merge meant no main run completed from 25 to 30
+# November. GitHub keeps one waiting run per group, replacing it with the
+# newest, so main is checked at most two runs after its last merge.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Format, Clippy, coverage (the Linux test run) and a build and test on
