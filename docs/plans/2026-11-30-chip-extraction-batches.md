@@ -27,7 +27,10 @@ touches one family's machines.
 1. **Create** `emu198x/<name>`: public and empty.
    Check: `gh repo view` shows no commits.
 2. **Extract and verify**: `scripts/extract-repo.py <name> --verify`.
-   Check: fmt, Clippy and tests pass in `target/extract/<name>`.
+   Check: fmt, Clippy and tests pass in `target/extract/<name>`, and
+   `cargo llvm-cov` in that directory, with no corpus staged, meets the
+   floor the skeleton's `ci.yml` sets. The recipe's floors were not all
+   measured that way: the SPC700's 99% assumed its corpus, and CI measured 27%.
 3. **Push**: `--push` sends `main` and `extract/skeleton`. Set the default
    branch to `main` straight away; an empty repository takes the first branch
    pushed, which is how `intel-8255` ended up defaulting to the skeleton.
@@ -36,6 +39,12 @@ touches one family's machines.
    delete the branch.
 5. **Trusted Publisher** (maintainer, crates.io settings): for each crate, add
    repository `emu198x/<name>` with workflow `release-plz.yml`.
+   **Corpus store** (maintainer, if the repository has a nightly corpus job):
+   the `ACCURACY_CORPORA_TOKEN` secret and `ACCURACY_CORPORA_REPO` variable.
+   Without them the nightly preflight fails every night, as it has in
+   mos-6502, zilog-z80 and sharp-lr35902 since they moved on 2026-10-28.
+   A corpus that ran in the flagship's nightly job moves with its crate;
+   one that ran nowhere gets a job and a store asset, as the SPC700 did.
 6. **First standalone release**: a patch above the newest published version,
    prepared with `release-plz set-version` and a changelog entry, as in
    emu198x/zilog-z80#3. Automated preparation fails on extraction-history
