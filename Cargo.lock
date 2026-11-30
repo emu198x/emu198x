@@ -1478,7 +1478,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-atari-antic"
-version = "0.1.0"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e78151d9426c8224c1041c770a1d98689f92854372ac91c8287488c6dd140499"
 dependencies = [
  "emu198x-atari-gtia",
  "serde",
@@ -1487,15 +1489,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-atari-gtia"
-version = "0.1.2"
+version = "0.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a111cbc6a854defe473f2de06c2233efa76acd47df52b94b2e0ff05135ca9105"
 dependencies = [
- "postcard",
  "serde",
 ]
 
 [[package]]
 name = "emu198x-atari-maria"
-version = "0.1.1"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1db46c824525e211057a5d4e6d5e2eda8cbabb59a0907f37b536dda45bc949a4"
 dependencies = [
  "serde",
  "serde-big-array",
@@ -1503,7 +1508,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-atari-pokey"
-version = "0.1.1"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2fdce2b9582656b653be7b8d61736ad4403a335eaa4f53d6679756eaefb92fdf"
 dependencies = [
  "serde",
  "serde-big-array",
@@ -1511,7 +1518,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-atari-sio"
-version = "0.1.0"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "05d83c9aaad8329708451c407d34dc33f179d73f1aa12a779fd15489bdadff96"
 dependencies = [
  "serde",
 ]
@@ -1529,25 +1538,28 @@ dependencies = [
 
 [[package]]
 name = "emu198x-atari-st-glue-mmu"
-version = "0.1.1"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "92e066cc4e5e142c23cdb5909833284aa3425efd8cd91a148606abf958d2c715"
 dependencies = [
  "serde",
- "serde_json",
 ]
 
 [[package]]
 name = "emu198x-atari-st-shifter"
-version = "0.1.0"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8a19aafe5616447154ffbe3136cb070c43e47a95049489c0efbb8a6aab3b804e"
 dependencies = [
  "serde",
- "serde_json",
 ]
 
 [[package]]
 name = "emu198x-atari-tia"
-version = "0.1.2"
+version = "0.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "33ab5f888f090e90dfb0d2835b72f3633e42f4c54177d132e8e05c10d0cedc82"
 dependencies = [
- "png",
  "serde",
  "serde-big-array",
 ]

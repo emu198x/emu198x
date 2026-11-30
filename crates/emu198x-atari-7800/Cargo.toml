@@ -23,7 +23,7 @@ ui = ["dep:emu198x-ui"]
 
 [dependencies]
 emu198x-shell = { workspace = true }
-emu198x-atari-maria = { path = "../emu198x-atari-maria", version = "0.1.0" }
+emu198x-atari-maria = "0.1.2"
 emu198x-ui = { path = "../emu198x-ui", version = "0.46.0", optional = true }
 emu198x-machine-atari-7800 = "0.46.2"
 png = { workspace = true }

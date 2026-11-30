@@ -8,9 +8,9 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-emu198x-atari-antic = { path = "../emu198x-atari-antic", version = "0.1.0" }
-emu198x-atari-gtia = { path = "../emu198x-atari-gtia", version = "0.1.1" }
-emu198x-atari-pokey = { path = "../emu198x-atari-pokey", version = "0.1.1" }
+emu198x-atari-antic = "0.1.1"
+emu198x-atari-gtia = "0.1.3"
+emu198x-atari-pokey = "0.1.2"
 emu198x-mos-6502 = "0.6.1"
 serde = { workspace = true }
 serde-big-array = { workspace = true }
