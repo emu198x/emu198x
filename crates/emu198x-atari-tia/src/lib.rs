@@ -288,14 +288,13 @@ pub struct Tia {
     resmp1: bool,
 
     // --- Missile per-clock render pipeline (Stella counter model, #406 phase 1b) ---
-    // Indexed [0] = missile 0, [1] = missile 1. Structurally the ball: a single
-    // copy, decode at counter 156, render offset −4, width from NUSIZ bits 5:4.
-    // Seeded from `pos_mN` at the start of each visible line and on a
-    // visible-region RESMx/HMOVE strobe. Enable (`enamN && !resmpN`) is applied
-    // at signal time, matching the position-formula `missile_pixel`.
+    // Indexed [0] = missile 0, [1] = missile 1. The main copy decodes at 156
+    // and NUSIZ bits 2:0 select additional decodes. Bits 5:4 select the width.
+    // The counters free-run across scanlines. Enable (`enamN && !resmpN`) is
+    // applied at signal time.
     /// Missile free-running render counters (0-159).
     counter_m: [u16; 2],
-    /// Missile render pipelines active — latched at the decode counter (156).
+    /// Missile render pipelines active — latched at a copy decode.
     m_is_rendering: [bool; 2],
     /// Missile render counters (Stella `myRenderCounter`, −4 at decode); the
     /// signal is active while this is in `[0, width)`.
@@ -818,7 +817,7 @@ impl Tia {
         }
 
         // The player's copy layout AND its 2×/4× stretch are both selected by
-        // NUSIZ bits 2:0. Bits 5:4 are the MISSILE size (see `missile_pixel`)
+        // NUSIZ bits 2:0. Bits 5:4 are the MISSILE size (see `missile_width`)
         // and have no bearing on the player — reading them here was dead,
         // misleading code (#408).
         let size = nusiz & 0x07;
@@ -874,10 +873,9 @@ impl Tia {
         }
     }
 
-    /// Copy offsets and the size divider for a NUSIZ value (player bits 2:0).
-    /// Multi-copy modes are always 1× (divider 1); the 2×/4× stretch modes are
-    /// always a single copy.
-    fn player_copies(nusiz: u8) -> (&'static [u16], u16) {
+    /// Shared player/missile copy offsets and the player stretch divider.
+    /// The 2×/4× stretch modes select a single copy of each object.
+    fn nusiz_layout(nusiz: u8) -> (&'static [u16], u16) {
         match nusiz & 0x07 {
             0x00 => (&[0], 1),
             0x01 => (&[0, 16], 1),
@@ -897,7 +895,7 @@ impl Tia {
     /// `player_pixel`.
     fn player_signal(&self, idx: usize) -> bool {
         let (_, grp, reflect, nusiz) = self.player_inputs(idx);
-        let (_, divider) = Self::player_copies(nusiz);
+        let (_, divider) = Self::nusiz_layout(nusiz);
         let trip = if divider == 1 { 0 } else { 1 };
         let rc = self.p_render_counter[idx];
         let sc = self.p_sample_counter[idx];
@@ -920,7 +918,7 @@ impl Tia {
     fn seed_player(&mut self, idx: usize, pos: u16, x: u16) {
         let (_, _, _, nusiz) = self.player_inputs(idx);
         let pos = pos % 160;
-        let (copies, divider) = Self::player_copies(nusiz);
+        let (copies, divider) = Self::nusiz_layout(nusiz);
         let trip = i32::from(if divider == 1 { 0u8 } else { 1 });
         self.counter_p[idx] = (x + 160 - pos + 2) % 160;
         self.p_is_rendering[idx] = false;
@@ -986,7 +984,7 @@ impl Tia {
             return;
         }
         let (_, _, _, nusiz) = self.player_inputs(idx);
-        let (copies, divider) = Self::player_copies(nusiz);
+        let (copies, divider) = Self::nusiz_layout(nusiz);
         let trip = if divider == 1 { 0i8 } else { 1 };
         let c = self.counter_p[idx];
         let decoded = copies
@@ -1014,45 +1012,12 @@ impl Tia {
         self.counter_p[idx] = (c + 1) % 160;
     }
 
-    /// Reference (position-formula) missile renderer. Since the #406 phase-1b
-    /// rewrite, production rendering runs through the per-clock pipeline
-    /// (`missile_signal`); this stays as the executable spec the pipeline is
-    /// validated against. A locked (RESMP) missile reads off here — matching the
-    /// pre-rewrite behaviour, which Phase 1b must preserve. Test-only.
-    #[cfg(test)]
-    #[allow(clippy::unused_self)]
-    fn missile_pixel(
-        &self,
-        x: u16,
-        pos: u16,
-        enabled: bool,
-        nusiz: u8,
-        locked: bool,
-        _player_pos: u16,
-    ) -> bool {
-        if !enabled || locked {
-            return false;
-        }
-
-        let rel = (x + 160 - pos) % 160;
-        rel < missile_width(nusiz)
-    }
-
-    /// Missile `idx`'s position, enable (`enamN && !resmpN`), and width — the
-    /// register inputs the per-clock pipeline reads live each clock.
-    fn missile_inputs(&self, idx: usize) -> (u16, bool, u16) {
+    /// Missile `idx`'s enable gate and NUSIZ register.
+    fn missile_inputs(&self, idx: usize) -> (bool, u8) {
         if idx == 0 {
-            (
-                self.pos_m0,
-                self.enam0 && !self.resmp0,
-                missile_width(self.nusiz0),
-            )
+            (self.enam0 && !self.resmp0, self.nusiz0)
         } else {
-            (
-                self.pos_m1,
-                self.enam1 && !self.resmp1,
-                missile_width(self.nusiz1),
-            )
+            (self.enam1 && !self.resmp1, self.nusiz1)
         }
     }
 
@@ -1060,24 +1025,28 @@ impl Tia {
     /// geometry visibility (`m_signal`, includes the starfield case) gated by
     /// enable.
     fn missile_signal(&self, idx: usize) -> bool {
-        let (_, enabled, _) = self.missile_inputs(idx);
+        let (enabled, _) = self.missile_inputs(idx);
         enabled && self.m_signal[idx]
     }
 
-    /// Seed missile `idx`'s pipeline from its position so that, run forward from
-    /// visible column `x`, it reproduces `missile_pixel`'s geometry — identical
-    /// in structure to [`Self::seed_ball`] (decode 156, render offset −4).
+    /// Seed the counter and recover any copy already in its four-clock lead-in
+    /// or visible pulse at column `x`, including copies crossing HBLANK.
     fn seed_missile(&mut self, idx: usize, pos: u16, x: u16) {
-        let (_, _, w) = self.missile_inputs(idx);
+        let (_, nusiz) = self.missile_inputs(idx);
+        let (copies, _) = Self::nusiz_layout(nusiz);
+        let width = u16::from(missile_width(nusiz));
         let pos = pos % 160;
         self.counter_m[idx] = (x + 160 - pos + 1) % 160;
-        let d = (x + 160 - pos + 4) % 160;
-        if d < 4 + w {
-            self.m_is_rendering[idx] = true;
-            self.m_render_counter[idx] = i8::try_from(i32::from(d) - 4).unwrap_or(0);
-        } else {
-            self.m_is_rendering[idx] = false;
-            self.m_render_counter[idx] = 0;
+        self.m_is_rendering[idx] = false;
+        self.m_render_counter[idx] = 0;
+        for &offset in copies {
+            let start = (pos + offset) % 160;
+            let phase = (x + 160 - start + 4) % 160;
+            if phase < 4 + width {
+                self.m_is_rendering[idx] = true;
+                self.m_render_counter[idx] = phase as i8 - 4;
+                break;
+            }
         }
     }
 
@@ -1111,9 +1080,14 @@ impl Tia {
             self.inverted_phase_m[idx] = false;
             return;
         }
-        let (_, _, w) = self.missile_inputs(idx);
-        let w = i8::try_from(w).unwrap_or(1);
-        if self.counter_m[idx] == 156 && !self.resmp(idx) {
+        let (_, nusiz) = self.missile_inputs(idx);
+        let w = missile_width(nusiz) as i8;
+        let (copies, _) = Self::nusiz_layout(nusiz);
+        let counter = self.counter_m[idx];
+        // Stella's decode clocks 156, 12, 28 and 60 are four clocks
+        // below the corresponding offsets 0, 16, 32 and 64. The render
+        // counter starts at -4 on the clock after decode.
+        if copies.contains(&((counter + 4) % 160)) && !self.resmp(idx) {
             self.m_is_rendering[idx] = true;
             self.m_render_counter[idx] = -4;
         } else if self.m_is_rendering[idx] {
@@ -1143,7 +1117,7 @@ impl Tia {
                 self.m_is_rendering[idx] = false;
             }
         }
-        self.counter_m[idx] = (self.counter_m[idx] + 1) % 160;
+        self.counter_m[idx] = (counter + 1) % 160;
     }
 
     /// RESMP (lock missile to player) state for missile `idx`.
@@ -1156,7 +1130,8 @@ impl Tia {
     /// counter ≥ 0`, but while moving a regular tick at render counter −1 with
     /// width < 4 and beam phase `(hclock+1) mod 4 == 3` also shows.
     fn missile_visible(&self, idx: usize, hclock: u16, is_regular: bool) -> bool {
-        let (_, _, w) = self.missile_inputs(idx);
+        let (_, nusiz) = self.missile_inputs(idx);
+        let w = missile_width(nusiz);
         let rc = self.m_render_counter[idx];
         self.m_is_rendering[idx]
             && (rc >= 0
@@ -1381,15 +1356,22 @@ impl Tia {
                 // RSYNC
                 self.hpos = 0;
             }
-            0x04 => {
-                // NUSIZ0: copy layout / size for player 0. A change reshapes the
-                // render pipeline, so re-seed from the shadow position.
-                self.nusiz0 = value;
-                self.reseed_player(0);
-            }
-            0x05 => {
-                self.nusiz1 = value;
-                self.reseed_player(1);
+            0x04 | 0x05 => {
+                let idx = usize::from(addr & 1);
+                if idx == 0 {
+                    self.nusiz0 = value;
+                } else {
+                    self.nusiz1 = value;
+                }
+                self.reseed_player(idx);
+
+                // Stella's Missile::nusiz changes future decodes in place and
+                // clears an active pulse if its phase has reached the new width.
+                if self.m_is_rendering[idx]
+                    && self.m_render_counter[idx] >= missile_width(value) as i8
+                {
+                    self.m_is_rendering[idx] = false;
+                }
             }
             0x06 => self.colup0 = value,            // COLUP0
             0x07 => self.colup1 = value,            // COLUP1
@@ -1999,7 +1981,7 @@ fn decode_hmove(value: u8) -> i8 {
 }
 
 /// Missile width in colour clocks from NUSIZ bits 5:4 (1/2/4/8).
-fn missile_width(nusiz: u8) -> u16 {
+fn missile_width(nusiz: u8) -> u8 {
     match (nusiz >> 4) & 0x03 {
         0 => 1,
         1 => 2,
@@ -2552,6 +2534,38 @@ mod tests {
     }
 
     #[test]
+    fn missile_1_draws_three_pearls_and_latches_the_centre_collision() {
+        for (region, palette) in [
+            (TiaRegion::Ntsc, &NTSC_PALETTE),
+            (TiaRegion::Pal, &PAL_PALETTE),
+        ] {
+            let mut tia = Tia::new(region);
+            tia.write(0x05, 0x16); // NUSIZ1: three medium-spaced, two-clock copies
+            tia.write(0x1E, 0x02); // ENAM1
+            tia.write(0x07, 0x1E); // COLUP1
+            tia.set_missile_position(1, 20);
+            let line = render_visible_line(&mut tia);
+            let lit: Vec<_> = line
+                .iter()
+                .enumerate()
+                .filter_map(|(x, &pixel)| (pixel == palette[0x0F]).then_some(x))
+                .collect();
+            assert_eq!(lit, [20, 21, 52, 53, 84, 85], "{region:?}");
+
+            // On the next line P0 touches only the second clock of the centre pearl.
+            tia.write(0x1B, 0x80);
+            tia.set_player_position(0, 53);
+            let collision_clock = HBLANK_CLOCKS + 53;
+            for _ in 0..collision_clock {
+                tia.tick();
+            }
+            assert_eq!(tia.read(0x01), 0, "CXM1P before overlap");
+            tia.tick();
+            assert_eq!(tia.read(0x01), 0x80, "{region:?} CXM1P after overlap");
+        }
+    }
+
+    #[test]
     fn missile_width_from_nusiz_high_bits() {
         let mut tia = Tia::new(TiaRegion::Ntsc);
         tia.colubk = 0x00;
@@ -2567,6 +2581,90 @@ mod tests {
             assert_eq!(*px, fg, "missile pixel {x}");
         }
         assert_eq!(line[54], bg);
+    }
+
+    #[test]
+    fn missile_copy_mode_writes_take_effect_at_decode() {
+        // M0 at 40: its +16 copy decodes at x=51 and draws at x=56.
+        for (write_x, old, new, close_copy) in [
+            (51, 0x00, 0x01, true),
+            (52, 0x00, 0x01, false),
+            (51, 0x01, 0x04, false),
+            (52, 0x01, 0x04, true),
+        ] {
+            let mut tia = Tia::new(TiaRegion::Ntsc);
+            tia.write(0x04, old);
+            tia.write(0x06, 0x1E);
+            tia.write(0x1D, 0x02);
+            tia.set_missile_position(0, 40);
+            let write_clock = HBLANK_CLOCKS + write_x;
+            for _ in 0..write_clock {
+                tia.tick();
+            }
+            tia.write(0x04, new);
+            for _ in write_clock..CLOCKS_PER_LINE {
+                tia.tick();
+            }
+
+            let start = usize::from(HBLANK_CLOCKS);
+            let line = &tia.framebuffer()[start..start + 160];
+            assert_eq!(line[40], colour(0x1E));
+            assert_eq!(
+                line[56],
+                colour(if close_copy { 0x1E } else { 0 }),
+                "NUSIZ changed from {old:#04x} to {new:#04x} at x={write_x}"
+            );
+            assert_eq!(line[104], colour(if new == 0x04 { 0x1E } else { 0 }));
+        }
+    }
+
+    #[test]
+    fn missile_width_write_ends_a_pulse_at_the_new_limit() {
+        let mut tia = Tia::new(TiaRegion::Ntsc);
+        tia.write(0x05, 0x31); // Eight-clock copies, 16 apart
+        tia.write(0x07, 0x1E);
+        tia.write(0x1E, 0x02);
+        tia.set_missile_position(1, 40);
+        let shrink_clock = HBLANK_CLOCKS + 58;
+        for _ in 0..shrink_clock {
+            tia.tick();
+        }
+        tia.write(0x05, 0x11); // The second copy has already drawn two clocks.
+        tia.tick();
+        tia.write(0x05, 0x31);
+        for _ in shrink_clock + 1..CLOCKS_PER_LINE {
+            tia.tick();
+        }
+
+        let start = usize::from(HBLANK_CLOCKS);
+        assert_eq!(tia.framebuffer()[start + 56..start + 58], [colour(0x1E); 2]);
+        assert_eq!(tia.framebuffer()[start + 58..start + 64], [colour(0); 6]);
+    }
+
+    #[test]
+    fn load_state_recovers_a_secondary_missile_copy_in_progress() {
+        let mut tia = Tia::new(TiaRegion::Ntsc);
+        tia.write(0x05, 0x16);
+        tia.write(0x07, 0x1E);
+        tia.write(0x1E, 0x02);
+        tia.set_missile_position(1, 20);
+        let save_clock = HBLANK_CLOCKS + 53;
+        for _ in 0..save_clock {
+            tia.tick();
+        }
+        let state = tia.save_state();
+        let mut restored = Tia::new(TiaRegion::Ntsc);
+        assert_eq!(restored.load_state(&state), Ok(state.len()));
+        for _ in save_clock..CLOCKS_PER_LINE {
+            tia.tick();
+            restored.tick();
+        }
+        let rest = usize::from(save_clock)..usize::from(CLOCKS_PER_LINE);
+        assert_eq!(tia.framebuffer()[rest.start], colour(0x1E));
+        assert_eq!(
+            restored.framebuffer()[rest.clone()],
+            tia.framebuffer()[rest]
+        );
     }
 
     #[test]
@@ -2666,38 +2764,46 @@ mod tests {
     }
 
     #[test]
-    fn missile_counter_model_matches_the_position_formula_everywhere() {
-        // Exhaustive output-equivalence guard for the #406 phase-1b missile
-        // rewrite: for every width, both lock states, and every position the
-        // counter-driven renderer must paint exactly the columns the reference
-        // `missile_pixel` formula does — including the left-edge straddle and the
-        // right-edge wrap back onto the same line.
-        for &(nusiz, _width) in &[(0x00u8, 1u16), (0x10, 2), (0x20, 4), (0x30, 8)] {
-            for &locked in &[false, true] {
-                for pos in 0u16..160 {
-                    let mut tia = Tia::new(TiaRegion::Ntsc);
-                    tia.colubk = 0x00;
-                    tia.colup0 = 0x1E; // missile 0 uses player 0's colour
-                    tia.nusiz0 = nusiz;
-                    tia.enam0 = true;
-                    tia.resmp0 = locked;
-                    tia.set_missile_position(0, pos);
+    fn missile_counter_model_matches_nusiz_geometry() {
+        // Check both a position-seeded line and the next free-running line,
+        // using the documented offsets independently of the decode table.
+        let layouts: [&[u16]; 8] = [
+            &[0],
+            &[0, 16],
+            &[0, 32],
+            &[0, 16, 32],
+            &[0, 64],
+            &[0],
+            &[0, 32, 64],
+            &[0],
+        ];
+        for (mode, copies) in layouts.into_iter().enumerate() {
+            for (size_bits, width) in [(0x00, 1), (0x10, 2), (0x20, 4), (0x30, 8)] {
+                let nusiz = size_bits | mode as u8;
+                for locked in [false, true] {
+                    for pos in 0u16..160 {
+                        let mut tia = Tia::new(TiaRegion::Ntsc);
+                        tia.write(0x04, nusiz);
+                        tia.write(0x06, 0x1E);
+                        tia.write(0x1D, 0x02);
+                        tia.write(0x28, if locked { 0x02 } else { 0 });
+                        tia.set_missile_position(0, pos);
 
-                    let prev_line = tia.vpos() as usize;
-                    for _ in 0..CLOCKS_PER_LINE {
-                        tia.tick();
-                    }
-                    let base = prev_line * FB_WIDTH as usize + HBLANK_CLOCKS as usize;
-                    let line = &tia.framebuffer()[base..base + 160];
-
-                    let (bg, fg) = (colour(0x00), colour(0x1E));
-                    for (x, &px) in line.iter().enumerate() {
-                        let on = tia.missile_pixel(x as u16, pos, true, nusiz, locked, 0);
-                        let want = if on { fg } else { bg };
-                        assert_eq!(
-                            px, want,
-                            "nusiz={nusiz:#04x} locked={locked} pos={pos} x={x}"
-                        );
+                        for y in 0..2 {
+                            let line = render_visible_line(&mut tia);
+                            for (x, &pixel) in line.iter().enumerate() {
+                                let on = !locked
+                                    && copies.iter().any(|&offset| {
+                                        let start = (pos + offset) % 160;
+                                        (x as u16 + 160 - start) % 160 < width
+                                    });
+                                assert_eq!(
+                                    pixel,
+                                    colour(if on { 0x1E } else { 0 }),
+                                    "nusiz={nusiz:#04x} locked={locked} pos={pos} x={x} y={y}"
+                                );
+                            }
+                        }
                     }
                 }
             }
@@ -2915,14 +3021,14 @@ mod tests {
         );
     }
 
-    /// Lit columns of a moving missile: width-1 missile at 30, HMM0 left-7,
+    /// Lit columns of a moving missile: missile at 30, HMM0 left-7,
     /// HMOVE strobed at colour clock `strobe`.
-    fn moving_missile_lit(strobe: usize) -> Vec<usize> {
+    fn moving_missile_lit(strobe: usize, nusiz: u8) -> Vec<usize> {
         let mut tia = Tia::new(TiaRegion::Ntsc);
         tia.colubk = 0x00;
         tia.colup0 = 0x1E;
         tia.enam0 = true;
-        tia.nusiz0 = 0x00; // missile width 1
+        tia.write(0x04, nusiz);
         tia.set_missile_position(0, 30);
         tia.write(0x22, 0x70); // HMM0 = left 7
         for _ in 0..strobe {
@@ -2947,15 +3053,20 @@ mod tests {
         // so its modulation lands at a different strobe than the ball's. (This is
         // the object Cosmic Ark actually uses for its stars.)
         assert_eq!(
-            moving_missile_lit(0),
+            moving_missile_lit(0, 0),
             vec![23],
             "in-HBLANK HMOVE: clean 1px missile"
         );
         assert_eq!(
-            moving_missile_lit(40),
+            moving_missile_lit(40, 0),
             vec![30, 31],
             "starfield widens the moving missile to 2px"
         );
+    }
+
+    #[test]
+    fn missile_copies_follow_the_movement_counter() {
+        assert_eq!(moving_missile_lit(0, 0x16), [23, 24, 55, 56, 87, 88]);
     }
 
     /// Lit columns of a ball, configurable HMOVE strobe column, optional second
