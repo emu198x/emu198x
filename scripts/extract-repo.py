@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import fnmatch
 import pathlib
 import re
 import shutil
@@ -215,6 +216,33 @@ def rewrite_manifest(path: pathlib.Path, moving: set[str], used: set[str]) -> li
             )
     path.write_text(text)
     return warnings
+
+
+def attributes(crates: list[str], data: list[str]) -> str | None:
+    """This workspace's .gitattributes rules for paths that move.
+
+    Byte-exact fixtures depend on these: the S-PPU's oracle goldens failed on
+    Windows checkouts until a `text eol=lf` rule pinned them, and the rule
+    stayed behind when the crate moved. Paths keep their layout in the new
+    repository, so each rule carries over unchanged.
+    """
+    directories = [f"crates/{crate}/" for crate in crates]
+    rules = []
+    for line in (ROOT / ".gitattributes").read_text().splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        pattern = line.split()[0].lstrip("/")
+        if any(pattern.startswith(directory) for directory in directories) or any(
+            fnmatch.fnmatchcase(path, pattern) for path in data
+        ):
+            rules.append(line)
+    if not rules:
+        return None
+    return (
+        "# Carried from emu198x/emu198x's .gitattributes with these paths.\n"
+        + "\n".join(rules)
+        + "\n"
+    )
 
 
 def nightly_workflow(entry: dict) -> str | None:
@@ -453,6 +481,9 @@ An interface shape alone neither proves accuracy nor justifies a rewrite.
     nightly = nightly_workflow(entry)
     if nightly:
         files[".github/workflows/nightly-accuracy.yml"] = nightly
+    carried = attributes(crates, entry.get("data", []))
+    if carried:
+        files[".gitattributes"] = carried
     for relative, content in files.items():
         target = repo_dir / relative
         target.parent.mkdir(parents=True, exist_ok=True)
