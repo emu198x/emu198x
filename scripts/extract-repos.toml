@@ -18,14 +18,6 @@
 # when the crates do.
 
 [[repo]]
-name = "sony-spc700"
-crates = ["emu198x-sony-spc700"]
-summary = "The Sony SPC700 (S-SMP), the SNES sound CPU, with a pin-level bus interface."
-consumers = "Used by the SNES."
-# 99.91% line coverage on 2026-10-25, with the SingleStepTests corpus absent.
-coverage_floor = 99
-
-[[repo]]
 name = "mos-sid-6581"
 crates = ["emu198x-mos-sid-6581"]
 summary = "The MOS 6581 and 8580 SID sound chips."
@@ -86,22 +78,6 @@ crates = ["emu198x-yamaha-v9938"]
 summary = "The Yamaha V9938 video display processor, the MSX2's video chip, with its command engine."
 consumers = "Used by the MSX2."
 # 96.42% line coverage on 2026-10-24.
-coverage_floor = 95
-
-[[repo]]
-name = "ricoh-rp5c01"
-crates = ["emu198x-ricoh-rp5c01"]
-summary = "The Ricoh RP5C01 real-time clock, the MSX2's clock chip."
-consumers = "Used by the MSX2."
-# 100.00% line coverage on 2026-10-24.
-coverage_floor = 95
-
-[[repo]]
-name = "konami-scc"
-crates = ["emu198x-konami-scc"]
-summary = "Konami's SCC and SCC-I (SCC+) wavetable sound chips, from the MSX MegaROM and Sound Cartridges."
-consumers = "Used by the MSX's SCC and Sound Cartridges."
-# 100.00% line coverage on 2026-10-24.
 coverage_floor = 95
 
 [[repo]]
@@ -274,22 +250,6 @@ consumers = "Used by the MSX's MSX-MUSIC and FM-PAC and the Master System's FM S
 coverage_floor = 99
 
 [[repo]]
-name = "sony-s-dsp"
-crates = ["emu198x-sony-s-dsp"]
-summary = "The Sony S-DSP, the SNES sound generator: eight BRR voices with echo."
-consumers = "Used by the SNES."
-# 99.71% line coverage on 2026-10-25.
-coverage_floor = 99
-
-[[repo]]
-name = "nintendo-s-ppu"
-crates = ["emu198x-nintendo-s-ppu"]
-summary = "The Nintendo S-PPU1 and S-PPU2, the SNES picture processor pair, stepped one dot at a time."
-consumers = "Used by the SNES."
-# 98.24% line coverage on 2026-10-25.
-coverage_floor = 98
-
-[[repo]]
 name = "atari-st-shifter"
 crates = ["emu198x-atari-st-shifter"]
 summary = "The Atari ST Shifter: palette, resolution and the bitplane-to-pixel shift registers."
@@ -360,4 +320,3 @@ summary = "The Ricoh 2C02 NES PPU, dot-stepped, reaching the cartridge through a
 consumers = "Used by the NES, whose cartridge boards implement its PpuCartridge trait."
 # 96.28% line coverage on 2026-10-26.
 coverage_floor = 96
-
