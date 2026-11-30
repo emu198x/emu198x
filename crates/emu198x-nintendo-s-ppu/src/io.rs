@@ -233,15 +233,15 @@ impl SPpu {
             0x05 => {
                 self.io.bg_mode = data & 7;
                 self.io.bg_priority = bit(3);
-                for id in 0..4 {
-                    self.bg[id].io.tile_size = data >> (4 + id) & 1;
+                for (id, bg) in self.bg.iter_mut().enumerate() {
+                    bg.io.tile_size = data >> (4 + id) & 1;
                 }
                 self.update_video_mode();
             }
             0x06 => {
                 let was = self.mosaic_enabled();
-                for id in 0..4 {
-                    self.bg[id].mosaic.enable = data >> id & 1 != 0;
+                for (id, bg) in self.bg.iter_mut().enumerate() {
+                    bg.mosaic.enable = data >> id & 1 != 0;
                 }
                 self.mosaic.size = (data >> 4) + 1;
                 if !was && self.mosaic_enabled() {
@@ -364,8 +364,8 @@ impl SPpu {
             0x28 => self.window.io.two_left = data,
             0x29 => self.window.io.two_right = data,
             0x2a => {
-                for layer in 0..4 {
-                    self.window.io.layer[layer].mask = data >> (2 * layer) & 3;
+                for (layer, io) in self.window.io.layer[..4].iter_mut().enumerate() {
+                    io.mask = data >> (2 * layer) & 3;
                 }
             }
             0x2b => {
@@ -373,25 +373,25 @@ impl SPpu {
                 self.window.io.col.mask = (data >> 2) & 3;
             }
             0x2c => {
-                for id in 0..4 {
-                    self.bg[id].io.above_enable = bit(id as u8);
+                for (id, bg) in self.bg.iter_mut().enumerate() {
+                    bg.io.above_enable = bit(id as u8);
                 }
                 self.obj.io.above_enable = bit(4);
             }
             0x2d => {
-                for id in 0..4 {
-                    self.bg[id].io.below_enable = bit(id as u8);
+                for (id, bg) in self.bg.iter_mut().enumerate() {
+                    bg.io.below_enable = bit(id as u8);
                 }
                 self.obj.io.below_enable = bit(4);
             }
             0x2e => {
-                for layer in 0..5 {
-                    self.window.io.layer[layer].above_enable = bit(layer as u8);
+                for (layer, io) in self.window.io.layer.iter_mut().enumerate() {
+                    io.above_enable = bit(layer as u8);
                 }
             }
             0x2f => {
-                for layer in 0..5 {
-                    self.window.io.layer[layer].below_enable = bit(layer as u8);
+                for (layer, io) in self.window.io.layer.iter_mut().enumerate() {
+                    io.below_enable = bit(layer as u8);
                 }
             }
             0x30 => {
@@ -401,8 +401,8 @@ impl SPpu {
                 self.window.io.col.above_mask = data >> 6;
             }
             0x31 => {
-                for layer in 0..6 {
-                    self.dac.io.color_enable[layer] = bit(layer as u8);
+                for (layer, enable) in self.dac.io.color_enable.iter_mut().enumerate() {
+                    *enable = bit(layer as u8);
                 }
                 self.dac.io.color_halve = bit(6);
                 self.dac.io.color_mode = bit(7);

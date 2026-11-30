@@ -199,8 +199,8 @@ mod tests {
     #[test]
     fn high_bank_bit_is_1ffd_bit_4() {
         let mut mem = MemoryScorpion::new();
-        for bank in 0..16 {
-            mem.ram[bank][0] = 0xA0 | bank as u8;
+        for (bank, ram) in mem.ram.iter_mut().enumerate() {
+            ram[0] = 0xA0 | bank as u8;
         }
         for bank in 0..16u8 {
             mem.write_7ffd(bank & 0x07);
@@ -218,8 +218,8 @@ mod tests {
     #[test]
     fn rom_select_reaches_roms_0_to_2_only() {
         let mut mem = MemoryScorpion::new();
-        for rom in 0..4 {
-            mem.rom[rom][0] = 0x11 * rom as u8;
+        for (index, rom) in mem.rom.iter_mut().enumerate() {
+            rom[0] = 0x11 * index as u8;
         }
 
         assert_eq!(mem.read(0x0000), 0x00, "reset state is ROM 0");
@@ -240,8 +240,8 @@ mod tests {
     #[test]
     fn beta_overlay_reads_rom_3() {
         let mut mem = MemoryScorpion::new();
-        for rom in 0..4 {
-            mem.rom[rom][0x3D00] = 0x11 * rom as u8;
+        for (index, rom) in mem.rom.iter_mut().enumerate() {
+            rom[0x3D00] = 0x11 * index as u8;
         }
         assert_eq!(mem.read_trdos_rom(0x3D00), 0x33);
     }

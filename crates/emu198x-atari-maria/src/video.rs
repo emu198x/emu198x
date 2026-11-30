@@ -102,9 +102,9 @@ mod tests {
         chip.ctrl = 0x48 | read_mode;
         chip.backgrnd = 2;
         chip.dpph = 0x18;
-        for palette in 0..8 {
-            for colour in 0..3 {
-                chip.palettes[palette][colour] = 0x20 + (palette * 3 + colour + 1) as u8 * 6;
+        for (palette, entries) in chip.palettes.iter_mut().enumerate() {
+            for (colour, entry) in entries.iter_mut().enumerate() {
+                *entry = 0x20 + (palette * 3 + colour + 1) as u8 * 6;
             }
         }
         let mut memory = vec![0; 65536];
@@ -376,9 +376,9 @@ mod tests {
 
     fn reference_fixture() -> Maria {
         let mut chip = fixture();
-        for palette in 0..8 {
-            for colour in 0..3 {
-                chip.palettes[palette][colour] = 0x41 + (palette * 3 + colour) as u8;
+        for (palette, entries) in chip.palettes.iter_mut().enumerate() {
+            for (colour, entry) in entries.iter_mut().enumerate() {
+                *entry = 0x41 + (palette * 3 + colour) as u8;
             }
         }
         chip

@@ -1213,10 +1213,10 @@ fn output_pixel_color_sprite_bypasses_ham_and_advances_hidden_playfield() {
 
     // $2F modifies red under the sprite, then $35 modifies green on the
     // following playfield-only pixel. Both commands must enter HAM's hold.
-    for plane in 0..6 {
+    for (plane, shift) in denise.bpl_shift[..6].iter_mut().enumerate() {
         let first = u16::from((0x2F_u8 >> plane) & 1) << 15;
         let second = u16::from((0x35_u8 >> plane) & 1) << 14;
-        denise.bpl_shift[plane] = first | second;
+        *shift = first | second;
     }
     denise.shift_count = 2;
 

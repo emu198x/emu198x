@@ -217,9 +217,9 @@ impl KeyboardMatrix {
         let high = (port >> 8) as u8;
         let mut keys = ROW_MASK;
 
-        for row in 0..8 {
+        for (row, &bits) in self.rows.iter().enumerate() {
             if high & (1 << row) == 0 {
-                keys &= self.rows[row] & ROW_MASK;
+                keys &= bits & ROW_MASK;
             }
         }
 

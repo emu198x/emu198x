@@ -1220,8 +1220,8 @@ fn oam_dma_copies_160_bytes_from_source_page() {
     for _ in 0..OAM_SIZE + 2 {
         gb.step_m_cycle();
     }
-    for i in 0..OAM_SIZE {
-        assert_eq!(gb.oam[i], (i & 0xFF) as u8, "oam[{i}] mismatch");
+    for (i, &byte) in gb.oam.iter().enumerate() {
+        assert_eq!(byte, (i & 0xFF) as u8, "oam[{i}] mismatch");
     }
 }
 

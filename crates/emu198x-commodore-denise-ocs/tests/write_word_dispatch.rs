@@ -41,9 +41,9 @@ fn write_word_palette_range_covers_all_indices() {
         let val = idx * 0x0011;
         d.write_word(0x180 + idx * 2, val);
     }
-    for idx in 0..32usize {
+    for (idx, &colour) in d.palette.iter().enumerate() {
         assert_eq!(
-            d.palette[idx],
+            colour,
             ((idx as u16) * 0x0011) & 0x0FFF,
             "palette[{idx}] not loaded by write_word"
         );

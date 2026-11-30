@@ -456,8 +456,8 @@ mod tests {
         assert_eq!(snap.pc, 0x1234);
         assert_eq!(snap.port_7ffd, 0x10);
         assert_eq!(snap.ay_register, 0x05);
-        for i in 0..16 {
-            assert_eq!(snap.ay_regs[i], (i as u8) ^ 0xA5);
+        for (i, &value) in snap.ay_regs.iter().enumerate() {
+            assert_eq!(value, (i as u8) ^ 0xA5);
         }
         assert_eq!(snap.port_1ffd, 0xC3);
     }
