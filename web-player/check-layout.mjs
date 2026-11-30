@@ -139,5 +139,7 @@ try {
   }
   server.closeAllConnections();
   await new Promise(resolve => server.close(resolve));
-  await rm(temporary, {recursive: true, force: true});
+  // Chrome's helper processes can still write to the profile after the
+  // browser exits, so deleting it can meet ENOTEMPTY; fs.rm retries that.
+  await rm(temporary, {recursive: true, force: true, maxRetries: 5, retryDelay: 200});
 }
