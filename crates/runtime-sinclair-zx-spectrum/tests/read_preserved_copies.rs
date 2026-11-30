@@ -49,8 +49,8 @@ fn core(raw: &[u8]) -> Core {
     let mut core = Core::new();
     let image = format_amstrad_dsk::parse(raw).expect("valid authored EDSK");
     assert_eq!((image.sides, image.tracks_per_side), (2, 1));
-    for h in 0..2 {
-        let s = &image.tracks[h][0].sectors;
+    for side in &image.tracks[..2] {
+        let s = &side[0].sectors;
         assert_eq!((s.len(), s[0].data.len(), s[1].data.len()), (2, 768, 256));
     }
     core.fdc.insert_disk(0, image);

@@ -469,13 +469,13 @@ fn classify_instruction_fetch_address_error(
 fn apply_initial(cpu: &mut Cpu68000, mem: &mut SparseMem, initial: &Value) {
     let o = initial.as_object().expect("initial is object");
 
-    for i in 0..8 {
+    for (i, reg) in cpu.regs.d.iter_mut().enumerate() {
         let k = format!("d{i}");
-        cpu.regs.d[i] = o[&k].as_u64().expect("dN") as u32;
+        *reg = o[&k].as_u64().expect("dN") as u32;
     }
-    for i in 0..7 {
+    for (i, reg) in cpu.regs.a.iter_mut().enumerate() {
         let k = format!("a{i}");
-        cpu.regs.a[i] = o[&k].as_u64().expect("aN") as u32;
+        *reg = o[&k].as_u64().expect("aN") as u32;
     }
     cpu.regs.usp = o["usp"].as_u64().expect("usp") as u32;
     cpu.regs.ssp = o["ssp"].as_u64().expect("ssp") as u32;
@@ -578,25 +578,25 @@ fn compare_final(cpu: &Cpu68000, mem: &SparseMem, final_state: &Value) -> Vec<Mi
     let mut v = Vec::new();
     let o = final_state.as_object().expect("final is object");
 
-    for i in 0..8 {
+    for (i, &actual) in cpu.regs.d.iter().enumerate() {
         let k = format!("d{i}");
         let expected = o[&k].as_u64().unwrap() as u32;
-        if cpu.regs.d[i] != expected {
+        if actual != expected {
             v.push(Mismatch {
                 field: k,
                 expected: format!("${expected:08X}"),
-                actual: format!("${:08X}", cpu.regs.d[i]),
+                actual: format!("${actual:08X}"),
             });
         }
     }
-    for i in 0..7 {
+    for (i, &actual) in cpu.regs.a.iter().enumerate() {
         let k = format!("a{i}");
         let expected = o[&k].as_u64().unwrap() as u32;
-        if cpu.regs.a[i] != expected {
+        if actual != expected {
             v.push(Mismatch {
                 field: k,
                 expected: format!("${expected:08X}"),
-                actual: format!("${:08X}", cpu.regs.a[i]),
+                actual: format!("${actual:08X}"),
             });
         }
     }

@@ -1307,10 +1307,10 @@ mod tests {
         // Emit HAM indices $2F (modify red) then $3F (modify green).
         // Re-resolving the pair for the doubled host row would retain the
         // first pass's green component in that row's first sample.
-        for plane in 0..6 {
+        for (plane, shift) in denise.ocs.bpl_shift[..6].iter_mut().enumerate() {
             let first = u16::from((0x2Fu8 >> plane) & 1) << 15;
             let second = u16::from((0x3Fu8 >> plane) & 1) << 14;
-            denise.ocs.bpl_shift[plane] = first | second;
+            *shift = first | second;
         }
         denise.ocs.shift_count = 16;
 

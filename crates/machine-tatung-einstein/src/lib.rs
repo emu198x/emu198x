@@ -428,9 +428,9 @@ impl Einstein {
     fn refresh_keyboard(&mut self) {
         let line = self.psg.port_a_output();
         let mut columns = 0xFFu8;
-        for row in 0..NUM_KEY_ROWS {
+        for (row, &keys) in self.keyboard.iter().enumerate() {
             if line & (1 << row) == 0 {
-                columns &= self.keyboard[row];
+                columns &= keys;
             }
         }
         self.psg.set_port_b_input(columns);

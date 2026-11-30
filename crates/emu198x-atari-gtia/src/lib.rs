@@ -270,10 +270,10 @@ pub struct Gtia {
     gractl: u8, // GRACTL: graphics control
 
     // -- Collision registers (active-high bit flags) --
-    m_pf: [u8; 4], // M0PF-M3PF: missile-to-playfield
-    p_pf: [u8; 4], // P0PF-P3PF: player-to-playfield
-    m_pl: [u8; 4], // M0PL-M3PL: missile-to-player
-    p_pl: [u8; 4], // P0PL-P3PL: player-to-player
+    m_pf: [u8; NUM_MISSILES], // M0PF-M3PF: missile-to-playfield
+    p_pf: [u8; 4],            // P0PF-P3PF: player-to-playfield
+    m_pl: [u8; NUM_MISSILES], // M0PL-M3PL: missile-to-player
+    p_pl: [u8; 4],            // P0PL-P3PL: player-to-player
 
     // -- Trigger inputs --
     trig: [u8; 4], // TRIG0-TRIG3: 1=released, 0=pressed
@@ -1235,38 +1235,38 @@ impl Gtia {
         // PM vs playfield — only where a playfield colour is present.
         if (1..=4).contains(&pf_idx) {
             let pf_bit = 1u8 << (pf_idx - 1);
-            for p in 0..NUM_PLAYERS {
+            for (p, collisions) in self.p_pf.iter_mut().enumerate() {
                 if pm_bits & (1 << p) != 0 {
-                    self.p_pf[p] |= pf_bit;
+                    *collisions |= pf_bit;
                 }
             }
-            for m in 0..NUM_MISSILES {
+            for (m, collisions) in self.m_pf.iter_mut().enumerate() {
                 if pm_bits & (1 << (m + 4)) != 0 {
-                    self.m_pf[m] |= pf_bit;
+                    *collisions |= pf_bit;
                 }
             }
         }
 
         // Player-to-player collisions (independent of the playfield).
-        for p in 0..NUM_PLAYERS {
+        for (p, collisions) in self.p_pl.iter_mut().enumerate() {
             if pm_bits & (1 << p) == 0 {
                 continue;
             }
             for q in 0..NUM_PLAYERS {
                 if p != q && pm_bits & (1 << q) != 0 {
-                    self.p_pl[p] |= 1 << q;
+                    *collisions |= 1 << q;
                 }
             }
         }
 
         // Missile-to-player collisions (independent of the playfield).
-        for m in 0..NUM_MISSILES {
+        for (m, collisions) in self.m_pl.iter_mut().enumerate() {
             if pm_bits & (1 << (m + 4)) == 0 {
                 continue;
             }
             for p in 0..NUM_PLAYERS {
                 if pm_bits & (1 << p) != 0 {
-                    self.m_pl[m] |= 1 << p;
+                    *collisions |= 1 << p;
                 }
             }
         }

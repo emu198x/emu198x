@@ -157,10 +157,10 @@ fn ham_end_to_end_pipeline_produces_modify_sequence() {
 
     // Column 0 = 0b00_0001 (control 00, data 1),
     // column 1 = 0b10_1111 (control 10, data F).
-    for p in 0..6 {
+    for (p, data) in d.bpl_data[..6].iter_mut().enumerate() {
         let b0 = (0b00_0001u8 >> p) & 1;
         let b1 = (0b10_1111u8 >> p) & 1;
-        d.bpl_data[p] = (u16::from(b0) << 15) | (u16::from(b1) << 14);
+        *data = (u16::from(b0) << 15) | (u16::from(b1) << 14);
     }
     d.trigger_shift_load();
 

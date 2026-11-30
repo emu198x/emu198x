@@ -4824,11 +4824,11 @@ fn trace_wb13_workbench_display_memory() {
         cop2.diwstop
     );
 
-    for plane in 0..4usize {
+    for (plane, pointer) in cop2.bpl_pt[..4].iter().enumerate() {
         eprintln!(
             "  COP2 BPL{}PT = {}",
             plane + 1,
-            cop2.bpl_pt[plane]
+            pointer
                 .map(|ptr| format!("${ptr:08X}"))
                 .unwrap_or_else(|| "<unset>".into())
         );
@@ -4837,8 +4837,8 @@ fn trace_wb13_workbench_display_memory() {
     match dskpt_written {
         Some((cck, pc, ptr)) => {
             eprintln!("\nlast DSKPT write: cck={cck} pc=${pc:08X} ptr=${ptr:08X}");
-            for plane in 0..2usize {
-                if let Some(bpl) = cop2.bpl_pt[plane] {
+            for (plane, &pointer) in cop2.bpl_pt[..2].iter().enumerate() {
+                if let Some(bpl) = pointer {
                     let overlaps = ranges_overlap(bpl, 0x2000, ptr, 0x4000);
                     eprintln!(
                         "  overlap(BPL{} ${bpl:08X} len=$2000, DSK ${ptr:08X} len=$4000) = {}",
@@ -4858,8 +4858,8 @@ fn trace_wb13_workbench_display_memory() {
         }
     }
 
-    for plane in 0..2usize {
-        if let Some(ptr) = cop2.bpl_pt[plane] {
+    for (plane, &pointer) in cop2.bpl_pt[..2].iter().enumerate() {
+        if let Some(ptr) = pointer {
             eprintln!(
                 "\nBPL{} bytes[0..32] = {:02X?}",
                 plane + 1,

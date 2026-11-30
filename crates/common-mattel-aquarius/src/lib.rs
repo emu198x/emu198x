@@ -577,9 +577,9 @@ impl AquariusState {
             // row's column data to be AND'd into the result.
             let row_select = (port >> 8) as u8;
             let mut result = 0xFF_u8;
-            for row in 0..NUM_KEY_ROWS {
+            for (row, &keys) in self.key_matrix.iter().enumerate() {
                 if row_select & (1 << row) == 0 {
-                    result &= self.key_matrix[row];
+                    result &= keys;
                 }
             }
             return result;

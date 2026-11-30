@@ -2844,9 +2844,7 @@ impl Agnus {
     ) {
         let v = self.vpos;
         if sprite_timing.clears_on_field_end() && v + 1 >= frame_lines {
-            for s in 0..8 {
-                self.spr_dma_on[s] = false;
-            }
+            self.spr_dma_on = [false; 8];
             return;
         }
         for s in 0..8 {

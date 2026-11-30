@@ -302,10 +302,10 @@ impl ElectronUla {
         // bit is LOW. The four rows return on D0-D3, active high — a
         // pressed key sets its bit. (MAME `electron_state::keyboard_r`.)
         let mut data = 0u8;
-        for col in 0..14 {
+        for (col, rows) in self.keyboard.iter().enumerate() {
             if (addr >> col) & 1 == 0 {
-                for row in 0..4 {
-                    if self.keyboard[col][row] {
+                for (row, &pressed) in rows.iter().enumerate() {
+                    if pressed {
                         data |= 1 << row;
                     }
                 }

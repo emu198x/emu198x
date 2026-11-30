@@ -1875,8 +1875,8 @@ mod tests {
         denise.set_bplcon0(0x6000);
         denise.write_word(0x0104, 0x0200);
         // Distinct RGB8 entries catch folding into either 32 or 64 colours.
-        for index in 0..256usize {
-            denise.palette_24[index] = (index as u32) * 0x010101;
+        for (index, entry) in denise.palette_24.iter_mut().enumerate() {
+            *entry = (index as u32) * 0x010101;
         }
         for index in 0..=255u8 {
             assert_eq!(
