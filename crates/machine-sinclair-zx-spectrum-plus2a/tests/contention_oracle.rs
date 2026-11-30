@@ -685,18 +685,10 @@ fn memory_contention_matches_fuse_at_every_arrival_tstate() {
     );
     println!("\n{contended_samples} of {samples_total} samples were charged anything at all");
 
-    // The ratchet, last so a red run still prints everything above it.
-    //
-    // 149,185 of 442,666, which is a floor to work down from rather than a
-    // near-miss to protect. The sweep's flatness is the load-bearing
-    // result and it is not a number this ratchet can express: every other
-    // origin in the neighbourhood scores between 123,927 and 157,334, so a
-    // change that merely moved the phase would land inside that band while
-    // fixing nothing.
-    //
-    // A ceiling, not a target: lower it in the commit that earns it,
-    // never raise it.
-    const RATCHET: usize = 5_166;
+    // Keep the measured ceiling at the interrupt-pinned scoring offset.
+    // The 40077 WAIT phase matches all of the published hardware NOP
+    // timings. The remaining 17 differences are in multi-cycle cases.
+    const RATCHET: usize = 17;
     assert!(
         total <= RATCHET,
         "+2A memory contention regressed against FUSE: {total} of \
