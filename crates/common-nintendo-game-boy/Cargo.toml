@@ -8,13 +8,13 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-emu198x-nintendo-game-boy-ppu = { path = "../emu198x-nintendo-game-boy-ppu", version = "0.1.1" }
+emu198x-nintendo-game-boy-ppu = "0.1.2"
 serde = { workspace = true }
 
 format198x-nintendo-game-boy-cartridge = "0.1.0"
-emu198x-nintendo-game-boy-apu = { path = "../emu198x-nintendo-game-boy-apu", version = "0.1.0" }
-emu198x-nintendo-game-boy-mbc = { path = "../emu198x-nintendo-game-boy-mbc", version = "0.1.0" }
-emu198x-nintendo-game-boy-timer = { path = "../emu198x-nintendo-game-boy-timer", version = "0.1.0" }
+emu198x-nintendo-game-boy-apu = "0.1.1"
+emu198x-nintendo-game-boy-mbc = "0.1.1"
+emu198x-nintendo-game-boy-timer = "0.1.1"
 serde-big-array = { workspace = true }
 emu198x-sharp-lr35902 = "0.1.0"
 

@@ -2235,21 +2235,27 @@ dependencies = [
 
 [[package]]
 name = "emu198x-nintendo-game-boy-apu"
-version = "0.1.0"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2fef46aaea3af66a9bfb9af3bfa46b7578662996d02135d5c48511643d76f652"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "emu198x-nintendo-game-boy-mbc"
-version = "0.1.0"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "54c4996cadc4bd972358e43b8e7b8e8a1e82320795c22340126b1071d8129474"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "emu198x-nintendo-game-boy-ppu"
-version = "0.1.1"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b30dc29b3b7d392d38c26f047c1f16316a7cce4d0688fad7fd286670931653de"
 dependencies = [
  "serde",
  "serde-big-array",
@@ -2257,7 +2263,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-nintendo-game-boy-timer"
-version = "0.1.0"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f362443699b0f66675600a423f0161b0a0b0cbfc0f8884645254e0646debfdc8"
 dependencies = [
  "serde",
 ]
@@ -2381,15 +2389,18 @@ version = "0.46.2"
 
 [[package]]
 name = "emu198x-ricoh-apu-2a03"
-version = "0.6.1"
+version = "0.6.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5115c979e2d2c7f3f1c53308a4e0534bec3acae3c495d8157f77a6b87defc560"
 dependencies = [
- "postcard",
  "serde",
 ]
 
 [[package]]
 name = "emu198x-ricoh-ppu-2c02"
-version = "0.1.1"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "99253b118f57d2c63322ab6d54b3536cee7a12eb316831fe1fbb558b0466bf8a"
 dependencies = [
  "serde",
  "serde-big-array",

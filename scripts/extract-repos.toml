@@ -57,14 +57,6 @@ data = [
 ]
 
 [[repo]]
-name = "ricoh-apu-2a03"
-crates = ["emu198x-ricoh-apu-2a03"]
-summary = "The audio unit of the Ricoh 2A03, the NES CPU."
-consumers = "Used by the NES and by Play198x for NSF playback."
-# 99.27% line coverage on 2026-10-24, with the corpus tests ignored.
-coverage_floor = 98
-
-[[repo]]
 name = "sega-315-5313"
 crates = ["emu198x-sega-315-5313"]
 summary = "The Sega 315-5313 video display processor of the Mega Drive."
@@ -186,30 +178,6 @@ consumers = "Used by the Amiga ECS and A1200 machines."
 coverage_floor = 94
 
 [[repo]]
-name = "nintendo-game-boy-apu"
-crates = ["emu198x-nintendo-game-boy-apu"]
-summary = "The Game Boy's DMG APU."
-consumers = "Used by the Game Boy and Game Boy Color."
-# 86.71% line coverage on 2026-10-25.
-coverage_floor = 86
-
-[[repo]]
-name = "nintendo-game-boy-mbc"
-crates = ["emu198x-nintendo-game-boy-mbc"]
-summary = "The Game Boy cartridge memory bank controllers."
-consumers = "Used by the Game Boy and Game Boy Color."
-# 84.89% line coverage on 2026-10-25.
-coverage_floor = 84
-
-[[repo]]
-name = "nintendo-game-boy-timer"
-crates = ["emu198x-nintendo-game-boy-timer"]
-summary = "The Game Boy's DIV/TIMA timer block."
-consumers = "Used by the Game Boy and Game Boy Color."
-# 90.73% line coverage on 2026-10-25.
-coverage_floor = 90
-
-[[repo]]
 name = "sega-315-5124"
 crates = ["emu198x-sega-315-5124"]
 summary = "The Sega 315-5124 Master System VDP, with its 315-5246 and Game Gear relatives."
@@ -304,19 +272,3 @@ summary = "The network target of the Ultimate Command Interface, as 1541 Ultimat
 consumers = "Used by the Commodore 64."
 # 89.45% line coverage on 2026-10-25.
 coverage_floor = 89
-
-[[repo]]
-name = "nintendo-game-boy-ppu"
-crates = ["emu198x-nintendo-game-boy-ppu"]
-summary = "The Game Boy's PPU, DMG and CGB, as a dot-stepped pixel FIFO."
-consumers = "Used by the Game Boy and Game Boy Color."
-# 71.65% line coverage on 2026-10-26.
-coverage_floor = 71
-
-[[repo]]
-name = "ricoh-ppu-2c02"
-crates = ["emu198x-ricoh-ppu-2c02"]
-summary = "The Ricoh 2C02 NES PPU, dot-stepped, reaching the cartridge through a trait it owns."
-consumers = "Used by the NES, whose cartridge boards implement its PpuCartridge trait."
-# 96.28% line coverage on 2026-10-26.
-coverage_floor = 96
