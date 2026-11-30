@@ -88,7 +88,7 @@ jobs:
         # we specify bash to get pipefail; it guards against the `curl` command
         # failing. otherwise `sh` won't catch that `curl` returned non-0
         shell: bash
-        run: "curl --proto '=https' --tlsv1.2 -LsSf https://github.com/axodotdev/cargo-dist/releases/download/v0.32.0/cargo-dist-installer.sh | sh"
+        run: "curl --proto '=https' --tlsv1.2 -LsSf https://github.com/axodotdev/cargo-dist/releases/download/v0.34.0/cargo-dist-installer.sh | sh"
       - name: Cache dist
         uses: actions/upload-artifact@v7
         with:
@@ -269,7 +269,7 @@ jobs:
           echo "EOF" >> "$GITHUB_OUTPUT"
 
           cp dist-manifest.json "$BUILD_MANIFEST_NAME"
-      # Added by hand (allow-dirty = ["ci"]); dist 0.32 signs but does not
+      # Added by hand (allow-dirty = ["ci"]); dist 0.34 signs but does not
       # notarise. Checks every binary in this target's archives carries a
       # Developer ID signature with the hardened runtime and a secure
       # timestamp, then submits them to Apple in one zip and fails the release
@@ -528,6 +528,9 @@ jobs:
           # passes `--target` with the pushed SHA; the tag makes it redundant.
           gh release create "${{ needs.plan.outputs.tag }}" $PRERELEASE_FLAG --title "$ANNOUNCEMENT_TITLE" --notes-file "$RUNNER_TEMP/notes.txt" artifacts/*
 
+  # dist 0.33 and later emit `uses: $/...`, GitHub's self-repository syntax.
+  # The reusable-workflow calls here keep `./...`: actionlint 1.7.12 rejects
+  # `$/` (rhysd/actionlint#711), and both forms call this repository's file.
   custom-qualify-packages:
     needs:
       - plan
@@ -618,7 +621,8 @@ jobs:
   # because the action pins here are maintained outside dist's template, so
   # regenerating the file to add this job would revert them. The block matches
   # what dist emits for post-announce-jobs = ["./notify-discord"], which is
-  # recorded in Cargo.toml so a future regeneration reproduces it.
+  # recorded in Cargo.toml so a future regeneration reproduces it, apart from
+  # `./` in place of dist's `$/` (see custom-qualify-packages).
   custom-notify-discord:
     needs:
       - plan

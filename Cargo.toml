@@ -415,7 +415,7 @@ codegen-units = 1
 # archives to a single GitHub Release. The catalogue tool opts out of the
 # release via `dist = false` in its own Cargo.toml.
 [workspace.metadata.dist]
-cargo-dist-version = "0.32.0"
+cargo-dist-version = "0.34.0"
 ci = "github"
 installers = ["homebrew"]
 tap = "emu198x/homebrew-tap"
@@ -460,7 +460,7 @@ allow-dirty = ["ci"]
 # CODESIGN_OPTIONS=runtime for the hardened runtime) only when every signing
 # and notarisation secret exists, so without the secrets the build is unsigned
 # exactly as before. Notarisation is a hand-written step in release.yml: dist
-# 0.32 signs but does not notarise. dist's template would instead set the
+# 0.34 signs but does not notarise. dist's template would instead set the
 # CODESIGN_* variables job-wide from the secrets, which sets them to empty
 # strings when a secret is missing and fails the build; keep the hand-written
 # gate if release.yml is ever regenerated. See .github/macos-signing.md.
@@ -479,14 +479,6 @@ pkg-config = { version = "*", stage = ["build"] }
 [workspace.metadata.dist.github-custom-runners.aarch64-unknown-linux-gnu]
 runner = "ubuntu-22.04-arm"
 host = "aarch64-unknown-linux-gnu"
-
-# dist 0.32 builds Apple Silicon on macos-14 by default. GitHub retires that
-# image on 2 November 2026, and its brownouts cancelled the v0.46.0 build
-# (actions/runner-images#13518). The Intel target already builds on
-# macos-15-intel.
-[workspace.metadata.dist.github-custom-runners.aarch64-apple-darwin]
-runner = "macos-15"
-host = "aarch64-apple-darwin"
 
 [profile.dist]
 inherits = "release"

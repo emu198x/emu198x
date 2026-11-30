@@ -34,7 +34,7 @@ connection once.
 
 ### Why dist signs and the workflow notarises
 
-dist 0.32 signs macOS binaries natively but does not notarise (its
+dist 0.34 signs macOS binaries natively but does not notarise (its
 `sign/macos.rs` says notarisation is future work). Signing has to happen inside
 `dist build`, because dist archives and checksums the binaries in the same
 command; signing afterwards would mean repacking every archive and rewriting
@@ -72,7 +72,7 @@ need none of these:
 A hardened-runtime, ad-hoc signed `emu198x-spectrum` ran its 48K ROM headless
 to the copyright screen with screenshot and audio capture, and ran windowed for
 six seconds without an error. Add an entitlements plist only when a feature needs one; dist
-0.32 has no option to pass it, so that would mean signing in the workflow.
+0.34 has no option to pass it, so that would mean signing in the workflow.
 
 ## Secrets
 
