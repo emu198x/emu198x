@@ -16,9 +16,6 @@ on:
     - cron: '20 3 * * *'
   workflow_dispatch:
   pull_request:
-  push:
-    # Temporary: proves the workflow on its own branch before merging.
-    branches: [ci/platform-test-shards]
 
 concurrency:
   group: platform-tests-${{ github.ref }}

@@ -34,6 +34,9 @@ jobs:
       # Emu198x runs its own test, build and browser jobs below.
       coverage: false
       platform-build: false
+      # macOS and Windows only check the workspace here. Their full suites
+      # run as shards in platform-tests.yml, nightly and on the release PR.
+      platform-test: false
       linux-packages: pkg-config libasound2-dev libudev-dev
 
   # Format and lint run as separate jobs so the workflow summary
