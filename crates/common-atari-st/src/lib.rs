@@ -1047,8 +1047,8 @@ impl AtariSt {
 /// Why a disk image could not be loaded.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ImageError {
-    St(format_atari_st_st::StError),
-    Msa(format_atari_st_msa::MsaError),
+    St(format198x_atari_st_st::StError),
+    Msa(format198x_atari_st_msa::MsaError),
 }
 
 impl std::fmt::Display for ImageError {
@@ -1068,14 +1068,14 @@ impl std::error::Error for ImageError {}
 ///
 /// [`ImageError::St`] when no geometry fits the image.
 pub fn disk_from_st(bytes: &[u8]) -> Result<Disk, ImageError> {
-    let image = format_atari_st_st::parse(bytes).map_err(ImageError::St)?;
+    let image = format198x_atari_st_st::parse(bytes).map_err(ImageError::St)?;
     let g = image.geometry;
     Ok(Disk::new(
         image.data,
         g.tracks,
         g.sides,
         g.sectors_per_track,
-        format_atari_st_st::SECTOR_SIZE,
+        format198x_atari_st_st::SECTOR_SIZE,
     ))
 }
 
@@ -1085,28 +1085,36 @@ pub fn disk_from_st(bytes: &[u8]) -> Result<Disk, ImageError> {
 ///
 /// [`ImageError::Msa`] for a malformed archive.
 pub fn disk_from_msa(bytes: &[u8]) -> Result<Disk, ImageError> {
-    let image = format_atari_st_msa::parse(bytes).map_err(ImageError::Msa)?;
+    let image = format198x_atari_st_msa::parse(bytes).map_err(ImageError::Msa)?;
     let tracks = image.tracks();
     Ok(Disk::new(
         image.data,
         tracks,
         image.sides,
         image.sectors_per_track,
-        format_atari_st_msa::SECTOR_SIZE,
+        format198x_atari_st_msa::SECTOR_SIZE,
     ))
 }
 
-/// A floppy's sectors as a `.msa` archive, its geometry read the way a
-/// `.st` image's is. `None` when no geometry fits.
+/// A floppy's mounted sectors as an `.msa` archive, using the geometry
+/// the controller sees rather than guessing from the bytes.
+/// Returns `None` if the mounted disk cannot be represented as `.msa`.
 #[must_use]
 pub fn msa_from_disk(disk: &Disk) -> Option<Vec<u8>> {
-    let image = format_atari_st_st::parse(disk.data()).ok()?;
-    let g = image.geometry;
-    Some(format_atari_st_msa::write(
-        g.sectors_per_track,
-        g.sides,
-        &image.data,
-    ))
+    if disk.sector_size() != format198x_atari_st_msa::SECTOR_SIZE || disk.first_sector_id() != 1 {
+        return None;
+    }
+    let sectors = disk.sectors_per_track();
+    let sides = disk.sides();
+    let expected = disk
+        .tracks()
+        .checked_mul(sides)?
+        .checked_mul(sectors)?
+        .checked_mul(disk.sector_size())?;
+    if disk.data().len() != expected {
+        return None;
+    }
+    format198x_atari_st_msa::write(sectors, sides, disk.data()).ok()
 }
 
 /// A floppy from an image of either kind: `.msa` by its magic, else `.st`.

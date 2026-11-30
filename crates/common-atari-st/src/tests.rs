@@ -138,7 +138,7 @@ fn disk_images_load_in_either_format() {
     let raw = vec![0u8; 737_280];
     let disk = disk_from_image(&raw).expect(".st");
     assert_eq!(disk.data().len(), 737_280);
-    let msa = format_atari_st_msa::write(9, 2, &raw);
+    let msa = format198x_atari_st_msa::write(9, 2, &raw).expect("encode .msa");
     let disk = disk_from_image(&msa).expect(".msa");
     assert_eq!(disk.data().len(), 737_280);
     assert_eq!(msa_from_disk(&disk), Some(msa));
@@ -390,4 +390,80 @@ fn emutos_answers_line_a_init_and_its_vdi_follows_the_mouse() {
         machine.run_frame();
     }
     assert_eq!(cursor(&machine), (before.0 + 10, before.1 - 7));
+}
+
+/// Read the addressed sector through the same controller the ST mounts it in.
+fn sector_at(disk: Disk, track: u8, side: u8, sector: u8) -> Vec<u8> {
+    let mut fdc = Wd1770::new();
+    fdc.insert_disk(0, disk);
+    fdc.set_drive(0);
+    fdc.set_side(side);
+    fdc.write(3, track);
+    fdc.write(0, 0x10); // Seek.
+    assert!((0..1024).any(|_| {
+        fdc.tick();
+        fdc.intrq()
+    }));
+    assert_eq!(fdc.head_track(), track);
+    fdc.read(0);
+
+    fdc.write(2, sector);
+    fdc.write(0, 0x80); // Read Sector.
+    assert!(
+        (0..1024).any(|_| {
+            fdc.tick();
+            fdc.drq()
+        }),
+        "sector {track}/{side}/{sector} is readable (status {:02x})",
+        fdc.peek_status()
+    );
+    (0..512).map(|_| fdc.read(3)).collect()
+}
+
+#[test]
+fn stale_one_sided_bpb_does_not_hide_the_second_side() {
+    let mut bytes = vec![0; 82 * 2 * 9 * 512];
+    for (at, value) in [(0x0B, 512u16), (0x13, 82 * 9), (0x18, 9), (0x1A, 1)] {
+        bytes[at..at + 2].copy_from_slice(&value.to_le_bytes());
+    }
+    let last = bytes.len() - 512;
+    bytes[last..].fill(0x76);
+    // The file codec preserves junk after the sectors. The ST drive mounts
+    // sectors only, as it always has.
+    bytes.extend_from_slice(b"tail");
+    let disk = disk_from_st(&bytes).expect("mount .st");
+    assert_eq!(sector_at(disk.clone(), 81, 1, 9), vec![0x76; 512]);
+    assert_eq!(disk.data(), &bytes[..bytes.len() - 4]);
+}
+
+#[test]
+fn msa_export_keeps_the_mounted_geometry_without_a_bpb() {
+    // 80 x 2 x 8 sectors has the same size as 64 x 2 x 10. The bytes
+    // cannot tell those layouts apart, but the archive header can.
+    let mut raw = vec![0; 80 * 2 * 8 * 512];
+    let last = raw.len() - 512;
+    raw[last..].fill(0xA6);
+    let original = format198x_atari_st_msa::write(8, 2, &raw).expect("encode .msa fixture");
+    let disk = disk_from_msa(&original).expect("mount the original .msa");
+    assert_eq!(sector_at(disk.clone(), 79, 1, 8), vec![0xA6; 512]);
+
+    let encoded = msa_from_disk(&disk).expect("export using mounted geometry");
+    assert_eq!(&encoded[..10], &[0x0E, 0x0F, 0, 8, 0, 1, 0, 0, 0, 79]);
+    let restored = disk_from_msa(&encoded).expect("remount");
+    assert_eq!(restored.data(), raw);
+    assert_eq!(sector_at(restored, 79, 1, 8), vec![0xA6; 512]);
+}
+
+#[test]
+fn msa_export_rejects_a_disk_that_would_lose_its_geometry() {
+    for disk in [
+        Disk::new(vec![0; 512], 1, 1, 1, 512).with_first_sector_id(0),
+        Disk::new(vec![0; 1024], 1, 1, 1, 1024),
+        Disk::new(vec![0; 1024], 2, 1, 2, 512),
+        Disk::new(vec![0; 1024], 1, 1, 1, 512),
+        Disk::new(vec![0; 1536], 1, 3, 1, 512),
+        Disk::new(vec![0; 512], usize::MAX, 2, 1, 512),
+    ] {
+        assert_eq!(msa_from_disk(&disk), None);
+    }
 }

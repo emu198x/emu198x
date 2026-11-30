@@ -103,3 +103,32 @@ fn a_restored_runtime_keeps_its_monitor_and_can_hard_reset() {
     assert_eq!(machine.monitor(), Monitor::Mono);
     assert_eq!(restored.time(), MachineTime::default());
 }
+
+#[test]
+fn restored_msa_keeps_mounted_geometry_on_export() {
+    use common_atari_st::Disk;
+
+    let mut runtime = fresh();
+    let mut sectors = vec![0; 80 * 2 * 8 * 512];
+    let last = sectors.len() - 512;
+    sectors[last..].fill(0xC4);
+    runtime
+        .machine_mut()
+        .expect("machine")
+        .insert_disk(0, Disk::new(sectors.clone(), 80, 2, 8, 512));
+
+    let mut restored = fresh();
+    restored
+        .restore(&runtime.snapshot().expect("snapshot"))
+        .expect("restore");
+    restored.reset(ResetKind::Hard);
+    let encoded = restored.export_media("floppy-0", "msa").expect("export");
+    assert_eq!(&encoded[..10], &[0x0E, 0x0F, 0, 8, 0, 1, 0, 0, 0, 79]);
+
+    let mut reloaded = fresh();
+    reloaded.insert_disk(0, &encoded).expect("remount .msa");
+    assert_eq!(
+        reloaded.export_media("floppy-0", "st").expect("sectors"),
+        sectors
+    );
+}
