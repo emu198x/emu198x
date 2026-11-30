@@ -4,6 +4,18 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.48.7] - 2026-11-30
+
+
+### Fixed
+
+- Retry deleting the layout check's Chrome profile
+- Carry line-ending rules into extracted repositories
+- *(neo-geo)* Decode zipped ROM sets with Format198x
+- *(neo-geo)* Skip unrelated ZIP entries before decompression
+- Render and collide every TIA missile copy
+- Make the TIA missile correction available in 0.1.2
+
 ## [0.48.6] - 2026-11-30
 
 
