@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-30
+
+### Fixed
+
+- Draw and collide every missile copy selected by NUSIZ, preserving the
+  independently selected missile width.
+
 ## [0.1.1] - 2026-11-03
 
 ### Added
