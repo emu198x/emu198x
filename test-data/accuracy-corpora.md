@@ -19,6 +19,7 @@ locally; the workflow uses the same env-var contract.
 | Tom Harte Z80 | `zilog-z80` · `single_step_tests` | `EMU198X_Z80_TOM_HARTE_DIR` | github.com/SingleStepTests/ProcessorTests (`z80/v1`) | MIT-like | no |
 | SingleStepTests 68000 | `motorola-68000` · `tom_harte` | `EMU198X_68000_TOM_HARTE_ROOT` | github.com/SingleStepTests/680x0 (`68000/v1`) | unknown; no tracked licence at `e0d5ece` | no |
 | SM83 (Tennant) | `emu198x-sharp-lr35902` · `single_step_tests` | `EMU198X_SM83_TENNANT_DIR` | github.com/adtennant/sm83-test-data | see repo | no |
+| SingleStepTests SPC700 | `emu198x-sony-spc700` · `single_step` | `SPC700_TEST_DATA` | github.com/SingleStepTests/spc700 (`v1` at `67d15f4`) | MIT | no |
 | Klaus Dormann 6502 | `mos-6502` · `dormann_tests` | `EMU198X_6502_DORMANN_DIR` | github.com/Klaus2m5/6502_65C02_functional_tests | GPL-3.0 | no |
 | FUSE Z80 | `zilog-z80` · `z80_fuse` | `EMU198X_FUSE_Z80_TESTS_DIR` | FUSE emulator (`fuse-emulator-fuse/z80/tests`) | GPL-2.0-or-later | no |
 | Wolfgang Lorenz 6502 | `mos-6502` · `lorenz_tests` | `EMU198X_6502_LORENZ_DIR` | Wolfgang Lorenz C64 test suite (via VICE `bin/`) | freeware | no — uses a synthetic free KERNAL |
@@ -558,7 +559,7 @@ machine works without them, and it is what public CI and readers can use.
   `emu198x/accuracy-corpora`), with a release tagged by `ACCURACY_CORPORA_TAG`
   (default `v1`).
 - One `zstd` tarball asset per corpus, named `<artifact>.tar.zst`:
-  `harte-6502`, `harte-z80`, `harte-68000`, `sm83`, `dormann-6502`,
+  `harte-6502`, `harte-z80`, `harte-68000`, `harte-spc700`, `sm83`, `dormann-6502`,
   `fuse-z80`, `lorenz-6502` (the Lorenz tarball includes the KERNAL),
   `z80test`, `spectrum-system-tests`, `zx-spectrum-tests`, `cpc-fixtures`,
   `vic20-survey`.
