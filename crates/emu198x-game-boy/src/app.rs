@@ -195,7 +195,7 @@ impl GameBoy {
 
         let loaded = load_media_bytes(&self.media)?;
         let mut runtime = if self.skip_boot_rom {
-            GameBoyRuntime::blank(self.model)
+            GameBoyRuntime::blank_skipping_boot_rom(self.model)
         } else {
             build_variant::<GameBoyRuntime>(self.model, &FirmwareOverrides::none())
                 .map_err(|err| LaunchError::Run(err.to_string()))?
@@ -641,6 +641,8 @@ mod tests {
             r#"
             [
               {"action":"query_cpu"},
+              {"action":"set_machine","machine":"nintendo-game-boy-dmg"},
+              {"action":"query_cpu"},
               {"action":"run_frames","frames":1},
               {"action":"query","path":"cartridge.loaded"}
             ]
@@ -669,11 +671,13 @@ mod tests {
             .iter()
             .filter(|observation| observation["kind"] != "blank_frame")
             .count();
-        assert_eq!(script_steps, 3);
-        let registers = &report["observations"][0]["registers"];
-        assert_eq!(registers["pc"], "$0100");
-        assert_eq!(registers["sp"], "$FFFE");
-        assert_eq!(registers["hl"], "$014D");
+        assert_eq!(script_steps, 5);
+        for index in [0, 2] {
+            let registers = &report["observations"][index]["registers"];
+            assert_eq!(registers["pc"], "$0100");
+            assert_eq!(registers["sp"], "$FFFE");
+            assert_eq!(registers["hl"], "$014D");
+        }
 
         let _ = fs::remove_file(rom_path);
         let _ = fs::remove_file(script_path);

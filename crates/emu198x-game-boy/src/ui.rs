@@ -43,7 +43,6 @@ const GAME_BOY_BUTTON_MAP: ButtonInputMap = ButtonInputMap::new(&[
 pub struct GameBoySystem {
     model: Model,
     battery_save_path: Option<PathBuf>,
-    skip_boot_rom: bool,
 }
 
 impl UiApp for GameBoy {
@@ -53,7 +52,6 @@ impl UiApp for GameBoy {
         GameBoySystem {
             model: self.model,
             battery_save_path: resolve_battery_save_path(self),
-            skip_boot_rom: self.skip_boot_rom,
         }
     }
 }
@@ -103,7 +101,7 @@ impl UiSystem for GameBoySystem {
         let model = Model::from_variant_id(id).ok_or(MachineError::UnsupportedOperation {
             operation: "unknown Game Boy profile",
         })?;
-        *runtime = if self.skip_boot_rom {
+        *runtime = if runtime.skips_boot_rom() {
             runtime.replacement(model, &FirmwareSet::new())?
         } else {
             build_replacement(runtime, model, &FirmwareOverrides::none()).map_err(|err| {
