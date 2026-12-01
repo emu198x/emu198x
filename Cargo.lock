@@ -2811,7 +2811,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-shell"
-version = "0.44.5"
+version = "0.44.6"
 dependencies = [
  "cpal",
  "debug198x",
@@ -3010,10 +3010,11 @@ dependencies = [
 
 [[package]]
 name = "emu198x-tape-playback"
-version = "0.1.3"
+version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bd8359d0274cb4abc08399b7fe3dbd7abd96bb384f5d1bc95305834e1f546e82"
+checksum = "0c7a3ebb44bb166c185528c9612056f8b5cbe7680e638ca6826aaed3c1938d6d"
 dependencies = [
+ "format198x-csw",
  "format198x-sinclair-zx-spectrum-pzx",
  "serde",
 ]
@@ -3492,6 +3493,12 @@ name = "format198x-commodore-vic-20-crt"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5f3132d7ad85b7814df33c018e0131ed115b8486e206155fe5720e7ae83e7bad"
+
+[[package]]
+name = "format198x-csw"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "46bb3dd3ed30167b24c5eef182e3c731d4a1a4217218f51f13c87b8a051922a2"
 
 [[package]]
 name = "format198x-deflate"

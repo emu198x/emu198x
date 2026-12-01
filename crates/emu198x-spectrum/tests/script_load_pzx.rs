@@ -1,4 +1,4 @@
-//! Run with cargo test --release -p emu198x-spectrum --test script_load_pzx -- --ignored.
+//! Spectrum tape waveform replays. Run with cargo test --release -p emu198x-spectrum --test script_load_pzx -- --ignored.
 
 use std::fs;
 use std::path::PathBuf;
@@ -17,12 +17,23 @@ impl Drop for FixtureDir {
 #[test]
 #[ignore = "FIXTURE: needs stock Spectrum 48K and 128K ROMs"]
 fn pzx_runs_through_the_rom_loader_and_resumes_from_a_snapshot() {
+    replay("pzx/marker.pzx", "pzx");
+}
+
+#[test]
+#[ignore = "FIXTURE: needs stock Spectrum 48K and 128K ROMs"]
+fn csw_runs_through_the_rom_loader_and_resumes_from_a_snapshot() {
+    replay("csw/marker.csw", "csw");
+}
+
+fn replay(fixture: &str, format: &str) {
     let dir = FixtureDir(
-        std::env::temp_dir().join(format!("emu198x-spectrum-pzx-{}", std::process::id())),
+        std::env::temp_dir().join(format!("emu198x-spectrum-{format}-{}", std::process::id())),
     );
     fs::create_dir(&dir.0).expect("create fixture directory");
     let tape = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../test-data/sinclair/zx-spectrum/pzx/marker.pzx");
+        .join("../../test-data/sinclair/zx-spectrum")
+        .join(fixture);
     let script = dir.0.join("replay.json");
     for model in ["spectrum_issue3_48k", "spectrum_128k"] {
         let state = dir.0.join(format!("{model}.emu198x-state"));
