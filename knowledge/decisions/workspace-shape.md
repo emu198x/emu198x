@@ -5,7 +5,9 @@
 then by system family; **amended again 2026-10-25**: every CPU and chip gets a
 repository of its own, however many families use it, and later that day so
 does every bus, board protocol and peripheral; **amended 2026-11-02**:
-families move now, with no shell gate. Read
+families move now, with no shell gate; **amended 2026-12-01**: an extracted
+repository publishes one crate, and format adapters become features. Read
+[§ Amendment 2026-12-01](#amendment-2026-12-01--one-crate-per-extracted-repository),
 [§ Amendment 2026-11-02](#amendment-2026-11-02--families-move-now),
 [§ Amendment 2026-10-25 (later)](#amendment-2026-10-25-later--buses-board-protocols-and-peripherals-too),
 [§ Amendment 2026-10-25](#amendment-2026-10-25--every-cpu-and-chip-gets-its-own-repository)
@@ -19,6 +21,29 @@ through Waves 2 / 3 (per the
 Companion to [`versioning-strategy.md`](versioning-strategy.md) —
 that record covers crate version management; this one covers
 workspace organisation.
+
+## Amendment 2026-12-01 — one crate per extracted repository
+
+**An extracted repository publishes one crate.** Steve, 2026-12-01: "I'd
+rather not be publishing multiple crates from the extracted repos (with some
+exceptions)."
+
+- **Exceptions.** A system family's repository still publishes its
+  `common-`, `machine-` and `runtime-` crates (§ Amendment 2026-11-02).
+  `commodore-agnus` and `commodore-denise` (three chip generations each) and
+  `atari-7800` keep the crates they already publish.
+- **A format adapter becomes a feature of the crate whose types it
+  produces**, not a crate of its own. Format198x crates stay dependency-free
+  and never see emulator types
+  ([`emu198x-format-layouts-move-to-format198x.md`](../../../../decisions/emu198x-format-layouts-move-to-format198x.md)),
+  so the binding from a published layout to emulator types lives on the
+  emulator side, behind an optional feature: the TZX binding becomes
+  `emu198x-tape-playback`'s `tzx` feature, and the DSK binding becomes
+  `emu198x-nec-upd765a`'s `dsk` feature. This replaces § Amendment
+  2026-10-22's gate "the Spectrum family waits for the DSK adapter to move in
+  with the uPD765": the Spectrum and CPC families wait for those two features
+  instead. See
+  [`docs/plans/2026-12-01-format-adapters-move-in.md`](../../docs/plans/2026-12-01-format-adapters-move-in.md).
 
 ## Amendment 2026-11-02 — families move now
 
@@ -162,9 +187,11 @@ published versions, never `git` + `rev` pins.
 - **Families wait for the shell:** four weeks in a row with no breaking change
   to `emu198x-shell`'s public interface. It had 27 commits in the same 30 days.
   Then one pilot family moves, then the rest.
-- **The Spectrum family waits for the DSK adapter** to move in with the
+- ~~**The Spectrum family waits for the DSK adapter** to move in with the
   uPD765. That adapter is the one crate the CPC and the +3 share; nothing else
-  crosses between those families.
+  crosses between those families.~~ *(Superseded 2026-12-01: the TZX and DSK
+  adapters become features of `emu198x-tape-playback` and
+  `emu198x-nec-upd765a`; see § Amendment 2026-12-01.)*
 - **Every move:** no machine's test suite or accuracy corpus result changes.
 
 Extracted cores must preserve the hardware signals and timing required by
@@ -371,6 +398,12 @@ When (if) a trigger fires:
 
 If I'm about to suggest any of these, stop and re-read this record.
 
+- **"This extracted repository could publish a second crate"** — re-read
+  § Amendment 2026-12-01. Only family repositories, `commodore-agnus`,
+  `commodore-denise` and `atari-7800` publish more than one.
+- **"This adapter needs a crate of its own"** — it becomes a feature of the
+  crate whose types it produces (§ Amendment 2026-12-01).
+
 - **"The workspace is getting too big; we should split"** — by
   what concrete measure? Re-read § Triggers. Without a specific
   trigger having fired, the suggestion is premature.
@@ -437,3 +470,14 @@ Buses, board protocols and peripherals get repositories of their own, on the
 same terms as chips. The family-glue and format-layout exceptions, the shell
 gate and the 68k's last place are unchanged. See § Amendment 2026-10-25
 (later).
+
+### 2026-12-01 — Amended: one crate per extracted repository
+
+With the chips extracted, the remaining cross-family blockers were the TZX
+and DSK adapters. Steve ruled out more multi-crate repositories ("with some
+exceptions"): families keep their library crates, and the three repositories
+that already publish several keep them. Asked why the adapters had not gone
+to Format198x, the answer was that their layouts already had; what is left
+binds a layout to emulator types, which Format198x's dependency-free rule
+keeps out. So each adapter becomes a feature of the crate it feeds. See
+§ Amendment 2026-12-01.
