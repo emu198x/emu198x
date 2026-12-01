@@ -1,17 +1,9 @@
 //! Spectrum-family direct-to-RAM BASIC loader.
 //!
 //! Pokes a tokenised BASIC program at `PROG` and patches the system
-//! variables that track program / variables / workspace boundaries so
-//! the interpreter sees the new program as if it had been LOADed from
-//! tape. Optionally types `R` `ENTER` to drive the editor's RUN
-//! shortcut so the program starts executing.
-//!
-//! The 48K BASIC program area starts at `0x5CCB` after a clean boot;
-//! 16K, 48K, and Spectrum+ share that layout. 128K-class variants
-//! also keep the BASIC area at the same address (the BASIC ROM and
-//! its system variables live in lower RAM regardless of paging), so
-//! the helper is signature-bound to the 48K runtime today and broadens
-//! when each later variant lands a runtime.
+//! variables that track program, variables and workspace boundaries.
+//! The stock editors share the clean-boot program layout. They differ in
+//! how they start and how the ROM accepts the RUN command.
 
 use emu198x_shell::{
     HeadlessSession, MachineCore, MachineTime, SessionDriver, SessionError, SessionQueryProvider,
@@ -20,15 +12,19 @@ use format198x_sinclair_zx_spectrum_bas::BasicProgram;
 use thiserror::Error;
 
 use crate::SpectrumLiveAccess;
-use crate::autoload::{decoded_prompt_line, tap_key, wait_for_prompt_line};
+use crate::autoload::{
+    BootMenu, decoded_prompt_line, screen_text_line, tap_key, tap_shift_combo, wait_for_boot_menu,
+    wait_for_prompt_line,
+};
+use crate::profiles::Model;
 
-/// Default frame budget used to wait for the 48K ROM boot banner before
+/// Default frame budget used to wait for the ROM boot banner before
 /// installing the program. Mirrors the autoload-tape default so script
 /// authors can use the same value across both helpers.
 pub const DEFAULT_BASIC_LOADER_BOOT_FRAMES: u32 = 250;
 
 /// Frames spent letting the interpreter execute `RUN` after the keyword
-/// has been typed. Long enough for the editor to leave K mode and the
+/// has been typed. Long enough for the editor to accept the command and the
 /// first interpreted statement to draw to the screen.
 const RUN_SETTLE_FRAMES: u32 = 30;
 
@@ -88,9 +84,8 @@ pub enum LoadBasicError {
         limit: usize,
     },
 
-    /// The 48K BASIC editor was not at the K prompt when the helper
-    /// tried to install (and optionally `RUN`) the program.
-    #[error("48K BASIC prompt was not ready; row 23 was {line:?}")]
+    /// The ROM editor did not reach the expected prompt.
+    #[error("BASIC prompt was not ready; observed {line:?}")]
     PromptNotReady {
         /// Decoded row-23 text observed when the check failed.
         line: String,
@@ -99,20 +94,17 @@ pub enum LoadBasicError {
 
 /// Installs a tokenised BASIC program in RAM and (optionally) RUNs it.
 ///
-/// Waits for the 48K ROM to reach the K prompt, then pokes the program
-/// at `PROG` (`0x5CCB`), writes the `$80` `$0D` `$80` trailers, and
-/// updates the `VARS` / `E_LINE` / `WORKSP` / `STKBOT` / `STKEND`
-/// system variables so the BASIC interpreter sees a freshly-loaded
-/// program. When `run` is `true`, types `R` (RUN keyword on a K
-/// prompt) followed by `ENTER` and runs a short settle window so the
-/// interpreter exits the editor and starts executing.
+/// Opens the stock ROM editor, installs the program and updates the
+/// interpreter's program and workspace pointers. On the 128K, +2, +2A,
+/// +2B and +3, selects the native editor and spells RUN as a word. The
+/// keyword editor enters RUN with the R shortcut.
 ///
 /// # Errors
 ///
 /// Returns [`LoadBasicError::EmptyProgram`] for empty input,
 /// [`LoadBasicError::ProgramTooLarge`] when the program overflows the
 /// 48K BASIC area, [`LoadBasicError::PromptNotReady`] when the editor
-/// is not at the K prompt, or wraps a [`SessionError`] for boot-wait
+/// is not ready, or wraps a [`SessionError`] for boot-wait
 /// or input failures.
 pub fn load_basic_program<R, Q>(
     session: &mut HeadlessSession<R, Q>,
@@ -124,18 +116,26 @@ where
     R: MachineCore + SpectrumLiveAccess,
     Q: SessionQueryProvider<R>,
 {
-    load_basic_program_with_writer(
+    let native_editor = [
+        Model::Spectrum128KPal,
+        Model::SpectrumPlus2,
+        Model::SpectrumPlus2A,
+        Model::SpectrumPlus2B,
+        Model::SpectrumPlus3,
+    ]
+    .iter()
+    .any(|model| model.profile_id() == session.machine().profile().profile_id.as_str());
+    load_basic_program_in_editor(
         session,
         program,
         run,
         max_boot_frames,
-        |session, addr, byte| {
-            session.machine_mut().write_byte(addr, byte);
-        },
+        native_editor,
+        |session, addr, byte| session.machine_mut().write_byte(addr, byte),
     )
 }
 
-/// Installs BASIC through any session driver with direct Spectrum RAM access.
+/// Installs BASIC into the 48K editor through a driver with direct RAM access.
 /// The writer must update the same machine that the driver runs and queries.
 /// This keeps browser and native hosts on the same ROM boot and RUN path.
 ///
@@ -146,6 +146,17 @@ pub fn load_basic_program_with_writer<D: SessionDriver>(
     program: &BasicProgram,
     run: bool,
     max_boot_frames: u32,
+    write: impl FnMut(&mut D, u16, u8),
+) -> Result<LoadBasicResult, LoadBasicError> {
+    load_basic_program_in_editor(session, program, run, max_boot_frames, false, write)
+}
+
+fn load_basic_program_in_editor<D: SessionDriver>(
+    session: &mut D,
+    program: &BasicProgram,
+    run: bool,
+    max_boot_frames: u32,
+    native_editor: bool,
     mut write: impl FnMut(&mut D, u16, u8),
 ) -> Result<LoadBasicResult, LoadBasicError> {
     if program.bytes.is_empty() {
@@ -161,18 +172,18 @@ pub fn load_basic_program_with_writer<D: SessionDriver>(
 
     let _ = session.wait_for_boot(max_boot_frames)?;
 
-    // Boot detection fires while the copyright banner is still visible
-    // on row 23. One ENTER tap clears the banner and exposes the K
-    // prompt — same shape as autoload_basic_tape.
-    if decoded_prompt_line(session)?.trim_end() != "K" {
-        tap_key(session, "enter")?;
-    }
-    // Then wait for the cursor rather than reading once. The tap only runs
-    // the two frames of its own key edges, and the ROM has cleared row 23
-    // and not yet repainted it, so an immediate read gets 32 spaces (#1413).
-    let prompt = wait_for_prompt_line(session)?;
-    if prompt.trim_end() != "K" {
-        return Err(LoadBasicError::PromptNotReady { line: prompt });
+    if native_editor {
+        open_native_editor(session)?;
+    } else {
+        // ENTER clears the classic copyright banner. Wait for the cursor
+        // to be repainted before installing the program (#1413).
+        if decoded_prompt_line(session)?.trim_end() != "K" {
+            tap_key(session, "enter")?;
+        }
+        let prompt = wait_for_prompt_line(session)?;
+        if prompt.trim_end() != "K" {
+            return Err(LoadBasicError::PromptNotReady { line: prompt });
+        }
     }
 
     for (i, byte) in program
@@ -206,6 +217,10 @@ pub fn load_basic_program_with_writer<D: SessionDriver>(
 
     let ran = if run {
         tap_key(session, "r")?;
+        if native_editor {
+            tap_key(session, "u")?;
+            tap_key(session, "n")?;
+        }
         tap_key(session, "enter")?;
         session.run_frames(RUN_SETTLE_FRAMES)?;
         true
@@ -219,6 +234,36 @@ pub fn load_basic_program_with_writer<D: SessionDriver>(
         e_line_addr: e_line,
         ran,
         reached: session.time(),
+    })
+}
+
+/// The stock native editor occupies the second menu entry and identifies
+/// itself in the status bar on row 21. The +2A, +2B and +3 call it +3 BASIC.
+fn open_native_editor<D: SessionDriver>(session: &mut D) -> Result<(), LoadBasicError> {
+    const STATUS_ROW: usize = 21;
+    const EDITOR_WAIT_FRAMES: u32 = 200;
+
+    if wait_for_boot_menu(session)? != Some(BootMenu::TapeLoader) {
+        return Err(LoadBasicError::PromptNotReady {
+            line: decoded_prompt_line(session)?,
+        });
+    }
+    tap_shift_combo(session, "caps", "6")?;
+    tap_key(session, "enter")?;
+
+    for _ in 0..EDITOR_WAIT_FRAMES {
+        let status = screen_text_line(session, STATUS_ROW)?;
+        if status.starts_with("128 BASIC ") || status.starts_with("+3 BASIC ") {
+            // The status bar is visible before the editor accepts commands.
+            // Stock 128K firmware still dropped the first key after 16
+            // frames, and accepted it after 24 in the cold-boot replay.
+            session.run_frames(35)?;
+            return Ok(());
+        }
+        session.run_frames(1)?;
+    }
+    Err(LoadBasicError::PromptNotReady {
+        line: screen_text_line(session, STATUS_ROW)?,
     })
 }
 
