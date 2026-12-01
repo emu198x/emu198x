@@ -8,7 +8,8 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-format198x-sinclair-zx-spectrum-trd = "0.1.0"
+format198x-sinclair-zx-spectrum-scl = "0.1.0"
+format198x-sinclair-zx-spectrum-trd = "0.1.1"
 machine-sinclair-zx-spectrum-issue1 = { path = "../machine-sinclair-zx-spectrum-issue1", version = "0.48.0" }
 machine-sinclair-zx-spectrum-issue2 = { path = "../machine-sinclair-zx-spectrum-issue2", version = "0.48.0" }
 machine-sinclair-zx-spectrum-issue3 = { path = "../machine-sinclair-zx-spectrum-issue3", version = "0.48.0" }

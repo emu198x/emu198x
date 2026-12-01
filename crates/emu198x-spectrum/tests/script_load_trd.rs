@@ -38,13 +38,32 @@ fn marker_image() -> Vec<u8> {
 #[test]
 #[ignore = "FIXTURE: needs real Pentagon and Scorpion BASIC and TR-DOS ROMs"]
 fn stock_rom_catalogues_a_trd_and_loads_a_file_across_heads() {
-    let dir = FixtureDir(
-        std::env::temp_dir().join(format!("emu198x-spectrum-trdos-{}", std::process::id())),
-    );
+    replay_disk("trd", "REPLAY", &marker_image());
+}
+
+#[test]
+#[ignore = "FIXTURE: needs real Pentagon and Scorpion BASIC and TR-DOS ROMs"]
+fn stock_rom_catalogues_an_scl_and_loads_a_file_across_heads() {
+    let mut archive = b"SINCLAIR\x02".to_vec();
+    // The filler starts at logical sector 16. MARKER follows at sector 63.
+    archive.extend_from_slice(b"FILLER  C\x00\x80\x00\x2f\x2f");
+    archive.extend_from_slice(b"MARKER  C\x00\x80\x58\x02\x03");
+    archive.resize(archive.len() + 47 * 256, 0);
+    let trd = marker_image();
+    archive.extend_from_slice(&trd[63 * 256..66 * 256]);
+    let checksum: u32 = archive.iter().map(|&byte| u32::from(byte)).sum();
+    archive.extend_from_slice(&checksum.to_le_bytes());
+    replay_disk("scl", "SCL", &archive);
+}
+
+fn replay_disk(extension: &str, title: &str, image: &[u8]) {
+    let dir = FixtureDir(std::env::temp_dir().join(format!(
+        "emu198x-spectrum-trdos-{}-{extension}",
+        std::process::id()
+    )));
     fs::create_dir(&dir.0).expect("create fixture directory");
-    let disk = dir.0.join("marker.trd");
-    let image = marker_image();
-    fs::write(&disk, &image).expect("write TRD");
+    let disk = dir.0.join(format!("marker.{extension}"));
+    fs::write(&disk, image).expect("write source disk");
     let script = dir.0.join("trdos.json");
 
     for model in ["pentagon_128", "scorpion_zs256"] {
@@ -111,7 +130,10 @@ fn stock_rom_catalogues_a_trd_and_loads_a_file_across_heads() {
             .map(|observation| observation["result"]["value"].to_string())
             .collect();
         assert_eq!(screens.len(), 2, "{model}");
-        assert!(screens[0].contains("Title: REPLAY"), "{model} CAT");
+        assert!(
+            screens[0].contains(&format!("Title: {title}")),
+            "{model} CAT"
+        );
         assert!(screens[0].contains("MARKER  <C>"), "{model} filename");
         assert!(screens[1].contains("O.K."), "{model} LOAD");
 
@@ -130,5 +152,5 @@ fn stock_rom_catalogues_a_trd_and_loads_a_file_across_heads() {
         ];
         assert!(actual.into_iter().eq(&expected), "{model} loaded RAM");
     }
-    assert_eq!(fs::read(&disk).expect("read source TRD"), image);
+    assert_eq!(fs::read(&disk).expect("read source disk"), image);
 }
