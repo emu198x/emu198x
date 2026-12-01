@@ -234,7 +234,7 @@ impl MachineApp for Spectrum {
                     timex_ts2068
                     Use a mid-script { \"action\": \"set_machine\" }
                     step to change profile during a run.
-    --tape PATH     TAP/TZX image or zip containing one tape candidate,
+    --tape PATH     TAP/TZX/PZX image or zip containing one tape candidate,
                     loaded into slot tape-1 (a bare PATH argument means
                     the same)
     --play-tape     start tape transport on tape-1 immediately

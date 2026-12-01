@@ -316,7 +316,7 @@ fn entry_name_matches(name: &str, extensions: &[&str]) -> bool {
 
 fn archive_match_rules(kind: MediaKind) -> (&'static str, &'static [&'static str]) {
     match kind {
-        MediaKind::Tape => ("tape image", &["cas", "tap", "tzx"]),
+        MediaKind::Tape => ("tape image", &["cas", "pzx", "tap", "tzx"]),
         MediaKind::Disk => (
             "disk image",
             &[
@@ -386,6 +386,20 @@ mod tests {
         assert_eq!(loaded.archive_member.as_deref(), Some("Manic Miner.tzx"));
 
         let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn read_media_asset_extracts_pzx_from_zip() {
+        let path = temp_path("pzx.zip");
+        let name = "replay.PZX";
+        let tape = b"PZXT\x02\x00\x00\x00\x01\x00";
+        fs::write(&path, write_zip(&[("readme.txt", b"notes"), (name, tape)]))
+            .expect("PZX fixture should write");
+
+        let loaded = read_media_asset(&path, MediaKind::Tape).expect("extract PZX");
+        assert_eq!(loaded.bytes, tape);
+        assert_eq!(loaded.archive_member.as_deref(), Some(name));
+        fs::remove_file(path).expect("remove PZX fixture");
     }
 
     #[test]

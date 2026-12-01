@@ -28,6 +28,51 @@ fn runtime_loads_tap_media_into_tape_slot() {
 }
 
 #[test]
+fn pzx_pause_timing_uses_the_machine_cpu_clock() {
+    let mut tape = b"PZXT\x02\x00\x00\x00\x01\x00PAUS\x04\x00\x00\x00".to_vec();
+    tape.extend_from_slice(&3_500_000u32.to_le_bytes());
+    let mut media = MediaSet::new();
+    media.push(MediaImage::new("tape-1", MediaKind::Tape, &tape));
+
+    let mut spectrum_48k = SpectrumIssue3Ram48kRuntime::blank();
+    spectrum_48k.load_media(&media).expect("load 48K tape");
+    let mut spectrum_128k = Spectrum128kRuntime::blank();
+    spectrum_128k.load_media(&media).expect("load 128K tape");
+    spectrum_48k.machine_mut().tape_play();
+    spectrum_128k.machine_mut().tape_play();
+
+    assert_eq!(
+        spectrum_48k.machine().tape_player().span_countdown(),
+        3_500_000
+    );
+    assert_eq!(
+        spectrum_128k.machine().tape_player().span_countdown(),
+        3_546_895
+    );
+}
+
+#[test]
+fn malformed_pzx_keeps_the_current_tape_playing() {
+    let mut runtime = SpectrumIssue3Ram48kRuntime::blank();
+    let tap = minimal_tap();
+    let mut media = MediaSet::new();
+    media.push(MediaImage::new("tape-1", MediaKind::Tape, &tap));
+    runtime.load_media(&media).expect("mount control tape");
+    runtime.machine_mut().tape_play();
+    let countdown = runtime.machine().tape_player().span_countdown();
+    assert!(countdown > 0, "control tape must be playing");
+
+    let mut replacement = MediaSet::new();
+    replacement.push(MediaImage::new("tape-1", MediaKind::Tape, b"PZXT"));
+    assert!(matches!(
+        runtime.load_media(&replacement),
+        Err(MachineError::InvalidMedia { .. })
+    ));
+    assert!(runtime.machine().tape_is_playing());
+    assert_eq!(runtime.machine().tape_player().span_countdown(), countdown);
+}
+
+#[test]
 fn runtime_can_boot_from_declared_firmware_set() {
     let mut firmware = FirmwareSet::new();
     firmware.push(FirmwareImage::new(
