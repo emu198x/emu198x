@@ -56,12 +56,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "allocation-counter"
-version = "0.8.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "beb9e990c0a33699f1984d85a6abead615ccc72dd8130bf3e15dcabe2ca149c9"
-
-[[package]]
 name = "allocator-api2"
 version = "0.2.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1370,7 +1364,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-amstrad-gate-array"
-version = "0.1.0"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2dd414e3e4b77cbb907223fea7b327c442896777a616a6c1026656c16efd8e85"
 dependencies = [
  "serde",
 ]
@@ -2093,9 +2089,10 @@ dependencies = [
 
 [[package]]
 name = "emu198x-mos-sid-6581"
-version = "0.9.0"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f6cc85e3ba0819a224883f94606ac7b2ad625af7311394b44b5866c3082219b9"
 dependencies = [
- "allocation-counter",
  "serde",
 ]
 
@@ -2416,7 +2413,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-peripheral-ultimate-uci-net"
-version = "0.1.0"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6f2ba7497eca8518d699c343359c6bebab174fa7dbbb400f4189e3d8dadec356"
 
 [[package]]
 name = "emu198x-pointer"
@@ -2664,7 +2663,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-sinclair-zx81-ula"
-version = "0.1.0"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6d1a8392cbe3494edbe10b6d8a0ee0d2f79a99999d85d15138d0015867bba3ac"
 
 [[package]]
 name = "emu198x-snes"
@@ -2787,7 +2788,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-tape-playback"
-version = "0.1.1"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fe39d764b61faa569c113a1059c0ed3f2dc328966059738969636b91beecd044"
 dependencies = [
  "serde",
 ]
@@ -2898,7 +2901,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-yamaha-v9938"
-version = "0.1.0"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a5ab9601e363153f762c440c5e18cf52902eb456ba7821e015a97b3918558360"
 dependencies = [
  "serde",
 ]

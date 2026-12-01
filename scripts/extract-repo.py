@@ -64,7 +64,7 @@ def run(*args: str, cwd: pathlib.Path = ROOT, capture: bool = False) -> str:
 
 
 def load_config(repo: str) -> dict:
-    repos = tomllib.loads(CONFIG.read_text())["repo"]
+    repos = tomllib.loads(CONFIG.read_text()).get("repo", [])
     for entry in repos:
         if entry["name"] == repo:
             return entry

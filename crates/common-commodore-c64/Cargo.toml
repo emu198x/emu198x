@@ -15,12 +15,12 @@ format198x-commodore-c64-tap = "0.1.0"
 emu198x-mos-6502 = "0.6.1"
 emu198x-wdc-65c816 = "0.1.0"
 emu198x-mos-cia-6526 = "0.1.0"
-emu198x-mos-sid-6581 = { path = "../emu198x-mos-sid-6581", version = "0.9.0" }
+emu198x-mos-sid-6581 = "0.9.1"
 emu198x-mos-vic-ii = "0.1.0"
 serde = { workspace = true }
 thiserror = { workspace = true }
 
-emu198x-peripheral-ultimate-uci-net = { path = "../emu198x-peripheral-ultimate-uci-net", version = "0.1.0" }
+emu198x-peripheral-ultimate-uci-net = "0.1.1"
 
 [dev-dependencies]
 postcard = { workspace = true }
