@@ -1,0 +1,24 @@
+[package]
+name = "emu198x-runtime-oric-atmos"
+description = "Oric-1 / Atmos family metadata and headless runtime wrapper"
+edition.workspace = true
+# Published, and versioned on its own, since 2026-12-01, when its family
+# moved to its own repository
+# (knowledge/decisions/workspace-shape.md, § Amendment 2026-11-02).
+version = "0.48.8"
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+emu198x-shell = { workspace = true }
+format198x-tangerine-oric-tap = "0.1.0"
+emu198x-machine-oric-atmos = { path = "../emu198x-machine-oric-atmos", version = "0.48.0" }
+postcard = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+sha2 = { workspace = true }
+
+[lints]
+workspace = true

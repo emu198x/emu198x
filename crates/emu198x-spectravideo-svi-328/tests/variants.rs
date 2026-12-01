@@ -60,7 +60,7 @@ fn output(command: &mut Command) -> Value {
 #[test]
 fn launch_and_script_select_every_existing_preset() {
     let fixture = Fixture::new();
-    for model in runtime_spectravideo_svi_328::Model::ALL {
+    for model in emu198x_runtime_spectravideo_svi_328::Model::ALL {
         let report = output(
             fixture
                 .script(json!([
@@ -92,7 +92,7 @@ fn firmware_options_and_errors_use_the_shared_resolver() {
         fixture.0.join("monitor.rom").display().to_string(),
         format!(
             "{}={}",
-            runtime_spectravideo_svi_328::BIOS_FIRMWARE_ID,
+            emu198x_runtime_spectravideo_svi_328::BIOS_FIRMWARE_ID,
             fixture.0.join("monitor.rom").display()
         ),
     ] {
@@ -193,7 +193,7 @@ fn mcp_publishes_and_executes_the_shared_switch_tool() {
     .expect("observation");
     assert_eq!(
         body["profile_id"],
-        runtime_spectravideo_svi_328::Model::Svi328Pal.profile_id(),
+        emu198x_runtime_spectravideo_svi_328::Model::Svi328Pal.profile_id(),
         "{switched}"
     );
 }
@@ -243,7 +243,7 @@ fn mcp_firmware_flags_never_become_cartridges() {
         fixture.0.join("monitor.rom").display().to_string(),
         format!(
             "{}={}",
-            runtime_spectravideo_svi_328::BIOS_FIRMWARE_ID,
+            emu198x_runtime_spectravideo_svi_328::BIOS_FIRMWARE_ID,
             fixture.0.join("monitor.rom").display()
         ),
     ] {

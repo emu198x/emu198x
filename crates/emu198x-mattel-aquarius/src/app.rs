@@ -3,9 +3,9 @@
 
 use std::path::PathBuf;
 
+use emu198x_runtime_mattel_aquarius::{AquariusRuntime, AquariusSessionQueryProvider, Model};
 use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
 use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant, build_variant_or_blank};
-use runtime_mattel_aquarius::{AquariusRuntime, AquariusSessionQueryProvider, Model};
 use serde_json::{Map, Value};
 
 #[cfg(test)]
@@ -56,9 +56,9 @@ impl MachineApp for Aquarius {
             }
             "--bios" | "--char" => {
                 let id = if flag == "--bios" {
-                    runtime_mattel_aquarius::BIOS_FIRMWARE_ID
+                    emu198x_runtime_mattel_aquarius::BIOS_FIRMWARE_ID
                 } else {
-                    runtime_mattel_aquarius::CHAR_FIRMWARE_ID
+                    emu198x_runtime_mattel_aquarius::CHAR_FIRMWARE_ID
                 };
                 self.firmware.by_id.insert(id.to_owned(), args.path(flag)?);
             }
@@ -186,7 +186,7 @@ mod tests {
         assert_eq!(
             app.firmware
                 .by_id
-                .get(runtime_mattel_aquarius::BIOS_FIRMWARE_ID)
+                .get(emu198x_runtime_mattel_aquarius::BIOS_FIRMWARE_ID)
                 .map(PathBuf::as_path),
             Some(Path::new("/tmp/aq.rom"))
         );
@@ -218,13 +218,13 @@ mod tests {
         assert_eq!(
             app.firmware
                 .by_id
-                .get(runtime_mattel_aquarius::BIOS_FIRMWARE_ID),
+                .get(emu198x_runtime_mattel_aquarius::BIOS_FIRMWARE_ID),
             Some(&PathBuf::from("aq.rom"))
         );
         assert_eq!(
             app.firmware
                 .by_id
-                .get(runtime_mattel_aquarius::CHAR_FIRMWARE_ID),
+                .get(emu198x_runtime_mattel_aquarius::CHAR_FIRMWARE_ID),
             Some(&PathBuf::from("aq-char.rom"))
         );
         assert_eq!(app.cart, Some(PathBuf::from("game.bin")));

@@ -11,9 +11,9 @@
 
 use std::time::Duration;
 
+use emu198x_runtime_tatung_einstein::EinsteinRuntime;
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, UiSystem};
-use runtime_tatung_einstein::EinsteinRuntime;
 
 use crate::app::{Einstein, FRAME_TICKS_PAL};
 
@@ -23,7 +23,7 @@ const DEFAULT_SCALE: u32 = 3;
 const PAL_FRAME_HZ: f64 = 50.0;
 
 /// Player-1 joystick: four directions plus fire, named as
-/// `runtime-tatung-einstein`'s controller mirror expects (the digital
+/// `emu198x-runtime-tatung-einstein`'s controller mirror expects (the digital
 /// directions snap the analogue pots to their extremes). A real gamepad reaches
 /// these through the button map.
 const EINSTEIN_BUTTON_MAP: ButtonInputMap = ButtonInputMap::new(&[
@@ -94,7 +94,7 @@ impl UiSystem for EinsteinSystem {
 }
 
 /// Map a physical host key to its Einstein key name (matched by
-/// `runtime-tatung-einstein`'s `key_to_matrix` / `key_to_modifier`). SHIFT and
+/// `emu198x-runtime-tatung-einstein`'s `key_to_matrix` / `key_to_modifier`). SHIFT and
 /// CONTROL are status-port modifiers, not matrix cells, but the runtime routes
 /// them by name so they map here too. Shifted symbols are reached by holding a
 /// shift with another key, so only the unshifted legends need mapping. The

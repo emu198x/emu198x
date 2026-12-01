@@ -284,15 +284,15 @@ fn fleet() -> Vec<(&'static str, Vec<Result<Observation, String>>)> {
         ("dragon", observe::<runtime_dragon::DragonRuntime>()),
         (
             "jupiter-ace",
-            observe::<runtime_jupiter_ace::JupiterAceRuntime>(),
+            observe::<emu198x_runtime_jupiter_ace::JupiterAceRuntime>(),
         ),
         (
             "mattel-aquarius",
-            observe::<runtime_mattel_aquarius::AquariusRuntime>(),
+            observe::<emu198x_runtime_mattel_aquarius::AquariusRuntime>(),
         ),
         (
             "memotech-mtx",
-            observe::<runtime_memotech_mtx::MtxRuntime>(),
+            observe::<emu198x_runtime_memotech_mtx::MtxRuntime>(),
         ),
         (
             "msx",
@@ -318,7 +318,10 @@ fn fleet() -> Vec<(&'static str, Vec<Result<Observation, String>>)> {
             "nintendo-snes",
             observe::<runtime_nintendo_snes::SnesRuntime>(),
         ),
-        ("oric-atmos", observe::<runtime_oric_atmos::OricRuntime>()),
+        (
+            "oric-atmos",
+            observe::<emu198x_runtime_oric_atmos::OricRuntime>(),
+        ),
         (
             "sega-game-gear",
             observe::<runtime_sega_game_gear::SmsRuntime>(),
@@ -351,14 +354,14 @@ fn fleet() -> Vec<(&'static str, Vec<Result<Observation, String>>)> {
             "snk-neo-geo",
             observe::<runtime_snk_neo_geo::NeoGeoRuntime>(),
         ),
-        ("sord-m5", observe::<runtime_sord_m5::M5Runtime>()),
+        ("sord-m5", observe::<emu198x_runtime_sord_m5::M5Runtime>()),
         (
             "spectravideo-svi-328",
-            observe::<runtime_spectravideo_svi_328::Svi328Runtime>(),
+            observe::<emu198x_runtime_spectravideo_svi_328::Svi328Runtime>(),
         ),
         (
             "tatung-einstein",
-            observe::<runtime_tatung_einstein::EinsteinRuntime>(),
+            observe::<emu198x_runtime_tatung_einstein::EinsteinRuntime>(),
         ),
     ]
 }

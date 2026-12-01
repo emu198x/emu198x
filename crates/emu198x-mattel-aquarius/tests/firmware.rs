@@ -303,7 +303,7 @@ fn pal_launch_selects_pal_hardware_in_scripts_and_mcp() {
     let report: Value = serde_json::from_slice(&out.stdout).expect("report");
     assert_eq!(
         report["time"],
-        runtime_mattel_aquarius::Model::AquariusPal.frame_ticks()
+        emu198x_runtime_mattel_aquarius::Model::AquariusPal.frame_ticks()
     );
     assert_eq!(report["frames_run"], 1);
     let replies = mcp(

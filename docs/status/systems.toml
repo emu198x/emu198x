@@ -425,14 +425,14 @@ milestone = "Jupiter Ace 100%"
 
 [[system]]
 machine_id = "mattel-aquarius"
-machine_crate = "machine-mattel-aquarius"
+machine_crate = "emu198x-machine-mattel-aquarius"
 crate = "emu198x-mattel-aquarius"
 label = "system:aquarius"
 milestone = "Aquarius 100%"
 
 [[system]]
 machine_id = "mattel-aquarius-pal"
-machine_crate = "machine-mattel-aquarius-pal"
+machine_crate = "emu198x-machine-mattel-aquarius-pal"
 crate = "emu198x-mattel-aquarius"
 label = "system:aquarius"
 milestone = "Aquarius 100%"
@@ -821,7 +821,7 @@ milestone = "Neo Geo 100%"
 
 [[system]]
 machine_id = "sord-m5-ntsc"
-machine_crate = "machine-sord-m5-ntsc"
+machine_crate = "emu198x-machine-sord-m5-ntsc"
 crate = "emu198x-sord-m5"
 # The family backlog applies to both boards; this is not a board qualification.
 label = "system:sord-m5"
@@ -829,7 +829,7 @@ milestone = "Sord M5 100%"
 
 [[system]]
 machine_id = "sord-m5-pal"
-machine_crate = "machine-sord-m5-pal"
+machine_crate = "emu198x-machine-sord-m5-pal"
 crate = "emu198x-sord-m5"
 # The family backlog applies to both boards; this is not a board qualification.
 label = "system:sord-m5"
@@ -838,14 +838,14 @@ milestone = "Sord M5 100%"
 # The issue label/milestone cover the family backlog, not board qualification.
 [[system]]
 machine_id = "spectravideo-svi-328-ntsc"
-machine_crate = "machine-spectravideo-svi-328-ntsc"
+machine_crate = "emu198x-machine-spectravideo-svi-328-ntsc"
 crate = "emu198x-spectravideo-svi-328"
 label = "system:svi-328"
 milestone = "SVI-328 100%"
 
 [[system]]
 machine_id = "spectravideo-svi-328-pal"
-machine_crate = "machine-spectravideo-svi-328-pal"
+machine_crate = "emu198x-machine-spectravideo-svi-328-pal"
 crate = "emu198x-spectravideo-svi-328"
 label = "system:svi-328"
 milestone = "SVI-328 100%"

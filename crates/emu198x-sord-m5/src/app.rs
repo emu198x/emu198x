@@ -2,9 +2,9 @@
 
 use std::path::PathBuf;
 
+use emu198x_runtime_sord_m5::{M5Runtime, M5SessionQueryProvider, Model};
 use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
 use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant, build_variant_or_blank};
-use runtime_sord_m5::{M5Runtime, M5SessionQueryProvider, Model};
 use serde_json::{Map, Value};
 
 #[derive(Debug, PartialEq, Eq)]
@@ -148,7 +148,9 @@ mod tests {
             panic!("expected a run");
         };
         assert_eq!(
-            app.firmware.by_id.get(runtime_sord_m5::ROM_FIRMWARE_ID),
+            app.firmware
+                .by_id
+                .get(emu198x_runtime_sord_m5::ROM_FIRMWARE_ID),
             Some(&PathBuf::from("m5.rom"))
         );
         assert_eq!(app.cart, Some(PathBuf::from("game.rom")));

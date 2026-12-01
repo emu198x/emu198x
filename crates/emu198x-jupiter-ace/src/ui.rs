@@ -10,9 +10,9 @@ use emu198x_shell::{FamilyRuntime, FirmwareOverrides, MachineError, build_varian
 use std::borrow::Cow;
 use std::time::Duration;
 
+use emu198x_runtime_jupiter_ace::{JupiterAceRuntime, Model};
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{ButtonInputMap, KeyCode, UiSystem, VariantInfo};
-use runtime_jupiter_ace::{JupiterAceRuntime, Model};
 
 use crate::app::JupiterAce;
 

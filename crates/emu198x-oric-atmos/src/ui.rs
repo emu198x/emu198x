@@ -14,10 +14,10 @@ use emu198x_shell::{FamilyRuntime, FirmwareOverrides, MachineError, build_varian
 use std::borrow::Cow;
 use std::time::Duration;
 
+use emu198x_machine_oric_atmos::{FB_HEIGHT, FB_WIDTH};
+use emu198x_runtime_oric_atmos::{Model, OricRuntime};
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, UiSystem, VariantInfo};
-use machine_oric_atmos::{FB_HEIGHT, FB_WIDTH};
-use runtime_oric_atmos::{Model, OricRuntime};
 
 use crate::app::Oric;
 
@@ -25,7 +25,7 @@ const DEFAULT_SCALE: u32 = 3;
 const PAL_FRAME_HZ: f64 = 50.0;
 
 /// Player-1 IJK (left) stick: four directions plus fire, named as
-/// `runtime-oric-atmos`'s controller mirror expects. A real gamepad reaches
+/// `emu198x-runtime-oric-atmos`'s controller mirror expects. A real gamepad reaches
 /// these through the button map; keyboard cursor keys deliberately do not, so
 /// they keep their Oric keyboard meaning.
 const ORIC_BUTTON_MAP: ButtonInputMap = ButtonInputMap::new(&[
@@ -120,7 +120,7 @@ impl UiSystem for OricSystem {
 }
 
 /// Map a physical host key to its Oric key name (matched by
-/// `runtime-oric-atmos`'s `key_to_matrix`). The cursor keys are real Oric
+/// `emu198x-runtime-oric-atmos`'s `key_to_matrix`). The cursor keys are real Oric
 /// keyboard cells, so they map here rather than to the joystick. Shifted
 /// symbols are reached by holding a shift with another key, so only the
 /// unshifted legends need mapping.

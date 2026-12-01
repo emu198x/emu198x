@@ -14,9 +14,9 @@ use emu198x_shell::{FamilyRuntime, FirmwareOverrides, MachineError, build_varian
 use std::borrow::Cow;
 use std::time::Duration;
 
+use emu198x_runtime_memotech_mtx::{Model, MtxRuntime};
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, UiSystem, VariantInfo};
-use runtime_memotech_mtx::{Model, MtxRuntime};
 
 use crate::app::Mtx;
 
@@ -26,7 +26,7 @@ const DEFAULT_SCALE: u32 = 3;
 const PAL_FRAME_HZ: f64 = 50.0;
 
 /// Player-1 joystick: four directions plus fire, named as
-/// `runtime-memotech-mtx`'s controller mirror expects. The MTX joystick shares
+/// `emu198x-runtime-memotech-mtx`'s controller mirror expects. The MTX joystick shares
 /// the keyboard matrix, so a real gamepad reaches it through the button map;
 /// keyboard cursor keys deliberately do not, so they keep their MTX meaning.
 const MTX_BUTTON_MAP: ButtonInputMap = ButtonInputMap::new(&[
@@ -129,7 +129,7 @@ impl UiSystem for MtxSystem {
 }
 
 /// Map a physical host key to its MTX key name (matched by
-/// `runtime-memotech-mtx`'s `key_from_name`). The cursor keys are genuine
+/// `emu198x-runtime-memotech-mtx`'s `key_from_name`). The cursor keys are genuine
 /// matrix cells, so they map here rather than to the joystick. Shifted symbols
 /// are reached by holding a shift with another key, so only the unshifted
 /// legends need mapping. Host Escape reaches the machine Escape key.

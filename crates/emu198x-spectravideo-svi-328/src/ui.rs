@@ -13,15 +13,15 @@ use emu198x_shell::{FamilyRuntime, FirmwareOverrides, MachineCore, MachineError,
 use std::borrow::Cow;
 use std::time::Duration;
 
+use emu198x_runtime_spectravideo_svi_328::{Model, Svi328Runtime};
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, UiSystem, VariantInfo};
-use runtime_spectravideo_svi_328::{Model, Svi328Runtime};
 
 use crate::app::Svi328;
 
 const DEFAULT_SCALE: u32 = 3;
 /// Player-1 joystick: four directions plus fire, named as
-/// `runtime-spectravideo-svi-328`'s controller mirror expects. The cursor keys
+/// `emu198x-runtime-spectravideo-svi-328`'s controller mirror expects. The cursor keys
 /// are keyboard cells, so a real gamepad reaches the stick through this map.
 const SVI_328_BUTTON_MAP: ButtonInputMap = ButtonInputMap::new(&[
     (HostControl::Up, ButtonTarget::new(1, "up")),
@@ -120,7 +120,7 @@ impl UiSystem for Svi328System {
 }
 
 /// Map a physical host key to its SVI-328 key name (matched by
-/// `runtime-spectravideo-svi-328`'s `key_to_matrix`). The cursor keys are
+/// `emu198x-runtime-spectravideo-svi-328`'s `key_to_matrix`). The cursor keys are
 /// genuine matrix cells, so they map here rather than to the joystick. Shifted
 /// symbols are reached by holding SHIFT; host Alt is the GRAPH/CODE key. The
 /// Host Escape reaches the machine Escape key.
@@ -219,7 +219,7 @@ mod tests {
         std::fs::write(&cart, vec![0x5a; 8192]).expect("cartridge");
         let mut app = Svi328::default();
         app.firmware.by_id.insert(
-            runtime_spectravideo_svi_328::BIOS_FIRMWARE_ID.to_owned(),
+            emu198x_runtime_spectravideo_svi_328::BIOS_FIRMWARE_ID.to_owned(),
             rom,
         );
         app.cart = Some(cart.clone());

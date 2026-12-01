@@ -35,7 +35,7 @@ pub(crate) const SHARED_QUERY_PATHS: &[&str] = &[
     // That gap is why diagnosing #872 needed a bespoke Rust probe: the
     // question "is the Z80 halted or spinning, and where?" is three lines
     // of script and was instead a test binary. `runtime-atari-800xl` and
-    // `runtime-jupiter-ace` both expose `cpu.pc`; this family did not.
+    // `emu198x-runtime-jupiter-ace` both expose `cpu.pc`; this family did not.
     "cpu",
     "cpu.af",
     "cpu.bc",

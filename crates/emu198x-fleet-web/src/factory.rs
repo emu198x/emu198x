@@ -61,11 +61,13 @@ pub(super) fn create(
         #[cfg(feature = "dragon")]
         "dragon" => build::<runtime_dragon::DragonRuntime>(variant, firmware),
         #[cfg(feature = "jupiter-ace")]
-        "jupiter-ace" => build::<runtime_jupiter_ace::JupiterAceRuntime>(variant, firmware),
+        "jupiter-ace" => build::<emu198x_runtime_jupiter_ace::JupiterAceRuntime>(variant, firmware),
         #[cfg(feature = "mattel-aquarius")]
-        "mattel-aquarius" => build::<runtime_mattel_aquarius::AquariusRuntime>(variant, firmware),
+        "mattel-aquarius" => {
+            build::<emu198x_runtime_mattel_aquarius::AquariusRuntime>(variant, firmware)
+        }
         #[cfg(feature = "memotech-mtx")]
-        "memotech-mtx" => build::<runtime_memotech_mtx::MtxRuntime>(variant, firmware),
+        "memotech-mtx" => build::<emu198x_runtime_memotech_mtx::MtxRuntime>(variant, firmware),
         #[cfg(feature = "msx")]
         "msx" => build_msx(false, variant, firmware),
         #[cfg(feature = "msx2")]
@@ -80,7 +82,7 @@ pub(super) fn create(
         #[cfg(feature = "nintendo-snes")]
         "nintendo-snes" => build::<runtime_nintendo_snes::SnesRuntime>(variant, firmware),
         #[cfg(feature = "oric-atmos")]
-        "oric-atmos" => build::<runtime_oric_atmos::OricRuntime>(variant, firmware),
+        "oric-atmos" => build::<emu198x_runtime_oric_atmos::OricRuntime>(variant, firmware),
         #[cfg(feature = "sega-game-gear")]
         "sega-game-gear" => build::<runtime_sega_game_gear::SmsRuntime>(variant, firmware),
         #[cfg(feature = "sega-mega-drive")]
@@ -108,13 +110,15 @@ pub(super) fn create(
             runtime_snk_neo_geo::NeoGeoSessionQueryProvider,
         ),
         #[cfg(feature = "sord-m5")]
-        "sord-m5" => build::<runtime_sord_m5::M5Runtime>(variant, firmware),
+        "sord-m5" => build::<emu198x_runtime_sord_m5::M5Runtime>(variant, firmware),
         #[cfg(feature = "spectravideo-svi-328")]
         "spectravideo-svi-328" => {
-            build::<runtime_spectravideo_svi_328::Svi328Runtime>(variant, firmware)
+            build::<emu198x_runtime_spectravideo_svi_328::Svi328Runtime>(variant, firmware)
         }
         #[cfg(feature = "tatung-einstein")]
-        "tatung-einstein" => build::<runtime_tatung_einstein::EinsteinRuntime>(variant, firmware),
+        "tatung-einstein" => {
+            build::<emu198x_runtime_tatung_einstein::EinsteinRuntime>(variant, firmware)
+        }
         _ => Err(format!("family is not compiled into this module: {family}")),
     }
 }
@@ -179,15 +183,15 @@ pub(super) fn catalogue() -> Vec<Value> {
     #[cfg(feature = "dragon")]
     result.extend(profiles::<runtime_dragon::DragonRuntime>("dragon"));
     #[cfg(feature = "jupiter-ace")]
-    result.extend(profiles::<runtime_jupiter_ace::JupiterAceRuntime>(
+    result.extend(profiles::<emu198x_runtime_jupiter_ace::JupiterAceRuntime>(
         "jupiter-ace",
     ));
     #[cfg(feature = "mattel-aquarius")]
-    result.extend(profiles::<runtime_mattel_aquarius::AquariusRuntime>(
-        "mattel-aquarius",
-    ));
+    result.extend(profiles::<emu198x_runtime_mattel_aquarius::AquariusRuntime>("mattel-aquarius"));
     #[cfg(feature = "memotech-mtx")]
-    result.extend(profiles::<runtime_memotech_mtx::MtxRuntime>("memotech-mtx"));
+    result.extend(profiles::<emu198x_runtime_memotech_mtx::MtxRuntime>(
+        "memotech-mtx",
+    ));
     #[cfg(feature = "msx")]
     result.extend(msx_profiles("msx", false));
     #[cfg(feature = "msx2")]
@@ -203,7 +207,9 @@ pub(super) fn catalogue() -> Vec<Value> {
         "nintendo-snes",
     ));
     #[cfg(feature = "oric-atmos")]
-    result.extend(profiles::<runtime_oric_atmos::OricRuntime>("oric-atmos"));
+    result.extend(profiles::<emu198x_runtime_oric_atmos::OricRuntime>(
+        "oric-atmos",
+    ));
     #[cfg(feature = "sega-game-gear")]
     result.extend(profiles::<runtime_sega_game_gear::SmsRuntime>(
         "sega-game-gear",
@@ -237,15 +243,13 @@ pub(super) fn catalogue() -> Vec<Value> {
         "snk-neo-geo",
     ));
     #[cfg(feature = "sord-m5")]
-    result.extend(profiles::<runtime_sord_m5::M5Runtime>("sord-m5"));
+    result.extend(profiles::<emu198x_runtime_sord_m5::M5Runtime>("sord-m5"));
     #[cfg(feature = "spectravideo-svi-328")]
-    result.extend(profiles::<runtime_spectravideo_svi_328::Svi328Runtime>(
-        "spectravideo-svi-328",
-    ));
+    result.extend(profiles::<
+        emu198x_runtime_spectravideo_svi_328::Svi328Runtime,
+    >("spectravideo-svi-328"));
     #[cfg(feature = "tatung-einstein")]
-    result.extend(profiles::<runtime_tatung_einstein::EinsteinRuntime>(
-        "tatung-einstein",
-    ));
+    result.extend(profiles::<emu198x_runtime_tatung_einstein::EinsteinRuntime>("tatung-einstein"));
     result
 }
 
