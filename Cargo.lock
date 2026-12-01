@@ -1749,11 +1749,12 @@ dependencies = [
 [[package]]
 name = "emu198x-common-mattel-aquarius"
 version = "0.48.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1d8a1fe7b6895e85e250643f31b2453ac1d5ebf0f9a8698cba6646e734c2803d"
 dependencies = [
  "emu198x-gi-ay-3-8910",
  "emu198x-z80-cadence",
  "emu198x-zilog-z80 0.9.0",
- "postcard",
  "serde",
  "serde-big-array",
 ]
@@ -1761,13 +1762,14 @@ dependencies = [
 [[package]]
 name = "emu198x-common-sord-m5"
 version = "0.48.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d3ce38f8172106290b25007b481671ebca1a9dbf037a5cb4e7a0237b799f8a6b"
 dependencies = [
  "emu198x-ti-sn76489",
  "emu198x-ti-tms9918",
  "emu198x-z80-cadence",
  "emu198x-zilog-z80 0.9.0",
  "emu198x-zilog-z80-ctc",
- "postcard",
  "serde",
  "serde-big-array",
 ]
@@ -1775,13 +1777,14 @@ dependencies = [
 [[package]]
 name = "emu198x-common-spectravideo-svi-328"
 version = "0.48.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c68a46947e516b4f155f7689ac39fdd3a1a4b3b96c1704403b1df0da1f5fa1a7"
 dependencies = [
  "emu198x-gi-ay-3-8912",
  "emu198x-intel-8255",
  "emu198x-ti-tms9918",
  "emu198x-z80-cadence",
  "emu198x-zilog-z80 0.9.0",
- "postcard",
  "serde",
 ]
 
@@ -2008,51 +2011,56 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-jupiter-ace"
 version = "0.48.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cd9fb45d081033e0c2c80cb4150ac251fc82b509efab75ede239b7a954b45728"
 dependencies = [
  "emu198x-z80-cadence",
  "emu198x-zilog-z80 0.9.0",
- "postcard",
  "serde",
 ]
 
 [[package]]
 name = "emu198x-machine-mattel-aquarius"
 version = "0.48.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "46fd017d4c42308894d4433bb957d41ca19a726830cb2701bfcf57aaef29c7a6"
 dependencies = [
  "emu198x-common-mattel-aquarius",
- "postcard",
 ]
 
 [[package]]
 name = "emu198x-machine-mattel-aquarius-pal"
 version = "0.48.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "360e84b0666effb10baec7229cdeb7abe61885090c5187fbfa8085055e490f51"
 dependencies = [
  "emu198x-common-mattel-aquarius",
- "postcard",
 ]
 
 [[package]]
 name = "emu198x-machine-memotech-mtx"
 version = "0.48.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c499fdc50795e75faa25ff519c7ad226018339aeb5b69d7a2858c06af53486f8"
 dependencies = [
  "emu198x-ti-sn76489",
  "emu198x-ti-tms9918",
  "emu198x-z80-cadence",
  "emu198x-zilog-z80 0.9.0",
  "emu198x-zilog-z80-ctc",
- "postcard",
  "serde",
 ]
 
 [[package]]
 name = "emu198x-machine-oric-atmos"
 version = "0.48.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8806ef4e38abe957081b029e03e55f3bde248f2ee8e167e9acf4ff7c53b473bb"
 dependencies = [
  "emu198x-gi-ay-3-8912",
  "emu198x-mos-6502",
  "emu198x-mos-acia-6551",
  "emu198x-mos-via-6522",
- "postcard",
  "serde",
  "serde-big-array",
 ]
@@ -2060,51 +2068,51 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-sord-m5-ntsc"
 version = "0.48.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "70abe24d4ddba9c16d0eddaf944e45727aca36154983431789bfecffd8af5b40"
 dependencies = [
  "emu198x-common-sord-m5",
- "emu198x-z80-cadence",
- "emu198x-zilog-z80 0.9.0",
- "postcard",
 ]
 
 [[package]]
 name = "emu198x-machine-sord-m5-pal"
 version = "0.48.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c4fc5b7c5296cacad32b75144a6cb9146a1f817e7bc9b4243b41e7fadf45f1dd"
 dependencies = [
  "emu198x-common-sord-m5",
- "emu198x-z80-cadence",
- "emu198x-zilog-z80 0.9.0",
- "postcard",
 ]
 
 [[package]]
 name = "emu198x-machine-spectravideo-svi-328-ntsc"
 version = "0.48.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6b555ee0aa2c62432cd902b1d0fd7bae7ab2188911236f349907af06a5b5612e"
 dependencies = [
  "emu198x-common-spectravideo-svi-328",
- "emu198x-zilog-z80 0.9.0",
 ]
 
 [[package]]
 name = "emu198x-machine-spectravideo-svi-328-pal"
 version = "0.48.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dc81255c406e03619c84325ec3f9a88a117f57cd0a458aea50d5bb3a23c746f0"
 dependencies = [
  "emu198x-common-spectravideo-svi-328",
- "emu198x-zilog-z80 0.9.0",
 ]
 
 [[package]]
 name = "emu198x-machine-tatung-einstein"
 version = "0.48.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1e216a591ea3e8c866bc0867ccb33e723e1365bb30c57a1d59ce863ca1e045b8"
 dependencies = [
  "emu198x-gi-ay-3-8910",
- "emu198x-test-skip",
  "emu198x-ti-tms9918",
  "emu198x-western-digital-wd1770",
  "emu198x-z80-cadence",
  "emu198x-zilog-z80 0.9.0",
  "format198x-amstrad-cpc-dsk",
- "postcard",
  "serde",
  "serde-big-array",
 ]
@@ -2602,6 +2610,8 @@ dependencies = [
 [[package]]
 name = "emu198x-runtime-jupiter-ace"
 version = "0.48.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c955cab3607fc7b1917ae218f13391eb6f6d0283eb7935f3ba1ebad3a7256b2b"
 dependencies = [
  "emu198x-machine-jupiter-ace",
  "emu198x-shell",
@@ -2615,6 +2625,8 @@ dependencies = [
 [[package]]
 name = "emu198x-runtime-mattel-aquarius"
 version = "0.48.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "562f03c2dc25dc9f4e3c3fc8cc8c29a88fabc6ebf2eee991504acb91352a017d"
 dependencies = [
  "emu198x-common-mattel-aquarius",
  "emu198x-machine-mattel-aquarius",
@@ -2629,6 +2641,8 @@ dependencies = [
 [[package]]
 name = "emu198x-runtime-memotech-mtx"
 version = "0.48.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7bd28c1bcf42717106910ecbf78403b6d2200d862c72d1cfe64a37b6816e0aea"
 dependencies = [
  "emu198x-machine-memotech-mtx",
  "emu198x-shell",
@@ -2642,6 +2656,8 @@ dependencies = [
 [[package]]
 name = "emu198x-runtime-oric-atmos"
 version = "0.48.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "392b151d3810828a0229bb93c7871836a9a6d5b8c623e23eb38e1d6519546ca8"
 dependencies = [
  "emu198x-machine-oric-atmos",
  "emu198x-shell",
@@ -2649,12 +2665,13 @@ dependencies = [
  "postcard",
  "serde",
  "serde_json",
- "sha2",
 ]
 
 [[package]]
 name = "emu198x-runtime-sord-m5"
 version = "0.48.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f8cbc12124e9a363152caf19610a265840a9efeb2250fb0a8b1eaeea931f636c"
 dependencies = [
  "emu198x-common-sord-m5",
  "emu198x-machine-sord-m5-ntsc",
@@ -2670,6 +2687,8 @@ dependencies = [
 [[package]]
 name = "emu198x-runtime-spectravideo-svi-328"
 version = "0.48.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5b97ac3ef0900fe3945f0d0a53108666fb0d771fd664461a74a1a65b1371aa26"
 dependencies = [
  "emu198x-common-spectravideo-svi-328",
  "emu198x-machine-spectravideo-svi-328-ntsc",
@@ -2686,6 +2705,8 @@ dependencies = [
 [[package]]
 name = "emu198x-runtime-tatung-einstein"
 version = "0.48.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5e5c3fd9fff632c7595f2780456e473f933e3e1ab42bee9532c9d67f2b029396"
 dependencies = [
  "emu198x-machine-tatung-einstein",
  "emu198x-shell",

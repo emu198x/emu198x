@@ -419,6 +419,8 @@ milestone = "CoCo 100%"
 
 [[system]]
 machine_id = "jupiter-ace"
+machine_crate = "emu198x-machine-jupiter-ace"
+machine_repository = "emu198x/jupiter-ace"
 crate = "emu198x-jupiter-ace"
 label = "system:jupiter-ace"
 milestone = "Jupiter Ace 100%"
@@ -426,6 +428,7 @@ milestone = "Jupiter Ace 100%"
 [[system]]
 machine_id = "mattel-aquarius"
 machine_crate = "emu198x-machine-mattel-aquarius"
+machine_repository = "emu198x/mattel-aquarius"
 crate = "emu198x-mattel-aquarius"
 label = "system:aquarius"
 milestone = "Aquarius 100%"
@@ -433,12 +436,15 @@ milestone = "Aquarius 100%"
 [[system]]
 machine_id = "mattel-aquarius-pal"
 machine_crate = "emu198x-machine-mattel-aquarius-pal"
+machine_repository = "emu198x/mattel-aquarius"
 crate = "emu198x-mattel-aquarius"
 label = "system:aquarius"
 milestone = "Aquarius 100%"
 
 [[system]]
 machine_id = "memotech-mtx"
+machine_crate = "emu198x-machine-memotech-mtx"
+machine_repository = "emu198x/memotech-mtx"
 crate = "emu198x-memotech-mtx"
 label = "system:mtx"
 milestone = "Memotech MTX 100%"
@@ -579,6 +585,8 @@ milestone = "SNES 100%"
 
 [[system]]
 machine_id = "oric"
+machine_crate = "emu198x-machine-oric-atmos"
+machine_repository = "emu198x/oric-atmos"
 crate = "emu198x-oric-atmos"
 label = "system:oric"
 milestone = "Oric 100%"
@@ -822,6 +830,7 @@ milestone = "Neo Geo 100%"
 [[system]]
 machine_id = "sord-m5-ntsc"
 machine_crate = "emu198x-machine-sord-m5-ntsc"
+machine_repository = "emu198x/sord-m5"
 crate = "emu198x-sord-m5"
 # The family backlog applies to both boards; this is not a board qualification.
 label = "system:sord-m5"
@@ -830,6 +839,7 @@ milestone = "Sord M5 100%"
 [[system]]
 machine_id = "sord-m5-pal"
 machine_crate = "emu198x-machine-sord-m5-pal"
+machine_repository = "emu198x/sord-m5"
 crate = "emu198x-sord-m5"
 # The family backlog applies to both boards; this is not a board qualification.
 label = "system:sord-m5"
@@ -839,6 +849,7 @@ milestone = "Sord M5 100%"
 [[system]]
 machine_id = "spectravideo-svi-328-ntsc"
 machine_crate = "emu198x-machine-spectravideo-svi-328-ntsc"
+machine_repository = "emu198x/spectravideo-svi-328"
 crate = "emu198x-spectravideo-svi-328"
 label = "system:svi-328"
 milestone = "SVI-328 100%"
@@ -846,12 +857,15 @@ milestone = "SVI-328 100%"
 [[system]]
 machine_id = "spectravideo-svi-328-pal"
 machine_crate = "emu198x-machine-spectravideo-svi-328-pal"
+machine_repository = "emu198x/spectravideo-svi-328"
 crate = "emu198x-spectravideo-svi-328"
 label = "system:svi-328"
 milestone = "SVI-328 100%"
 
 [[system]]
 machine_id = "tatung-einstein"
+machine_crate = "emu198x-machine-tatung-einstein"
+machine_repository = "emu198x/tatung-einstein"
 crate = "emu198x-tatung-einstein"
 label = "system:einstein"
 milestone = "Tatung Einstein 100%"
