@@ -12,9 +12,9 @@ use emu198x_shell::{FamilyRuntime, FirmwareOverrides, MachineCore, MachineError,
 use std::borrow::Cow;
 use std::time::Duration;
 
+use emu198x_runtime_sord_m5::{M5Runtime, Model};
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, UiSystem, VariantInfo};
-use runtime_sord_m5::{M5Runtime, Model};
 
 use crate::app::SordM5;
 
@@ -118,7 +118,7 @@ impl UiSystem for SordM5System {
     }
 }
 
-/// Map a physical host key to its M5 key name (matched by `runtime-sord-m5`'s
+/// Map a physical host key to its M5 key name (matched by `emu198x-runtime-sord-m5`'s
 /// `key_to_matrix`). The M5 has no cursor keys on the keyboard — those are the
 /// gamepad joystick — so only the matrix keys map here. Shifted symbols are
 /// reached by holding SHIFT; host Tab is the M5's FUNC key.
@@ -196,7 +196,7 @@ mod tests {
         let mut app = SordM5::default();
         app.firmware
             .by_id
-            .insert(runtime_sord_m5::ROM_FIRMWARE_ID.to_owned(), rom);
+            .insert(emu198x_runtime_sord_m5::ROM_FIRMWARE_ID.to_owned(), rom);
         app.cart = Some(cart.clone());
         let runtime = app.build_ui_runtime().expect("window runtime");
         assert!(runtime.cartridge_loaded());

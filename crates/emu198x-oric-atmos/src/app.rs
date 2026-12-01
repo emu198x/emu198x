@@ -3,9 +3,9 @@
 #[cfg(test)]
 use std::path::PathBuf;
 
+use emu198x_runtime_oric_atmos::{Model, OricRuntime, OricSessionQueryProvider};
 use emu198x_shell::launch::{Args, LaunchError, MachineApp};
 use emu198x_shell::{FirmwareOverrides, build_variant, build_variant_or_blank};
-use runtime_oric_atmos::{Model, OricRuntime, OricSessionQueryProvider};
 use serde_json::{Map, Value};
 
 /// The machine configuration the flags build up.
@@ -218,7 +218,7 @@ mod tests {
             app.resolved_firmware()
                 .expect("final model firmware")
                 .by_id
-                .get(runtime_oric_atmos::ORIC1_FIRMWARE_ID),
+                .get(emu198x_runtime_oric_atmos::ORIC1_FIRMWARE_ID),
             Some(&PathBuf::from("oric.rom"))
         );
         assert_eq!(app.model, Model::Oric1);

@@ -3,9 +3,9 @@
 #[cfg(test)]
 use std::path::PathBuf;
 
+use emu198x_runtime_memotech_mtx::{Model, MtxRuntime, MtxSessionQueryProvider};
 use emu198x_shell::launch::{Args, LaunchError, MachineApp};
 use emu198x_shell::{FirmwareOverrides, build_variant, build_variant_or_blank};
-use runtime_memotech_mtx::{Model, MtxRuntime, MtxSessionQueryProvider};
 use serde_json::{Map, Value};
 
 // The frame-granular runtime always finishes the current frame, so a budget
@@ -147,7 +147,7 @@ mod tests {
         assert_eq!(
             app.firmware
                 .by_id
-                .get(runtime_memotech_mtx::ROM_FIRMWARE_ID),
+                .get(emu198x_runtime_memotech_mtx::ROM_FIRMWARE_ID),
             Some(&PathBuf::from("mtx.rom"))
         );
         assert_eq!(app.model, Model::Mtx512);

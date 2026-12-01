@@ -76,7 +76,7 @@ fn firmware_options_and_errors_use_the_shared_resolver() {
         fixture.0.join("monitor.rom").display().to_string(),
         format!(
             "{}={}",
-            runtime_tatung_einstein::ROM_FIRMWARE_ID,
+            emu198x_runtime_tatung_einstein::ROM_FIRMWARE_ID,
             fixture.0.join("monitor.rom").display()
         ),
     ] {
@@ -204,7 +204,7 @@ fn valid_mcp_firmware_pins_are_not_reparsed_as_media() {
         fixture.0.join("monitor.rom").display().to_string(),
         format!(
             "{}={}",
-            runtime_tatung_einstein::ROM_FIRMWARE_ID,
+            emu198x_runtime_tatung_einstein::ROM_FIRMWARE_ID,
             fixture.0.join("monitor.rom").display()
         ),
     ] {

@@ -61,7 +61,7 @@ fn output(command: &mut Command) -> Value {
 #[test]
 fn launch_and_script_select_every_existing_preset() {
     let fixture = Fixture::new();
-    for model in runtime_oric_atmos::Model::ALL {
+    for model in emu198x_runtime_oric_atmos::Model::ALL {
         let report = output(
             fixture
                 .script(json!([
@@ -69,7 +69,7 @@ fn launch_and_script_select_every_existing_preset() {
                 ]))
                 .args([
                     "--model",
-                    if model == runtime_oric_atmos::Model::Atmos {
+                    if model == emu198x_runtime_oric_atmos::Model::Atmos {
                         "oric-1"
                     } else {
                         "atmos"
@@ -103,7 +103,7 @@ fn firmware_options_and_errors_use_the_shared_resolver() {
         fixture.0.join("monitor.rom").display().to_string(),
         format!(
             "{}={}",
-            runtime_oric_atmos::BIOS_FIRMWARE_ID,
+            emu198x_runtime_oric_atmos::BIOS_FIRMWARE_ID,
             fixture.0.join("monitor.rom").display()
         ),
     ] {
@@ -206,7 +206,7 @@ fn mcp_publishes_and_executes_the_shared_switch_tool() {
     .expect("observation");
     assert_eq!(
         body["profile_id"],
-        runtime_oric_atmos::Model::Atmos.profile_id(),
+        emu198x_runtime_oric_atmos::Model::Atmos.profile_id(),
         "{switched}"
     );
 }
@@ -218,7 +218,7 @@ fn valid_mcp_firmware_pins_are_not_reparsed_as_media() {
         fixture.0.join("monitor.rom").display().to_string(),
         format!(
             "{}={}",
-            runtime_oric_atmos::BIOS_FIRMWARE_ID,
+            emu198x_runtime_oric_atmos::BIOS_FIRMWARE_ID,
             fixture.0.join("monitor.rom").display()
         ),
     ] {
@@ -292,7 +292,7 @@ fn model_specific_rom_names_win_over_the_legacy_fallback() {
 fn explicit_firmware_paths_follow_the_final_model_in_either_argument_order() {
     let fixture = Fixture::new();
     let path = fixture.0.join("monitor.rom").display().to_string();
-    for model in runtime_oric_atmos::Model::ALL {
+    for model in emu198x_runtime_oric_atmos::Model::ALL {
         for rom_first in [false, true] {
             let args = if rom_first {
                 vec!["--rom", path.as_str(), "--model", model.variant_id()]

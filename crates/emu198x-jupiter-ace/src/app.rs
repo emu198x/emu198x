@@ -2,10 +2,10 @@
 
 use std::path::PathBuf;
 
+use emu198x_runtime_jupiter_ace::{JupiterAceRuntime, JupiterAceSessionQueryProvider, Model};
 use emu198x_shell::MediaKind;
 use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
 use emu198x_shell::{FirmwareOverrides, build_variant, build_variant_or_blank};
-use runtime_jupiter_ace::{JupiterAceRuntime, JupiterAceSessionQueryProvider, Model};
 use serde_json::{Map, Value};
 
 /// Z80 @ 3.25 MHz PAL: 312 lines x 208 T-states = 64,896 T-states/frame.
@@ -151,7 +151,7 @@ mod tests {
         assert_eq!(
             app.firmware
                 .by_id
-                .get(runtime_jupiter_ace::BIOS_FIRMWARE_ID),
+                .get(emu198x_runtime_jupiter_ace::BIOS_FIRMWARE_ID),
             Some(&PathBuf::from("ace.rom"))
         );
         assert_eq!(app.model, Model::Ace16k);

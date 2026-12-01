@@ -3,9 +3,9 @@
 #[cfg(test)]
 use std::path::PathBuf;
 
+use emu198x_runtime_tatung_einstein::{EinsteinRuntime, EinsteinSessionQueryProvider, Model};
 use emu198x_shell::launch::{Args, LaunchError, MachineApp};
 use emu198x_shell::{FirmwareOverrides, build_variant, build_variant_or_blank};
-use runtime_tatung_einstein::{EinsteinRuntime, EinsteinSessionQueryProvider, Model};
 use serde_json::{Map, Value};
 
 // The frame-granular runtime always finishes the current frame, so a budget
@@ -56,9 +56,10 @@ impl MachineApp for Einstein {
                 )
                 .map_err(|err| LaunchError::Usage(err.to_string()))?,
             "--rom-dir" => self.firmware.dir = Some(args.path(flag)?),
-            "--mos" => self
-                .firmware
-                .pin(runtime_tatung_einstein::ROM_FIRMWARE_ID, args.path(flag)?),
+            "--mos" => self.firmware.pin(
+                emu198x_runtime_tatung_einstein::ROM_FIRMWARE_ID,
+                args.path(flag)?,
+            ),
             _ => return Ok(false),
         }
         Ok(true)
@@ -109,8 +110,8 @@ mod tests {
 
     #[test]
     fn headless_script_fits_one_megabyte_stack() {
+        use emu198x_runtime_tatung_einstein::ROM_FIRMWARE_ID;
         use emu198x_shell::launch::{CommonCli, script_report};
-        use runtime_tatung_einstein::ROM_FIRMWARE_ID;
 
         struct Fixture(PathBuf);
         impl Drop for Fixture {
@@ -169,7 +170,7 @@ mod tests {
         assert_eq!(
             app.firmware
                 .by_id
-                .get(runtime_tatung_einstein::ROM_FIRMWARE_ID),
+                .get(emu198x_runtime_tatung_einstein::ROM_FIRMWARE_ID),
             Some(&PathBuf::from("mos.rom"))
         );
         assert_eq!(common.scale, Some(4));

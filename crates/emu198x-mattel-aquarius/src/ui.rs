@@ -13,16 +13,16 @@
 use emu198x_shell::FamilyRuntime;
 use std::time::Duration;
 
+use emu198x_runtime_mattel_aquarius::AquariusRuntime;
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, UiSystem};
-use runtime_mattel_aquarius::AquariusRuntime;
 
 use crate::app::Aquarius;
 
 const DEFAULT_SCALE: u32 = 3;
 
 /// Player-1 hand controller on the Mini Expander: four disc directions plus the
-/// first side button, named as `runtime-mattel-aquarius`'s controller mirror
+/// first side button, named as `emu198x-runtime-mattel-aquarius`'s controller mirror
 /// expects. A real gamepad reaches these through the same map.
 const AQUARIUS_BUTTON_MAP: ButtonInputMap = ButtonInputMap::new(&[
     (HostControl::Up, ButtonTarget::new(1, "up")),
@@ -101,7 +101,7 @@ impl UiSystem for AquariusSystem {
 }
 
 /// Map a physical host key to its Aquarius key name (matched by
-/// `runtime-mattel-aquarius`'s `key_to_matrix`). The Aquarius's symbols are
+/// `emu198x-runtime-mattel-aquarius`'s `key_to_matrix`). The Aquarius's symbols are
 /// Shift/Ctrl-layer combos reached by holding a shift with another key, so only
 /// the base keys need mapping here. Arrow and Alt keys are deliberately absent
 /// — they drive the hand controller through [`UiSystem::map_key`] instead.
@@ -171,8 +171,12 @@ mod tests {
             ..Aquarius::default()
         };
         for (id, size, byte) in [
-            (runtime_mattel_aquarius::BIOS_FIRMWARE_ID, 8192, 0),
-            (runtime_mattel_aquarius::CHAR_FIRMWARE_ID, 2048, 0xff),
+            (emu198x_runtime_mattel_aquarius::BIOS_FIRMWARE_ID, 8192, 0),
+            (
+                emu198x_runtime_mattel_aquarius::CHAR_FIRMWARE_ID,
+                2048,
+                0xff,
+            ),
         ] {
             let path = dir.join(id);
             std::fs::write(&path, vec![byte; size]).expect("ROM");

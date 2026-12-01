@@ -740,18 +740,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "common-mattel-aquarius"
-version = "0.48.8"
-dependencies = [
- "emu198x-gi-ay-3-8910",
- "emu198x-z80-cadence",
- "emu198x-zilog-z80 0.9.0",
- "postcard",
- "serde",
- "serde-big-array",
-]
-
-[[package]]
 name = "common-msx"
 version = "0.48.8"
 dependencies = [
@@ -940,33 +928,6 @@ dependencies = [
  "emu198x-zilog-z80 0.9.0",
  "format198x-sinclair-zx81-p",
  "png",
- "postcard",
- "serde",
-]
-
-[[package]]
-name = "common-sord-m5"
-version = "0.48.8"
-dependencies = [
- "emu198x-ti-sn76489",
- "emu198x-ti-tms9918",
- "emu198x-z80-cadence",
- "emu198x-zilog-z80 0.9.0",
- "emu198x-zilog-z80-ctc",
- "postcard",
- "serde",
- "serde-big-array",
-]
-
-[[package]]
-name = "common-spectravideo-svi-328"
-version = "0.48.8"
-dependencies = [
- "emu198x-gi-ay-3-8912",
- "emu198x-intel-8255",
- "emu198x-ti-tms9918",
- "emu198x-z80-cadence",
- "emu198x-zilog-z80 0.9.0",
  "postcard",
  "serde",
 ]
@@ -1786,6 +1747,45 @@ dependencies = [
 ]
 
 [[package]]
+name = "emu198x-common-mattel-aquarius"
+version = "0.48.8"
+dependencies = [
+ "emu198x-gi-ay-3-8910",
+ "emu198x-z80-cadence",
+ "emu198x-zilog-z80 0.9.0",
+ "postcard",
+ "serde",
+ "serde-big-array",
+]
+
+[[package]]
+name = "emu198x-common-sord-m5"
+version = "0.48.8"
+dependencies = [
+ "emu198x-ti-sn76489",
+ "emu198x-ti-tms9918",
+ "emu198x-z80-cadence",
+ "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80-ctc",
+ "postcard",
+ "serde",
+ "serde-big-array",
+]
+
+[[package]]
+name = "emu198x-common-spectravideo-svi-328"
+version = "0.48.8"
+dependencies = [
+ "emu198x-gi-ay-3-8912",
+ "emu198x-intel-8255",
+ "emu198x-ti-tms9918",
+ "emu198x-z80-cadence",
+ "emu198x-zilog-z80 0.9.0",
+ "postcard",
+ "serde",
+]
+
+[[package]]
 name = "emu198x-dragon"
 version = "0.48.8"
 dependencies = [
@@ -1834,6 +1834,13 @@ dependencies = [
  "emu198x-runtime-apple-ii",
  "emu198x-runtime-atari-7800",
  "emu198x-runtime-coleco-colecovision",
+ "emu198x-runtime-jupiter-ace",
+ "emu198x-runtime-mattel-aquarius",
+ "emu198x-runtime-memotech-mtx",
+ "emu198x-runtime-oric-atmos",
+ "emu198x-runtime-sord-m5",
+ "emu198x-runtime-spectravideo-svi-328",
+ "emu198x-runtime-tatung-einstein",
  "emu198x-shell",
  "emu198x-spectrum-web",
  "emu198x-test-skip",
@@ -1851,14 +1858,10 @@ dependencies = [
  "runtime-commodore-pet",
  "runtime-commodore-vic-20",
  "runtime-dragon",
- "runtime-jupiter-ace",
- "runtime-mattel-aquarius",
- "runtime-memotech-mtx",
  "runtime-msx",
  "runtime-nintendo-game-boy",
  "runtime-nintendo-nes",
  "runtime-nintendo-snes",
- "runtime-oric-atmos",
  "runtime-sega-game-gear",
  "runtime-sega-master-system",
  "runtime-sega-mega-drive",
@@ -1867,9 +1870,6 @@ dependencies = [
  "runtime-sinclair-zx80",
  "runtime-sinclair-zx81",
  "runtime-snk-neo-geo",
- "runtime-sord-m5",
- "runtime-spectravideo-svi-328",
- "runtime-tatung-einstein",
  "serde_json",
  "wasm-bindgen",
 ]
@@ -1941,11 +1941,11 @@ name = "emu198x-jupiter-ace"
 version = "0.48.8"
 dependencies = [
  "emu198x-app-icon",
+ "emu198x-machine-jupiter-ace",
+ "emu198x-runtime-jupiter-ace",
  "emu198x-shell",
  "emu198x-ui",
- "machine-jupiter-ace",
  "png",
- "runtime-jupiter-ace",
  "serde_json",
 ]
 
@@ -2006,15 +2006,119 @@ dependencies = [
 ]
 
 [[package]]
+name = "emu198x-machine-jupiter-ace"
+version = "0.48.8"
+dependencies = [
+ "emu198x-z80-cadence",
+ "emu198x-zilog-z80 0.9.0",
+ "postcard",
+ "serde",
+]
+
+[[package]]
+name = "emu198x-machine-mattel-aquarius"
+version = "0.48.8"
+dependencies = [
+ "emu198x-common-mattel-aquarius",
+ "postcard",
+]
+
+[[package]]
+name = "emu198x-machine-mattel-aquarius-pal"
+version = "0.48.8"
+dependencies = [
+ "emu198x-common-mattel-aquarius",
+ "postcard",
+]
+
+[[package]]
+name = "emu198x-machine-memotech-mtx"
+version = "0.48.8"
+dependencies = [
+ "emu198x-ti-sn76489",
+ "emu198x-ti-tms9918",
+ "emu198x-z80-cadence",
+ "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80-ctc",
+ "postcard",
+ "serde",
+]
+
+[[package]]
+name = "emu198x-machine-oric-atmos"
+version = "0.48.8"
+dependencies = [
+ "emu198x-gi-ay-3-8912",
+ "emu198x-mos-6502",
+ "emu198x-mos-acia-6551",
+ "emu198x-mos-via-6522",
+ "postcard",
+ "serde",
+ "serde-big-array",
+]
+
+[[package]]
+name = "emu198x-machine-sord-m5-ntsc"
+version = "0.48.8"
+dependencies = [
+ "emu198x-common-sord-m5",
+ "emu198x-z80-cadence",
+ "emu198x-zilog-z80 0.9.0",
+ "postcard",
+]
+
+[[package]]
+name = "emu198x-machine-sord-m5-pal"
+version = "0.48.8"
+dependencies = [
+ "emu198x-common-sord-m5",
+ "emu198x-z80-cadence",
+ "emu198x-zilog-z80 0.9.0",
+ "postcard",
+]
+
+[[package]]
+name = "emu198x-machine-spectravideo-svi-328-ntsc"
+version = "0.48.8"
+dependencies = [
+ "emu198x-common-spectravideo-svi-328",
+ "emu198x-zilog-z80 0.9.0",
+]
+
+[[package]]
+name = "emu198x-machine-spectravideo-svi-328-pal"
+version = "0.48.8"
+dependencies = [
+ "emu198x-common-spectravideo-svi-328",
+ "emu198x-zilog-z80 0.9.0",
+]
+
+[[package]]
+name = "emu198x-machine-tatung-einstein"
+version = "0.48.8"
+dependencies = [
+ "emu198x-gi-ay-3-8910",
+ "emu198x-test-skip",
+ "emu198x-ti-tms9918",
+ "emu198x-western-digital-wd1770",
+ "emu198x-z80-cadence",
+ "emu198x-zilog-z80 0.9.0",
+ "format198x-amstrad-cpc-dsk",
+ "postcard",
+ "serde",
+ "serde-big-array",
+]
+
+[[package]]
 name = "emu198x-mattel-aquarius"
 version = "0.48.8"
 dependencies = [
  "emu198x-app-icon",
+ "emu198x-machine-mattel-aquarius",
+ "emu198x-runtime-mattel-aquarius",
  "emu198x-shell",
  "emu198x-ui",
- "machine-mattel-aquarius",
  "png",
- "runtime-mattel-aquarius",
  "serde_json",
 ]
 
@@ -2023,12 +2127,12 @@ name = "emu198x-memotech-mtx"
 version = "0.48.8"
 dependencies = [
  "emu198x-app-icon",
+ "emu198x-machine-memotech-mtx",
+ "emu198x-runtime-memotech-mtx",
  "emu198x-shell",
  "emu198x-ti-tms9918",
  "emu198x-ui",
- "machine-memotech-mtx",
  "png",
- "runtime-memotech-mtx",
  "serde_json",
 ]
 
@@ -2313,11 +2417,11 @@ name = "emu198x-oric-atmos"
 version = "0.48.8"
 dependencies = [
  "emu198x-app-icon",
+ "emu198x-machine-oric-atmos",
+ "emu198x-runtime-oric-atmos",
  "emu198x-shell",
  "emu198x-ui",
- "machine-oric-atmos",
  "png",
- "runtime-oric-atmos",
  "serde_json",
 ]
 
@@ -2490,6 +2594,103 @@ dependencies = [
  "emu198x-shell",
  "emu198x-ti-tms9918",
  "emu198x-zilog-z80 0.8.0",
+ "postcard",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "emu198x-runtime-jupiter-ace"
+version = "0.48.8"
+dependencies = [
+ "emu198x-machine-jupiter-ace",
+ "emu198x-shell",
+ "emu198x-zilog-z80 0.9.0",
+ "format198x-jupiter-ace-ace",
+ "postcard",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "emu198x-runtime-mattel-aquarius"
+version = "0.48.8"
+dependencies = [
+ "emu198x-common-mattel-aquarius",
+ "emu198x-machine-mattel-aquarius",
+ "emu198x-machine-mattel-aquarius-pal",
+ "emu198x-shell",
+ "emu198x-zilog-z80 0.9.0",
+ "postcard",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "emu198x-runtime-memotech-mtx"
+version = "0.48.8"
+dependencies = [
+ "emu198x-machine-memotech-mtx",
+ "emu198x-shell",
+ "emu198x-ti-tms9918",
+ "emu198x-zilog-z80 0.9.0",
+ "postcard",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "emu198x-runtime-oric-atmos"
+version = "0.48.8"
+dependencies = [
+ "emu198x-machine-oric-atmos",
+ "emu198x-shell",
+ "format198x-tangerine-oric-tap",
+ "postcard",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
+name = "emu198x-runtime-sord-m5"
+version = "0.48.8"
+dependencies = [
+ "emu198x-common-sord-m5",
+ "emu198x-machine-sord-m5-ntsc",
+ "emu198x-machine-sord-m5-pal",
+ "emu198x-shell",
+ "emu198x-ti-tms9918",
+ "emu198x-zilog-z80 0.9.0",
+ "postcard",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "emu198x-runtime-spectravideo-svi-328"
+version = "0.48.8"
+dependencies = [
+ "emu198x-common-spectravideo-svi-328",
+ "emu198x-machine-spectravideo-svi-328-ntsc",
+ "emu198x-machine-spectravideo-svi-328-pal",
+ "emu198x-shell",
+ "emu198x-ti-tms9918",
+ "emu198x-zilog-z80 0.9.0",
+ "format198x-spectravideo-svi-cas",
+ "postcard",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "emu198x-runtime-tatung-einstein"
+version = "0.48.8"
+dependencies = [
+ "emu198x-machine-tatung-einstein",
+ "emu198x-shell",
+ "emu198x-ti-tms9918",
+ "emu198x-zilog-z80 0.9.0",
  "postcard",
  "serde",
  "serde_json",
@@ -2725,12 +2926,12 @@ name = "emu198x-sord-m5"
 version = "0.48.8"
 dependencies = [
  "emu198x-app-icon",
+ "emu198x-runtime-sord-m5",
  "emu198x-shell",
  "emu198x-ti-tms9918",
  "emu198x-ui",
  "emu198x-zilog-z80 0.9.0",
  "png",
- "runtime-sord-m5",
  "serde_json",
 ]
 
@@ -2739,11 +2940,11 @@ name = "emu198x-spectravideo-svi-328"
 version = "0.48.8"
 dependencies = [
  "emu198x-app-icon",
+ "emu198x-runtime-spectravideo-svi-328",
  "emu198x-shell",
  "emu198x-ti-tms9918",
  "emu198x-ui",
  "png",
- "runtime-spectravideo-svi-328",
  "serde_json",
 ]
 
@@ -2800,12 +3001,12 @@ name = "emu198x-tatung-einstein"
 version = "0.48.8"
 dependencies = [
  "emu198x-app-icon",
+ "emu198x-machine-tatung-einstein",
+ "emu198x-runtime-tatung-einstein",
  "emu198x-shell",
  "emu198x-ti-tms9918",
  "emu198x-ui",
- "machine-tatung-einstein",
  "png",
- "runtime-tatung-einstein",
  "serde_json",
 ]
 
@@ -4557,45 +4758,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "machine-jupiter-ace"
-version = "0.48.8"
-dependencies = [
- "emu198x-z80-cadence",
- "emu198x-zilog-z80 0.9.0",
- "postcard",
- "serde",
-]
-
-[[package]]
-name = "machine-mattel-aquarius"
-version = "0.48.8"
-dependencies = [
- "common-mattel-aquarius",
- "postcard",
-]
-
-[[package]]
-name = "machine-mattel-aquarius-pal"
-version = "0.48.8"
-dependencies = [
- "common-mattel-aquarius",
- "postcard",
-]
-
-[[package]]
-name = "machine-memotech-mtx"
-version = "0.48.8"
-dependencies = [
- "emu198x-ti-sn76489",
- "emu198x-ti-tms9918",
- "emu198x-z80-cadence",
- "emu198x-zilog-z80 0.9.0",
- "emu198x-zilog-z80-ctc",
- "postcard",
- "serde",
-]
-
-[[package]]
 name = "machine-mitsubishi-ml-f80"
 version = "0.48.8"
 dependencies = [
@@ -4685,19 +4847,6 @@ name = "machine-nintendo-super-game-boy-2"
 version = "0.48.8"
 dependencies = [
  "common-nintendo-game-boy",
-]
-
-[[package]]
-name = "machine-oric-atmos"
-version = "0.48.8"
-dependencies = [
- "emu198x-gi-ay-3-8912",
- "emu198x-mos-6502",
- "emu198x-mos-acia-6551",
- "emu198x-mos-via-6522",
- "postcard",
- "serde",
- "serde-big-array",
 ]
 
 [[package]]
@@ -5060,42 +5209,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "machine-sord-m5-ntsc"
-version = "0.48.8"
-dependencies = [
- "common-sord-m5",
- "emu198x-z80-cadence",
- "emu198x-zilog-z80 0.9.0",
- "postcard",
-]
-
-[[package]]
-name = "machine-sord-m5-pal"
-version = "0.48.8"
-dependencies = [
- "common-sord-m5",
- "emu198x-z80-cadence",
- "emu198x-zilog-z80 0.9.0",
- "postcard",
-]
-
-[[package]]
-name = "machine-spectravideo-svi-328-ntsc"
-version = "0.48.8"
-dependencies = [
- "common-spectravideo-svi-328",
- "emu198x-zilog-z80 0.9.0",
-]
-
-[[package]]
-name = "machine-spectravideo-svi-328-pal"
-version = "0.48.8"
-dependencies = [
- "common-spectravideo-svi-328",
- "emu198x-zilog-z80 0.9.0",
-]
-
-[[package]]
 name = "machine-tandy-coco-1"
 version = "0.48.8"
 dependencies = [
@@ -5111,22 +5224,6 @@ dependencies = [
  "common-dragon",
  "emu198x-motorola-vdg-6847",
  "postcard",
-]
-
-[[package]]
-name = "machine-tatung-einstein"
-version = "0.48.8"
-dependencies = [
- "emu198x-gi-ay-3-8910",
- "emu198x-test-skip",
- "emu198x-ti-tms9918",
- "emu198x-western-digital-wd1770",
- "emu198x-z80-cadence",
- "emu198x-zilog-z80 0.9.0",
- "format198x-amstrad-cpc-dsk",
- "postcard",
- "serde",
- "serde-big-array",
 ]
 
 [[package]]
@@ -6505,46 +6602,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "runtime-jupiter-ace"
-version = "0.48.8"
-dependencies = [
- "emu198x-shell",
- "emu198x-zilog-z80 0.9.0",
- "format198x-jupiter-ace-ace",
- "machine-jupiter-ace",
- "postcard",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "runtime-mattel-aquarius"
-version = "0.48.8"
-dependencies = [
- "common-mattel-aquarius",
- "emu198x-shell",
- "emu198x-zilog-z80 0.9.0",
- "machine-mattel-aquarius",
- "machine-mattel-aquarius-pal",
- "postcard",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "runtime-memotech-mtx"
-version = "0.48.8"
-dependencies = [
- "emu198x-shell",
- "emu198x-ti-tms9918",
- "emu198x-zilog-z80 0.9.0",
- "machine-memotech-mtx",
- "postcard",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "runtime-msx"
 version = "0.48.8"
 dependencies = [
@@ -6617,19 +6674,6 @@ dependencies = [
  "postcard",
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "runtime-oric-atmos"
-version = "0.48.8"
-dependencies = [
- "emu198x-shell",
- "format198x-tangerine-oric-tap",
- "machine-oric-atmos",
- "postcard",
- "serde",
- "serde_json",
- "sha2",
 ]
 
 [[package]]
@@ -6808,50 +6852,6 @@ dependencies = [
  "serde",
  "serde_json",
  "zip",
-]
-
-[[package]]
-name = "runtime-sord-m5"
-version = "0.48.8"
-dependencies = [
- "common-sord-m5",
- "emu198x-shell",
- "emu198x-ti-tms9918",
- "emu198x-zilog-z80 0.9.0",
- "machine-sord-m5-ntsc",
- "machine-sord-m5-pal",
- "postcard",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "runtime-spectravideo-svi-328"
-version = "0.48.8"
-dependencies = [
- "common-spectravideo-svi-328",
- "emu198x-shell",
- "emu198x-ti-tms9918",
- "emu198x-zilog-z80 0.9.0",
- "format198x-spectravideo-svi-cas",
- "machine-spectravideo-svi-328-ntsc",
- "machine-spectravideo-svi-328-pal",
- "postcard",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "runtime-tatung-einstein"
-version = "0.48.8"
-dependencies = [
- "emu198x-shell",
- "emu198x-ti-tms9918",
- "emu198x-zilog-z80 0.9.0",
- "machine-tatung-einstein",
- "postcard",
- "serde",
- "serde_json",
 ]
 
 [[package]]

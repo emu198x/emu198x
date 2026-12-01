@@ -2,9 +2,9 @@
 
 use std::path::PathBuf;
 
+use emu198x_runtime_spectravideo_svi_328::{Model, Svi328Runtime, Svi328SessionQueryProvider};
 use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
 use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant, build_variant_or_blank};
-use runtime_spectravideo_svi_328::{Model, Svi328Runtime, Svi328SessionQueryProvider};
 use serde_json::{Map, Value};
 
 #[derive(Debug, PartialEq, Eq)]
@@ -58,7 +58,7 @@ impl MachineApp for Svi328 {
             "--rom-dir" => self.firmware.dir = Some(args.path(flag)?),
             "--bios" => {
                 self.firmware.by_id.insert(
-                    runtime_spectravideo_svi_328::BIOS_FIRMWARE_ID.to_owned(),
+                    emu198x_runtime_spectravideo_svi_328::BIOS_FIRMWARE_ID.to_owned(),
                     args.path(flag)?,
                 );
             }
@@ -168,7 +168,7 @@ mod tests {
         assert_eq!(
             app.firmware
                 .by_id
-                .get(runtime_spectravideo_svi_328::BIOS_FIRMWARE_ID),
+                .get(emu198x_runtime_spectravideo_svi_328::BIOS_FIRMWARE_ID),
             Some(&PathBuf::from("svi.rom"))
         );
         assert_eq!(app.cart, Some(PathBuf::from("game.rom")));
