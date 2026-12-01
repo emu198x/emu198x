@@ -32,78 +32,12 @@ opt-level = 3
 """
 
 [[repo]]
-name = "commodore-paula-8364"
-crates = ["emu198x-commodore-paula-8364"]
-summary = "Commodore's Paula (8364): Amiga audio, disk and interrupt control."
-consumers = "Used by the Amiga machines and by Play198x for tracker music."
-# 95.53% line coverage on 2026-10-24, with the corpus tests ignored.
-coverage_floor = 95
-# The WinUAE and hardware reference observations its tests compile in. The
-# corpus is CC0; its README and LICENSE go with them.
-data = [
-  "test-data/commodore/amiga/paula-audio/LICENSE",
-  "test-data/commodore/amiga/paula-audio/README.md",
-  "test-data/commodore/amiga/paula-audio/active-target-probe/winuae.csv",
-  "test-data/commodore/amiga/paula-audio/amplitude-probe/winuae.csv",
-  "test-data/commodore/amiga/paula-audio/cancelled-startup-probe/winuae.csv",
-  "test-data/commodore/amiga/paula-audio/handover-probe/winuae.csv",
-  "test-data/commodore/amiga/paula-audio/interrupt-probe/reference.csv",
-  "test-data/commodore/amiga/paula-audio/live-attachment-probe/winuae.csv",
-  "test-data/commodore/amiga/paula-audio/manual-probe/attachments.csv",
-  "test-data/commodore/amiga/paula-audio/manual-probe/winuae.csv",
-  "test-data/commodore/amiga/paula-audio/modulation-probe/reference.csv",
-  "test-data/commodore/amiga/paula-audio/period-probe/reference.csv",
-  "test-data/commodore/amiga/paula-audio/startup-length-probe/reference.csv",
-]
-
-[[repo]]
 name = "yamaha-v9938"
 crates = ["emu198x-yamaha-v9938"]
 summary = "The Yamaha V9938 video display processor, the MSX2's video chip, with its command engine."
 consumers = "Used by the MSX2."
 # 96.42% line coverage on 2026-10-24.
 coverage_floor = 95
-
-[[repo]]
-name = "commodore-agnus"
-crates = ["emu198x-commodore-agnus-ocs", "emu198x-commodore-agnus-ecs", "emu198x-commodore-agnus-aga"]
-summary = "Commodore's Agnus line: the OCS Agnus, the ECS Super Agnus and the AGA Alice, each built on the one before."
-consumers = "Used by the Amiga machines."
-# 86.58% line coverage on 2026-10-25.
-coverage_floor = 86
-# The reference programs and request corpus its tests read.
-data = [
-  "test-data/commodore/amiga/area-dma/README.md",
-  "test-data/commodore/amiga/area-dma/reference-programs.tsv",
-  "test-data/commodore/amiga/ddf-register-writes/README.md",
-  "test-data/commodore/amiga/ddf-register-writes/probe-native.rs",
-  "test-data/commodore/amiga/ddf-register-writes/registered-cases.csv",
-  "test-data/commodore/amiga/ddf-register-writes/registered-events.csv",
-]
-
-[[repo]]
-name = "commodore-denise"
-crates = ["emu198x-commodore-denise-ocs", "emu198x-commodore-denise-ecs", "emu198x-commodore-denise-aga"]
-summary = "Commodore's Denise line: the OCS Denise, the ECS Super Denise built on it, and the AGA Lisa built on that, with the DeniseChip trait all three implement."
-consumers = "Used by the Amiga machines: OCS, ECS and AGA."
-# 89.46% line coverage on 2026-10-26, with Lisa joining the repository.
-coverage_floor = 89
-
-[[repo]]
-name = "commodore-gary"
-crates = ["emu198x-commodore-gary"]
-summary = "Commodore's Gary, the Amiga's address decoder."
-consumers = "Used by the Amiga machines."
-# 96.50% line coverage on 2026-10-25.
-coverage_floor = 96
-
-[[repo]]
-name = "commodore-gayle"
-crates = ["emu198x-commodore-gayle"]
-summary = "Commodore's Gayle gate array, the A600 and A1200's IDE interface."
-consumers = "Used by the Amiga ECS and A1200 machines."
-# 94.29% line coverage on 2026-10-25.
-coverage_floor = 94
 
 [[repo]]
 name = "sinclair-zx81-ula"
@@ -128,30 +62,6 @@ summary = "Machine-agnostic tape timing spans and their player."
 consumers = "Used by the ZX Spectrum and Amstrad CPC, through Emu198x's format-tzx adapter and their own tape formats."
 # 97.61% line coverage on 2026-10-25.
 coverage_floor = 97
-
-[[repo]]
-name = "commodore-amiga-autoconfig"
-crates = ["emu198x-commodore-amiga-autoconfig"]
-summary = "The Amiga's Zorro II autoconfig protocol, with a fast-RAM board."
-consumers = "Used by the Amiga machines and the GVP A530, which stays with the 68k family."
-# 92.73% line coverage on 2026-10-25.
-coverage_floor = 92
-
-[[repo]]
-name = "peripheral-commodore-amiga-floppy"
-crates = ["emu198x-peripheral-commodore-amiga-floppy"]
-summary = "The Amiga floppy drive mechanism: stepping, motor, disk change and MFM track encoding."
-consumers = "Used by the Amiga machines."
-# 95.50% line coverage on 2026-10-25.
-coverage_floor = 95
-
-[[repo]]
-name = "peripheral-commodore-amiga-keyboard"
-crates = ["emu198x-peripheral-commodore-amiga-keyboard"]
-summary = "The Amiga keyboard's serial protocol: power-up sequence, keycodes and the host handshake."
-consumers = "Used by the Amiga machines."
-# 95.79% line coverage on 2026-10-25.
-coverage_floor = 95
 
 [[repo]]
 name = "peripheral-ultimate-uci-net"

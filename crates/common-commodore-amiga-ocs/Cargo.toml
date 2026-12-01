@@ -11,14 +11,14 @@ repository.workspace = true
 common-commodore-amiga = { path = "../common-commodore-amiga", version = "0.48.0" }
 motorola-68000 = { path = "../motorola-68000", version = "0.48.0" }
 emu198x-mos-cia-8520 = "0.1.0"
-emu198x-commodore-paula-8364 = { path = "../emu198x-commodore-paula-8364", version = "0.7.0" }
-emu198x-commodore-agnus-ocs = { path = "../emu198x-commodore-agnus-ocs", version = "0.1.1" }
-emu198x-commodore-agnus-ecs = { path = "../emu198x-commodore-agnus-ecs", version = "0.1.0" }
-emu198x-commodore-denise-ocs = { path = "../emu198x-commodore-denise-ocs", version = "0.1.0" }
-emu198x-peripheral-commodore-amiga-floppy = { path = "../emu198x-peripheral-commodore-amiga-floppy", version = "0.1.0" }
-emu198x-peripheral-commodore-amiga-keyboard = { path = "../emu198x-peripheral-commodore-amiga-keyboard", version = "0.1.0" }
-emu198x-commodore-gary = { path = "../emu198x-commodore-gary", version = "0.1.0" }
-emu198x-commodore-amiga-autoconfig = { path = "../emu198x-commodore-amiga-autoconfig", version = "0.1.0" }
+emu198x-commodore-paula-8364 = "0.7.1"
+emu198x-commodore-agnus-ocs = "0.1.3"
+emu198x-commodore-agnus-ecs = "0.1.1"
+emu198x-commodore-denise-ocs = "0.1.3"
+emu198x-peripheral-commodore-amiga-floppy = "0.1.1"
+emu198x-peripheral-commodore-amiga-keyboard = "0.1.1"
+emu198x-commodore-gary = "0.1.1"
+emu198x-commodore-amiga-autoconfig = "0.1.1"
 gvp-a530 = { path = "../gvp-a530", version = "0.48.0" }
 serde = { workspace = true }
 
