@@ -61,7 +61,7 @@ const TAPE_PROMPT_WAIT_FRAMES: u32 = 4_000;
 const MENU_LOADER_LABELS: &[&str] = &["Tape Loader", "Loader"];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum BootMenu {
+pub(crate) enum BootMenu {
     TapeLoader,
     PentagonBasic,
 }
@@ -264,7 +264,7 @@ where
 /// Poll for a boot menu until its labels are fully drawn. The copyright
 /// banner can appear several frames before the menu, and a cold 48K stops
 /// at the banner until ENTER opens the editor.
-fn wait_for_boot_menu<D>(session: &mut D) -> Result<Option<BootMenu>, SessionError>
+pub(crate) fn wait_for_boot_menu<D>(session: &mut D) -> Result<Option<BootMenu>, SessionError>
 where
     D: SessionDriver,
 {
@@ -381,14 +381,15 @@ pub(crate) fn decoded_prompt_line<D>(session: &D) -> Result<String, SessionError
 where
     D: SessionDriver,
 {
+    screen_text_line(session, BASIC_PROMPT_ROW)
+}
+
+pub(crate) fn screen_text_line<D: SessionDriver>(
+    session: &D,
+    row: usize,
+) -> Result<String, SessionError> {
     let result = session.query("screen.text.lines")?;
-    let Some(lines) = result.value.as_array() else {
-        return Err(SessionError::UnexpectedQueryValue {
-            path: "screen.text.lines".to_owned(),
-            expected: "an array of strings",
-        });
-    };
-    let Some(line) = lines.get(BASIC_PROMPT_ROW).and_then(|value| value.as_str()) else {
+    let Some(line) = result.value.get(row).and_then(serde_json::Value::as_str) else {
         return Err(SessionError::UnexpectedQueryValue {
             path: "screen.text.lines".to_owned(),
             expected: "an array of strings",
@@ -438,7 +439,7 @@ where
     tap_shift_combo(session, "symbol", name)
 }
 
-fn tap_shift_combo<D>(
+pub(crate) fn tap_shift_combo<D>(
     session: &mut D,
     shift: &'static str,
     name: &'static str,
