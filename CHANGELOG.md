@@ -4,6 +4,19 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.48.8] - 2026-12-01
+
+
+### Fixed
+
+- Correct Spectrum +2A, +2B and +3 contention timing
+- *(atari-st)* Preserve mounted geometry with published disk formats
+- *(spectrum)* Autoload tapes on the Pentagon 128
+- *(game-boy)* Make skipped boot firmware selectable
+- *(game-boy)* Preserve skipped boot on scripted profile switches
+- Verify Spectrum catalogue fingerprints after the 40077 timing change
+- *(amiga)* Restore regressions for published chips
+
 ## [0.48.7] - 2026-11-30
 
 
