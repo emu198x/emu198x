@@ -93,7 +93,7 @@ fn minimal_z80_v2_128k() -> Vec<u8> {
     data.push(0x00); // pc lo
     data.push(0x80); // pc hi
     data.push(3); // hw_mode = 3 (128K)
-    data.extend(std::iter::repeat_n(0u8, 21));
+    data.extend(std::iter::repeat_n(0u8, 20));
     for page_num in [8u8, 5, 3, 4, 6, 7, 9, 10] {
         data.push(0xFF);
         data.push(0xFF);
@@ -101,6 +101,37 @@ fn minimal_z80_v2_128k() -> Vec<u8> {
         data.extend(std::iter::repeat_n(0u8, 16_384));
     }
     data
+}
+
+/// Version 3 snapshot with a modified hardware mode and a marker at $4000.
+fn z80_v3_modified_hardware(mode: u8, pages: &[u8]) -> Vec<u8> {
+    let mut data = vec![0; 32 + 55];
+    data[30] = 55;
+    data[33] = 0x40;
+    data[34] = mode;
+    data[37] = 0x80;
+    for &page in pages {
+        data.extend([0xff, 0xff, page]);
+        data.extend(std::iter::repeat_n(page, 16_384));
+    }
+    data
+}
+
+fn assert_modified_z80_restores(
+    machine: &mut impl SpectrumMachine,
+    mode: u8,
+    model: SnapshotModel,
+) {
+    let pages: &[u8] = if model == SnapshotModel::Spectrum16K {
+        &[8]
+    } else {
+        &[3, 4, 5, 6, 7, 8, 9, 10]
+    };
+    let snap = parse_z80(&z80_v3_modified_hardware(mode, pages)).expect("parse modified .z80");
+    assert_eq!(snap.model, model);
+    assert_eq!(machine.read_byte(0x4000), 0);
+    machine.apply_snapshot(&snap);
+    assert_eq!(machine.read_byte(0x4000), 8);
 }
 
 /// Minimal `.tap`: one 19-byte standard-speed block (length-prefixed,
@@ -484,4 +515,25 @@ fn spectrum_plus3_loads_dsk() {
     // completion.
     let mut runtime = SpectrumPlus3Runtime::new(Model::SpectrumPlus3, SpectrumPlus3::new());
     load_disk_into(&mut runtime, &minimal_dsk());
+}
+
+#[test]
+fn spectrum_16k_restores_modified_z80_v3() {
+    let mut runtime = SpectrumIssue3Ram16kRuntime::new(
+        Model::SpectrumIssue3Ram16kPal,
+        SpectrumIssue3With16k::new(),
+    );
+    assert_modified_z80_restores(runtime.machine_mut(), 0, SnapshotModel::Spectrum16K);
+}
+
+#[test]
+fn spectrum_plus2_restores_modified_z80_v3() {
+    let mut runtime = SpectrumPlus2Runtime::new(Model::SpectrumPlus2, SpectrumPlus2::new());
+    assert_modified_z80_restores(runtime.machine_mut(), 4, SnapshotModel::SpectrumPlus2);
+}
+
+#[test]
+fn spectrum_plus2a_restores_modified_z80_v3() {
+    let mut runtime = SpectrumPlus2ARuntime::new(Model::SpectrumPlus2A, SpectrumPlus2A::new());
+    assert_modified_z80_restores(runtime.machine_mut(), 7, SnapshotModel::SpectrumPlus2A);
 }
