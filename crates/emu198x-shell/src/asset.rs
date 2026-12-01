@@ -320,7 +320,7 @@ fn archive_match_rules(kind: MediaKind) -> (&'static str, &'static [&'static str
         MediaKind::Disk => (
             "disk image",
             &[
-                "adf", "atr", "d64", "d71", "d81", "dsk", "g64", "ipf", "nib", "vdk", "woz",
+                "adf", "atr", "d64", "d71", "d81", "dsk", "g64", "ipf", "nib", "trd", "vdk", "woz",
             ],
         ),
         MediaKind::Cartridge => (
@@ -389,17 +389,22 @@ mod tests {
     }
 
     #[test]
-    fn read_media_asset_extracts_pzx_from_zip() {
-        let path = temp_path("pzx.zip");
-        let name = "replay.PZX";
+    fn read_media_asset_extracts_spectrum_tape_and_disk_from_zip() {
         let tape = b"PZXT\x02\x00\x00\x00\x01\x00";
-        fs::write(&path, write_zip(&[("readme.txt", b"notes"), (name, tape)]))
-            .expect("PZX fixture should write");
+        let disk = [0x42; 256];
+        for (kind, name, bytes) in [
+            (MediaKind::Tape, "replay.PZX", tape.as_slice()),
+            (MediaKind::Disk, "replay.TRD", disk.as_slice()),
+        ] {
+            let path = temp_path(&format!("{name}.zip"));
+            fs::write(&path, write_zip(&[("readme.txt", b"notes"), (name, bytes)]))
+                .expect("archive fixture should write");
 
-        let loaded = read_media_asset(&path, MediaKind::Tape).expect("extract PZX");
-        assert_eq!(loaded.bytes, tape);
-        assert_eq!(loaded.archive_member.as_deref(), Some(name));
-        fs::remove_file(path).expect("remove PZX fixture");
+            let loaded = read_media_asset(&path, kind).expect("extract Spectrum media");
+            assert_eq!(loaded.bytes, bytes);
+            assert_eq!(loaded.archive_member.as_deref(), Some(name));
+            fs::remove_file(path).expect("remove archive fixture");
+        }
     }
 
     #[test]

@@ -33,6 +33,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Advance `run_frames` one native boundary at a time so fractional frame
   lengths cannot accumulate into a missing frame on large requests
 
+## [0.44.5] - 2026-12-01
+
+### Added
+
+- Recognize PZX tapes and TRD disks in single-image ZIP archives.
+
 ## [0.44.4] - 2026-11-07
 
 ### Fixed
