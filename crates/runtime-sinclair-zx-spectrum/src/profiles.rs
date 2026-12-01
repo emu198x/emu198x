@@ -482,6 +482,7 @@ impl Model {
             Self::Pentagon128 => vec![
                 FirmwareSource::required("pentagon-rom-0", &["pentagon-128/pentagon-0.rom"]),
                 FirmwareSource::required("pentagon-rom-1", &["pentagon-128/pentagon-1.rom"]),
+                FirmwareSource::optional("pentagon-trdos-rom", &["pentagon-128/trdos.rom"]),
             ],
             Self::ScorpionZS256 => vec![
                 FirmwareSource::required("scorpion-rom-0", &["scorpion-zs256/scorpion-0.rom"]),
@@ -809,9 +810,13 @@ pub fn profile_for(model: Model) -> MachineProfile {
             firmware: vec![
                 FirmwareRequirement::new("pentagon-rom-0", "Pentagon ROM 0", false),
                 FirmwareRequirement::new("pentagon-rom-1", "Pentagon ROM 1", false),
+                FirmwareRequirement::new("pentagon-trdos-rom", "Pentagon TR-DOS ROM", true),
             ],
-            media_slots: vec![tape_slot()],
-            capabilities: { let mut caps = ay_capabilities(); caps.insert(known_capability("cycle-profile")); caps },
+            media_slots: vec![tape_slot(), MediaSlot::new(
+                "disk-a", "Beta 128 Drive A: (read-only)", MediaKind::Disk, false,
+                WritebackPolicy::InMemoryOnly
+            )],
+            capabilities: { let mut caps = ay_capabilities(); caps.insert(known_capability("cycle-profile")); caps.insert(known_capability("disk-input")); caps },
         },
         Model::ScorpionZS256 => MachineProfile {
             machine_id: MachineId::from("sinclair-zx-spectrum"),
@@ -833,8 +838,11 @@ pub fn profile_for(model: Model) -> MachineProfile {
                     )
                 })
                 .collect(),
-            media_slots: vec![tape_slot()],
-            capabilities: { let mut caps = ay_capabilities(); caps.insert(known_capability("cycle-profile")); caps },
+            media_slots: vec![tape_slot(), MediaSlot::new(
+                "disk-a", "Beta 128 Drive A: (read-only)", MediaKind::Disk, false,
+                WritebackPolicy::InMemoryOnly
+            )],
+            capabilities: { let mut caps = ay_capabilities(); caps.insert(known_capability("cycle-profile")); caps.insert(known_capability("disk-input")); caps.insert(known_capability("disk-input")); caps },
         },
         Model::TimexTC2048 => MachineProfile {
             machine_id: MachineId::from("sinclair-zx-spectrum"),

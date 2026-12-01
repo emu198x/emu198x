@@ -28,6 +28,7 @@ use crate::mcp::tools::SpectrumSession;
 use crate::script::runner::{ScriptInputs, run_script};
 
 const DEFAULT_TAPE_SLOT: &str = "tape-1";
+pub(crate) const DEFAULT_DISK_SLOT: &str = "disk-a";
 /// The Interface 1's Microdrive slots, in drive order.
 const MICRODRIVE_SLOTS: [&str; 8] = [
     "microdrive-1",
@@ -135,6 +136,8 @@ pub struct Spectrum {
     /// Tape media to load into `tape-1` before anything runs. A bare
     /// positional argument is the tape too, the UI's original spelling.
     pub tape: Option<PathBuf>,
+    /// Read-only floppy to mount in drive A at startup.
+    pub disk: Option<PathBuf>,
     /// Start tape transport on `tape-1` immediately.
     pub play_tape: bool,
     /// Run the BASIC autoload sequence on `tape-1` once boot is detected.
@@ -220,6 +223,7 @@ impl MachineApp for Spectrum {
                     128K:        sinclair-zx-spectrum-128k-rom-{0,1}
                     +2:          sinclair-zx-spectrum-plus2-rom-{0,1}
                     +2A/+3:      sinclair-zx-spectrum-plus3-rom-{0..3}
+                    Pentagon TR-DOS: pentagon-trdos-rom (optional 16 KiB overlay)
     --machine ID    boot this profile (default: spectrum_issue3_48k).
                     One of:
                     spectrum_issue1_16k, spectrum_48k_issue1, spectrum_issue2_16k,
@@ -237,6 +241,7 @@ impl MachineApp for Spectrum {
     --tape PATH     TAP/TZX image or zip containing one tape candidate,
                     loaded into slot tape-1 (a bare PATH argument means
                     the same)
+    --disk PATH     mount a read-only floppy in drive A on a disk-capable profile
     --play-tape     start tape transport on tape-1 immediately
     --autoload-tape wait for boot, type LOAD \"\", and start tape-1
     --turbo-tape    (accepted; arm fast-load in the UI with Cmd/Ctrl+Shift+F)
@@ -279,6 +284,7 @@ impl MachineApp for Spectrum {
             "--rom" => self.rom.push(args.value(flag)?),
             "--machine" => self.machine = Some(args.value(flag)?),
             "--tape" => self.tape = Some(args.path(flag)?),
+            "--disk" => self.disk = Some(args.path(flag)?),
             "--play-tape" => self.play_tape = true,
             "--autoload-tape" => self.autoload_tape = true,
             "--turbo-tape" => self.turbo_tape = true,
@@ -381,6 +387,17 @@ impl MachineApp for Spectrum {
             session.load_media(&media).map_err(|e| e.to_string())?;
         }
 
+        if let Some(path) = &self.disk {
+            let disk = read_media_asset(path, MediaKind::Disk).map_err(|err| err.to_string())?;
+            let mut media = MediaSet::new();
+            media.push(MediaImage::new(
+                DEFAULT_DISK_SLOT,
+                MediaKind::Disk,
+                &disk.bytes,
+            ));
+            session.load_media(&media).map_err(|err| err.to_string())?;
+        }
+
         for (path, slot) in self.microdrives.iter().zip(MICRODRIVE_SLOTS) {
             let bytes =
                 std::fs::read(path).map_err(|e| format!("--microdrive {}: {e}", path.display()))?;
@@ -460,6 +477,7 @@ impl MachineApp for Spectrum {
             audio_capture: common.audio_capture.clone(),
             machine: self.machine.clone(),
             tape: self.tape.clone(),
+            disk: self.disk.clone(),
             play_tape: self.play_tape,
             autoload_tape: self.autoload_tape,
             rom: self.rom.clone(),

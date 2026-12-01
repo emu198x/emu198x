@@ -676,18 +676,18 @@ fn pentagon_128_runtime_loads_tape_resets_and_round_trips() {
 }
 
 #[test]
-fn pentagon_128_runtime_rejects_disk_slot_via_default_supports_disk_slot() {
-    // Pentagon does not override `supports_disk_slot`; the default
-    // returns `false`, which sends every disk slot down the
-    // `UnknownMediaSlot` path in `MachineCore::load_media`.
+fn pentagon_128_runtime_rejects_an_unavailable_drive_slot() {
     let mut runtime = Pentagon128Runtime::new(Model::Pentagon128, Pentagon128::new());
     let mut media = MediaSet::new();
-    media.push(MediaImage::new("disk-a", MediaKind::Disk, &[0u8; 16]));
+    media.push(MediaImage::new("disk-b", MediaKind::Disk, &[0u8; 16]));
 
     let err = runtime
         .load_media(&media)
-        .expect_err("Pentagon has no drive — disk slots must be unknown");
-    assert!(matches!(err, MachineError::UnknownMediaSlot { .. }));
+        .expect_err("only drive A is exposed");
+    assert!(matches!(
+        err,
+        MachineError::UnknownMediaSlot { ref slot } if slot == "disk-b"
+    ));
 }
 
 #[test]

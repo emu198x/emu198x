@@ -27,7 +27,7 @@ use runtime_sinclair_zx_spectrum::{
 };
 use serde::Serialize;
 
-use crate::app::{AppError, firmware_overrides};
+use crate::app::{AppError, DEFAULT_DISK_SLOT, firmware_overrides};
 use crate::portable_snapshot::{is_portable_snapshot_path, parse_portable_snapshot_at};
 
 const DEFAULT_TAPE_SLOT: &str = "tape-1";
@@ -42,6 +42,8 @@ pub struct ScriptInputs {
     pub machine: Option<String>,
     /// Tape media to load before script execution.
     pub tape: Option<PathBuf>,
+    /// Read-only disk to load before script execution.
+    pub disk: Option<PathBuf>,
     /// Start tape transport on `tape-1` immediately.
     pub play_tape: bool,
     /// Run the BASIC autoload sequence on `tape-1` once boot is detected.
@@ -378,9 +380,18 @@ fn detect_first_portable_snapshot(
 /// Translates surviving CLI convenience flags into prepended
 /// `ScriptStep`s. Order matters: tape media is loaded by the runner
 /// itself before this returns (so MediaTransport / AutoloadTape can
-/// act on it); the steps here cover transport + autoload only.
+/// act on it); the steps here mount a disk and apply tape transport.
 fn synthetic_steps_from_cli(inputs: &ScriptInputs) -> Vec<ScriptStep> {
     let mut steps = Vec::new();
+    if let Some(path) = &inputs.disk {
+        steps.push(ScriptStep::LoadMedia {
+            slot: DEFAULT_DISK_SLOT.to_owned(),
+            kind: emu198x_shell::ScriptMediaKind::Disk,
+            path: path.clone(),
+            writable: false,
+            cart_type: None,
+        });
+    }
     if inputs.play_tape {
         steps.push(ScriptStep::MediaTransport {
             slot: DEFAULT_TAPE_SLOT.to_owned(),

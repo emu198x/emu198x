@@ -1416,7 +1416,55 @@ impl<V: AmstradVariant> SpectrumMachine for SpectrumAmstradClassCore<V> {
     }
 }
 
+const BETA_DISK_SLOT: &str = "disk-a";
+
+fn validated_beta_disk(bytes: &[u8]) -> Result<Vec<u8>, String> {
+    use format198x_sinclair_zx_spectrum_trd::{Geometry, decode};
+
+    let image = decode(bytes).map_err(|err| err.to_string())?;
+    if image.geometry() != Geometry::Tracks80DoubleSided {
+        return Err("Beta 128 requires an 80-track double-sided TRD".to_owned());
+    }
+    Ok(image.as_bytes().to_vec())
+}
+
 impl SpectrumMachine for Pentagon128 {
+    fn restore_legacy_beta_firmware(&mut self, live: &Self) {
+        self.memory.retain_trdos_rom_from(&live.memory);
+    }
+
+    fn beta_disk_index_phase(&self) -> Option<u32> {
+        Some(self.beta.index_phase())
+    }
+
+    fn restore_beta_disk_index_phase(&mut self, phase: u32) -> bool {
+        self.beta.restore_index_phase(phase)
+    }
+
+    fn supports_disk_slot(&self, slot: &str) -> bool {
+        slot == BETA_DISK_SLOT
+    }
+
+    fn load_disk_image(&mut self, slot: &str, bytes: &[u8]) -> Result<(), String> {
+        if !self.supports_disk_slot(slot) {
+            return Err(format!("unknown Beta disk slot {slot}"));
+        }
+        if !self.memory.has_trdos_rom() {
+            return Err("disk-a requires a 16 KiB pentagon-trdos-rom".to_owned());
+        }
+        let bytes = validated_beta_disk(bytes)?;
+        self.beta.insert_disk(0, bytes);
+        Ok(())
+    }
+
+    fn eject_disk_image(&mut self, slot: &str) -> Result<(), String> {
+        if !self.supports_disk_slot(slot) {
+            return Err(format!("unknown Beta disk slot {slot}"));
+        }
+        self.beta.eject_disk(0);
+        Ok(())
+    }
+
     fn capture_cycle_counts(
         &mut self,
         ticks: u32,
@@ -1580,6 +1628,35 @@ impl SpectrumMachine for Pentagon128 {
 }
 
 impl SpectrumMachine for ScorpionZS256 {
+    fn beta_disk_index_phase(&self) -> Option<u32> {
+        Some(self.beta.index_phase())
+    }
+
+    fn restore_beta_disk_index_phase(&mut self, phase: u32) -> bool {
+        self.beta.restore_index_phase(phase)
+    }
+
+    fn supports_disk_slot(&self, slot: &str) -> bool {
+        slot == BETA_DISK_SLOT
+    }
+
+    fn load_disk_image(&mut self, slot: &str, bytes: &[u8]) -> Result<(), String> {
+        if !self.supports_disk_slot(slot) {
+            return Err(format!("unknown Beta disk slot {slot}"));
+        }
+        let bytes = validated_beta_disk(bytes)?;
+        self.beta.insert_disk(0, bytes);
+        Ok(())
+    }
+
+    fn eject_disk_image(&mut self, slot: &str) -> Result<(), String> {
+        if !self.supports_disk_slot(slot) {
+            return Err(format!("unknown Beta disk slot {slot}"));
+        }
+        self.beta.eject_disk(0);
+        Ok(())
+    }
+
     fn capture_cycle_counts(
         &mut self,
         ticks: u32,

@@ -253,6 +253,20 @@ pub trait SpectrumMachine: Serialize + for<'de> Deserialize<'de> + SpectrumDrive
     /// `LoadPortableSnapshot` (when that lands).
     fn apply_snapshot(&mut self, snap: &Snapshot);
 
+    /// The Beta Disk spindle phase is versioned by the runtime envelope.
+    fn beta_disk_index_phase(&self) -> Option<u32> {
+        None
+    }
+
+    /// Apply a phase from a versioned Beta Disk snapshot.
+    fn restore_beta_disk_index_phase(&mut self, _phase: u32) -> bool {
+        false
+    }
+
+    /// Keep hardware firmware newly supplied by the host when a legacy save
+    /// predates the firmware slot.
+    fn restore_legacy_beta_firmware(&mut self, _live: &Self) {}
+
     /// Returns `true` when this machine accepts a disk image at the
     /// given media slot. Default: `false` (tape-only machines).
     fn supports_disk_slot(&self, _slot: &str) -> bool {
@@ -1069,13 +1083,15 @@ impl<M: SpectrumMachine> MachineCore for SpectrumRuntime<M> {
                             slot: slot.to_owned(),
                             reason,
                         })?;
-                    // Retain original source bytes separately from the live,
-                    // mutable controller image. Restore preserves that image.
-                    self.disk_images.retain(|d| d.slot != slot);
-                    self.disk_images.push(DiskCacheEntry {
-                        slot: slot.to_owned(),
-                        bytes: image.bytes.to_vec(),
-                    });
+                    if self.machine.beta_disk_index_phase().is_none() {
+                        // The +3 retains the source separately from its live
+                        // controller image. Beta has one read-only image.
+                        self.disk_images.retain(|d| d.slot != slot);
+                        self.disk_images.push(DiskCacheEntry {
+                            slot: slot.to_owned(),
+                            bytes: image.bytes.to_vec(),
+                        });
+                    }
                 }
                 MediaKind::Disk if slot == SD_CARD_SLOT => {
                     let card = self.attached_divmmc_mut(slot)?;
