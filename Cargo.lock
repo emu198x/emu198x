@@ -2385,9 +2385,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-nintendo-game-boy-ppu"
-version = "0.1.2"
+version = "0.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b30dc29b3b7d392d38c26f047c1f16316a7cce4d0688fad7fd286670931653de"
+checksum = "68748d11ecc624f2bb777cf812c9dc7c99bb4c068027b1318dc9dd5bb153160e"
 dependencies = [
  "serde",
  "serde-big-array",
@@ -2781,9 +2781,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-sharp-lr35902"
-version = "0.1.0"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e6b097ad4279b0a62f6dc7ddca7617681474c06b23d3e21220429452b142d119"
+checksum = "2be5beca20d844ee0b074221fb932ba1faf30c1aad6c403f4b3694e457a749e8"
 dependencies = [
  "serde",
 ]

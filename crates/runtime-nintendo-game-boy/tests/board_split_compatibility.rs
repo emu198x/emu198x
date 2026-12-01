@@ -35,6 +35,15 @@ fn identical(a: &[u8], b: &[u8], what: &str) {
     let first = a.iter().zip(b).position(|(a, b)| a != b);
     assert!(first.is_none(), "{what} differs at {first:?}");
 }
+
+fn matches_legacy_state(current: &[u8], legacy: &[u8], what: &str) {
+    assert_eq!(legacy[0], 4);
+    assert_eq!(current[0], 5);
+    let (base, pending_address) = current.split_at(legacy.len());
+    identical(&base[1..], &legacy[1..], what);
+    let _: Option<u16> = postcard::from_bytes(pending_address).expect("v5 pending address");
+}
+
 #[test]
 fn original_states_replay_every_frame_palette_and_audio_sample() {
     for model in Model::ALL {
@@ -50,7 +59,7 @@ fn original_states_replay_every_frame_palette_and_audio_sample() {
             let initial = fixture(&id, "state");
             let mut runtime = GameBoyRuntime::blank(model);
             runtime.restore(&initial).expect("v4 restore");
-            identical(
+            matches_legacy_state(
                 &runtime.snapshot().expect("re-encode"),
                 &initial,
                 "initial state",
@@ -107,7 +116,7 @@ fn original_states_replay_every_frame_palette_and_audio_sample() {
                 "frames and palettes",
             );
             identical(&audio.0, &fixture(&id, "audio"), "audio");
-            identical(
+            matches_legacy_state(
                 &runtime.snapshot().expect("continued"),
                 &fixture(&id, "after.state"),
                 "continued state",

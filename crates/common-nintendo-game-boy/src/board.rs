@@ -95,11 +95,12 @@ impl<B: GameBoyBoard> GameBoyCore<B> {
     }
     /// Bind exact legacy state using its declared profile, without reinitialising it.
     /// The payload alone cannot distinguish every monochrome physical board.
-    pub fn from_state(profile: BootProfile, state: GameBoyState) -> Result<Self, String> {
+    pub fn from_state(profile: BootProfile, mut state: GameBoyState) -> Result<Self, String> {
         if !B::accepts_profile(profile) {
             return Err("snapshot profile belongs to another Game Boy board".into());
         }
         state.validate_boot_state(profile)?;
+        state.set_board_oam_behavior(profile);
         Ok(Self {
             state: Box::new(state),
             board: std::marker::PhantomData,

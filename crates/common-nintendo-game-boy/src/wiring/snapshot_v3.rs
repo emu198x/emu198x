@@ -93,6 +93,7 @@ impl From<GameBoyV3> for GameBoyState {
             cgb: old.cgb,
             dmg_stop_mode: old.dmg_stop_mode,
             mono_boot: None,
+            dmg_oam_corruption: false,
         }
     }
 }
