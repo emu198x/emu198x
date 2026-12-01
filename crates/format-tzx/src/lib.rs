@@ -38,8 +38,8 @@ const TSTATES_PER_MS: u32 = 3_500;
 ///
 /// # Errors
 ///
-/// Returns an error if the file header is invalid, the version is unsupported,
-/// a block overruns the supplied bytes, or the file contains an unknown block.
+/// Returns an error if the header or block framing is invalid, or the file
+/// contains a block with an unknown ID or unsupported signal encoding.
 pub fn tzx_to_stream(data: &[u8]) -> Result<Vec<TapeSpan>, String> {
     if data.len() < 10 {
         return Err("TZX file too short".into());
@@ -47,26 +47,18 @@ pub fn tzx_to_stream(data: &[u8]) -> Result<Vec<TapeSpan>, String> {
     if &data[..8] != b"ZXTape!\x1a" {
         return Err("Not a valid TZX file (bad header)".into());
     }
-    let image = format198x_tzx::decode(data).map_err(|reason| match reason {
-        format198x_tzx::Error::UnsupportedVersion(version) => {
-            format!(
-                "Unsupported TZX version {}.{}",
-                version.major, version.minor
-            )
-        }
-        format198x_tzx::Error::UnknownBlock { id, at } => {
-            format!("Unknown TZX block ID 0x{id:02X} at offset {at}")
-        }
-        other => other.to_string(),
-    })?;
+    let image = format198x_tzx::decode(data).map_err(|reason| reason.to_string())?;
 
     let mut stream = Vec::new();
     let mut current_level = false;
     let mut loop_start_stream_len = 0usize;
     let mut loop_remaining = 0u16;
 
+    let mut offset = 10;
     for block in &image.blocks {
         let payload = block.payload();
+        let block_offset = offset;
+        offset += 1 + payload.len();
         match block.id() {
             0x10 => {
                 parse_standard_speed(payload, 0, &mut current_level, &mut stream)?;
@@ -85,6 +77,11 @@ pub fn tzx_to_stream(data: &[u8]) -> Result<Vec<TapeSpan>, String> {
             }
             0x15 => {
                 parse_direct_recording(payload, 0, &mut current_level, &mut stream)?;
+            }
+            id @ 0x16..=0x19 => {
+                return Err(format!(
+                    "Unsupported TZX signal block ID 0x{id:02X} at offset {block_offset}"
+                ));
             }
             0x20 => {
                 parse_pause(payload, 0, &mut current_level, &mut stream)?;
@@ -113,7 +110,12 @@ pub fn tzx_to_stream(data: &[u8]) -> Result<Vec<TapeSpan>, String> {
             // Metadata and control-flow blocks carry no immediate pulses in
             // the existing player. Their framing has already been validated
             // by format198x-tzx.
-            _ => {}
+            0x21..=0x23 | 0x26..=0x28 | 0x2A | 0x30..=0x35 | 0x40 | 0x5A => {}
+            id => {
+                return Err(format!(
+                    "Unknown TZX block ID 0x{id:02X} at offset {block_offset}"
+                ));
+            }
         }
     }
 
@@ -871,20 +873,30 @@ mod tests {
         assert_eq!(stream, vec![TapeSpan::Pulse(11)]);
     }
 
-    /// Unknown TZX block IDs (anything outside the documented set)
-    /// surface as an error including the offending byte. Catches a
-    /// regression where the parser silently swallows unknown blocks.
+    #[test]
+    fn unsupported_signal_block_rejects_the_tape_at_its_offset() {
+        for id in 0x16..=0x19 {
+            let mut data = make_header();
+            data.extend_from_slice(&[0x12, 22, 0, 1, 0]);
+            data.extend_from_slice(&[id, 1, 0, 0, 0, 0xAA]);
+            data.extend_from_slice(&[0x12, 33, 0, 1, 0]);
+
+            let err = tzx_to_stream(&data).expect_err("unsupported signal must not be lost");
+            assert_eq!(
+                err,
+                format!("Unsupported TZX signal block ID 0x{id:02X} at offset 15")
+            );
+        }
+    }
+
     #[test]
     fn unknown_block_id_reports_offset() {
         let mut data = make_header();
-        data.push(0xFE); // not a defined TZX block ID
+        data.extend_from_slice(&[0x12, 22, 0, 1, 0]);
+        data.extend_from_slice(&[0xFE, 1, 0, 0, 0, 0xAA]);
 
         let err = tzx_to_stream(&data).expect_err("unknown block should error");
-        assert!(err.contains("Unknown TZX block"), "got {err:?}");
-        assert!(
-            err.contains("0xFE"),
-            "error should name the bad byte: {err:?}"
-        );
+        assert_eq!(err, "Unknown TZX block ID 0xFE at offset 15");
     }
 
     /// A file shorter than 10 bytes (the minimum header length) is
@@ -895,20 +907,12 @@ mod tests {
         assert!(err.contains("too short"), "got {err:?}");
     }
 
-    /// Major version > 1 is rejected — we only know how to parse
-    /// TZX 1.x today. The error includes both major and minor for
-    /// diagnostics.
     #[test]
-    fn unsupported_major_version_rejected() {
-        let mut data = b"ZXTape!\x1a".to_vec();
-        data.push(2); // major
-        data.push(0); // minor
-        let err = tzx_to_stream(&data).expect_err("v2.0 should fail");
-        assert!(err.contains("Unsupported"), "got {err:?}");
-        assert!(
-            err.contains("2.0"),
-            "error should name the version: {err:?}"
-        );
+    fn plays_valid_blocks_under_a_misstated_version() {
+        let mut data = b"ZXTape!\x1a\x0a\x01".to_vec();
+        data.extend_from_slice(&[0x12, 22, 0, 1, 0]);
+        let stream = content_spans(&data).expect("well-framed version 10.1 should play");
+        assert_eq!(stream, vec![TapeSpan::Pulse(22)]);
     }
 
     #[test]

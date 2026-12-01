@@ -9,7 +9,7 @@ repository.workspace = true
 
 [dependencies]
 emu198x-tape-playback = "0.1.2"
-format198x-tzx = "0.1"
+format198x-tzx = "0.2"
 
 [lints]
 workspace = true
