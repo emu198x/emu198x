@@ -56,7 +56,6 @@ members = [
     "crates/format-sinclair-zx-spectrum-tzx",
     "crates/format-tzx",
     "crates/format-sinclair-zx-spectrum-z80",
-    "crates/emu198x-yamaha-ym2413",
     "crates/gvp-a530",
     "crates/common-commodore-amiga-ocs",
     "crates/machine-commodore-amiga-a1000-pal",
@@ -252,7 +251,6 @@ members = [
     "crates/motorola-68030",
     "crates/motorola-68040",
     "crates/motorola-68k-common",
-    "crates/emu198x-sega-315-5124",
     "crates/emu198x-sinclair-zx81-ula",
     "crates/runtime-commodore-c64",
     "crates/runtime-nintendo-game-boy",
@@ -285,10 +283,6 @@ members = [
     "crates/runtime-snk-neo-geo",
     "crates/runtime-sinclair-zx-spectrum",
     "crates/emu198x-yamaha-v9938",
-    "crates/emu198x-sega-315-5313",
-    "crates/emu198x-snk-lspc2",
-    "crates/emu198x-yamaha-ym2610",
-    "crates/emu198x-yamaha-ym2612",
 ]
 
 # Standalone dev tool that compiles Musashi (C) in its build.rs. Kept

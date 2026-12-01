@@ -57,44 +57,12 @@ data = [
 ]
 
 [[repo]]
-name = "sega-315-5313"
-crates = ["emu198x-sega-315-5313"]
-summary = "The Sega 315-5313 video display processor of the Mega Drive."
-consumers = "Used by the Sega Mega Drive."
-# 97.80% line coverage on 2026-10-24, with rendering added.
-coverage_floor = 97
-
-[[repo]]
 name = "yamaha-v9938"
 crates = ["emu198x-yamaha-v9938"]
 summary = "The Yamaha V9938 video display processor, the MSX2's video chip, with its command engine."
 consumers = "Used by the MSX2."
 # 96.42% line coverage on 2026-10-24.
 coverage_floor = 95
-
-[[repo]]
-name = "snk-lspc2"
-crates = ["emu198x-snk-lspc2"]
-summary = "The SNK LSPC2 video chip and palette: 381 shrinking sprite strips and the fix layer."
-consumers = "Used by the SNK Neo Geo."
-# 99.73% line coverage on 2026-10-25.
-coverage_floor = 99
-
-[[repo]]
-name = "yamaha-ym2610"
-crates = ["emu198x-yamaha-ym2610"]
-summary = "The Yamaha YM2610 (OPNB): FM, SSG, ADPCM-A and ADPCM-B."
-consumers = "Used by the SNK Neo Geo; Play198x's VGM playback is a planned consumer."
-# 99.43% line coverage on 2026-10-24.
-coverage_floor = 99
-
-[[repo]]
-name = "yamaha-ym2612"
-crates = ["emu198x-yamaha-ym2612"]
-summary = "The Yamaha YM2612 (OPN2) FM synthesis chip and its CMOS twin, the YM3438."
-consumers = "Used by the Sega Mega Drive, and by the YM2610 for the SNK Neo Geo; Play198x's VGM playback is a planned consumer."
-# 99.88% line coverage on 2026-10-24.
-coverage_floor = 99
 
 [[repo]]
 name = "commodore-agnus"
@@ -138,14 +106,6 @@ consumers = "Used by the Amiga ECS and A1200 machines."
 coverage_floor = 94
 
 [[repo]]
-name = "sega-315-5124"
-crates = ["emu198x-sega-315-5124"]
-summary = "The Sega 315-5124 Master System VDP, with its 315-5246 and Game Gear relatives."
-consumers = "Used by the Sega Master System and Game Gear."
-# 97.39% line coverage on 2026-10-25.
-coverage_floor = 97
-
-[[repo]]
 name = "sinclair-zx81-ula"
 crates = ["emu198x-sinclair-zx81-ula"]
 summary = "The Sinclair ZX81 ULA."
@@ -168,14 +128,6 @@ summary = "Machine-agnostic tape timing spans and their player."
 consumers = "Used by the ZX Spectrum and Amstrad CPC, through Emu198x's format-tzx adapter and their own tape formats."
 # 97.61% line coverage on 2026-10-25.
 coverage_floor = 97
-
-[[repo]]
-name = "yamaha-ym2413"
-crates = ["emu198x-yamaha-ym2413"]
-summary = "The Yamaha YM2413 (OPLL) FM synthesis chip and the Konami VRC7 core."
-consumers = "Used by the MSX's MSX-MUSIC and FM-PAC and the Master System's FM Sound Unit; the NES VRC7 is its other target, and Play198x's VGM playback a planned consumer."
-# 100.00% line coverage on 2026-10-25.
-coverage_floor = 99
 
 [[repo]]
 name = "commodore-amiga-autoconfig"
