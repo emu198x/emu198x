@@ -10,7 +10,9 @@
 //! teardown that flushes the cartridge save image (RAM + RTC footer) to its
 //! `.sav` sidecar via [`UiSystem::on_exit`].
 
-use emu198x_shell::{FamilyRuntime, FirmwareOverrides, MachineError, build_replacement};
+use emu198x_shell::{
+    FamilyRuntime, FirmwareOverrides, FirmwareSet, MachineError, build_replacement,
+};
 use std::borrow::Cow;
 use std::path::PathBuf;
 
@@ -41,6 +43,7 @@ const GAME_BOY_BUTTON_MAP: ButtonInputMap = ButtonInputMap::new(&[
 pub struct GameBoySystem {
     model: Model,
     battery_save_path: Option<PathBuf>,
+    skip_boot_rom: bool,
 }
 
 impl UiApp for GameBoy {
@@ -50,6 +53,7 @@ impl UiApp for GameBoy {
         GameBoySystem {
             model: self.model,
             battery_save_path: resolve_battery_save_path(self),
+            skip_boot_rom: self.skip_boot_rom,
         }
     }
 }
@@ -99,12 +103,15 @@ impl UiSystem for GameBoySystem {
         let model = Model::from_variant_id(id).ok_or(MachineError::UnsupportedOperation {
             operation: "unknown Game Boy profile",
         })?;
-        *runtime =
+        *runtime = if self.skip_boot_rom {
+            runtime.replacement(model, &FirmwareSet::new())?
+        } else {
             build_replacement(runtime, model, &FirmwareOverrides::none()).map_err(|err| {
                 MachineError::Host {
                     reason: err.to_string(),
                 }
-            })?;
+            })?
+        };
         self.model = model;
         Ok(())
     }
@@ -247,6 +254,7 @@ mod catalogue_tests {
     fn native_startup_and_switching_cover_every_profile() {
         let mut app = GameBoy::default();
         app.no_battery_save = true;
+        app.skip_boot_rom = true;
         app.media.push(crate::app::MediaArg {
             slot: "cartridge".to_owned(),
             kind: MediaKind::Cartridge,
@@ -267,7 +275,11 @@ mod catalogue_tests {
             );
             assert_eq!(system.frame_ticks(&runtime), model.frame_ticks());
             assert_eq!(system.framebuffer_size(&runtime), (160, 144));
-            assert!(runtime.machine().is_some());
+            assert!(
+                runtime
+                    .machine()
+                    .is_some_and(|machine| machine.boot_rom().is_none())
+            );
         }
         assert!(system.switch_variant(&mut runtime, "gba").is_err());
         assert_eq!(runtime.model(), Model::Agb);

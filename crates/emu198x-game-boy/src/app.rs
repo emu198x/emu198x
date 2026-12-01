@@ -41,6 +41,7 @@ pub struct GameBoy {
     pub save_snapshot: Option<PathBuf>,
     pub battery_save: Option<PathBuf>,
     pub no_battery_save: bool,
+    pub skip_boot_rom: bool,
     /// Whether a bare ROM path (no flag) has been taken; only one is allowed.
     positional_rom: bool,
 }
@@ -54,6 +55,7 @@ impl Default for GameBoy {
             save_snapshot: None,
             battery_save: None,
             no_battery_save: false,
+            skip_boot_rom: false,
             positional_rom: false,
         }
     }
@@ -192,8 +194,12 @@ impl GameBoy {
         }
 
         let loaded = load_media_bytes(&self.media)?;
-        let mut runtime = build_variant::<GameBoyRuntime>(self.model, &FirmwareOverrides::none())
-            .map_err(|err| LaunchError::Run(err.to_string()))?;
+        let mut runtime = if self.skip_boot_rom {
+            GameBoyRuntime::blank(self.model)
+        } else {
+            build_variant::<GameBoyRuntime>(self.model, &FirmwareOverrides::none())
+                .map_err(|err| LaunchError::Run(err.to_string()))?
+        };
         if let Some(path) = &self.load_snapshot {
             let bytes = read_rom(path, "snapshot")?;
             runtime
@@ -227,6 +233,7 @@ impl MachineApp for GameBoy {
     --media SLOT:KIND=PATH  media image by slot and kind; --rom is an
                     alias for --media cartridge:cartridge=PATH
     --model MODEL   dmg0 | dmg | mgb | sgb | sgb2 | cgb | agb [default: dmg]
+    --skip-boot-rom         start a fresh cartridge in its post-boot state
     --load-snapshot PATH    restore a runtime snapshot before starting
     --save-snapshot PATH    write a runtime snapshot after a headless run
     --battery-save PATH     load/write cartridge battery RAM sidecar
@@ -252,6 +259,7 @@ impl MachineApp for GameBoy {
             "--save-snapshot" => self.save_snapshot = Some(args.path(flag)?),
             "--battery-save" => self.battery_save = Some(args.path(flag)?),
             "--no-battery-save" => self.no_battery_save = true,
+            "--skip-boot-rom" => self.skip_boot_rom = true,
             positional if !positional.starts_with('-') => {
                 if self.positional_rom {
                     return Err(LaunchError::Usage(
@@ -463,6 +471,7 @@ mod tests {
             "audio.wav",
         ]);
         assert_eq!(app.model, Model::Mgb);
+        assert!(!app.skip_boot_rom);
         assert_eq!(
             app.media,
             vec![MediaArg::cartridge(PathBuf::from("demo.gb"))]
@@ -558,7 +567,12 @@ mod tests {
         let result = script_report(
             &GameBoy {
                 save_snapshot: Some(snapshot_path.clone()),
-                ..cartridge(&rom_path)
+                ..parsed(&[
+                    "--skip-boot-rom",
+                    "--rom",
+                    rom_path.to_str().expect("UTF-8 fixture path"),
+                ])
+                .0
             },
             &CommonCli {
                 frames: 1,
@@ -626,6 +640,7 @@ mod tests {
             &script_path,
             r#"
             [
+              {"action":"query_cpu"},
               {"action":"run_frames","frames":1},
               {"action":"query","path":"cartridge.loaded"}
             ]
@@ -634,7 +649,10 @@ mod tests {
         .expect("script fixture should write");
 
         let result = script_report(
-            &cartridge(&rom_path),
+            &GameBoy {
+                skip_boot_rom: true,
+                ..cartridge(&rom_path)
+            },
             &CommonCli {
                 script: Some(script_path.clone()),
                 ..CommonCli::default()
@@ -651,7 +669,11 @@ mod tests {
             .iter()
             .filter(|observation| observation["kind"] != "blank_frame")
             .count();
-        assert_eq!(script_steps, 2);
+        assert_eq!(script_steps, 3);
+        let registers = &report["observations"][0]["registers"];
+        assert_eq!(registers["pc"], "$0100");
+        assert_eq!(registers["sp"], "$FFFE");
+        assert_eq!(registers["hl"], "$014D");
 
         let _ = fs::remove_file(rom_path);
         let _ = fs::remove_file(script_path);
