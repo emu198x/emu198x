@@ -3,12 +3,10 @@
 //! These helpers do not bypass the machine. They drive the real ROM through
 //! the shared headless-session boundary, then start the normal tape transport.
 //!
-//! Two shapes, because the family boots two ways. A 48K reaches a BASIC
-//! editor, so the helper types `LOAD ""` into it. The 128K family reaches a
-//! menu whose first entry is the tape loader, so the helper selects that
-//! instead — the ROM types the command itself. Which one to use is decided by
-//! reading the screen rather than by variant, so a machine is handled by what
-//! it actually booted to.
+//! A 48K reaches a BASIC editor, so the helper types `LOAD ""` into it.
+//! Stock 128K machines offer a tape loader in their boot menu. The Pentagon
+//! menu offers 48 BASIC, where the helper can type the same LOAD command.
+//! The screen determines which path the helper uses.
 
 use emu198x_shell::session::BootWaitResult;
 use emu198x_shell::{
@@ -61,6 +59,12 @@ const TAPE_PROMPT_WAIT_FRAMES: u32 = 4_000;
 /// `Loader` is the +2A/+3 spelling; ordered longest-first so the more
 /// specific label is matched before the substring it contains.
 const MENU_LOADER_LABELS: &[&str] = &["Tape Loader", "Loader"];
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BootMenu {
+    TapeLoader,
+    PentagonBasic,
+}
 pub(crate) const KEY_EDGE_FRAMES: u32 = 2;
 const COMMAND_SETTLE_FRAMES: u32 = 10;
 
@@ -161,7 +165,8 @@ where
     // the typing path, whose ENTER then selected the loader by accident
     // and left the helper waiting for a `K` that would never come. The
     // blank result was the same tell as #869.
-    if wait_for_loader_menu(session)? {
+    let menu = wait_for_boot_menu(session)?;
+    if menu == Some(BootMenu::TapeLoader) {
         // The loader entry is the one selected at boot on every variant,
         // so ENTER takes it and the ROM issues the load itself.
         tap_key(session, "enter")?;
@@ -183,9 +188,22 @@ where
         });
     }
 
-    // On a cold boot row 23 holds the copyright message, so ENTER is
-    // tapped to open the editor.
-    if !basic_prompt_ready(session)? {
+    if menu == Some(BootMenu::PentagonBasic) {
+        // Power-on highlights 128 TR-DOS. Three cursor-down presses reach
+        // 48 BASIC; ENTER then opens its keyword editor.
+        for _ in 0..3 {
+            tap_shift_combo(session, "caps", "6")?;
+        }
+        tap_key(session, "enter")?;
+        // The 48 BASIC ROM paints its own banner before accepting ENTER
+        // at the editor. Wait for that handoff so the key reaches it.
+        if wait_for_prompt_or_banner(session, Some("© 1990 Sinclair Research Ltd"))?.trim_end()
+            == "© 1990 Sinclair Research Ltd"
+        {
+            tap_key(session, "enter")?;
+        }
+    } else if !basic_prompt_ready(session)? {
+        // On a cold 48K boot, ENTER dismisses the copyright banner.
         tap_key(session, "enter")?;
     }
 
@@ -243,55 +261,27 @@ where
     Ok(())
 }
 
-/// Wait for a 128K-family boot menu whose first entry is the tape loader.
-///
-/// `true` means the menu is up and ENTER will take the loader. `false`
-/// means this machine reached an editor instead, or showed neither within
-/// [`MENU_WAIT_FRAMES`] — a cold 48K sits on its copyright screen until
-/// ENTER is tapped, which the caller's typing path does.
-///
-/// Matching only the known loader labels is deliberate. Treating *any*
-/// text on that row as a menu would misread an unrelated screen as one,
-/// and a machine whose menu this helper cannot recognise is no worse off
-/// than before: it falls through and reports the prompt it did find.
-///
-/// Waited for, not sampled, for the same reason as everything else here:
-/// `wait_for_boot` returns on the copyright banner, and a partly-painted
-/// row reads as a truncated label — the 128K was caught mid-paint showing
-/// `Tape Loade`.
-///
-/// Deliberately does not tap ENTER itself: on the 128K family that would
-/// select a menu entry before anything had decided which one.
-fn wait_for_loader_menu<D>(session: &mut D) -> Result<bool, SessionError>
+/// Poll for a boot menu until its labels are fully drawn. The copyright
+/// banner can appear several frames before the menu, and a cold 48K stops
+/// at the banner until ENTER opens the editor.
+fn wait_for_boot_menu<D>(session: &mut D) -> Result<Option<BootMenu>, SessionError>
 where
     D: SessionDriver,
 {
     let mut waited = 0;
     loop {
-        if let Some(entry) = menu_first_entry(session)?
-            && MENU_LOADER_LABELS
-                .iter()
-                .any(|label| entry.eq_ignore_ascii_case(label))
-        {
-            return Ok(true);
+        if let Some(menu) = boot_menu(session)? {
+            return Ok(Some(menu));
         }
         if basic_prompt_ready(session)? || waited >= MENU_WAIT_FRAMES {
-            return Ok(false);
+            return Ok(None);
         }
         session.run_frames(PROMPT_POLL_FRAMES)?;
         waited += PROMPT_POLL_FRAMES;
     }
 }
 
-/// The first entry of the 128K-family boot menu, if one is on screen.
-///
-/// Returns `None` on a machine that booted to an editor instead, which is
-/// how the 48K falls through to the typing path.
-///
-/// The menu is drawn inside a box of block-graphic characters, so the row
-/// carries non-ASCII glyphs either side of the label; those are stripped
-/// rather than matched, leaving the label itself.
-fn menu_first_entry<D>(session: &D) -> Result<Option<String>, SessionError>
+fn boot_menu<D>(session: &D) -> Result<Option<BootMenu>, SessionError>
 where
     D: SessionDriver,
 {
@@ -302,18 +292,25 @@ where
             expected: "an array of strings",
         });
     };
-    let Some(row) = lines
-        .get(MENU_FIRST_ENTRY_ROW)
-        .and_then(serde_json::Value::as_str)
-    else {
-        return Ok(None);
+    let menu_label = |row| -> String {
+        lines
+            .get(row)
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default()
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric() || *c == ' ')
+            .collect()
     };
-    let label: String = row
-        .chars()
-        .filter(|c| c.is_ascii_alphanumeric() || *c == ' ')
-        .collect();
-    let label = label.trim().to_owned();
-    Ok((!label.is_empty()).then_some(label))
+    let first = menu_label(MENU_FIRST_ENTRY_ROW);
+    if MENU_LOADER_LABELS
+        .iter()
+        .any(|label| first.trim().eq_ignore_ascii_case(label))
+    {
+        return Ok(Some(BootMenu::TapeLoader));
+    }
+    let pentagon =
+        first.trim() == "128 TRDOS" && menu_label(MENU_FIRST_ENTRY_ROW + 3).trim() == "48 BASIC";
+    Ok(pentagon.then_some(BootMenu::PentagonBasic))
 }
 
 /// Run frames until row 23 shows the `K` keyword-entry cursor.
@@ -351,10 +348,21 @@ pub(crate) fn wait_for_prompt_line<D>(session: &mut D) -> Result<String, Session
 where
     D: SessionDriver,
 {
+    wait_for_prompt_or_banner(session, None)
+}
+
+fn wait_for_prompt_or_banner<D>(
+    session: &mut D,
+    banner: Option<&str>,
+) -> Result<String, SessionError>
+where
+    D: SessionDriver,
+{
     let mut waited = 0;
     loop {
         let line = decoded_prompt_line(session)?;
-        if line.trim_end() == "K" || waited >= PROMPT_WAIT_FRAMES {
+        let prompt = line.trim_end();
+        if prompt == "K" || Some(prompt) == banner || waited >= PROMPT_WAIT_FRAMES {
             return Ok(line);
         }
         session.run_frames(PROMPT_POLL_FRAMES)?;
@@ -427,8 +435,19 @@ pub fn tap_symbol_combo<D>(session: &mut D, name: &'static str) -> Result<(), Se
 where
     D: SessionDriver,
 {
+    tap_shift_combo(session, "symbol", name)
+}
+
+fn tap_shift_combo<D>(
+    session: &mut D,
+    shift: &'static str,
+    name: &'static str,
+) -> Result<(), SessionError>
+where
+    D: SessionDriver,
+{
     session.queue_input(InputEvent::Key {
-        name: "symbol".into(),
+        name: shift.into(),
         pressed: true,
     });
     session.run_frames(KEY_EDGE_FRAMES)?;
@@ -443,7 +462,7 @@ where
     });
     session.run_frames(KEY_EDGE_FRAMES)?;
     session.queue_input(InputEvent::Key {
-        name: "symbol".into(),
+        name: shift.into(),
         pressed: false,
     });
     session.run_frames(KEY_EDGE_FRAMES)?;
