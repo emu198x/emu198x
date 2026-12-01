@@ -316,7 +316,7 @@ fn entry_name_matches(name: &str, extensions: &[&str]) -> bool {
 
 fn archive_match_rules(kind: MediaKind) -> (&'static str, &'static [&'static str]) {
     match kind {
-        MediaKind::Tape => ("tape image", &["cas", "pzx", "tap", "tzx"]),
+        MediaKind::Tape => ("tape image", &["cas", "csw", "pzx", "tap", "tzx"]),
         MediaKind::Disk => (
             "disk image",
             &[
@@ -394,6 +394,11 @@ mod tests {
         let disk = [0x42; 256];
         for (kind, name, bytes) in [
             (MediaKind::Tape, "replay.PZX", tape.as_slice()),
+            (
+                MediaKind::Tape,
+                "replay.CSW",
+                b"Compressed Square Wave\x1a".as_slice(),
+            ),
             (MediaKind::Disk, "replay.TRD", disk.as_slice()),
         ] {
             let path = temp_path(&format!("{name}.zip"));

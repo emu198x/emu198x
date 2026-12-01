@@ -901,18 +901,22 @@ impl<M: SpectrumMachine> SpectrumRuntime<M> {
         self.time = time;
     }
 
+    fn tape_clock(&self, slot: &str) -> Result<std::num::NonZeroU32, MachineError> {
+        // Tape advances once per CPU T-state. Some machines divide the
+        // oscillator by four, while 128K and Amstrad variants use five.
+        let timing = self.machine.frame_timing();
+        u32::try_from(timing.master_hz / u64::from(timing.cpu_divisor))
+            .ok()
+            .and_then(std::num::NonZeroU32::new)
+            .ok_or_else(|| MachineError::InvalidMedia {
+                slot: slot.to_owned(),
+                reason: "invalid Spectrum tape clock".to_owned(),
+            })
+    }
+
     fn load_tape_bytes(&mut self, slot: &str, bytes: &[u8]) -> Result<(), MachineError> {
         if bytes.starts_with(b"PZXT") {
-            // Tape advances once per CPU T-state. Some machines divide the
-            // oscillator by four, while 128K and Amstrad variants use five.
-            let timing = self.machine.frame_timing();
-            let hz = u32::try_from(timing.master_hz / u64::from(timing.cpu_divisor))
-                .ok()
-                .and_then(std::num::NonZeroU32::new)
-                .ok_or_else(|| MachineError::InvalidMedia {
-                    slot: slot.to_owned(),
-                    reason: "invalid Spectrum tape clock".to_owned(),
-                })?;
+            let hz = self.tape_clock(slot)?;
             let stop_on_48k = ![
                 Model::Spectrum128KPal,
                 Model::SpectrumPlus2,
@@ -930,6 +934,13 @@ impl<M: SpectrumMachine> SpectrumRuntime<M> {
                     reason: reason.to_string(),
                 },
             )?;
+            self.machine.load_tape_stream(stream);
+        } else if emu198x_tape_playback::csw::is_csw(bytes) {
+            let stream = emu198x_tape_playback::csw::to_stream(bytes, self.tape_clock(slot)?)
+                .map_err(|reason| MachineError::InvalidMedia {
+                    slot: slot.to_owned(),
+                    reason: reason.to_string(),
+                })?;
             self.machine.load_tape_stream(stream);
         } else if is_tzx(bytes) {
             let stream =

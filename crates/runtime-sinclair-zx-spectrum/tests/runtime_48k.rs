@@ -52,24 +52,33 @@ fn pzx_pause_timing_uses_the_machine_cpu_clock() {
 }
 
 #[test]
-fn malformed_pzx_keeps_the_current_tape_playing() {
+fn malformed_waveform_keeps_the_current_tape_playing() {
     let mut runtime = SpectrumIssue3Ram48kRuntime::blank();
     let tap = minimal_tap();
     let mut media = MediaSet::new();
     media.push(MediaImage::new("tape-1", MediaKind::Tape, &tap));
     runtime.load_media(&media).expect("mount control tape");
     runtime.machine_mut().tape_play();
-    let countdown = runtime.machine().tape_player().span_countdown();
-    assert!(countdown > 0, "control tape must be playing");
+    let original = runtime.machine().tape_player().clone();
+    assert!(original.is_playing());
+    assert!(original.span_countdown() > 0);
 
-    let mut replacement = MediaSet::new();
-    replacement.push(MediaImage::new("tape-1", MediaKind::Tape, b"PZXT"));
-    assert!(matches!(
-        runtime.load_media(&replacement),
-        Err(MachineError::InvalidMedia { .. })
-    ));
-    assert!(runtime.machine().tape_is_playing());
-    assert_eq!(runtime.machine().tape_player().span_countdown(), countdown);
+    let broken_csw = b"Compressed Square Wave\x1a\x01\x01\x44\xac\x01\x00\x00\x00\x00\x23\x00";
+    for (bytes, expected_error) in [
+        (b"PZXT".as_slice(), "PZX"),
+        (broken_csw.as_slice(), "truncated CSW pulse at byte 33"),
+    ] {
+        let mut replacement = MediaSet::new();
+        replacement.push(MediaImage::new("tape-1", MediaKind::Tape, bytes));
+        match runtime.load_media(&replacement) {
+            Err(MachineError::InvalidMedia { slot, reason }) => {
+                assert_eq!(slot, "tape-1");
+                assert!(reason.contains(expected_error), "{reason}");
+            }
+            other => panic!("expected invalid tape, got {other:?}"),
+        }
+        assert_eq!(runtime.machine().tape_player(), &original);
+    }
 }
 
 #[test]
