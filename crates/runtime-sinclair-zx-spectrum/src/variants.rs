@@ -1419,10 +1419,27 @@ impl<V: AmstradVariant> SpectrumMachine for SpectrumAmstradClassCore<V> {
 const BETA_DISK_SLOT: &str = "disk-a";
 
 fn validated_beta_disk(bytes: &[u8]) -> Result<Vec<u8>, String> {
-    use format198x_sinclair_zx_spectrum_trd::{Geometry, decode};
+    use format198x_sinclair_zx_spectrum_scl as scl;
+    use format198x_sinclair_zx_spectrum_trd::{File, Geometry, decode, pack_files};
 
-    let image = decode(bytes).map_err(|err| err.to_string())?;
-    if image.geometry() != Geometry::Tracks80DoubleSided {
+    let geometry = Geometry::Tracks80DoubleSided;
+    // A valid TRD can begin with a catalogue entry named SINCLAIR.
+    let image = match decode(bytes) {
+        Ok(image) => image,
+        Err(_) if scl::has_signature(bytes) => {
+            let archive = scl::decode(bytes).map_err(|err| err.to_string())?;
+            let files: Vec<_> = archive
+                .files()
+                .map(|file| File {
+                    header: file.header,
+                    sectors: file.sectors,
+                })
+                .collect();
+            return pack_files(geometry, *b"SCL     ", &files).map_err(|err| err.to_string());
+        }
+        Err(err) => return Err(err.to_string()),
+    };
+    if image.geometry() != geometry {
         return Err("Beta 128 requires an 80-track double-sided TRD".to_owned());
     }
     Ok(image.as_bytes().to_vec())

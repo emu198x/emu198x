@@ -242,6 +242,7 @@ impl MachineApp for Spectrum {
                     loaded into slot tape-1 (a bare PATH argument means
                     the same)
     --disk PATH     mount a read-only floppy in drive A on a disk-capable profile
+                    Pentagon and Scorpion accept TRD and SCL images
     --play-tape     start tape transport on tape-1 immediately
     --autoload-tape wait for boot, type LOAD \"\", and start tape-1
     --turbo-tape    (accepted; arm fast-load in the UI with Cmd/Ctrl+Shift+F)
