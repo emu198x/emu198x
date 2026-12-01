@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -99,11 +101,6 @@ class VerifyAmigaClosureTests(unittest.TestCase):
             "cargo test --locked --lib",
             "-p motorola-68000",
             "-p motorola-68040",
-            "-p emu198x-commodore-agnus-ocs",
-            "-p emu198x-commodore-denise-aga",
-            "-p emu198x-commodore-paula-8364",
-            "-p emu198x-commodore-gayle",
-            "-p emu198x-peripheral-commodore-amiga-floppy",
             "-p common-commodore-amiga-ecs",
             "-p machine-commodore-amiga-a500-plus-pal",
             "-p machine-commodore-amiga-a500-plus-ntsc",
@@ -113,7 +110,6 @@ class VerifyAmigaClosureTests(unittest.TestCase):
             "-p machine-commodore-amiga-a1200-pal",
             "-p machine-commodore-amiga-a1200-ntsc",
             "-p runtime-commodore-amiga",
-            "--test arbitration",
             "--test disk_dma_arbitration",
             "--test dsk_write_back",
             "--test blitter_register_writes",
@@ -124,6 +120,80 @@ class VerifyAmigaClosureTests(unittest.TestCase):
             "-p emu198x-catalogue --test amiga_manifest",
         ):
             self.assertIn(required_fragment, wrapper)
+
+    def test_regressions_run_the_locked_published_crate_suites(self) -> None:
+        published_tests = {
+            "emu198x-commodore-agnus-ocs": ["arbitration", "blitter", "blitter_startup"],
+            "emu198x-commodore-agnus-ecs": [],
+            "emu198x-commodore-agnus-aga": [],
+            "emu198x-commodore-denise-ocs": [],
+            "emu198x-commodore-denise-ecs": [],
+            "emu198x-commodore-denise-aga": [],
+            "emu198x-commodore-paula-8364": ["disk"],
+            "emu198x-commodore-amiga-autoconfig": [],
+            "emu198x-commodore-gary": [],
+            "emu198x-commodore-gayle": [],
+            "emu198x-peripheral-commodore-amiga-floppy": ["drive_state", "mfm_adf"],
+            "emu198x-peripheral-commodore-amiga-keyboard": [],
+        }
+        with tempfile.TemporaryDirectory() as temporary:
+            scratch = Path(temporary)
+            cargo = scratch / "cargo"
+            cargo.write_text(
+                "#!/usr/bin/env python3\n"
+                "import json, os, sys\n"
+                "if sys.argv[1:] == ['metadata', '--locked', '--format-version', '1']:\n"
+                "    print(os.environ['AMIGA_TEST_METADATA'])\n"
+                "else:\n"
+                "    with open(os.environ['AMIGA_TEST_LOG'], 'a') as log:\n"
+                "        print(json.dumps(sys.argv[1:]), file=log)\n",
+                encoding="utf-8",
+            )
+            cargo.chmod(0o755)
+            log = scratch / "cargo.jsonl"
+            packages = [
+                {
+                    "name": name,
+                    "source": "registry+https://example.invalid/registry",
+                    "manifest_path": f"/registry with spaces/{name}/Cargo.toml",
+                }
+                for name in published_tests
+            ]
+            env = {
+                **os.environ,
+                "PATH": f"{scratch}{os.pathsep}{os.environ['PATH']}",
+                "CARGO_TARGET_DIR": str(scratch / "target"),
+                "AMIGA_TEST_METADATA": json.dumps({"packages": packages}),
+                "AMIGA_TEST_LOG": str(log),
+            }
+            result = subprocess.run(
+                [REGRESSION_WRAPPER], env=env, capture_output=True, text=True, timeout=15
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            invocations = [json.loads(line) for line in log.read_text().splitlines()]
+            expected = []
+            for package in packages:
+                args = ["test", "--locked", "--lib"]
+                for test in published_tests[package["name"]]:
+                    args.extend(["--test", test])
+                args.extend([
+                    "--manifest-path", package["manifest_path"],
+                    "--target-dir", env["CARGO_TARGET_DIR"],
+                ])
+                expected.append(args)
+            self.assertEqual(
+                [args for args in invocations if "--manifest-path" in args], expected
+            )
+
+            log.unlink()
+            missing = packages.pop()
+            env["AMIGA_TEST_METADATA"] = json.dumps({"packages": packages})
+            result = subprocess.run(
+                [REGRESSION_WRAPPER], env=env, capture_output=True, text=True, timeout=15
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(f"expected one published package for {missing['name']}", result.stderr)
+            self.assertFalse(log.exists())
 
     def test_catalogue_validation_requires_exact_reviewed_ids_and_order(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
