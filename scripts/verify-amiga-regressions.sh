@@ -41,6 +41,29 @@ run_group() {
     "$@"
 }
 
+# Cargo tests workspace packages by name. Denise now comes from crates.io,
+# so run its library tests from the exact sources that this workspace resolves.
+denise_manifests="$(
+    cargo metadata --locked --format-version 1 | python3 -c '
+import json
+import sys
+
+packages = json.load(sys.stdin)["packages"]
+for variant in ("ocs", "ecs", "aga"):
+    name = f"emu198x-commodore-denise-{variant}"
+    matches = [package for package in packages if package["name"] == name]
+    if len(matches) != 1 or not (matches[0]["source"] or "").startswith("registry+"):
+        sys.exit(f"expected one published package for {name}")
+    print(matches[0]["manifest_path"])
+'
+)"
+while IFS= read -r manifest; do
+    chip="$(basename "$(dirname "${manifest}")")"
+    run_group "${chip} library regressions" \
+        cargo test --locked --lib --manifest-path "${manifest}" \
+            --target-dir "${CARGO_TARGET_DIR:-${repo_root}/target}/amiga-denise"
+done <<< "${denise_manifests}"
+
 run_group "Amiga library regressions" \
     cargo test --locked --lib \
         -p common-commodore-amiga \
@@ -53,9 +76,6 @@ run_group "Amiga library regressions" \
         -p emu198x-commodore-agnus-ocs \
         -p emu198x-commodore-agnus-ecs \
         -p emu198x-commodore-agnus-aga \
-        -p emu198x-commodore-denise-ocs \
-        -p emu198x-commodore-denise-ecs \
-        -p emu198x-commodore-denise-aga \
         -p emu198x-commodore-paula-8364 \
         -p emu198x-commodore-amiga-autoconfig \
         -p emu198x-commodore-gary \
