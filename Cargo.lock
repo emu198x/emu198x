@@ -3401,9 +3401,9 @@ checksum = "d06a3757d110510956e441640c4f8befd227d03cabd58c09056a95ed8690a0a3"
 
 [[package]]
 name = "format198x-tzx"
-version = "0.1.0"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f02c9359896c1afca79a6396751c948f86927d187bfbe3d84aad385e41138fc4"
+checksum = "cc062e600935b5ddb7bfbffcfe6079aabc127fac2bbe168862cf71129dd68ca6"
 
 [[package]]
 name = "futures-channel"
