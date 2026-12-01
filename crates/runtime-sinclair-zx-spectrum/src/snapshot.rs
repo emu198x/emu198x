@@ -92,6 +92,9 @@ const PHYSICAL_BOARD_SNAPSHOT_VERSION: u32 = 20;
 // Approved physical WAIT output changes the Amstrad chip payload.
 const AMSTRAD_SNAPSHOT_VERSION: u32 = 20;
 const TIMEX_SNAPSHOT_VERSION: u32 = 18;
+// Beta Disk snapshots append the spindle phase. The machine prefix is the
+// same as version 19, which decodes with an index phase of zero.
+const BETA_DISK_SNAPSHOT_VERSION: u32 = 21;
 
 fn version_for_profile(profile: &str) -> u32 {
     match crate::Model::ALL
@@ -107,6 +110,7 @@ fn version_for_profile(profile: &str) -> u32 {
             | crate::Model::SpectrumPlus2B
             | crate::Model::SpectrumPlus3,
         ) => AMSTRAD_SNAPSHOT_VERSION,
+        Some(crate::Model::Pentagon128 | crate::Model::ScorpionZS256) => BETA_DISK_SNAPSHOT_VERSION,
         _ => SNAPSHOT_VERSION,
     }
 }
@@ -146,8 +150,9 @@ struct SpectrumRuntimeSnapshotV7<M> {
 pub(crate) fn encode<M: SpectrumMachine>(
     runtime: &SpectrumRuntime<M>,
 ) -> Result<Vec<u8>, MachineError> {
-    postcard::to_allocvec(&SpectrumRuntimeSnapshotRefV7 {
-        version: version_for_profile(runtime.profile().profile_id.as_str()),
+    let version = version_for_profile(runtime.profile().profile_id.as_str());
+    let mut encoded = postcard::to_allocvec(&SpectrumRuntimeSnapshotRefV7 {
+        version,
         profile_id: runtime.profile().profile_id.as_str(),
         time: runtime.time_value(),
         keyboard_rows: *runtime.keyboard_rows(),
@@ -156,7 +161,20 @@ pub(crate) fn encode<M: SpectrumMachine>(
     })
     .map_err(|reason| MachineError::InvalidSnapshot {
         reason: format!("encode failed: {reason}"),
-    })
+    })?;
+    if version == BETA_DISK_SNAPSHOT_VERSION {
+        let phase = runtime.machine().beta_disk_index_phase().ok_or_else(|| {
+            MachineError::InvalidSnapshot {
+                reason: "Beta Disk phase unavailable".to_owned(),
+            }
+        })?;
+        encoded = postcard::to_extend(&phase, encoded).map_err(|reason| {
+            MachineError::InvalidSnapshot {
+                reason: format!("encode failed: {reason}"),
+            }
+        })?;
+    }
+    Ok(encoded)
 }
 
 /// Decode postcard bytes into a runtime. Validates the version and
@@ -175,17 +193,18 @@ pub(crate) fn decode<M: SpectrumMachine>(
     })?;
 
     let expected_version = version_for_profile(runtime.profile().profile_id.as_str());
-    if version != expected_version {
+    let legacy_beta = expected_version == BETA_DISK_SNAPSHOT_VERSION && version == SNAPSHOT_VERSION;
+    if version != expected_version && !legacy_beta {
         return Err(MachineError::InvalidSnapshot {
             reason: format!("unsupported snapshot version {version}; expected {expected_version}"),
         });
     }
 
-    let snapshot: SpectrumRuntimeSnapshotV7<M> =
-        postcard::from_bytes(bytes).map_err(|reason| MachineError::InvalidSnapshot {
+    let (mut snapshot, remaining): (SpectrumRuntimeSnapshotV7<M>, _) =
+        postcard::take_from_bytes(bytes).map_err(|reason| MachineError::InvalidSnapshot {
             reason: format!("decode failed: {reason}"),
         })?;
-    debug_assert_eq!(snapshot.version, expected_version);
+    debug_assert_eq!(snapshot.version, version);
 
     if snapshot.profile_id != runtime.profile().profile_id.as_str() {
         return Err(MachineError::InvalidSnapshot {
@@ -204,6 +223,27 @@ pub(crate) fn decode<M: SpectrumMachine>(
                 runtime.profile().profile_id.as_str()
             ),
         });
+    }
+
+    if legacy_beta {
+        snapshot
+            .machine
+            .restore_legacy_beta_firmware(runtime.machine());
+    }
+    if version == BETA_DISK_SNAPSHOT_VERSION {
+        let (phase, trailing) = postcard::take_from_bytes(remaining).map_err(|reason| {
+            MachineError::InvalidSnapshot {
+                reason: format!("decode Beta Disk phase failed: {reason}"),
+            }
+        })?;
+        if !trailing.is_empty()
+            || !snapshot.disk_images.is_empty()
+            || !snapshot.machine.restore_beta_disk_index_phase(phase)
+        {
+            return Err(MachineError::InvalidSnapshot {
+                reason: "invalid Beta Disk snapshot state".to_owned(),
+            });
+        }
     }
 
     let card = runtime
@@ -234,6 +274,30 @@ mod tests {
     use emu198x_shell::MachineCore;
     use machine_sinclair_zx_spectrum_128k::Spectrum128K;
     use machine_sinclair_zx_spectrum_plus3::SpectrumPlus3;
+
+    #[test]
+    fn legacy_pentagon_snapshot_starts_at_a_fresh_index_with_host_firmware() {
+        use crate::Pentagon128Runtime;
+
+        let old = Pentagon128Runtime::blank();
+        let bytes = postcard::to_allocvec(&SpectrumRuntimeSnapshotRefV7 {
+            version: SNAPSHOT_VERSION,
+            profile_id: Model::Pentagon128.profile_id(),
+            time: MachineTime::default(),
+            keyboard_rows: *old.keyboard_rows(),
+            machine: old.machine(),
+            disk_images: &[],
+        })
+        .expect("encode the legacy save");
+
+        let mut live = Pentagon128Runtime::blank();
+        live.machine_mut().memory.set_trdos_rom(&[0xc9; 16_384]);
+        assert!(live.machine_mut().beta.restore_index_phase(699_999));
+        live.restore(&bytes).expect("load the legacy save");
+
+        assert_eq!(live.machine().beta.index_phase(), 0);
+        assert_eq!(live.machine().memory.read_trdos_rom(0), 0xc9);
+    }
 
     fn synthetic_envelope(profile_id: &str, version: u32) -> Vec<u8> {
         // Hand-rolled envelope around a default-constructed 128K so we

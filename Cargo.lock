@@ -2487,9 +2487,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-peripheral-sinclair-zx-spectrum-beta-disk"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7ea6b1c9c89048a56d46ddbde7cd523dea65393b06b7ede088c02ac0ab2535da"
+checksum = "14f1850d74eb7d1be626d58fa3047b53338bb3c20010179b1ea04d6145585784"
 dependencies = [
  "emu198x-bus-sinclair-zx-spectrum",
  "serde",
@@ -3563,6 +3563,12 @@ name = "format198x-sinclair-zx-spectrum-tap"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a5a9465b3aea0ab68acbdad54efd6da3b7da567ff51fc1c279330d684f20d538"
+
+[[package]]
+name = "format198x-sinclair-zx-spectrum-trd"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "acdbe6134e6ee30c0862bb3b71fa8cca90f990c7eb8e31c133cc969845b39d87"
 
 [[package]]
 name = "format198x-sinclair-zx-spectrum-z80"
@@ -6781,6 +6787,7 @@ dependencies = [
  "format198x-sinclair-zx-spectrum-bas",
  "format198x-sinclair-zx-spectrum-mdr",
  "format198x-sinclair-zx-spectrum-tap",
+ "format198x-sinclair-zx-spectrum-trd",
  "machine-pentagon-128",
  "machine-scorpion-zs256",
  "machine-sinclair-zx-spectrum-128k",

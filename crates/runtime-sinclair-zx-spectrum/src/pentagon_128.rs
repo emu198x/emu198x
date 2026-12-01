@@ -5,6 +5,7 @@
 //!
 //! - `pentagon-128-rom-0` — Pentagon 128 BASIC editor (with 1993 banner)
 //! - `pentagon-128-rom-1` — 48 BASIC sub-ROM
+//! - `pentagon-trdos-rom` — optional 16 KiB Beta 128 disk firmware
 
 use common_sinclair_zx_spectrum::error::RomImageError;
 use emu198x_shell::{FirmwareSet, MachineError};
@@ -15,6 +16,7 @@ use crate::{Model, profile_for};
 
 const ROM_0_ID: &str = "pentagon-rom-0";
 const ROM_1_ID: &str = "pentagon-rom-1";
+const TRDOS_ROM_ID: &str = "pentagon-trdos-rom";
 const ROM_BYTES: usize = 16 * 1024;
 
 impl SpectrumRuntime<Pentagon128> {
@@ -59,14 +61,28 @@ impl SpectrumRuntime<Pentagon128> {
             .ok_or_else(|| MachineError::MissingFirmware {
                 id: ROM_1_ID.to_owned(),
             })?;
-        Self::from_rom_bytes(rom0, rom1).map_err(|reason| MachineError::InvalidFirmware {
-            id: if rom0.len() != ROM_BYTES {
-                ROM_0_ID.to_owned()
-            } else {
-                ROM_1_ID.to_owned()
-            },
-            reason: reason.to_string(),
-        })
+        let mut runtime =
+            Self::from_rom_bytes(rom0, rom1).map_err(|reason| MachineError::InvalidFirmware {
+                id: if rom0.len() != ROM_BYTES {
+                    ROM_0_ID.to_owned()
+                } else {
+                    ROM_1_ID.to_owned()
+                },
+                reason: reason.to_string(),
+            })?;
+        if let Some(bytes) = firmware.bytes(TRDOS_ROM_ID) {
+            let rom = bytes
+                .try_into()
+                .map_err(|_| MachineError::InvalidFirmware {
+                    id: TRDOS_ROM_ID.to_owned(),
+                    reason: RomImageError::WrongSize {
+                        actual: bytes.len(),
+                    }
+                    .to_string(),
+                })?;
+            runtime.machine_mut().memory.set_trdos_rom(rom);
+        }
+        Ok(runtime)
     }
 
     #[must_use]

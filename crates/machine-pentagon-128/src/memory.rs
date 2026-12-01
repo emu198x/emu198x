@@ -68,14 +68,31 @@ impl MemoryPentagon {
 
     pub fn load_trdos_rom(&mut self, path: &Path) -> std::io::Result<()> {
         let data = std::fs::read(path)?;
-        if data.len() != 16384 {
-            return Err(std::io::Error::new(
+        let rom = data.as_slice().try_into().map_err(|_| {
+            std::io::Error::new(
                 std::io::ErrorKind::InvalidData,
                 format!("TR-DOS ROM should be 16384 bytes, got {}", data.len()),
-            ));
-        }
-        self.trdos_rom.copy_from_slice(&data);
+            )
+        })?;
+        self.set_trdos_rom(rom);
         Ok(())
+    }
+
+    /// Install an already validated TR-DOS ROM.
+    pub fn set_trdos_rom(&mut self, rom: &[u8; 16384]) {
+        self.trdos_rom.copy_from_slice(rom);
+    }
+
+    /// Whether the otherwise empty TR-DOS ROM bank has been populated.
+    pub fn has_trdos_rom(&self) -> bool {
+        self.trdos_rom.iter().any(|byte| *byte != 0)
+    }
+
+    /// Keep a host-supplied TR-DOS ROM when an older snapshot has an empty bank.
+    pub fn retain_trdos_rom_from(&mut self, live: &Self) {
+        if !self.has_trdos_rom() {
+            self.trdos_rom = live.trdos_rom.clone();
+        }
     }
 
     /// Read from the TR-DOS ROM — used when Beta disk is paged in.

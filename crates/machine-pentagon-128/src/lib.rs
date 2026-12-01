@@ -138,6 +138,7 @@ impl Pentagon128 {
     /// Reset the CPU, timing, and audio state. Keeps ROMs and RAM intact.
     pub fn reset(&mut self) {
         self.z80 = Z80::new();
+        self.beta.reset();
         self.hc = 0;
         self.speaker = SpeakerMixer::default();
     }
@@ -378,6 +379,7 @@ impl SpectrumDriver for Pentagon128 {
 
     #[inline(always)]
     fn on_tstate(&mut self, position: common_sinclair_zx_spectrum::timing::FramePosition) {
+        self.beta.tick_tstate();
         let release_after = TIMING_PENTAGON.tstates_per_frame;
         self.tape_release.advance(&mut self.tape, 1, release_after);
         self.recorder.advance(1);

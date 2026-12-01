@@ -1,4 +1,4 @@
-//! Physical boards and Amstrad use v20; Timex retains v18 and the others v19.
+//! Native save versions are assigned by board and hardware state.
 use emu198x_shell::{MachineCore, MachineError};
 use runtime_sinclair_zx_spectrum::*;
 fn check<M: MachineCore>(mut r: M, expected: u32) -> String {
@@ -7,9 +7,9 @@ fn check<M: MachineCore>(mut r: M, expected: u32) -> String {
     assert_eq!(version, expected, "{}", r.profile().profile_id.as_str());
     r.restore(&original).expect("matching current snapshot");
     assert_eq!(r.snapshot().expect("round trip"), original);
-    for rejected in [17, 18, 19, 20]
+    for rejected in [17, 18, 19, 20, 21]
         .into_iter()
-        .filter(|version| *version != expected)
+        .filter(|version| *version != expected && !(expected == 21 && *version == 19))
     {
         // A version-only prefix must reject before any payload can be decoded.
         let prefix = postcard::to_allocvec(&rejected).expect("version prefix");
@@ -53,8 +53,8 @@ fn every_current_profile_keeps_its_selected_save_version() {
                 check(SpectrumPlus2ARuntime::blank(), 20),
                 check(SpectrumPlus2BRuntime::blank(), 20),
                 check(SpectrumPlus3Runtime::blank(), 20),
-                check(Pentagon128Runtime::blank(), 19),
-                check(ScorpionZS256Runtime::blank(), 19),
+                check(Pentagon128Runtime::blank(), 21),
+                check(ScorpionZS256Runtime::blank(), 21),
             ];
             checked.sort();
             let mut expected: Vec<_> = Model::ALL

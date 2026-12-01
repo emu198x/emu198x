@@ -146,6 +146,8 @@ fn legacy_v16_is_rejected_before_payload_decode_without_mutation() {
                 Model::TimexTC2048 | Model::TimexTC2068 | Model::TimexTS2068
             ) {
                 18
+            } else if matches!(model, Model::Pentagon128 | Model::ScorpionZS256) {
+                21
             } else {
                 19
             };

@@ -2,7 +2,7 @@
 //! ffe704759, both captured before physical owner extraction. Full frames include
 //! timestamps, dimensions, palette, pixels and audio sample bits. Synthetic
 //! firmware is DI; JP with patterned display RAM. Preserve both immutable sets;
-//! only envelope identity/version and the new board tag are normalized.
+//! only envelope metadata, physical board tags and the new Beta phase are normalized.
 //! Amstrad v20 adds physical WAIT state and rejects v19: its old byte-preservation
 //! assertion is replaced by that approved boundary, while every frozen native
 //! output comparison and exact current continuation remains enforced.
@@ -19,7 +19,7 @@ fn runtime(model: Model) -> SpectrumRuntimeKind {
     let exrom = [0; 8192];
     let profile = profile_for(model);
     let mut firmware = FirmwareSet::new();
-    for requirement in &profile.firmware {
+    for requirement in profile.firmware.iter().filter(|rom| !rom.optional) {
         let id = requirement.id.as_ref();
         firmware.push(FirmwareImage::new(
             requirement.id.clone(),
@@ -99,9 +99,28 @@ fn assert_hash(bytes: &[u8], expected: &str, id: &str, field: &str) {
 }
 
 // v20 adds a physical-board enum immediately before the old machine body.
-// The only normalisation is the approved envelope identity/version and that tag;
-// every other saved byte, including clocks, RAM, ULA latches and audio, is pinned.
-fn legacy_metadata(bytes: &[u8], model: Model, old_profile: &str) -> Vec<u8> {
+// v21 appends the Beta spindle phase. All other saved bytes remain pinned.
+fn legacy_metadata(
+    bytes: &[u8],
+    runtime: &SpectrumRuntimeKind,
+    model: Model,
+    old_profile: &str,
+) -> Vec<u8> {
+    let beta_phase = match runtime {
+        SpectrumRuntimeKind::Pentagon128(r) => Some(r.machine().beta.index_phase()),
+        SpectrumRuntimeKind::ScorpionZS256(r) => Some(r.machine().beta.index_phase()),
+        _ => None,
+    };
+    if let Some(phase) = beta_phase {
+        assert_eq!(bytes.first(), Some(&21));
+        let phase = postcard::to_allocvec(&phase).expect("saved index phase");
+        let mut legacy = bytes
+            .strip_suffix(phase.as_slice())
+            .expect("Beta phase prefix boundary")
+            .to_vec();
+        legacy[0] = 19;
+        return legacy;
+    }
     if model.physical_board().is_none() {
         return bytes.to_vec();
     }
@@ -241,7 +260,7 @@ fn original_profiles_keep_frozen_native_output_and_exact_continuation() {
                     assert_eq!(r.snapshot().expect("atomic v19 rejection"), state);
                 } else if matching_old_population {
                     assert_hash(
-                        &legacy_metadata(&state, model, &case.profile),
+                        &legacy_metadata(&state, &r, model, &case.profile),
                         &case.state_sha256,
                         &case.id,
                         "initial save body with original metadata",
@@ -273,7 +292,7 @@ fn original_profiles_keep_frozen_native_output_and_exact_continuation() {
                     assert_eq!(version, 20, "{}: continued physical WAIT state", case.id);
                 } else if matching_old_population {
                     assert_hash(
-                        &legacy_metadata(&final_state, model, &case.profile),
+                        &legacy_metadata(&final_state, &r, model, &case.profile),
                         &case.final_sha256,
                         &case.id,
                         "final save body with original metadata",
