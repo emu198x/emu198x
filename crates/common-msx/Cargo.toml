@@ -11,7 +11,7 @@ repository.workspace = true
 emu198x-gi-ay-3-8912 = "0.1.0"
 emu198x-intel-8255 = "0.1.0"
 emu198x-ti-tms9918 = "0.1.0"
-emu198x-yamaha-v9938 = { path = "../emu198x-yamaha-v9938", version = "0.1.0" }
+emu198x-yamaha-v9938 = "0.1.1"
 emu198x-ricoh-rp5c01 = "0.1.1"
 emu198x-konami-scc = "0.1.1"
 emu198x-yamaha-ym2413 = "0.1.1"

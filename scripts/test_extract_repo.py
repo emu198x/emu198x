@@ -316,7 +316,7 @@ class CarriedAttributes(unittest.TestCase):
         self.assertIsNone(self.carried(["emu198x-other"], ["test-data/other/x.bin"]))
 
     def test_every_queued_crates_rules_are_carried(self) -> None:
-        repos = tomllib.loads((ROOT / "scripts" / "extract-repos.toml").read_text())["repo"]
+        repos = tomllib.loads((ROOT / "scripts" / "extract-repos.toml").read_text()).get("repo", [])
         rules = (ROOT / ".gitattributes").read_text().splitlines()
         for repo in repos:
             carried = extract_repo.attributes(repo["crates"], repo.get("data", [])) or ""
@@ -346,7 +346,7 @@ class GeneratedGuidance(unittest.TestCase):
 class RepositoryList(unittest.TestCase):
     """Every listed crate must be able to move today."""
 
-    repos = tomllib.loads(extract_repo.CONFIG.read_text())["repo"]
+    repos = tomllib.loads(extract_repo.CONFIG.read_text()).get("repo", [])
 
     def test_names_are_unique(self) -> None:
         names = [repo["name"] for repo in self.repos]
