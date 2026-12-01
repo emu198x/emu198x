@@ -4,9 +4,9 @@ use crate::machine::GameBoyMachine as GameBoy;
 use common_nintendo_game_boy::{ApuChannel, AudioControls};
 use common_nintendo_game_boy::{DMG_GREYSCALE_RGBA, SCREEN_HEIGHT, SCREEN_WIDTH};
 use emu198x_shell::{
-    AudioPacket, CapabilitySet, ControlCommand, FramePacket, HostIo, MachineCore, MachineError,
-    MachineProfile, MachineTime, MediaKind, MediaSet, PixelFormat, ResetKind, RunResult,
-    StopReason,
+    AudioPacket, CapabilitySet, ControlCommand, FirmwareSet, FramePacket, HostIo, MachineCore,
+    MachineError, MachineProfile, MachineTime, MediaKind, MediaSet, PixelFormat, ResetKind,
+    RunResult, StopReason,
 };
 
 use crate::input::apply_input_event;
@@ -38,6 +38,7 @@ pub struct GameBoyRuntime {
     audio_buffer: Vec<f32>,
     /// Optional boot firmware for the selected hardware.
     boot_rom: Option<Vec<u8>>,
+    skip_boot_rom: bool,
     /// The CGB picture converted to RGBA for the host.
     rgba: Vec<u8>,
 }
@@ -64,8 +65,25 @@ impl GameBoyRuntime {
             time: MachineTime::default(),
             audio_buffer: Vec::with_capacity(AUDIO_DRAIN_CHUNK),
             boot_rom: None,
+            skip_boot_rom: false,
             rgba: Vec::new(),
         }
+    }
+
+    /// Start without a cartridge and keep local firmware discovery disabled
+    /// when the host replaces the profile. Snapshots restore their saved state.
+    #[must_use]
+    pub fn blank_skipping_boot_rom(model: Model) -> Self {
+        Self {
+            skip_boot_rom: true,
+            ..Self::blank(model)
+        }
+    }
+
+    /// Whether profile changes should start without local boot firmware.
+    #[must_use]
+    pub const fn skips_boot_rom(&self) -> bool {
+        self.skip_boot_rom
     }
 
     #[must_use]
@@ -392,6 +410,7 @@ impl emu198x_shell::FamilyRuntime for GameBoyRuntime {
         firmware: &emu198x_shell::FirmwareSet<'_>,
     ) -> Result<Self, MachineError> {
         let mut replacement = Self::from_firmware(model, firmware)?;
+        replacement.skip_boot_rom = self.skip_boot_rom;
         if let Some(machine) = &self.machine {
             let mut fresh = GameBoy::try_new_with_boot_rom(
                 machine.cartridge().cold_boot(),
@@ -499,7 +518,22 @@ impl MachineCore for GameBoyRuntime {
         session: &mut emu198x_shell::HeadlessSession<Self, Q>,
         machine: &str,
     ) -> Result<emu198x_shell::VariantSwitched, emu198x_shell::LoaderError> {
-        emu198x_shell::swap_variant(session, machine)
+        if !session.machine().skips_boot_rom() {
+            return emu198x_shell::swap_variant(session, machine);
+        }
+        let failed =
+            |error: &dyn std::fmt::Display| emu198x_shell::LoaderError::Failed(error.to_string());
+        let model = emu198x_shell::variants::model_from_id::<Self>(machine)
+            .map_err(|error| failed(&error))?;
+        session
+            .swap_machine(model, &FirmwareSet::new())
+            .map_err(|error| failed(&error))?;
+        let profile = session.machine().profile();
+        Ok(emu198x_shell::VariantSwitched {
+            machine: machine.to_owned(),
+            profile_id: profile.profile_id.as_str().to_owned(),
+            display_name: profile.display_name.to_string(),
+        })
     }
 
     fn profile(&self) -> &MachineProfile {
