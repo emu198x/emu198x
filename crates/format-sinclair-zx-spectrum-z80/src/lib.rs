@@ -6,9 +6,9 @@
 //! as Format198x's graduation record (rule 5) leaves to the emulator. The
 //! `.sna` adapter lives in the sibling `format-sinclair-zx-spectrum-sna`.
 //!
-//! Hardware modes follow the published table for each version. Machines this
-//! emulator has no model for (Interface 1, MGT, SamRam, Didaktik, Timex)
-//! restore as the 48K or 128K they extend, and an unknown mode as a 48K.
+//! The format crate identifies the base machine separately from an attached
+//! Interface 1 or MGT. The shared snapshot restores base machine state only.
+//! Unmapped hardware modes retain the 48K fallback.
 //!
 //! Format reference: <https://worldofspectrum.org/faq/reference/z80format.htm>
 
@@ -19,8 +19,8 @@ use format198x_sinclair_zx_spectrum_z80::{Machine, Z80Snapshot};
 ///
 /// # Errors
 ///
-/// Returns an error when the header or extension is truncated, or an
-/// uncompressed version 1 image is shorter than 48K.
+/// Returns an error when the format parser rejects a malformed header or
+/// memory block.
 pub fn parse_z80(data: &[u8]) -> Result<Snapshot, String> {
     let z80 = Z80Snapshot::parse(data).map_err(|error| error.to_string())?;
     let regs = z80.registers;
@@ -55,9 +55,8 @@ pub fn parse_z80(data: &[u8]) -> Result<Snapshot, String> {
 /// The model a snapshot's machine restores as.
 fn model(machine: Machine) -> SnapshotModel {
     match machine {
-        Machine::Spectrum128K | Machine::Spectrum128KInterface1 | Machine::Spectrum128KMgt => {
-            SnapshotModel::Spectrum128K
-        }
+        Machine::Spectrum16K => SnapshotModel::Spectrum16K,
+        Machine::Spectrum128K => SnapshotModel::Spectrum128K,
         Machine::SpectrumPlus2 => SnapshotModel::SpectrumPlus2,
         Machine::SpectrumPlus2A => SnapshotModel::SpectrumPlus2A,
         Machine::SpectrumPlus3 => SnapshotModel::SpectrumPlus3,
@@ -95,6 +94,23 @@ mod tests {
         // Hardware mode at offset 34
         h[34] = hw_mode;
         h
+    }
+
+    fn append_rle_fill(body: &mut Vec<u8>, len: usize) {
+        for _ in 0..len / 255 {
+            body.extend([0xED, 0xED, 255, 0]);
+        }
+        let remaining = (len % 255) as u8;
+        if remaining != 0 {
+            body.extend([0xED, 0xED, remaining, 0]);
+        }
+    }
+
+    fn append_compressed_page(data: &mut Vec<u8>, page: u8, body: &[u8]) {
+        let len = u16::try_from(body.len()).expect("compressed fixture fits a page block");
+        data.extend(len.to_le_bytes());
+        data.push(page);
+        data.extend(body);
     }
 
     #[test]
@@ -220,17 +236,16 @@ mod tests {
 
     #[test]
     fn v1_compressed_block_decompresses() {
-        // Build a v1 with the "compressed" flag set, body = a single ED ED RLE
-        // that runs the buffer to 49152 bytes via padding.
+        // Start the compressed 48K image with a run of four nonzero bytes.
         let mut data = v1_header();
         data[12] = 0x20; // compressed flag (bit5)
-        // body: ED ED 04 AA  then end marker 00 ED ED 00
-        data.extend(vec![0xED, 0xED, 0x04, 0xAA, 0x00, 0xED, 0xED, 0x00]);
+        data.extend([0xED, 0xED, 0x04, 0xAA]);
+        append_rle_fill(&mut data, 49152 - 4);
+        data.extend([0x00, 0xED, 0xED, 0x00]);
         let snap = parse_z80(&data).expect("the z80 fixture parses");
         // First four bytes of $4000-$7FFF (page 8) come from the RLE.
         let page8 = &snap.pages[0].1;
         assert_eq!(&page8[..4], &[0xAA, 0xAA, 0xAA, 0xAA]);
-        // Padding fills the rest.
         assert_eq!(page8[5], 0x00);
     }
 
@@ -238,8 +253,9 @@ mod tests {
     fn v1_compressed_literal_byte_passes_through() {
         let mut data = v1_header();
         data[12] = 0x20;
-        // Two literal bytes then end marker.
-        data.extend(vec![0x12, 0x34, 0x00, 0xED, 0xED, 0x00]);
+        data.extend([0x12, 0x34]);
+        append_rle_fill(&mut data, 49152 - 2);
+        data.extend([0x00, 0xED, 0xED, 0x00]);
         let snap = parse_z80(&data).expect("the z80 fixture parses");
         let page8 = &snap.pages[0].1;
         assert_eq!(page8[0], 0x12);
@@ -346,7 +362,7 @@ mod tests {
     }
 
     #[test]
-    fn v3_hw_mode_5_is_plus2_returning_128k_alias() {
+    fn v3_hw_mode_5_is_128k_with_if1() {
         let data = v2_header(55, 5);
         let snap = parse_z80(&data).expect("the z80 fixture parses");
         assert_eq!(snap.model, SnapshotModel::Spectrum128K);
@@ -393,6 +409,14 @@ mod tests {
     }
 
     #[test]
+    fn v2_modified_128k_with_if1_restores_as_plus2() {
+        let mut data = v2_header(23, 4);
+        data[37] = 0x80;
+        let snapshot = parse_z80(&data).expect("modified hardware header parses");
+        assert_eq!(snapshot.model, SnapshotModel::SpectrumPlus2);
+    }
+
+    #[test]
     fn v3_hw_mode_12_is_plus2() {
         let data = v2_header(55, 12);
         let snap = parse_z80(&data).expect("the z80 fixture parses");
@@ -407,13 +431,9 @@ mod tests {
     }
 
     #[test]
-    fn v2_extension_25_bytes_reads_ay_register() {
-        // ext_len=25 → ay_register at offset 38 is decoded.
-        let mut data = v2_header(25, 0);
-        data[38] = 0x07;
-        let snap = parse_z80(&data).expect("the z80 fixture parses");
-        assert_eq!(snap.ay_register, 0x07);
-        assert_eq!(snap.ay_regs, [0; 16]);
+    fn unknown_extension_length_is_rejected() {
+        let err = parse_z80(&v2_header(25, 0)).expect_err("25 is not a defined extension length");
+        assert!(err.contains("extension length 25"), "{err}");
     }
 
     /// A version 2 header (23 bytes) already holds the AY state at offsets
@@ -483,17 +503,15 @@ mod tests {
     }
 
     #[test]
-    fn v2_uncompressed_page_truncated_breaks_out_cleanly() {
-        // Block claims uncompressed (0xFFFF) but body is short — loop must
-        // break, leaving zero pages, and parse must still succeed.
+    fn v2_truncated_uncompressed_page_is_rejected() {
         let mut data = v2_header(23, 0);
         data.push(0xFF);
         data.push(0xFF);
         data.push(8);
         // Only 100 bytes of payload, not 16384.
-        data.extend(vec![0u8; 100]);
-        let snap = parse_z80(&data).expect("the z80 fixture parses");
-        assert_eq!(snap.pages.len(), 0);
+        data.extend([0; 100]);
+        let err = parse_z80(&data).expect_err("incomplete uncompressed block");
+        assert!(err.contains("runs past the end of the file"), "{err}");
     }
 
     #[test]
@@ -501,47 +519,49 @@ mod tests {
         // ext_len=23, then a compressed block.
         let mut data = v2_header(23, 0);
         // RLE: ED ED 03 0xAA — repeat 0xAA three times
-        let body = vec![0xED, 0xED, 0x03, 0xAA];
-        data.push(body.len() as u8);
-        data.push(0);
-        data.push(8);
-        data.extend(&body);
+        let mut body = vec![0xED, 0xED, 0x03, 0xAA];
+        append_rle_fill(&mut body, 16384 - 3);
+        append_compressed_page(&mut data, 8, &body);
         let snap = parse_z80(&data).expect("the z80 fixture parses");
         assert_eq!(snap.pages.len(), 1);
         let page = &snap.pages[0].1;
         assert_eq!(page[0], 0xAA);
         assert_eq!(page[1], 0xAA);
         assert_eq!(page[2], 0xAA);
-        assert_eq!(page[3], 0x00); // padding
+        assert_eq!(page[3], 0x00);
     }
 
     #[test]
-    fn v2_compressed_page_truncated_breaks_out_cleanly() {
+    fn v2_truncated_compressed_page_is_rejected() {
         // Block_len says 200 but file ends after only 50 bytes of payload.
         let mut data = v2_header(23, 0);
         data.push(200);
         data.push(0);
         data.push(8);
-        data.extend(vec![0u8; 50]);
-        let snap = parse_z80(&data).expect("the z80 fixture parses");
-        assert_eq!(snap.pages.len(), 0);
+        data.extend([0; 50]);
+        let err = parse_z80(&data).expect_err("incomplete compressed block");
+        assert!(err.contains("runs past the end of the file"), "{err}");
+    }
+
+    #[test]
+    fn v2_compressed_page_that_expands_to_three_bytes_is_rejected() {
+        let mut data = v2_header(23, 0);
+        append_compressed_page(&mut data, 8, &[0xED, 0xED, 0x03, 0xAA]);
+        let err = parse_z80(&data).expect_err("decoded page must fill a bank");
+        assert!(err.contains("page 8 decompresses to 3 bytes"), "{err}");
     }
 
     #[test]
     fn v2_two_compressed_pages_load_in_order() {
         let mut data = v2_header(23, 0);
         // First block: page 8 — RLE 0x11 four times
-        let b1 = vec![0xED, 0xED, 0x04, 0x11];
-        data.push(b1.len() as u8);
-        data.push(0);
-        data.push(8);
-        data.extend(&b1);
+        let mut b1 = vec![0xED, 0xED, 0x04, 0x11];
+        append_rle_fill(&mut b1, 16384 - 4);
+        append_compressed_page(&mut data, 8, &b1);
         // Second block: page 5 — single literal then RLE
-        let b2 = vec![0x99, 0xED, 0xED, 0x02, 0x88];
-        data.push(b2.len() as u8);
-        data.push(0);
-        data.push(5);
-        data.extend(&b2);
+        let mut b2 = vec![0x99, 0xED, 0xED, 0x02, 0x88];
+        append_rle_fill(&mut b2, 16384 - 3);
+        append_compressed_page(&mut data, 5, &b2);
         let snap = parse_z80(&data).expect("the z80 fixture parses");
         assert_eq!(snap.pages.len(), 2);
         assert_eq!(snap.pages[0].0, 8);

@@ -54,6 +54,7 @@ pub struct Snapshot {
 /// Which Spectrum model the snapshot targets.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum SnapshotModel {
+    Spectrum16K,
     Spectrum48K,
     Spectrum128K,
     SpectrumPlus2,

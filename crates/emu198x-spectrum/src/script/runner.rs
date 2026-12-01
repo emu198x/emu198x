@@ -335,6 +335,7 @@ fn resolve_boot_model(
 
 fn snapshot_model_to_model(model: SnapshotModel) -> Model {
     match model {
+        SnapshotModel::Spectrum16K => Model::SpectrumIssue3Ram16kPal,
         SnapshotModel::Spectrum128K => Model::Spectrum128KPal,
         SnapshotModel::SpectrumPlus2 => Model::SpectrumPlus2,
         SnapshotModel::SpectrumPlus2A => Model::SpectrumPlus2A,
@@ -500,6 +501,26 @@ mod tests {
             resolve_boot_model(None, Some(SnapshotModel::Spectrum128K)).expect("valid"),
             Model::Spectrum128KPal
         );
+    }
+
+    #[test]
+    fn modified_z80_hardware_selects_the_boot_variant() {
+        for (mode, expected) in [
+            (3, Model::SpectrumIssue3Ram16kPal), // 48K + MGT
+            (6, Model::SpectrumPlus2),           // 128K + MGT
+            (7, Model::SpectrumPlus2A),          // +3
+        ] {
+            let mut data = [0; 32 + 55];
+            data[30] = 55;
+            data[34] = mode;
+            data[37] = 0x80;
+            let snapshot = format_sinclair_zx_spectrum_z80::parse_z80(&data)
+                .expect("modified hardware header parses");
+            assert_eq!(
+                resolve_boot_model(None, Some(snapshot.model)).expect("valid boot variant"),
+                expected
+            );
+        }
     }
 
     #[test]
