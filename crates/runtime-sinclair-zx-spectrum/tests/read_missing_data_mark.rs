@@ -68,11 +68,11 @@ fn read(machine: &mut SpectrumPlus3, opcode: u8, selected: u8, r: u8) -> (Vec<u8
 fn missing_mark(deleted: bool) {
     for stored in [0, 256] {
         let source = edsk(stored, deleted);
-        let image = format_amstrad_dsk::parse(&source).expect("valid authored EDSK");
+        let image = emu198x_nec_upd765a::dsk::parse(&source).expect("valid authored EDSK");
         assert_eq!(image.tracks[0][0].sectors[0].st1, 1);
         assert_eq!(image.tracks[0][0].sectors[0].st2, 1);
         assert_eq!(image.tracks[0][0].sectors[0].data.len(), stored);
-        let live_before = format_amstrad_dsk::encode_extended(&image).expect("live baseline");
+        let live_before = emu198x_nec_upd765a::dsk::encode_extended(&image).expect("live baseline");
         for selected in [0, 2] {
             for sk in [false, true] {
                 let mut machine = SpectrumPlus3::new();
@@ -98,7 +98,7 @@ fn missing_mark(deleted: bool) {
                     .disk_for_export(0)
                     .expect("read preserves mounted image");
                 assert_eq!(
-                    format_amstrad_dsk::encode_extended(live).expect("live image"),
+                    emu198x_nec_upd765a::dsk::encode_extended(live).expect("live image"),
                     live_before
                 );
             }

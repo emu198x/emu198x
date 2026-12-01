@@ -3,7 +3,7 @@
 fn read_id_native_fixture(kind: &str) -> (SpectrumPlus3Runtime, Vec<u8>, Vec<u8>) {
     use emu198x_shell::{MediaImage, MediaKind, MediaSet};
     let (_, template) = writable_sector_runtime(false);
-    let mut image = format_amstrad_dsk::parse(&template).expect("source template");
+    let mut image = emu198x_nec_upd765a::dsk::parse(&template).expect("source template");
     let sector = image.tracks[0][0].sectors[0].clone();
     image.tracks[0][0].sectors = if kind == "missing-id" {
         vec![]
@@ -29,7 +29,7 @@ fn read_id_native_fixture(kind: &str) -> (SpectrumPlus3Runtime, Vec<u8>, Vec<u8>
     };
     image.sides = 2;
     image.tracks.push(image.tracks[0].clone());
-    let source = format_amstrad_dsk::encode_extended(&image).expect("authored EDSK");
+    let source = emu198x_nec_upd765a::dsk::encode_extended(&image).expect("authored EDSK");
     let mut runtime = SpectrumPlus3Runtime::blank();
     let mut media = MediaSet::new();
     media.push(MediaImage::new("disk-a", MediaKind::Disk, &source));

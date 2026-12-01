@@ -32,7 +32,7 @@ fn dsk() -> Vec<u8> {
         tracks_per_side: 1,
         tracks: vec![vec![track]],
     };
-    format_amstrad_dsk::encode_extended(&image).expect("encodes")
+    emu198x_nec_upd765a::dsk::encode_extended(&image).expect("encodes")
 }
 
 fn runtime(model: Model) -> AmstradCpcRuntime {
@@ -84,7 +84,7 @@ fn export_writes_the_live_disc_as_extended_dsk() {
     let mut rt = runtime(Model::Cpc664);
     load(&mut rt, "disk-a", &dsk()).expect("loads");
     let exported = rt.export_media("disk-a", "edsk").expect("exports");
-    let reread = format_amstrad_dsk::parse(&exported).expect("parses");
+    let reread = emu198x_nec_upd765a::dsk::parse(&exported).expect("parses");
     assert_eq!(
         reread.sector(0, 0, 0xC9).expect("sector").data,
         vec![0xC9; 512]

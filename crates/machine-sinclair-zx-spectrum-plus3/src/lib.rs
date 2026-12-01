@@ -67,7 +67,7 @@ mod tests {
         let mut m = SpectrumPlus3::new();
         // Smoke test: methods exist and don't panic on a default
         // (empty) DiskImage. Real DSK images come through
-        // format-amstrad-dsk in the runtime layer.
+        // emu198x-nec-upd765a's dsk feature in the runtime layer.
         m.insert_disk(DiskImage::default());
         m.eject_disk();
     }

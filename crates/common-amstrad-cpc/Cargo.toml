@@ -22,7 +22,7 @@ emu198x-zilog-z80 = "0.9.0"
 format-amstrad-cpc-cdt = { path = "../format-amstrad-cpc-cdt", version = "0.48.0" }
 # SHAKER ships as a DSK; the harness reads its AMSDOS catalogue directly
 # rather than waiting on an FDC (#951).
-format-amstrad-dsk = { path = "../format-amstrad-dsk", version = "0.48.0" }
+emu198x-nec-upd765a = { version = "0.1.1", features = ["dsk"] }
 emu198x-test-skip = { path = "../emu198x-test-skip", version = "0.1.0" }
 
 [lints]

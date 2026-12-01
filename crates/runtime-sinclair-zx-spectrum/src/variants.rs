@@ -1251,7 +1251,7 @@ impl<V: AmstradVariant> SpectrumMachine for SpectrumAmstradClassCore<V> {
         if !self.supports_disk_slot(slot) {
             return Err(format!("unsupported disk slot `{slot}`"));
         }
-        let image = format_amstrad_dsk::parse(bytes)?;
+        let image = emu198x_nec_upd765a::dsk::parse(bytes)?;
         // Insert via the FDC field directly — the +3-specific
         // `insert_disk` inherent only exists on Plus3Marker, but the
         // disk-slot guard above proves V::HAS_DISK_SLOT, so the FDC
@@ -1281,7 +1281,7 @@ impl<V: AmstradVariant> SpectrumMachine for SpectrumAmstradClassCore<V> {
                 "unsupported disk export format `{format}`; expected edsk"
             ));
         }
-        format_amstrad_dsk::encode_extended(self.fdc.disk_for_export(0)?)
+        emu198x_nec_upd765a::dsk::encode_extended(self.fdc.disk_for_export(0)?)
     }
 
     fn eject_disk_image(&mut self, slot: &str) -> Result<(), String> {

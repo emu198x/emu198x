@@ -4,7 +4,7 @@ const FORMAT_NATIVE_IDS: [u8; 8] = [7, 8, 255, 3, 4, 5, 9, 0];
 fn format_native_fixture(writable: bool, nd: bool) -> (SpectrumPlus3Runtime, Vec<u8>) {
     use emu198x_shell::{MediaImage, MediaKind, MediaSet};
     let (_, template) = two_sector_read_runtime(0x46, false);
-    let mut image = format_amstrad_dsk::parse(&template).expect("authored template");
+    let mut image = emu198x_nec_upd765a::dsk::parse(&template).expect("authored template");
     let third = image.tracks[0][0].sectors[1].clone();
     image.tracks[0][0].sectors.push(third);
     for (index, sector) in image.tracks[0][0].sectors.iter_mut().enumerate() {
@@ -13,7 +13,7 @@ fn format_native_fixture(writable: bool, nd: bool) -> (SpectrumPlus3Runtime, Vec
         sector.st2 = 0x60;
         sector.data = vec![0x21 + index as u8; 512];
     }
-    let source = format_amstrad_dsk::encode_extended(&image).expect("authored EDSK");
+    let source = emu198x_nec_upd765a::dsk::encode_extended(&image).expect("authored EDSK");
     let mut runtime = SpectrumPlus3Runtime::blank();
     let mut media = MediaSet::new();
     media.push(MediaImage::new("disk-a", MediaKind::Disk, &source).writable(writable));
@@ -172,7 +172,7 @@ fn format_native_terminal(
         .export_media("disk-a", "edsk")
         .expect("terminal EDSK export");
     assert_eq!(runtime.snapshot().expect("export does not mutate"), before);
-    let parsed = format_amstrad_dsk::parse(&exported).expect("export reparses");
+    let parsed = emu198x_nec_upd765a::dsk::parse(&exported).expect("export reparses");
     let live = runtime
         .machine()
         .fdc

@@ -473,7 +473,6 @@ dependencies = [
  "emu198x-z80-cadence",
  "emu198x-zilog-z80 0.9.0",
  "format-amstrad-cpc-cdt",
- "format-amstrad-dsk",
  "serde",
 ]
 
@@ -2342,10 +2341,11 @@ dependencies = [
 
 [[package]]
 name = "emu198x-nec-upd765a"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6b35a1ba48675010591767bf4be07d2717724d83b843230ccca1e9b2735189c5"
+checksum = "eb86c5248b1a072024565068cfb55fb465a3dd7ee07cd7bb9d04bf6421fe9170"
 dependencies = [
+ "format198x-amstrad-cpc-dsk",
  "serde",
 ]
 
@@ -3010,12 +3010,13 @@ dependencies = [
 
 [[package]]
 name = "emu198x-tape-playback"
-version = "0.1.4"
+version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0c7a3ebb44bb166c185528c9612056f8b5cbe7680e638ca6826aaed3c1938d6d"
+checksum = "2c163d3e473f88dd8d60a566c3dd70de514bc9fee79b2eee573ca16b99ebdaeb"
 dependencies = [
  "format198x-csw",
  "format198x-sinclair-zx-spectrum-pzx",
+ "format198x-tzx",
  "serde",
 ]
 
@@ -3300,15 +3301,6 @@ name = "format-amstrad-cpc-cdt"
 version = "0.48.8"
 dependencies = [
  "emu198x-tape-playback",
- "format-tzx",
-]
-
-[[package]]
-name = "format-amstrad-dsk"
-version = "0.48.8"
-dependencies = [
- "emu198x-nec-upd765a",
- "format198x-amstrad-cpc-dsk",
 ]
 
 [[package]]
@@ -3337,7 +3329,7 @@ name = "format-sinclair-zx-spectrum-tzx"
 version = "0.48.8"
 dependencies = [
  "common-sinclair-zx-spectrum",
- "format-tzx",
+ "emu198x-tape-playback",
 ]
 
 [[package]]
@@ -3355,14 +3347,6 @@ dependencies = [
  "format198x-snk-neo-geo-romset",
  "thiserror 2.0.21",
  "zip",
-]
-
-[[package]]
-name = "format-tzx"
-version = "0.48.8"
-dependencies = [
- "emu198x-tape-playback",
- "format198x-tzx",
 ]
 
 [[package]]
@@ -6442,7 +6426,6 @@ dependencies = [
  "emu198x-tape-playback",
  "emu198x-zilog-z80 0.9.0",
  "format-amstrad-cpc-cdt",
- "format-amstrad-dsk",
  "machine-amstrad-cpc464",
  "machine-amstrad-cpc6128",
  "machine-amstrad-cpc664",
@@ -6811,6 +6794,7 @@ dependencies = [
  "common-timex-2068",
  "criterion",
  "emu198x-gi-ay-3-8912",
+ "emu198x-nec-upd765a",
  "emu198x-peripheral-kempston-sinclair-zx-spectrum-joystick",
  "emu198x-peripheral-kempston-sinclair-zx-spectrum-mouse",
  "emu198x-peripheral-sinclair-zx-spectrum-divmmc",
@@ -6819,7 +6803,6 @@ dependencies = [
  "emu198x-tape-playback",
  "emu198x-test-skip",
  "emu198x-zilog-z80 0.9.0",
- "format-amstrad-dsk",
  "format-sinclair-zx-spectrum-sna",
  "format-sinclair-zx-spectrum-snapshot",
  "format-sinclair-zx-spectrum-szx",

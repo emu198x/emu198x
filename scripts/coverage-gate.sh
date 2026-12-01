@@ -64,7 +64,6 @@ GATED_CRATES = [
     "common-sinclair-zx-spectrum-128k-class",
     "common-sinclair-zx-spectrum-amstrad-class",
     # Format crates
-    "format-amstrad-dsk",
     "format-sinclair-zx-spectrum-sna",
     "format-sinclair-zx-spectrum-snapshot",
     "format-sinclair-zx-spectrum-tap",
