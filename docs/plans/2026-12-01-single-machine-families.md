@@ -20,6 +20,13 @@ here in the suite release and, like `emu198x-fleet-web`, takes the published
 runtime (`workspace-shape.md`, § Amendment 2026-11-02). Family repositories
 are the exception to the one-crate rule (§ Amendment 2026-12-01).
 
+## Before starting
+
+- `emu198x-shell` 0.44.4 is on crates.io. The seven runtimes ask for it
+  (`workspace = true`), and `cargo package` can't resolve them until it is
+  published; it ships with suite release 0.48.8 (#2389), so that release
+  merges before step 1 does.
+
 ## Steps
 
 ### 1. Publishable names here (one PR)
