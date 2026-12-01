@@ -99,3 +99,38 @@ fn autoload_loads_a_tape_on_a_machine_that_has_already_been_used() {
         .wait_for_query_text_contains("screen.text.lines", "0 OK, 10:1", LOAD_FRAMES)
         .expect("the tape's program loaded and ran");
 }
+
+#[test]
+#[ignore = "FIXTURE: needs the Pentagon 128 ROM pair — run with --ignored"]
+fn autoload_selects_pentagon_48_basic_and_runs_the_tape() {
+    let root = std::env::var_os("EMU198X_ROMS_ROOT")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            PathBuf::from(std::env::var_os("HOME").expect("HOME")).join(".emu198x/roms")
+        });
+    let boot_rom =
+        std::fs::read(root.join("pentagon-128/pentagon-0.rom")).expect("Pentagon boot ROM");
+    let basic_rom =
+        std::fs::read(root.join("pentagon-128/pentagon-1.rom")).expect("Pentagon BASIC ROM");
+    let mut firmware = FirmwareSet::new();
+    firmware.push(FirmwareImage::new("pentagon-rom-0", &boot_rom));
+    firmware.push(FirmwareImage::new("pentagon-rom-1", &basic_rom));
+    let runtime = SpectrumRuntimeKind::from_firmware(Model::Pentagon128, &firmware)
+        .expect("Pentagon boots with both ROMs");
+    let frame_ticks = u64::from(runtime.frame_halfcycles());
+    let mut session = HeadlessSession::new_with_query_provider(
+        runtime,
+        frame_ticks,
+        SpectrumSessionQueryProvider,
+    );
+    let tape = print_seven_tape();
+    let mut media = MediaSet::new();
+    media.push(MediaImage::new("tape-1", MediaKind::Tape, &tape));
+    session.load_media(&media).expect("the tape inserts");
+
+    <SpectrumRuntimeKind as MachineCore>::autoload_tape(&mut session, "tape-1", 300)
+        .expect("autoload should select 48 BASIC from the Pentagon menu");
+    session
+        .wait_for_query_text_contains("screen.text.lines", "0 OK, 10:1", LOAD_FRAMES)
+        .expect("the tape's program loaded and ran");
+}
