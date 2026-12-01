@@ -33,6 +33,26 @@ def rewrite(manifest: str, moving: set[str]) -> tuple[str, set[str], list[str]]:
         return path.read_text(), used, warnings
 
 
+class ReleaseConfig(unittest.TestCase):
+    def test_release_filter_accepts_breaking_markers(self) -> None:
+        settings = tomllib.loads(extract_repo.RELEASE_PLZ)
+        rule = re.compile(settings["workspace"]["release_commits"])
+        cases = {
+            "feat!: replace the API": True,
+            "fix!: correct the API": True,
+            "feat(chip)!: replace the API": True,
+            "fix(chip): correct the behavior": True,
+            "revert: restore the previous behavior": True,
+            "ci(release): update the process": False,
+            "chore: release": False,
+            "featx: typo": False,
+            "fix(chip) without a colon": False,
+        }
+        for title, releases in cases.items():
+            with self.subTest(title=title):
+                self.assertEqual(bool(rule.match(title)), releases)
+
+
 class UnreleasedSiblings(unittest.TestCase):
     def test_a_registry_dependency_still_in_this_workspace_is_a_candidate(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as workspace:
