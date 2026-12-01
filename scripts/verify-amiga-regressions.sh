@@ -41,6 +41,57 @@ run_group() {
     "$@"
 }
 
+# Published packages are dependencies of this workspace. Run their tests from
+# their own locked manifests so Cargo includes any crate dev-dependencies.
+published_packages=(
+    emu198x-commodore-agnus-ocs
+    emu198x-commodore-agnus-ecs
+    emu198x-commodore-agnus-aga
+    emu198x-commodore-denise-ocs
+    emu198x-commodore-denise-ecs
+    emu198x-commodore-denise-aga
+    emu198x-commodore-paula-8364
+    emu198x-commodore-amiga-autoconfig
+    emu198x-commodore-gary
+    emu198x-commodore-gayle
+    emu198x-peripheral-commodore-amiga-floppy
+    emu198x-peripheral-commodore-amiga-keyboard
+)
+published_manifests="$(
+    cargo metadata --locked --format-version 1 | python3 -c '
+import json
+import sys
+
+packages = json.load(sys.stdin)["packages"]
+for name in sys.argv[1:]:
+    matches = [package for package in packages if package["name"] == name]
+    if len(matches) != 1 or not (matches[0]["source"] or "").startswith("registry+"):
+        sys.exit(f"expected one published package for {name}")
+    print(matches[0]["manifest_path"])
+' "${published_packages[@]}"
+)"
+
+package_index=0
+while IFS= read -r manifest; do
+    package="${published_packages[package_index]}"
+    package_index=$((package_index + 1))
+    tests=(--lib)
+    case "${package}" in
+        emu198x-commodore-agnus-ocs)
+            tests+=(--test arbitration --test blitter --test blitter_startup)
+            ;;
+        emu198x-commodore-paula-8364)
+            tests+=(--test disk)
+            ;;
+        emu198x-peripheral-commodore-amiga-floppy)
+            tests+=(--test drive_state --test mfm_adf)
+            ;;
+    esac
+    run_group "${package} regressions" \
+        cargo test --locked "${tests[@]}" --manifest-path "${manifest}" \
+            --target-dir "${CARGO_TARGET_DIR:-${repo_root}/target}"
+done <<< "${published_manifests}"
+
 run_group "Amiga library regressions" \
     cargo test --locked --lib \
         -p common-commodore-amiga \
@@ -50,18 +101,6 @@ run_group "Amiga library regressions" \
         -p motorola-68020 \
         -p motorola-68030 \
         -p motorola-68040 \
-        -p emu198x-commodore-agnus-ocs \
-        -p emu198x-commodore-agnus-ecs \
-        -p emu198x-commodore-agnus-aga \
-        -p emu198x-commodore-denise-ocs \
-        -p emu198x-commodore-denise-ecs \
-        -p emu198x-commodore-denise-aga \
-        -p emu198x-commodore-paula-8364 \
-        -p emu198x-commodore-amiga-autoconfig \
-        -p emu198x-commodore-gary \
-        -p emu198x-commodore-gayle \
-        -p emu198x-peripheral-commodore-amiga-floppy \
-        -p emu198x-peripheral-commodore-amiga-keyboard \
         -p common-commodore-amiga-ocs \
         -p machine-commodore-amiga-a1000-pal \
         -p machine-commodore-amiga-a1000-ntsc \
@@ -80,20 +119,6 @@ run_group "Amiga library regressions" \
         -p machine-commodore-amiga-a1200-pal \
         -p machine-commodore-amiga-a1200-ntsc \
         -p runtime-commodore-amiga
-
-run_group "Agnus arbitration and blitter integrations" \
-    cargo test --locked -p emu198x-commodore-agnus-ocs \
-        --test arbitration \
-        --test blitter \
-        --test blitter_startup
-
-run_group "Paula disk integration" \
-    cargo test --locked -p emu198x-commodore-paula-8364 --test disk
-
-run_group "Floppy mechanism and MFM integrations" \
-    cargo test --locked -p emu198x-peripheral-commodore-amiga-floppy \
-        --test drive_state \
-        --test mfm_adf
 
 run_group "OCS machine arbitration, disk and blitter integrations" \
     cargo test --locked -p common-commodore-amiga-ocs \
