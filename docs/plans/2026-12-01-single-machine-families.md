@@ -24,24 +24,27 @@ are the exception to the one-crate rule (§ Amendment 2026-12-01).
 
 - `emu198x-shell` 0.44.4 is on crates.io. The seven runtimes ask for it
   (`workspace = true`), and `cargo package` can't resolve them until it is
-  published; it ships with suite release 0.48.8 (#2389), so that release
-  merges before step 1 does.
+  published. The suite release doesn't publish crates; the manual `Publish
+  crates` workflow does. Done on 2026-12-01 (run 46663510388), which also
+  published the pending `emu198x-esp-at-modem` 0.48.8 and `emu198x-win-menu`
+  0.46.3.
 
 ## Steps
 
 ### 1. Publishable names here (one PR)
 
 - Each library crate takes its `emu198x-` name (`crate-naming.md`) and its
-  own version, starting from the workspace's 0.48.7, with `publish = true`,
+  own version, starting from the workspace's 0.48.8, with `publish = true`,
   as `6dd940dfe` did for the Atari 7800. Directories follow the names.
 - The binaries and `emu198x-fleet-web` follow the renames.
 - **Verified by:** each family's, its binary's and `emu198x-fleet-web`'s tests
   (with that family's feature) give the same named results before and after;
   `cargo package --locked` packages and verify-builds all 20.
-- **Hold:** from this merge until step 5, don't merge a suite release PR. Its
-  publish job would try to create the 20 new crates from here, with no
-  trusted publisher for them, and the first versions should come from the
-  family repositories (step 3).
+- **Hold:** from this merge until step 5, don't dispatch `Publish crates`.
+  It uploads every publishable crate absent from crates.io, so it would
+  create the 20 from here, and their first versions should come from the
+  family repositories (step 3). Suite release PRs are unaffected: they don't
+  publish crates.
 
 ### 2. Extract (one recipe PR, seven repositories)
 
@@ -79,9 +82,10 @@ are the exception to the one-crate rule (§ Amendment 2026-12-01).
   `render_status.py --check` and `check-published-crates.py` pass; the suite
   release's dry run still builds the seven binaries.
 
-### 5. Release hold ends
+### 5. Publish hold ends
 
-- The suite release PR can merge once step 4 has.
+- `Publish crates` can run again once step 4 has, because the 20 are no
+  longer in this workspace.
 
 ## Not in this batch
 
