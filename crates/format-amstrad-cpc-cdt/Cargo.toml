@@ -8,8 +8,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-emu198x-tape-playback = "0.1.2"
-format-tzx = { path = "../format-tzx", version = "0.48.0" }
+emu198x-tape-playback = { version = "0.1.5", features = ["tzx"] }
 
 [lints]
 workspace = true

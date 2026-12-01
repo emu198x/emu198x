@@ -1,6 +1,6 @@
 //! CDT tapes for the Amstrad CPC.
 //!
-//! A CDT is a TZX. The block parsing is [`format_tzx`]'s; this crate is the
+//! A CDT is a TZX. The block parsing is [`emu198x_tape_playback::tzx`]'s; this crate is the
 //! CPC's reading of it, and that reading is one multiplication.
 //!
 //! # Why the scale exists
@@ -52,7 +52,7 @@ fn scale(duration: u32) -> u32 {
 /// Returns an error if the file header is invalid, the version is unsupported,
 /// a block overruns the supplied bytes, or the file contains an unknown block.
 pub fn cdt_to_stream(data: &[u8]) -> Result<Vec<TapeSpan>, String> {
-    let spans = format_tzx::tzx_to_stream(data)?;
+    let spans = emu198x_tape_playback::tzx::tzx_to_stream(data)?;
     Ok(spans
         .into_iter()
         .map(|span| match span {

@@ -396,7 +396,7 @@ impl MachineCore for AmstradCpcRuntime {
                 }
                 MediaKind::Disk => {
                     let drive = self.disk_drive(slot)?;
-                    let disk = format_amstrad_dsk::parse(image.bytes).map_err(|reason| {
+                    let disk = emu198x_nec_upd765a::dsk::parse(image.bytes).map_err(|reason| {
                         MachineError::InvalidMedia {
                             slot: slot.to_owned(),
                             reason,
@@ -438,7 +438,7 @@ impl MachineCore for AmstradCpcRuntime {
             .as_ref()
             .and_then(|machine| machine.disk(drive))
             .ok_or_else(|| invalid("no disc in the drive".to_owned()))?;
-        format_amstrad_dsk::encode_extended(disk).map_err(invalid)
+        emu198x_nec_upd765a::dsk::encode_extended(disk).map_err(invalid)
     }
     fn run_frame(&mut self, host: &mut HostIo<'_>) -> Result<RunResult, MachineError> {
         self.run_window(MachineTime::new(u64::MAX), true, host)

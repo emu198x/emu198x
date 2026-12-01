@@ -412,7 +412,7 @@ mod tests {
     }
 
     /// Constructs a minimal valid DSK image — 1 side, 1 track, 0
-    /// sectors — so `format_amstrad_dsk::parse` accepts it without
+    /// sectors — so `emu198x_nec_upd765a::dsk::parse` accepts it without
     /// pulling in a real fixture file. The track has no sectors, so
     /// the parser produces a default `DiskTrack`. Enough to exercise
     /// the load-cache-snapshot-restore path; not enough to actually
@@ -650,7 +650,8 @@ mod tests {
     ) -> (SpectrumPlus3Runtime, Vec<u8>, Vec<u8>) {
         use emu198x_shell::{MediaImage, MediaKind, MediaSet};
         let (_, template) = two_sector_read_runtime(0x42, false);
-        let mut image = format_amstrad_dsk::parse(&template).expect("existing fixture template");
+        let mut image =
+            emu198x_nec_upd765a::dsk::parse(&template).expect("existing fixture template");
         let sector = image.tracks[0][0].sectors[0].clone();
         image.tracks[0][0].sectors = case
             .ids
@@ -672,8 +673,9 @@ mod tests {
             canary.data = vec![0xb1; 128];
             image.tracks[0][0].sectors.push(canary);
         }
-        let source = format_amstrad_dsk::encode_extended(&image).expect("authored EDSK source");
-        let mut live = format_amstrad_dsk::parse(&source).expect("source codec round trip");
+        let source =
+            emu198x_nec_upd765a::dsk::encode_extended(&image).expect("authored EDSK source");
+        let mut live = emu198x_nec_upd765a::dsk::parse(&source).expect("source codec round trip");
         assert_eq!(
             postcard::to_allocvec(&live).expect("decoded fixture"),
             postcard::to_allocvec(&image).expect("authored fixture")
@@ -1478,7 +1480,7 @@ mod tests {
             let exported = restored
                 .export_media("disk-a", "edsk")
                 .expect("export DDAM");
-            let disk = format_amstrad_dsk::parse(&exported).expect("reparse EDSK");
+            let disk = emu198x_nec_upd765a::dsk::parse(&exported).expect("reparse EDSK");
             assert_eq!(disk.tracks[0][0].sectors[0].data, payload);
             assert_eq!(
                 (
@@ -1489,7 +1491,7 @@ mod tests {
             );
             assert_eq!(restored.disk_images()[0].bytes, source);
             assert_eq!(
-                format_amstrad_dsk::parse(&source)
+                emu198x_nec_upd765a::dsk::parse(&source)
                     .expect("immutable source")
                     .tracks[0][0]
                     .sectors[0]
@@ -2180,7 +2182,7 @@ mod tests {
         let exported = runtime.export_media("disk-a", "edsk").expect("live export");
         assert_eq!(runtime.snapshot().expect("export is read-only"), saved);
         assert_eq!(
-            format_amstrad_dsk::parse(&exported)
+            emu198x_nec_upd765a::dsk::parse(&exported)
                 .expect("exported image")
                 .tracks[0][0]
                 .sectors[0]
@@ -2188,7 +2190,11 @@ mod tests {
             payload
         );
         assert_ne!(
-            format_amstrad_dsk::parse(&source).expect("source").tracks[0][0].sectors[0].data,
+            emu198x_nec_upd765a::dsk::parse(&source)
+                .expect("source")
+                .tracks[0][0]
+                .sectors[0]
+                .data,
             payload
         );
         let mut restored = SpectrumPlus3Runtime::blank();

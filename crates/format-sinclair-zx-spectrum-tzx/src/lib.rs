@@ -1,6 +1,6 @@
 //! TZX tapes for the Sinclair ZX Spectrum.
 //!
-//! The block parsing lives in [`format_tzx`]; this crate is the Spectrum's
+//! The block parsing lives in [`emu198x_tape_playback::tzx`]; this crate is the Spectrum's
 //! interpretation of it. That interpretation happens to be the identity
 //! function, because TZX quotes its pulse lengths against a 3.5 MHz clock and
 //! the Spectrum *is* a 3.5 MHz machine — the format was designed around it.
@@ -24,7 +24,7 @@ use common_sinclair_zx_spectrum::TapeSpan;
 /// Returns an error if the file header is invalid, the version is unsupported,
 /// a block overruns the supplied bytes, or the file contains an unknown block.
 pub fn tzx_to_stream(data: &[u8]) -> Result<Vec<TapeSpan>, String> {
-    format_tzx::tzx_to_stream(data)
+    emu198x_tape_playback::tzx::tzx_to_stream(data)
 }
 
 #[cfg(test)]

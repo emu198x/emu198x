@@ -21,7 +21,7 @@ fn read_data_native_fixture(
 ) -> (SpectrumPlus3Runtime, Vec<u8>, Vec<u8>, ReadDataNativeCase) {
     use emu198x_shell::{MediaImage, MediaKind, MediaSet};
     let (_, template) = two_sector_read_runtime(0x46, false);
-    let mut image = format_amstrad_dsk::parse(&template).expect("source template");
+    let mut image = emu198x_nec_upd765a::dsk::parse(&template).expect("source template");
     for (index, sector) in image.tracks[0][0].sectors.iter_mut().enumerate() {
         sector.data = read_data_native_pattern(0x21 + index as u8, 512);
     }
@@ -160,7 +160,7 @@ fn read_data_native_fixture(
         }
         _ => panic!("unknown Read Data kind"),
     }
-    let source = format_amstrad_dsk::encode_extended(&image).expect("authored EDSK");
+    let source = emu198x_nec_upd765a::dsk::encode_extended(&image).expect("authored EDSK");
     let mut runtime = SpectrumPlus3Runtime::blank();
     let mut media = MediaSet::new();
     media.push(MediaImage::new("disk-a", MediaKind::Disk, &source));

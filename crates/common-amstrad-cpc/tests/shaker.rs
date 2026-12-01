@@ -241,7 +241,8 @@ fn the_interrupt_modules_come_out_of_the_catalogue() {
     if !path.exists() {
         emu198x_test_skip::skip!("shaker26.dsk not staged (EMU198X_CPC_SHAKER_DSK)");
     }
-    let img = format_amstrad_dsk::parse(&fs::read(&path).expect("read dsk")).expect("parse dsk");
+    let img =
+        emu198x_nec_upd765a::dsk::parse(&fs::read(&path).expect("read dsk")).expect("parse dsk");
 
     // The two modules carrying interrupt tests. Both are entered at the same
     // address despite loading a page apart, which is what a relocating stub
@@ -266,7 +267,8 @@ fn shaker_module_d_takes_over_and_runs() {
     if !dsk.exists() || !rom.exists() {
         emu198x_test_skip::skip!("shaker26.dsk or cpc464.rom not staged");
     }
-    let img = format_amstrad_dsk::parse(&fs::read(&dsk).expect("read dsk")).expect("parse dsk");
+    let img =
+        emu198x_nec_upd765a::dsk::parse(&fs::read(&dsk).expect("read dsk")).expect("parse dsk");
     let module = extract(&img, "SHAKE26D.BIN").expect("SHAKE26D.BIN");
     let firmware = fs::read(&rom).expect("read firmware");
 
@@ -388,7 +390,8 @@ fn shaker_killer_2_reports_its_interrupt_measurements() {
     if !dsk.exists() || !rom.exists() {
         emu198x_test_skip::skip!("shaker26.dsk or cpc464.rom not staged");
     }
-    let img = format_amstrad_dsk::parse(&fs::read(&dsk).expect("read dsk")).expect("parse dsk");
+    let img =
+        emu198x_nec_upd765a::dsk::parse(&fs::read(&dsk).expect("read dsk")).expect("parse dsk");
     let module = extract(&img, "SHAKE26D.BIN").expect("SHAKE26D.BIN");
     let firmware = fs::read(&rom).expect("read firmware");
 
@@ -505,7 +508,8 @@ fn killer_2_saves_the_screen_over_its_own_hex_table_on_a_464() {
     if !dsk.exists() || !rom.exists() {
         emu198x_test_skip::skip!("shaker26.dsk or cpc464.rom not staged");
     }
-    let img = format_amstrad_dsk::parse(&fs::read(&dsk).expect("read dsk")).expect("parse dsk");
+    let img =
+        emu198x_nec_upd765a::dsk::parse(&fs::read(&dsk).expect("read dsk")).expect("parse dsk");
     let module = extract(&img, "SHAKE26D.BIN").expect("SHAKE26D.BIN");
     let firmware = fs::read(&rom).expect("read firmware");
 
@@ -629,7 +633,8 @@ fn shaker_killer_2_scores_on_a_6128() {
     if !dsk.exists() || !rom.exists() {
         emu198x_test_skip::skip!("shaker26.dsk or cpc6128.rom not staged");
     }
-    let img = format_amstrad_dsk::parse(&fs::read(&dsk).expect("read dsk")).expect("parse dsk");
+    let img =
+        emu198x_nec_upd765a::dsk::parse(&fs::read(&dsk).expect("read dsk")).expect("parse dsk");
     let module = extract(&img, "SHAKE26D.BIN").expect("SHAKE26D.BIN");
     let firmware = fs::read(&rom).expect("read firmware");
 

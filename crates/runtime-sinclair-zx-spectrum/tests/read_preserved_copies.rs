@@ -47,7 +47,7 @@ fn edsk(deleted: bool, crc: bool) -> Vec<u8> {
 }
 fn core(raw: &[u8]) -> Core {
     let mut core = Core::new();
-    let image = format_amstrad_dsk::parse(raw).expect("valid authored EDSK");
+    let image = emu198x_nec_upd765a::dsk::parse(raw).expect("valid authored EDSK");
     assert_eq!((image.sides, image.tracks_per_side), (2, 1));
     for side in &image.tracks[..2] {
         let s = &side[0].sectors;
@@ -116,9 +116,9 @@ fn parsed_edsk_rotates_all_copies_verbatim_and_never_mutates_media() {
             }
             let live = c.fdc.disk_for_export(0).expect("live disk");
             assert_eq!(
-                format_amstrad_dsk::encode_extended(live).expect("encode"),
-                format_amstrad_dsk::encode_extended(
-                    &format_amstrad_dsk::parse(&raw).expect("original")
+                emu198x_nec_upd765a::dsk::encode_extended(live).expect("encode"),
+                emu198x_nec_upd765a::dsk::encode_extended(
+                    &emu198x_nec_upd765a::dsk::parse(&raw).expect("original")
                 )
                 .expect("encode")
             );
@@ -130,8 +130,10 @@ fn parsed_edsk_rotates_all_copies_verbatim_and_never_mutates_media() {
 fn switching_physical_key_restarts_the_existing_consecutive_read_sequence() {
     let raw = edsk(false, false);
     let mut c = core(&raw);
-    c.fdc
-        .insert_disk(1, format_amstrad_dsk::parse(&raw).expect("second drive"));
+    c.fdc.insert_disk(
+        1,
+        emu198x_nec_upd765a::dsk::parse(&raw).expect("second drive"),
+    );
     read(&mut c, 0x46, 0, 0, false);
     read(&mut c, 0x46, 2, 1, false); // logical alias
     read(&mut c, 0x46, 1, 0, false);
@@ -246,14 +248,14 @@ fn read_track_and_nonintegral_overlength_do_not_rotate_as_complete_versions() {
         data(&mut c, &sample(0, 0));
         assert_eq!(result(&mut c), [0x40, 0x80, 0, 0, 0, 1, 1]);
     }
-    let mut parsed = format_amstrad_dsk::parse(&raw).expect("original");
+    let mut parsed = emu198x_nec_upd765a::dsk::parse(&raw).expect("original");
     parsed.tracks[0][0].sectors[0].data.push(0xaa);
-    let nonintegral =
-        format_amstrad_dsk::encode_extended(&parsed).expect("valid nonintegral stored length");
+    let nonintegral = emu198x_nec_upd765a::dsk::encode_extended(&parsed)
+        .expect("valid nonintegral stored length");
     let mut c = Core::new();
     c.fdc.insert_disk(
         0,
-        format_amstrad_dsk::parse(&nonintegral).expect("nonintegral image"),
+        emu198x_nec_upd765a::dsk::parse(&nonintegral).expect("nonintegral image"),
     );
     for _ in 0..3 {
         read(&mut c, 0x46, 0, 0, false);
