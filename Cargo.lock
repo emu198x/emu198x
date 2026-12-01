@@ -1626,7 +1626,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-commodore-agnus-aga"
-version = "0.1.0"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9b286dc013a024c38af48eeaea755636b54e527da5e44afb60928df984dabac2"
 dependencies = [
  "emu198x-commodore-agnus-ecs",
  "emu198x-commodore-agnus-ocs",
@@ -1635,7 +1637,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-commodore-agnus-ecs"
-version = "0.1.0"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "05eaefaa252e5008457595c80a6ed28f7591b90c199b80a704d7b25581bfa56e"
 dependencies = [
  "emu198x-commodore-agnus-ocs",
  "serde",
@@ -1643,22 +1647,27 @@ dependencies = [
 
 [[package]]
 name = "emu198x-commodore-agnus-ocs"
-version = "0.1.2"
+version = "0.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "859dcb8e2cce3f2f961839ce60728eaae9c8e19de9eddbea2b5833e62c5fa23b"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "emu198x-commodore-amiga-autoconfig"
-version = "0.1.0"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "39f79ca8f0c31b914a44f75492503ddebf798a34dba4872e52ae0e4f85befb8a"
 dependencies = [
- "postcard",
  "serde",
 ]
 
 [[package]]
 name = "emu198x-commodore-denise-aga"
-version = "0.1.1"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "09c0ab339804fcbf236c37aae269b1ef4787ca34962bf51b8b4f9affda80cafd"
 dependencies = [
  "emu198x-commodore-denise-ecs",
  "emu198x-commodore-denise-ocs",
@@ -1667,7 +1676,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-commodore-denise-ecs"
-version = "0.1.0"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "73d2c600a5e3320c129fe82cbe1e451e61b8a213df6eb432c2e95b6c70639dc2"
 dependencies = [
  "emu198x-commodore-denise-ocs",
  "serde",
@@ -1675,7 +1686,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-commodore-denise-ocs"
-version = "0.1.2"
+version = "0.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b766a43ddc08cc0b7ec69833dc588bce8350b005666277bd020c27ce0cff8233"
 dependencies = [
  "serde",
  "serde-big-array",
@@ -1683,21 +1696,27 @@ dependencies = [
 
 [[package]]
 name = "emu198x-commodore-gary"
-version = "0.1.0"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ca1eeebae928c64359a8583e054669e39fabda97cae3b7a39232add7320a75a5"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "emu198x-commodore-gayle"
-version = "0.1.0"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "690b9d1f40bdf0189d1e01628a3f1fc95685726b476cb6629e9297a3574b5f85"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "emu198x-commodore-paula-8364"
-version = "0.7.0"
+version = "0.7.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "05bbf12e5fce3cc7c55829a6d7222db221b5180451ff3e813a46e680666da5b3"
 dependencies = [
  "serde",
 ]
@@ -2318,7 +2337,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-peripheral-commodore-amiga-floppy"
-version = "0.1.0"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ee91764dd415f4cf45178a0096fca97be571e012f71fa8f6164dfccdc7413eb9"
 dependencies = [
  "format198x-commodore-amiga-adf",
  "serde",
@@ -2326,7 +2347,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-peripheral-commodore-amiga-keyboard"
-version = "0.1.0"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "401a04faaa398f754a3137b95f4e9f1fdece412e8142632c5298d8bbfa0b7791"
 dependencies = [
  "serde",
 ]
