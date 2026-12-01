@@ -902,7 +902,36 @@ impl<M: SpectrumMachine> SpectrumRuntime<M> {
     }
 
     fn load_tape_bytes(&mut self, slot: &str, bytes: &[u8]) -> Result<(), MachineError> {
-        if is_tzx(bytes) {
+        if bytes.starts_with(b"PZXT") {
+            // Tape advances once per CPU T-state. Some machines divide the
+            // oscillator by four, while 128K and Amstrad variants use five.
+            let timing = self.machine.frame_timing();
+            let hz = u32::try_from(timing.master_hz / u64::from(timing.cpu_divisor))
+                .ok()
+                .and_then(std::num::NonZeroU32::new)
+                .ok_or_else(|| MachineError::InvalidMedia {
+                    slot: slot.to_owned(),
+                    reason: "invalid Spectrum tape clock".to_owned(),
+                })?;
+            let stop_on_48k = ![
+                Model::Spectrum128KPal,
+                Model::SpectrumPlus2,
+                Model::SpectrumPlus2A,
+                Model::SpectrumPlus2B,
+                Model::SpectrumPlus3,
+                Model::Pentagon128,
+                Model::ScorpionZS256,
+            ]
+            .iter()
+            .any(|model| model.profile_id() == self.profile.profile_id.as_str());
+            let stream = emu198x_tape_playback::pzx::to_stream(bytes, hz, stop_on_48k).map_err(
+                |reason| MachineError::InvalidMedia {
+                    slot: slot.to_owned(),
+                    reason: reason.to_string(),
+                },
+            )?;
+            self.machine.load_tape_stream(stream);
+        } else if is_tzx(bytes) {
             let stream =
                 format_sinclair_zx_spectrum_tzx::tzx_to_stream(bytes).map_err(|reason| {
                     MachineError::InvalidMedia {
