@@ -1772,7 +1772,8 @@ secs = 2.0
 # Physical WAIT (#2265): menu frame unchanged; AY music commands retained.
 # The same per-field commands now land at corrected CPU clock edges.
 # Phase/negative-control evidence: emu198x/docs, plans/2026-11-04-amstrad-audio-phase.
-hash = "xxh64:75dc5b625c861ae6"
+# 40077 WAIT phase recapture. See docs/plans/2026-12-01-spectrum-wait-audio-oracles.md.
+hash = "xxh64:3237ee51c5d1510a"
 
 [[entry]]
 id = "operation-wolf-plus2a"
@@ -1817,7 +1818,8 @@ secs = 2.0
 # Physical WAIT (#2265): menu frame unchanged; AY music commands retained.
 # New field 1 matches old field 0; all 99 overlapping command fields agree.
 # Phase/negative-control evidence: emu198x/docs, plans/2026-11-04-amstrad-audio-phase.
-hash = "xxh64:b9409931fe776915"
+# 40077 WAIT phase recapture. See docs/plans/2026-12-01-spectrum-wait-audio-oracles.md.
+hash = "xxh64:f04cd906f49c73e5"
 
 [[entry]]
 id = "rainbow-islands-plus2a"
@@ -1883,7 +1885,8 @@ secs = 2.0
 # Physical WAIT (#2265): menu frame unchanged; AY music commands retained.
 # The same per-field commands now land at corrected CPU clock edges.
 # Phase/negative-control evidence: emu198x/docs, plans/2026-11-04-amstrad-audio-phase.
-hash = "xxh64:520fd8f8ff2724d4"
+# 40077 WAIT phase recapture. See docs/plans/2026-12-01-spectrum-wait-audio-oracles.md.
+hash = "xxh64:aa5f00e2a0b6d095"
 
 [[entry]]
 id = "total-eclipse-plus2a"
@@ -2000,7 +2003,8 @@ secs = 2.0
 # Physical WAIT (#2265): menu frame unchanged; AY music commands retained.
 # The same per-field commands now land at corrected CPU clock edges.
 # Phase/negative-control evidence: emu198x/docs, plans/2026-11-04-amstrad-audio-phase.
-hash = "xxh64:75dc5b625c861ae6"
+# 40077 WAIT phase recapture. See docs/plans/2026-12-01-spectrum-wait-audio-oracles.md.
+hash = "xxh64:3237ee51c5d1510a"
 
 [[entry]]
 id = "operation-wolf-plus2b"
@@ -2045,7 +2049,8 @@ secs = 2.0
 # Physical WAIT (#2265): menu frame unchanged; AY music commands retained.
 # New field 1 matches old field 0; all 99 overlapping command fields agree.
 # Phase/negative-control evidence: emu198x/docs, plans/2026-11-04-amstrad-audio-phase.
-hash = "xxh64:b9409931fe776915"
+# 40077 WAIT phase recapture. See docs/plans/2026-12-01-spectrum-wait-audio-oracles.md.
+hash = "xxh64:f04cd906f49c73e5"
 
 [[entry]]
 id = "rainbow-islands-plus2b"
@@ -2111,7 +2116,8 @@ secs = 2.0
 # Physical WAIT (#2265): menu frame unchanged; AY music commands retained.
 # The same per-field commands now land at corrected CPU clock edges.
 # Phase/negative-control evidence: emu198x/docs, plans/2026-11-04-amstrad-audio-phase.
-hash = "xxh64:520fd8f8ff2724d4"
+# 40077 WAIT phase recapture. See docs/plans/2026-12-01-spectrum-wait-audio-oracles.md.
+hash = "xxh64:aa5f00e2a0b6d095"
 
 [[entry]]
 id = "total-eclipse-plus2b"
@@ -2236,7 +2242,8 @@ secs = 2.0
 # Qualified against the original producer: identical music commands,
 # changed load/clock phase; exact AY/speaker PCM reconstruction.
 # See emu198x/docs: plans/2026-11-04-plus3-audio-baseline.md.
-hash = "xxh64:4d025de7d2a76994"
+# 40077 WAIT phase recapture. See docs/plans/2026-12-01-spectrum-wait-audio-oracles.md.
+hash = "xxh64:e72b26a8850f4eac"
 
 [[entry]]
 id = "rainbow-islands-plus3"
@@ -2292,14 +2299,15 @@ path = "Sinclair/ZX Spectrum/Games/[DSK]/Cybernoid - The Fighting Machine (1988)
 # and the option colours cycle under the original guest program. The
 # exact frame records their phase at this fixed native-field waypoint.
 wait_frames = 6000
-frame_hash = "xxh64:5a92a361551b3961"
+frame_hash = "xxh64:9857cd6ca667676c"
 
 [entry.audio]
 # Qualified from the reproduced original producer and exact PCM replay.
 # See emu198x/docs: plans/2026-11-04-plus3-final-four.md.
 from_frame = 60
 secs = 2.0
-hash = "xxh64:2117ceda81474346"
+# 40077 WAIT phase recapture. See docs/plans/2026-12-01-spectrum-wait-audio-oracles.md.
+hash = "xxh64:8798be0ccd18e003"
 
 [[entry]]
 id = "cybernoid-2-plus3"
@@ -2421,7 +2429,8 @@ frame_hash = "xxh64:3cee50fc8c327c09"
 # See emu198x/docs: plans/2026-11-04-plus3-final-four.md.
 from_frame = 60
 secs = 2.0
-hash = "xxh64:11e62250c0cb3a26"
+# 40077 WAIT phase recapture. See docs/plans/2026-12-01-spectrum-wait-audio-oracles.md.
+hash = "xxh64:422db4eb7e3f945b"
 
 [[entry]]
 id = "starglider-2-plus3"
@@ -2455,7 +2464,8 @@ secs = 2.0
 # Qualified against the original producer: identical music commands,
 # changed load/clock phase; exact AY/speaker PCM reconstruction.
 # See emu198x/docs: plans/2026-11-04-plus3-audio-baseline.md.
-hash = "xxh64:818ec2364d7b17f3"
+# 40077 WAIT phase recapture. See docs/plans/2026-12-01-spectrum-wait-audio-oracles.md.
+hash = "xxh64:150c0db365792d25"
 
 [[entry]]
 id = "lotus-esprit-plus3"
@@ -2490,7 +2500,8 @@ secs = 2.0
 # Qualified against the original producer: identical music commands,
 # changed load/clock phase; exact AY/speaker PCM reconstruction.
 # See emu198x/docs: plans/2026-11-04-plus3-audio-baseline.md.
-hash = "xxh64:254a1bc10fa235a9"
+# 40077 WAIT phase recapture. See docs/plans/2026-12-01-spectrum-wait-audio-oracles.md.
+hash = "xxh64:3b7bf51f4f73b645"
 
 [[entry]]
 id = "combat-school-plus3"
@@ -2587,7 +2598,8 @@ frame_hash = "xxh64:cfa3bf1290e416aa"
 # See emu198x/docs: plans/2026-11-04-plus3-final-four.md.
 from_frame = 60
 secs = 2.0
-hash = "xxh64:53e4ede68348fb44"
+# 40077 WAIT phase recapture. See docs/plans/2026-12-01-spectrum-wait-audio-oracles.md.
+hash = "xxh64:453ad3f649dfab72"
 
 # ─── Speedlock-6 cluster ────────────────────────────────────────
 # Four titles that share Ocean's Speedlock-6 protection: a weak-
@@ -2652,7 +2664,8 @@ secs = 2.0
 # Qualified against the original producer: identical music commands,
 # changed load/clock phase; exact AY/speaker PCM reconstruction.
 # See emu198x/docs: plans/2026-11-04-plus3-audio-baseline.md.
-hash = "xxh64:df7c2c10ba78103c"
+# 40077 WAIT phase recapture. See docs/plans/2026-12-01-spectrum-wait-audio-oracles.md.
+hash = "xxh64:366bc10bcb0f3f5f"
 
 [[entry]]
 id = "where-time-stood-still-plus3"
@@ -2684,7 +2697,8 @@ secs = 2.0
 # Qualified against the original producer: identical music commands,
 # changed load/clock phase; exact AY/speaker PCM reconstruction.
 # See emu198x/docs: plans/2026-11-04-plus3-audio-baseline.md.
-hash = "xxh64:530fff8f06271e68"
+# 40077 WAIT phase recapture. See docs/plans/2026-12-01-spectrum-wait-audio-oracles.md.
+hash = "xxh64:da3fd79485612e42"
 
 [[entry]]
 id = "dragon-ninja-plus3"
@@ -2714,7 +2728,8 @@ frame_hash = "xxh64:5befda7713e336ff"
 # See emu198x/docs: plans/2026-11-04-plus3-final-four.md.
 from_frame = 60
 secs = 2.0
-hash = "xxh64:c6aa83617ef4f88f"
+# 40077 WAIT phase recapture. See docs/plans/2026-12-01-spectrum-wait-audio-oracles.md.
+hash = "xxh64:59370d91c40fa53c"
 
 # ─── 16K entries ────────────────────────────────────────────────
 # 1982-83 titles small enough to fit in 16K of RAM. All use the same
