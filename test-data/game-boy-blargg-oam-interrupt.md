@@ -1,9 +1,9 @@
 # Game Boy Blargg OAM and interrupt-time verification
 
-The DMG runtime passes three of eight OAM singles and fails five, plus the
-aggregate. `interrupt_time` passes its normal-speed measurements but the full
-ROM fails because it requires CGB speed switching. These are recorded failures,
-not a claim that the newly wired suites pass.
+The DMG runtime passes the original OAM aggregate, including all eight internal
+cases, and standalone ROMs 1–6 and 8. The original standalone ROM 7 leaves its
+signed cartridge-RAM status at `0x80` after 3,600 frames. SameBoy shows the same
+reporting limit. The full `interrupt_time` ROM requires CGB speed switching.
 
 ## Corpus identity and rights
 
@@ -29,22 +29,44 @@ No ROM or third-party source is bundled. Use external storage under the
 ## Reproduce
 
 Set `EMU198X_GB_BLARGG_ROOT` to the directory containing `oam_bug/` and
-`interrupt_time/`. Each explicit run rejects an unset root, missing ROMs,
-missing verdicts and timeouts. The OAM gate attempts all nine ROMs before
-failing. Known failures remain ignored in ordinary CI with issue anchors;
-explicit accuracy runs expose them as failures.
+`interrupt_time/`. The OAM verdict gate requires the fixtures and status zero
+on all eight ROMs that issue a verdict. The standalone seventh ROM has its own
+bounded check of the signed RAM report.
 
 ```sh
 export EMU198X_GB_BLARGG_ROOT=/path/to/blargg
-cargo test -p runtime-nintendo-game-boy --test phase2_verification blargg_oam_bug_passes_aggregate_and_all_singles -- --ignored --exact --nocapture
-cargo test -p runtime-nintendo-game-boy --test phase2_verification blargg_interrupt_time_normal_speed_passes -- --ignored --exact --nocapture
-cargo test -p runtime-nintendo-game-boy --test phase2_verification blargg_interrupt_time_full_rom_passes -- --ignored --exact --nocapture
+cargo test --release -p runtime-nintendo-game-boy --test phase2_verification blargg_oam_bug_passes_aggregate_and_all_singles -- --ignored --exact --nocapture
+cargo test --release -p runtime-nintendo-game-boy --test phase2_verification blargg_interrupt_time_normal_speed_passes -- --ignored --exact --nocapture
+cargo test --release -p runtime-nintendo-game-boy --test phase2_verification blargg_interrupt_time_full_rom_passes -- --ignored --exact --nocapture
 ```
 
-Expected current exit codes: **101, 0, 101**, respectively. The first and
-third are accuracy failures, never successful verification of the whole suite.
-The third currently loads the DMG runtime: the CGB implementation must route
-that gate to CGB when #324 lands.
+Expected exit codes are **0, 0, 101**, respectively. The last command loads
+the DMG runtime and still needs the CGB path tracked in #324.
+
+## OAM replay — 2026-12-01
+
+The aggregate reached status zero at frame 808 and reported `01:ok` through
+`08:ok`. Standalone ROMs 1–6 and 8 reached status zero at frames 26, 83, 77,
+47, 47, 64, and 230. The intact standalone ROM 7 began its timing dump and
+remained pending through the bound. The replay used the hashes listed above.
+This change covers the regular DMG OAM scan and runs on the DMG ABC profile.
+
+The CPU contributes the pre-update increment or decrement address and the PPU
+contributes the row on the bus at the start of that M-cycle. The first writable
+row appears before the line counter rolls over. Write-like access mixes the
+first word and copies the last three words from the preceding row. A read can
+also modify earlier rows, with the affected words depending on the scanned row.
+[Blargg OAM description](https://github.com/retrio/gb-test-roms/blob/c240dd7d700e5c0b00a7bbba52b53e4ee67b5f15/oam_bug/readme.txt),
+[Pan Docs](https://gbdev.io/pandocs/OAM_Corruption_Bug.html),
+[SameBoy DMG bus implementation](https://github.com/LIJI32/SameBoy/blob/208ba4afabffab9edde416f2dbb8ae459e34adb8/Core/memory.c).
+
+The intact seventh ROM's text writer can overrun cartridge RAM and overwrite
+its own work-RAM code. The aggregate's internal case 7 supplies the verdict
+for the same corruption test.
+
+The CPU stays on M-cycles. Runtime snapshots write version 5 with the pending
+CPU address, and still read versions 3 and 4. A saved M-cycle is replayed
+against uninterrupted execution to verify that both runs modify the same OAM.
 
 ## Result ledger — 2026-10-11
 

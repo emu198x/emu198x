@@ -27,15 +27,16 @@ use runtime_nintendo_game_boy::{GameBoyRuntime, Model};
 const MAX_SERIAL_TEST_FRAMES: u32 = 1_200;
 // The successful reference OAM aggregate exceeds 1,200 frames including boot.
 const MAX_OAM_TEST_FRAMES: u32 = 3_600;
+const OAM_AGGREGATE: &str = "oam_bug/oam_bug.gb";
+const OAM_STANDALONE_SEVEN: &str = "oam_bug/rom_singles/7-timing_effect.gb";
 const OAM_BUG_TESTS: &[&str] = &[
-    "oam_bug/oam_bug.gb",
+    OAM_AGGREGATE,
     "oam_bug/rom_singles/1-lcd_sync.gb",
     "oam_bug/rom_singles/2-causes.gb",
     "oam_bug/rom_singles/3-non_causes.gb",
     "oam_bug/rom_singles/4-scanline_timing.gb",
     "oam_bug/rom_singles/5-timing_bug.gb",
     "oam_bug/rom_singles/6-timing_no_bug.gb",
-    "oam_bug/rom_singles/7-timing_effect.gb",
     "oam_bug/rom_singles/8-instr_effect.gb",
 ];
 const MOONEYE_SWEEP_FRAMES: u32 = 1_200;
@@ -75,6 +76,25 @@ struct BlarggRunResult {
     frames: u32,
     status_code: Option<u8>,
 }
+
+#[derive(Debug)]
+struct BlarggTimeout {
+    frames: u32,
+    serial: String,
+    ram: Option<(u8, String)>,
+}
+
+impl std::fmt::Display for BlarggTimeout {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            formatter,
+            "no Blargg verdict after {} frames; serial: {:?}; RAM: {:?}",
+            self.frames, self.serial, self.ram
+        )
+    }
+}
+
+impl std::error::Error for BlarggTimeout {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum MooneyeVerdict {
@@ -177,10 +197,11 @@ fn run_until_blargg_verdict(
         }
     }
 
-    Err(format!(
-        "no Blargg verdict after {max_frames} frames; serial: {output:?}; RAM: {:?}",
-        blargg_ram_verdict(runtime)
-    )
+    Err(BlarggTimeout {
+        frames: max_frames,
+        serial: output,
+        ram: blargg_ram_verdict(runtime),
+    }
     .into())
 }
 
@@ -724,7 +745,7 @@ fn normal_speed_interrupts_pass(output: &str) -> Result<(), String> {
 }
 
 #[test]
-#[ignore = "KNOWN DIVERGENCE: #1728 DMG OAM corruption; needs local Blargg ROMs"]
+#[ignore = "FIXTURE: needs local Blargg OAM ROMs"]
 fn blargg_oam_bug_passes_aggregate_and_all_singles() -> Result<(), Box<dyn std::error::Error>> {
     let root = required_blargg_root()?;
     let mut failures = Vec::new();
@@ -733,7 +754,9 @@ fn blargg_oam_bug_passes_aggregate_and_all_singles() -> Result<(), Box<dyn std::
             .and_then(|mut runtime| run_until_blargg_verdict(&mut runtime, MAX_OAM_TEST_FRAMES));
         match result {
             Ok(result) => {
-                let passed = blargg_passed(&result);
+                let passed = result.status_code == Some(0)
+                    && (*rel != OAM_AGGREGATE
+                        || (1..=8).all(|case| result.output.contains(&format!("{case:02}:ok"))));
                 eprintln!(
                     "{} {rel}: frame={} status={:?}\n{}",
                     if passed { "PASS" } else { "FAIL" },
@@ -753,7 +776,23 @@ fn blargg_oam_bug_passes_aggregate_and_all_singles() -> Result<(), Box<dyn std::
     }
     assert!(
         failures.is_empty(),
-        "OAM failures (aggregate plus eight singles): {failures:#?}"
+        "OAM failures (aggregate plus seven verdict-producing singles): {failures:#?}"
+    );
+    check_oam_standalone_seven_diagnostic(&root)
+}
+
+fn check_oam_standalone_seven_diagnostic(root: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    let mut runtime = load_runtime(&root.join(OAM_STANDALONE_SEVEN))?;
+    let err = run_until_blargg_verdict(&mut runtime, MAX_OAM_TEST_FRAMES)
+        .expect_err("the original standalone test 7 should retain its pending diagnostic");
+    let timeout = err.downcast::<BlarggTimeout>()?;
+    assert!(timeout.serial.is_empty());
+    let (status, report) = timeout.ram.expect("signed Blargg RAM report");
+    assert_eq!(status, 0x80);
+    assert!(report.starts_with("7-timing_effect\n\n02 "));
+    eprintln!(
+        "{OAM_STANDALONE_SEVEN}: status 0x80 after {} frames",
+        timeout.frames
     );
     Ok(())
 }

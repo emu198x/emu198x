@@ -33,10 +33,10 @@ fn genuine_v3_states_load_for_every_existing_profile() {
         assert!(prefix.time.get() >= 2048);
         assert_eq!(runtime.time(), prefix.time);
         assert!(runtime.machine().is_some());
-        let current = runtime.snapshot().expect("v4 save");
-        assert_eq!(current[0], 4);
+        let current = runtime.snapshot().expect("v5 save");
+        assert_eq!(current[0], 5);
         let mut fresh = GameBoyRuntime::blank(model);
-        fresh.restore(&current).expect("migrated v4 reload");
+        fresh.restore(&current).expect("migrated v5 reload");
         assert_eq!(fresh.snapshot().expect("same state"), current);
     }
 }

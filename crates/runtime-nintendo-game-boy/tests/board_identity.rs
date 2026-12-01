@@ -35,7 +35,12 @@ fn saved_profiles_select_their_physical_owner_without_guessing_from_registers() 
         runtime.restore(&old).expect("legacy profile");
         assert_eq!(runtime.machine().expect("machine").hardware(), hardware);
         assert_eq!(runtime.profile().machine_id.as_str(), machine);
-        assert_eq!(runtime.snapshot().expect("same bytes"), old);
+        let current = runtime.snapshot().expect("resave as v5");
+        assert_eq!(old[0], 4);
+        assert_eq!(current[0], 5);
+        let (idu, payload) = current[1..].split_last().expect("v5 payload");
+        assert_eq!(*idu, 0, "{model:?} has no pending address in v4");
+        assert!(payload == &old[1..], "{model:?} v4 payload changed");
     }
 }
 #[test]

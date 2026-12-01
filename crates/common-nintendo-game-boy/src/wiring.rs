@@ -99,6 +99,7 @@ fn parse_cartridge(rom: Vec<u8>) -> Result<(CartridgeHeader, Cartridge), Cartrid
 }
 
 pub mod cgb;
+mod dmg_oam;
 mod snapshot_v3;
 #[doc(hidden)]
 pub use snapshot_v3::GameBoyV3;
@@ -293,6 +294,9 @@ pub struct GameBoyState {
     dmg_stop_mode: bool,
     // Runtime v4 owns this new field; v3 reads use the explicit legacy layout.
     mono_boot: Option<MonoBootRom>,
+    // Derived from the board identity in the save-state envelope.
+    #[serde(skip)]
+    dmg_oam_corruption: bool,
 }
 
 /// Which of the DMG's two memory buses an address sits on. OAM DMA blocks
@@ -437,6 +441,7 @@ impl GameBoyState {
             cgb,
             dmg_stop_mode: false,
             mono_boot: None,
+            dmg_oam_corruption: boot_profile == BootProfile::DmgAbc,
         }
     }
 
@@ -709,6 +714,15 @@ impl GameBoyState {
         &mut self.cartridge
     }
 
+    pub(crate) fn set_board_oam_behavior(&mut self, profile: BootProfile) {
+        self.dmg_oam_corruption = profile == BootProfile::DmgAbc;
+    }
+
+    /// Restore the pending CPU increment/decrement address from the runtime snapshot envelope.
+    pub fn restore_idu_address(&mut self, address: Option<u16>) {
+        self.cpu.idu_addr = address;
+    }
+
     /// The CPU register state, for the debug surface.
     #[must_use]
     pub fn cpu(&self) -> &Sm83 {
@@ -756,6 +770,7 @@ impl GameBoyState {
             return;
         }
         let hdma_stall = self.tick_hdma();
+        let oam_took_access = !hdma_stall && self.apply_dmg_oam_cpu_signals();
         // The CPU's bus pins already hold this M-cycle's access. Some
         // PPU registers take a write part-way through the M-cycle, so
         // the PPU is handed those before its dots run.
@@ -806,7 +821,7 @@ impl GameBoyState {
         self.joypad_line_prev = joypad_line;
 
         if !hdma_stall {
-            self.service_cpu(ppu_took_write);
+            self.service_cpu(ppu_took_write, oam_took_access);
             if self.cpu.stopped {
                 self.handle_stop();
             }
@@ -859,12 +874,16 @@ impl GameBoyState {
         }
     }
 
-    fn service_cpu(&mut self, ppu_took_write: bool) {
+    fn service_cpu(&mut self, ppu_took_write: bool, oam_took_access: bool) {
         if self.cpu.mreq {
             if self.cpu.rd {
-                let value = self.read(self.cpu.addr);
+                let value = if oam_took_access {
+                    0xff
+                } else {
+                    self.read(self.cpu.addr)
+                };
                 self.cpu.data_in = value;
-            } else if self.cpu.wr && !ppu_took_write {
+            } else if self.cpu.wr && !ppu_took_write && !oam_took_access {
                 let addr = self.cpu.addr;
                 let data = self.cpu.data;
                 self.write(addr, data);
