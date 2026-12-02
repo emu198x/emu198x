@@ -120,11 +120,13 @@ pub trait AmigaMachine {
     /// system tick, and the runtime must preserve each one for tracing.
     fn drain_cpu_boundaries(&mut self) -> impl Iterator<Item = CpuTraceEntry>;
 
-    /// Nominal number of machine ticks in one video field for this variant.
-    /// PAL OCS = 312 lines × 227 CCK × 2 ticks/CCK = 141,648. The
-    /// runtime uses this as its host pacing quantum; actual field
-    /// delivery follows [`Self::video_field_count`] because interlace
-    /// can add a line after a field has already begun.
+    /// Nominal number of machine ticks in one video field for this variant:
+    /// the long field LOF selects without interlace. PAL = 313 lines × 227
+    /// CCK × 2 ticks/CCK = 142,102; NTSC averages 119,665 over its
+    /// alternating 263-line fields. The runtime uses this as its host
+    /// pacing quantum; actual field delivery follows
+    /// [`Self::video_field_count`] because LOF and interlace decide each
+    /// field's length.
     fn frame_ticks(&self) -> u64;
 
     /// Number of video fields completed by the display pipeline.
@@ -1373,10 +1375,10 @@ impl<C: OcsConfiguration> AmigaMachine for OcsCore<C> {
     }
 
     fn frame_ticks(&self) -> u64 {
-        // Region-aware: PAL = 141,648 ticks (312 × 227 × 2). NTSC =
-        // 119,210 ticks (131 × 227 + 131 × 228, then × 2). The
-        // chip-layer alternation handles the per-line short/long
-        // distinction; the runtime needs only the frame total.
+        // Region-aware long fields: PAL = 142,102 ticks (313 × 227 × 2).
+        // NTSC = 119,665 ticks, the average of the alternating 263-line
+        // fields. The chip-layer alternation handles the per-line
+        // short/long distinction; the runtime needs only the frame total.
         match self.region() {
             AgnusRegion::Pal => crate::A500_PAL_FRAME_TICKS,
             AgnusRegion::Ntsc => crate::A500_NTSC_FRAME_TICKS,

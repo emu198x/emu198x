@@ -1,5 +1,6 @@
 //! Immutable original v67 continuations before the RTC correction and OCS split.
 mod legacy_v67;
+mod long_fields;
 use legacy_v67::Originals;
 use std::path::{Path, PathBuf};
 
@@ -374,6 +375,7 @@ fn original_v67_native_and_boot_phase_continuations_remain_exact() {
         }
     }
     let mut cases = 0;
+    let mut refrozen = long_fields::Refrozen::open("ocs-v67");
     for model in models() {
         let phases: &[bool] = if model.is_a1000() {
             &[true, false]
@@ -405,7 +407,7 @@ fn original_v67_native_and_boot_phase_continuations_remain_exact() {
                     let mut live = specimen(model, interlace, debug_cut, boot_visible);
                     let original = originals.read(&format!("{name}.state"));
                     assert_eq!(original.first(), Some(&67));
-                    let expected = originals.read(&format!("{name}.output"));
+                    let original_output = originals.read(&format!("{name}.output"));
                     let final_state = originals.read(&format!("{name}.final-state"));
                     // Cold construction seeds the RTC once from host time. Its
                     // native guest output must agree; exact persisted history
@@ -413,33 +415,6 @@ fn original_v67_native_and_boot_phase_continuations_remain_exact() {
                     let live_output = continuation(&mut live);
                     let (live_fields, _): (Vec<Field>, [u8; 32]) =
                         postcard::from_bytes(&live_output).expect("fresh guest packets");
-                    let (original_fields, _): (Vec<Field>, [u8; 32]) =
-                        postcard::from_bytes(&expected).expect("frozen guest packets");
-                    let live_fields_bytes =
-                        postcard::to_allocvec(&live_fields).expect("fresh fields");
-                    let original_fields_bytes =
-                        postcard::to_allocvec(&original_fields).expect("original fields");
-                    if live_fields_bytes != original_fields_bytes {
-                        eprintln!(
-                            "{name}: fresh clocks {:?}; expected clocks {:?}",
-                            live_fields
-                                .iter()
-                                .map(|field| field.elapsed)
-                                .collect::<Vec<_>>(),
-                            original_fields
-                                .iter()
-                                .map(|field| field.elapsed)
-                                .collect::<Vec<_>>()
-                        );
-                    }
-                    if cpu_progress_may_differ(model) {
-                        assert_only_first_field_tick_differs(&name, &live_fields, &original_fields);
-                    } else {
-                        assert!(
-                            live_fields_bytes == original_fields_bytes,
-                            "{name}: every independently constructed video/audio/clock packet"
-                        );
-                    }
                     let mut restored = AmigaRuntimeKind::new(
                         model,
                         firmware(model, true, interlace, boot_visible),
@@ -457,29 +432,112 @@ fn original_v67_native_and_boot_phase_continuations_remain_exact() {
                         u8::from(debug_cut)
                     );
                     let actual = continuation(&mut restored);
-                    let (_, expected_final_hash): (Vec<Field>, [u8; 32]) =
-                        postcard::from_bytes(&expected).expect("original packets");
-                    assert_eq!(digest(&final_state), expected_final_hash);
+                    let (original_fields, original_final_hash): (Vec<Field>, [u8; 32]) =
+                        postcard::from_bytes(&original_output).expect("original packets");
+                    assert_eq!(digest(&final_state), original_final_hash);
                     let current_final = restored.snapshot().expect("complete resumed save");
-                    if cpu_progress_may_differ(model) {
+                    let (actual_fields, actual_hash): (Vec<Field>, [u8; 32]) =
+                        postcard::from_bytes(&actual).expect("current packets");
+                    assert_eq!(digest(&current_final), actual_hash);
+                    let actual_fields_bytes =
+                        postcard::to_allocvec(&actual_fields).expect("current fields");
+                    let original_fields_bytes =
+                        postcard::to_allocvec(&original_fields).expect("original fields");
+
+                    // Restored path: the original rule, or a re-frozen output.
+                    let expected = refrozen.expected(&name, &original_output, &actual, || {
+                        actual_fields_bytes == original_fields_bytes
+                            && (cpu_progress_may_differ(model)
+                                || long_fields::passes(|| {
+                                    legacy_v67::assert_migrated_save(
+                                        &final_state,
+                                        &current_final,
+                                        rtc_added,
+                                    );
+                                }))
+                    });
+                    let (expected_fields, expected_final_hash): (Vec<Field>, [u8; 32]) =
+                        postcard::from_bytes(&expected).expect("expected packets");
+                    let expected_fields_bytes =
+                        postcard::to_allocvec(&expected_fields).expect("expected fields");
+                    if refrozen.is_refrozen(&name) {
+                        // The longer fields move the guest's progress, so the
+                        // final save is compared whole against the re-frozen
+                        // hash.
+                        assert_eq!(current_final.first(), Some(&68), "{name}: v68 final save");
+                        assert_eq!(actual_hash, expected_final_hash, "{name}: final save");
+                    } else if cpu_progress_may_differ(model) {
                         // Guest CPU state (registers, counters, bridge phase)
                         // legitimately differs; the envelope must still be v68.
                         assert_eq!(current_final.first(), Some(&68), "{name}: v68 final save");
                     } else {
                         legacy_v67::assert_migrated_save(&final_state, &current_final, rtc_added);
                     }
-                    let (actual_fields, actual_hash): (Vec<Field>, [u8; 32]) =
-                        postcard::from_bytes(&actual).expect("current packets");
-                    assert_eq!(digest(&current_final), actual_hash);
-                    let actual_fields_bytes =
-                        postcard::to_allocvec(&actual_fields).expect("current fields");
-                    if actual_fields_bytes != original_fields_bytes {
+                    if actual_fields_bytes != expected_fields_bytes {
                         diagnose(&name, &actual, &expected);
                     }
                     assert!(
-                        actual_fields_bytes == original_fields_bytes,
-                        "{name}: every original video/audio/clock packet"
+                        actual_fields_bytes == expected_fields_bytes,
+                        "{name}: every expected video/audio/clock packet"
                     );
+
+                    // Fresh path: its specimen fields ran on this engine too,
+                    // so a changed case has its own re-frozen output. Its
+                    // final save carries a host-seeded clock and is not kept.
+                    let fresh_key = format!("{name}.fresh");
+                    let live_comparable =
+                        postcard::to_allocvec(&(&live_fields, [0u8; 32])).expect("fresh fields");
+                    let original_comparable = postcard::to_allocvec(&(&original_fields, [0u8; 32]))
+                        .expect("original fields");
+                    let fresh_expected = refrozen.expected(
+                        &fresh_key,
+                        &original_comparable,
+                        &live_comparable,
+                        || {
+                            long_fields::passes(|| {
+                                if cpu_progress_may_differ(model) {
+                                    assert_only_first_field_tick_differs(
+                                        &name,
+                                        &live_fields,
+                                        &original_fields,
+                                    );
+                                } else {
+                                    assert!(live_comparable == original_comparable);
+                                }
+                            })
+                        },
+                    );
+                    let (fresh_expected_fields, _): (Vec<Field>, [u8; 32]) =
+                        postcard::from_bytes(&fresh_expected).expect("expected fresh packets");
+                    let live_fields_bytes =
+                        postcard::to_allocvec(&live_fields).expect("fresh fields");
+                    let fresh_expected_bytes = postcard::to_allocvec(&fresh_expected_fields)
+                        .expect("expected fresh fields");
+                    if live_fields_bytes != fresh_expected_bytes {
+                        eprintln!(
+                            "{name}: fresh clocks {:?}; expected clocks {:?}",
+                            live_fields
+                                .iter()
+                                .map(|field| field.elapsed)
+                                .collect::<Vec<_>>(),
+                            fresh_expected_fields
+                                .iter()
+                                .map(|field| field.elapsed)
+                                .collect::<Vec<_>>()
+                        );
+                    }
+                    if cpu_progress_may_differ(model) && !refrozen.is_refrozen(&fresh_key) {
+                        assert_only_first_field_tick_differs(
+                            &name,
+                            &live_fields,
+                            &fresh_expected_fields,
+                        );
+                    } else {
+                        assert!(
+                            live_fields_bytes == fresh_expected_bytes,
+                            "{name}: every independently constructed video/audio/clock packet"
+                        );
+                    }
                     cases += 1;
                     eprintln!("original case {cases}: {name} exact");
                 }
@@ -494,6 +552,7 @@ fn original_v67_native_and_boot_phase_continuations_remain_exact() {
         cases, 56,
         "twelve profiles, both A1000 boot phases, video modes and cuts"
     );
+    refrozen.finish(|_| true);
 }
 
 #[test]

@@ -2383,7 +2383,9 @@ fn a1000_hard_vertical_blank_identity_survives_postcard_round_trip() -> Result<(
     assert_eq!(original.machine().agnus().diwstrt, 0x0081);
     assert!(original.machine().agnus().vertical_diw_active());
 
-    let final_line = original.machine().agnus().lines_per_frame - 1;
+    // LOF holds without LACE, so the field is long: its final line is 312.
+    assert!(original.machine().agnus().lof);
+    let final_line = original.machine().agnus().lines_per_frame;
     while original.machine().agnus().vpos < final_line {
         original.machine_mut().tick();
     }

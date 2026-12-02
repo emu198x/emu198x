@@ -76,6 +76,11 @@ untouched production commit, and the README forbids rewriting them from the
 current engine. Recapturing would erase the evidence that this change altered
 CPU progress and nothing else.
 
+The long-field correction later re-froze every progressive case, the A530
+ones included, against exact outputs; see
+[amiga-long-fields.md](amiga-long-fields.md). The allowance above still
+applies to the A530 interlaced cases.
+
 ## Related Documents
 
 - [A2000 onboard clock and v68 migration](amiga-a2000-onboard-rtc-migration.md)

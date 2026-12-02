@@ -68,9 +68,11 @@ with force-off asserted, while later-original and enhanced constructors
 start with it clear.
 
 The later boundary uses the field length already selected for that line
-transition. A non-interlaced field and an interlaced short field use the
-regional 312-line PAL or 262-line NTSC total. An interlaced long field adds
-the LOF line, making line 312 PAL or line 262 NTSC the final line.
+transition. A short field uses the regional 312-line PAL or 262-line NTSC
+total. A long field adds the LOF line, making line 312 PAL or line 262 NTSC
+the final line. LOF selects the long field with or without interlace, so a
+non-interlaced field is long while LOF stays set; see
+[amiga-long-fields.md](amiga-long-fields.md).
 
 The held force-off state participates in the same vertical-latch evaluation
 as VSTART and VSTOP. It suppresses VSTART and acts as a stop, so it wins over

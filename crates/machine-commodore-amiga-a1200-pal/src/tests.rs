@@ -8,8 +8,9 @@ const ACTIVE: &[u8] =
 const INACTIVE: &[u8] = include_bytes!("../../../test-data/commodore-amiga/a1200-v66/inactive.rom");
 const EXPECTED_REGION: AgnusRegion = AgnusRegion::Pal;
 const EXPECTED_ID: &str = "commodore-amiga-a1200-pal";
-// Complete progressive fields measured in the immutable original v66 fixture.
-const ORIGINAL_FIELD_TICKS: u64 = 141648;
+// The long field LOF selects without interlace. See
+// knowledge/decisions/amiga-long-fields.md.
+const FIELD_TICKS: u64 = common_commodore_amiga_aga::PAL_FRAME_TICKS;
 
 struct Field {
     ticks: u64,
@@ -94,11 +95,11 @@ fn guest_reset_executes_through_ram_and_board_ports() {
     assert_eq!(board.color(0), 0x0F00);
 }
 #[test]
-fn native_fields_retain_the_original_regional_period() {
+fn native_progressive_fields_are_long_fields() {
     let mut board = Board::new(ACTIVE.to_vec());
     field(&mut board);
     for _ in 0..3 {
-        assert_eq!(field(&mut board).ticks, ORIGINAL_FIELD_TICKS);
+        assert_eq!(field(&mut board).ticks, FIELD_TICKS);
     }
 }
 #[test]

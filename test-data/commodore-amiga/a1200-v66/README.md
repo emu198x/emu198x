@@ -36,6 +36,15 @@ exactly on macOS ARM and Linux ARM, including pending f64 resampler history;
 no platform-specific expected output or floating-point tolerance is used.
 Linux x86 is also checked by the normal CI test job.
 
+## Exception: long fields (2026-12-02)
+
+The long-field correction changed every progressive case here. Steve approved
+re-freezing their expected continuations on 2026-12-02. The original files are
+unchanged and still restored and checked; the replacement outputs live in
+`../long-fields/a1200-v66/`. See `../long-fields/README.md` and
+`knowledge/decisions/amiga-long-fields.md`. The never-regenerate rule still
+holds for every original here.
+
 | File | Bytes | SHA-256 |
 |---|---:|---|
 | active-interlaced.rom | 524288 | `ee84646dfdb0ed93cd2cf4f2921f48a3297710ef4cf7c64beca4fbf31a13d68a` |

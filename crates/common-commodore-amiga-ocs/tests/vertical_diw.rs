@@ -173,7 +173,10 @@ fn a1000_and_later_original_agnus_use_their_installed_hard_blank_lines() {
     prepare(&mut a1000);
     prepare(&mut later);
 
-    let final_line = later.agnus().lines_per_frame - 1;
+    // LOF holds without LACE, so this is the long field: its final line is
+    // the extra line 312.
+    assert!(later.agnus().lof);
+    let final_line = later.agnus().lines_per_frame;
     advance_to_line(&mut a1000, final_line);
     advance_to_line(&mut later, final_line);
     assert!(

@@ -516,8 +516,9 @@ impl<M: AmigaMachine + AmigaLiveAccess> AmigaRuntime<M> {
 
         while self.time < target {
             // Run to the display pipeline's next completed video field. A
-            // nominal PAL field is 141,648 ticks, but guest software may
-            // enable interlace after the field has begun and add one line.
+            // nominal PAL field is the 142,102-tick long field, but LOF
+            // decides each field's length and interlace toggles it, so a
+            // field may be one line shorter than the budget.
             // The variant's completed-field projection also holds Agnus's
             // raw increment back while Denise finishes the preceding raster
             // row across horizontal counter wrap.
@@ -1345,18 +1346,11 @@ fn audio_sample_frames_for_ticks(ticks: u64, tick_hz: u64) -> usize {
 }
 
 fn audio_buffer_capacity_for_frame(tick_hz: u64) -> usize {
-    // A reasonable upper bound for one PAL frame at 48 kHz: 960
-    // stereo samples. Computing dynamically against tick_hz keeps the
-    // capacity right for NTSC and future Vampire-clock variants.
-    let frame_ticks = if tick_hz > 0 {
-        // PAL frame ≈ tick_hz / 50; NTSC ≈ tick_hz / 60. Use the
-        // larger of the two as an upper bound so the buffer doesn't
-        // grow at runtime under either region.
-        tick_hz / 50
-    } else {
-        tick_hz
-    };
-    audio_sample_frames_for_ticks(frame_ticks, tick_hz)
+    // An upper bound for one native field at 48 kHz, so the buffer doesn't
+    // grow at runtime under either region. The PAL long field (142,102
+    // ticks, 49.92 Hz) is the longest fixed-timing field in ticks, and a
+    // PAL tick is the slower one, so it bounds NTSC as well.
+    audio_sample_frames_for_ticks(crate::A500_PAL_FRAME_TICKS, tick_hz)
         .saturating_add(1)
         .saturating_mul(usize::from(AUDIO_CHANNELS))
 }
