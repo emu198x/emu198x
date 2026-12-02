@@ -1703,6 +1703,8 @@ dependencies = [
 [[package]]
 name = "emu198x-common-amstrad-cpc"
 version = "0.48.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b19430d2c98661a49b83cbbb6b846b0981cf75d48eb85d66ed2ad4596e1a62e5"
 dependencies = [
  "emu198x-amstrad-gate-array",
  "emu198x-gi-ay-3-8912",
@@ -1710,7 +1712,6 @@ dependencies = [
  "emu198x-motorola-6845",
  "emu198x-nec-upd765a",
  "emu198x-tape-playback",
- "emu198x-test-skip",
  "emu198x-z80-cadence",
  "emu198x-zilog-z80 0.9.0",
  "serde",
@@ -1963,6 +1964,8 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-amstrad-cpc464"
 version = "0.48.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8ac204e312a8f7a9052f9f61cd011a5321acd0726d2c44fe4e02baba58cd762e"
 dependencies = [
  "emu198x-common-amstrad-cpc",
 ]
@@ -1970,6 +1973,8 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-amstrad-cpc6128"
 version = "0.48.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a9583c096db498093e171662c3828367f56bad6a81c9080abe005f0f16badcd5"
 dependencies = [
  "emu198x-common-amstrad-cpc",
 ]
@@ -1977,6 +1982,8 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-amstrad-cpc664"
 version = "0.48.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5b50f6bd45c4cc14fcf2136b322f6ef13c2264ba48ca5cc5793d684ac377f5ec"
 dependencies = [
  "emu198x-common-amstrad-cpc",
 ]
@@ -2585,6 +2592,8 @@ dependencies = [
 [[package]]
 name = "emu198x-runtime-amstrad-cpc"
 version = "0.48.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5dfa5418785fa0b2a4ae46689f4a4c49e2365d56675496b8a048988270f9ba4d"
 dependencies = [
  "emu198x-amstrad-gate-array",
  "emu198x-common-amstrad-cpc",

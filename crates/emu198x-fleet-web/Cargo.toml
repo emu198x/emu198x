@@ -58,7 +58,7 @@ serde_json.workspace = true
 runtime-acorn-atom = { path = "../runtime-acorn-atom", version = "0.48.0", optional = true }
 runtime-acorn-bbc-micro = { path = "../runtime-acorn-bbc-micro", version = "0.48.0", optional = true }
 runtime-acorn-electron = { path = "../runtime-acorn-electron", version = "0.48.0", optional = true }
-emu198x-runtime-amstrad-cpc = { path = "../emu198x-runtime-amstrad-cpc", version = "0.48.0", optional = true }
+emu198x-runtime-amstrad-cpc = { version = "0.48.8", optional = true }
 runtime-atari-2600 = { path = "../runtime-atari-2600", version = "0.48.0", optional = true }
 runtime-atari-5200 = { path = "../runtime-atari-5200", version = "0.48.0", optional = true }
 emu198x-runtime-atari-7800 = { version = "0.46.2", optional = true }
