@@ -17,10 +17,13 @@ use format198x_sinclair_zx_spectrum_z80::{Machine, Z80Snapshot};
 
 /// Parse a .z80 file into machine state.
 ///
+/// If the file contains SLT level data, the snapshot still restores the saved
+/// machine state. The level data is outside the returned state.
+///
 /// # Errors
 ///
-/// Returns an error when the format parser rejects a malformed header or
-/// memory block.
+/// Returns an error when the format parser rejects a malformed header,
+/// memory block, or SLT data.
 pub fn parse_z80(data: &[u8]) -> Result<Snapshot, String> {
     let z80 = Z80Snapshot::parse(data).map_err(|error| error.to_string())?;
     let regs = z80.registers;
