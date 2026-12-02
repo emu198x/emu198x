@@ -343,6 +343,39 @@ class GeneratedGuidance(unittest.TestCase):
         self.assertIn("hardware signals and timing", guidance)
 
 
+class NightlyWorkflow(unittest.TestCase):
+    SINGLE = {"artifact": "harte-z80", "crate": "emu198x-zilog-z80", "test": "single_step_tests",
+              "env_var": "EMU198X_Z80_TOM_HARTE_DIR", "filter": "run_all"}
+    FAMILY = {"artifact": "cpc-fixtures", "crates": ["emu198x-common-a", "emu198x-runtime-a"],
+              "env_var": "EMU198X_A_DIR", "extra_env": {"EMU198X_A_ROM": "roms/a.rom"}}
+
+    def test_a_single_test_job_runs_that_target_and_filter(self) -> None:
+        workflow = extract_repo.nightly_workflow({"name": "zilog-z80", "corpus": [self.SINGLE]})
+        self.assertIn(
+            "cargo test --release -p emu198x-zilog-z80 --test single_step_tests run_all"
+            " -- --include-ignored --nocapture",
+            workflow,
+        )
+
+    def test_a_family_job_runs_every_test_in_its_crates(self) -> None:
+        workflow = extract_repo.nightly_workflow({"name": "amstrad-cpc", "corpus": [self.FAMILY]})
+        self.assertIn(
+            "cargo test --release -p emu198x-common-a -p emu198x-runtime-a"
+            " -- --include-ignored --nocapture",
+            workflow,
+        )
+        self.assertNotIn("--test ", workflow)
+        self.assertIn('EMU198X_A_ROM=$(pwd)/cpc-fixtures/roms/a.rom', workflow)
+
+    def test_a_family_on_the_shell_installs_its_linux_packages(self) -> None:
+        workflow = extract_repo.nightly_workflow({"name": "amstrad-cpc", "corpus": [self.FAMILY]}, {"emu198x-shell"})
+        self.assertIn(f"apt-get install -y {extract_repo.SHELL_LINUX_PACKAGES}", workflow)
+        self.assertLess(workflow.index("apt-get install"), workflow.index("Provision corpus"))
+
+    def test_a_chip_nightly_installs_nothing(self) -> None:
+        self.assertNotIn("apt-get", extract_repo.nightly_workflow({"name": "zilog-z80", "corpus": [self.SINGLE]}))
+
+
 class RepositoryList(unittest.TestCase):
     """Every listed crate must be able to move today."""
 
@@ -373,6 +406,12 @@ class RepositoryList(unittest.TestCase):
         for repo in self.repos:
             for corpus in repo.get("corpus", []):
                 with self.subTest(corpus=corpus["artifact"]):
+                    if "test" not in corpus:
+                        # A whole-crate run: every crate it names must move.
+                        self.assertTrue(corpus["crates"])
+                        for crate in corpus["crates"]:
+                            self.assertIn(crate, repo["crates"])
+                        continue
                     self.assertIn(corpus["crate"], repo["crates"])
                     test = ROOT / "crates" / corpus["crate"] / "tests" / f"{corpus['test']}.rs"
                     self.assertTrue(test.exists(), test)
