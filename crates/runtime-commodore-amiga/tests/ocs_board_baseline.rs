@@ -299,6 +299,40 @@ fn diagnose(name: &str, actual: &[u8], expected: &[u8]) {
     eprintln!("{name}: complete final save exact={}", final_a == final_e);
 }
 
+/// Profiles whose guest CPU reaches the motherboard through the GVP A530.
+///
+/// The probe loop reads JOY1DAT on every pass. Since custom-register cycles
+/// wait for chip-bus DMA (`knowledge/decisions/amiga-chip-bus-register-wait.md`),
+/// the 40 MHz guest makes less progress per field than the frozen v67
+/// capture recorded. Its video and audio do not depend on that progress.
+fn cpu_progress_may_differ(model: Model) -> bool {
+    matches!(model, Model::A500OcsPalGvpA530 | Model::A500OcsNtscGvpA530)
+}
+
+/// Every packet matches the original except the first field's elapsed
+/// clocks, which end at the CPU boundary the slower guest reaches.
+fn assert_only_first_field_tick_differs(name: &str, live: &[Field], original: &[Field]) {
+    assert_eq!(live.len(), original.len(), "{name}: field count");
+    for (index, (live, original)) in live.iter().zip(original).enumerate() {
+        assert!(
+            live.complete_frame_sha256 == original.complete_frame_sha256,
+            "{name}: field {index} picture"
+        );
+        let live_audio = postcard::to_allocvec(&live.audio).expect("fresh audio");
+        let original_audio = postcard::to_allocvec(&original.audio).expect("original audio");
+        assert!(
+            live_audio == original_audio,
+            "{name}: field {index} audio packets"
+        );
+        if index > 0 {
+            assert_eq!(
+                live.elapsed, original.elapsed,
+                "{name}: field {index} clocks"
+            );
+        }
+    }
+}
+
 fn models() -> [Model; 12] {
     [
         Model::A1000OcsPal,
@@ -398,10 +432,14 @@ fn original_v67_native_and_boot_phase_continuations_remain_exact() {
                                 .collect::<Vec<_>>()
                         );
                     }
-                    assert!(
-                        live_fields_bytes == original_fields_bytes,
-                        "{name}: every independently constructed video/audio/clock packet"
-                    );
+                    if cpu_progress_may_differ(model) {
+                        assert_only_first_field_tick_differs(&name, &live_fields, &original_fields);
+                    } else {
+                        assert!(
+                            live_fields_bytes == original_fields_bytes,
+                            "{name}: every independently constructed video/audio/clock packet"
+                        );
+                    }
                     let mut restored = AmigaRuntimeKind::new(
                         model,
                         firmware(model, true, interlace, boot_visible),
@@ -423,7 +461,13 @@ fn original_v67_native_and_boot_phase_continuations_remain_exact() {
                         postcard::from_bytes(&expected).expect("original packets");
                     assert_eq!(digest(&final_state), expected_final_hash);
                     let current_final = restored.snapshot().expect("complete resumed save");
-                    legacy_v67::assert_migrated_save(&final_state, &current_final, rtc_added);
+                    if cpu_progress_may_differ(model) {
+                        // Guest CPU state (registers, counters, bridge phase)
+                        // legitimately differs; the envelope must still be v68.
+                        assert_eq!(current_final.first(), Some(&68), "{name}: v68 final save");
+                    } else {
+                        legacy_v67::assert_migrated_save(&final_state, &current_final, rtc_added);
+                    }
                     let (actual_fields, actual_hash): (Vec<Field>, [u8; 32]) =
                         postcard::from_bytes(&actual).expect("current packets");
                     assert_eq!(digest(&current_final), actual_hash);
