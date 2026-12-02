@@ -77,7 +77,7 @@ runtime-msx = { path = "../runtime-msx", version = "0.48.0", optional = true }
 runtime-nintendo-game-boy = { path = "../runtime-nintendo-game-boy", version = "0.48.0", optional = true }
 runtime-nintendo-nes = { path = "../runtime-nintendo-nes", version = "0.48.0", optional = true }
 runtime-nintendo-snes = { path = "../runtime-nintendo-snes", version = "0.48.0", optional = true }
-emu198x-runtime-oric-atmos = { version = "0.48.8", optional = true }
+emu198x-runtime-oric-atmos = { version = "0.48.9", optional = true }
 runtime-sega-game-gear = { path = "../runtime-sega-game-gear", version = "0.48.0", optional = true }
 runtime-sega-mega-drive = { path = "../runtime-sega-mega-drive", version = "0.48.0", optional = true }
 runtime-sega-master-system = { path = "../runtime-sega-master-system", version = "0.48.0", optional = true }
