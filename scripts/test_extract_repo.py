@@ -379,6 +379,15 @@ class NightlyWorkflow(unittest.TestCase):
         self.assertIn('EMU198X_A_ROM=$(pwd)/cpc-fixtures/roms/a.rom', workflow)
         self.assertNotIn("EMU198X_A_DIR", workflow)
 
+    def test_several_paths_share_one_redirect(self) -> None:
+        workflow = extract_repo.nightly_workflow({"name": "amstrad-cpc", "corpus": [self.FAMILY]})
+        self.assertEqual(workflow.count('>> "$GITHUB_ENV"'), 1)
+        self.assertIn('          {\n            echo "EMU198X_A_DIR=', workflow)
+
+    def test_a_single_path_keeps_its_own_redirect(self) -> None:
+        workflow = extract_repo.nightly_workflow({"name": "zilog-z80", "corpus": [self.SINGLE]})
+        self.assertIn('echo "EMU198X_Z80_TOM_HARTE_DIR=$(pwd)/harte-z80" >> "$GITHUB_ENV"', workflow)
+
     def test_a_chip_nightly_installs_nothing(self) -> None:
         self.assertNotIn("apt-get", extract_repo.nightly_workflow({"name": "zilog-z80", "corpus": [self.SINGLE]}))
 
