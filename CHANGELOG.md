@@ -28,8 +28,6 @@ not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0
 - *(spectrum)* Restore the hardware declared by .z80 snapshots
 - *(game-boy)* Model DMG OAM corruption during CPU address cycles
 - *(spectrum)* Load BASIC into the native 128K editor
-- *(shell)* Version Spectrum media support for publication
-- *(scripts)* Export a nightly corpus's paths with one redirect
 - *(atom)* Preserve existing files during cassette export
 - *(amiga)* Make CPU custom-register cycles wait for chip-bus DMA
 - *(amiga)* Make slow-RAM CPU cycles wait for chip-bus DMA
