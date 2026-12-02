@@ -3,7 +3,10 @@
 **Decided:** 2026-12-02, by Steve, while #1774's WebAssembly speed work was
 being scoped. Accuracy remains the bar through [`RULES.md`](../../RULES.md)
 rules 1–4 and 21; this record says which ways of getting there faster are
-allowed on every machine.
+allowed on every machine. Steve extended the same reasoning to rule 2 that
+day, so the Spectrum ULA's display work can use these techniques too (see
+[Rule 2](#rule-2-the-ula-gates-the-clock-every-half-cycle)), which amends
+rule 2 and [ULA-drives model](ula-drives-model.md).
 
 ## The decision
 
@@ -81,11 +84,52 @@ changes any observable result is not one of the three.
   shows, in the PR, that CPU traces, frame hashes and the machine's timing
   fixtures match the per-cycle version exactly. A speed-up with any difference
   is a regression, however small.
-- **Rules 1–4 still bind.** The master oscillator drives the loop; the CPU
-  still ticks at its evidence-backed granularity. This record does not change
-  rule 2: the Spectrum ULA still ticks every half-cycle. Whether its work per
-  half-cycle can shrink while it still ticks is #2452's question, and changing
-  rule 2 would need its own decision.
+- **Rules 1, 3 and 4 still bind.** The master oscillator drives the loop;
+  the CPU still ticks at its evidence-backed granularity; contention is still
+  a skipped clock slot. Rule 2 is amended as below.
+
+## Rule 2: the ULA gates the clock every half-cycle
+
+A Spectrum ULA (and any equivalent video/timing chip that holds the CPU's
+clock) does two kinds of work. This record treats them differently.
+
+**Clock gating stays per half-cycle.** Every half-cycle, the ULA decides
+whether the CPU's clock runs. Contention remains a withheld clock slot, as
+rule 3 and [ULA-drives model](ula-drives-model.md) require. The decision may
+come from a table indexed by frame position, as Fuse's `ula_contention[]` does
+(`zx-spectrum/fuse-1.7.0/machine.c`, lines 359–363), rather than from
+simulating the fetch sequence, but it is made on every half-cycle.
+
+**Display work may use the three techniques.** Fetching screen memory,
+building pixels, the border colour and the interrupt pin need not be stepped
+every half-cycle, provided every observer sees exactly what a per-half-cycle
+model would show:
+
+- **Floating bus.** A port read that returns the ULA's fetched byte computes
+  it from `hc` and the memory as it stands at that read (technique 2).
+- **Interrupt pin.** `/INT` is a function of frame position, computed from
+  `hc` (technique 2), not fed from a per-half-cycle step.
+- **Pixels and border.** Writes that can change the picture are logged with
+  their `hc`: CPU writes to the displayed screen memory, border `OUT`s, and
+  any palette or paging change. Rendering runs from memory plus that log, a
+  line or a frame at a time, and produces the same pixels as rendering each
+  half-cycle would. This is technique 2. Rendering "up to now" before a write
+  completes is catch-up (technique 4) and is not allowed.
+- **Snow.** Where `I` points at contended memory, the refresh address that
+  replaces the ULA's fetch is logged with its `hc` too, so the batched
+  renderer reproduces snow exactly.
+- **Captures and save states.** A capture or save state taken mid-line sees
+  the same frame and state as the per-half-cycle model.
+
+Writing the display model a second way is also an accuracy check. While both
+exist, run them side by side over the timing fixtures and the corpus. Where
+they disagree, hardware evidence decides which is wrong, and the wrong one is
+fixed, whichever it is. Matching the old model is the bar for the speed-up,
+not proof the old model was right.
+
+#2452 found that about two thirds of a 48K frame goes on this per-half-cycle
+work, so this amendment is what lets the Spectrum, the machine course stages
+use most, get faster.
 
 ## Drift triggers
 

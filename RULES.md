@@ -23,7 +23,7 @@ Flag genuinely out-of-roadmap work before expanding scope. Roadmap tiers live at
 ## Clock
 
 1. The master oscillator drives the loop. Not the CPU. Not the ULA. The crystal.
-2. The ULA ticks every half-cycle. The CPU ticks only when the ULA allows it.
+2. The ULA decides every half-cycle whether the CPU's clock runs. The CPU ticks only when the ULA allows it. Its display work (fetches, pixels, border, `/INT`) must match a per-half-cycle model exactly but need not be stepped every half-cycle; see [`knowledge/decisions/schedule-idle-work-on-the-master-clock.md`](knowledge/decisions/schedule-idle-work-on-the-master-clock.md).
 3. Contention = the CPU's clock slot is skipped. No extra ticks. No catch-up logic.
 4. One clock, everything derives. `hc` is the only time counter.
 
