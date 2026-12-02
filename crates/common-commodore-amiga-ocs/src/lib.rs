@@ -4230,18 +4230,18 @@ mod tests {
     }
 
     #[test]
-    fn parked_copper_yields_to_cpu_before_non_nasty_blitter_when_cpu_requests_chip_ram() {
+    fn parked_copper_cell_goes_to_non_nasty_blitter_before_unrefused_cpu() {
         let mut amiga = primed_d_only_blitter(true, false);
         amiga.tick(); // finish $35 before presenting the contested request
         arm_chip_ram_write(&mut amiga, 0x3000, 0x1234);
         advance_to_cck(&mut amiga, 0x36);
         assert!(!amiga.copper.bus_used_this_cck);
-        assert!(
-            amiga.agnus.dma_pipeline().address().is_none(),
-            "CPU denied non-nasty D admission"
+        assert_d_only_write_admitted(&amiga);
+        assert_eq!(
+            amiga.cpu.bus_status,
+            BusStatus::Ready(0),
+            "the outgoing internal cell is free even while future D wins admission"
         );
-        assert_eq!(amiga.memory.read_chip_ram_word(0x2000), 0xFFFF);
-        assert_eq!(amiga.cpu.bus_status, BusStatus::Ready(0));
         assert_eq!(amiga.memory.read_chip_ram_word(0x3000), 0x1234);
     }
 
@@ -4257,18 +4257,99 @@ mod tests {
     }
 
     #[test]
-    fn ordinary_cpu_cell_prefers_mature_cpu_request_to_non_nasty_blitter() {
+    fn ordinary_cpu_cell_goes_to_non_nasty_blitter_before_unrefused_cpu() {
         let mut amiga = primed_d_only_blitter(false, false);
         amiga.tick(); // finish $35 before presenting the contested request
         arm_chip_ram_write(&mut amiga, 0x3000, 0x1234);
         advance_to_cck(&mut amiga, 0x36);
-        assert!(
-            amiga.agnus.dma_pipeline().address().is_none(),
-            "CPU denied non-nasty D admission"
-        );
-        assert_eq!(amiga.memory.read_chip_ram_word(0x2000), 0xFFFF);
+        assert_d_only_write_admitted(&amiga);
         assert_eq!(amiga.cpu.bus_status, BusStatus::Ready(0));
         assert_eq!(amiga.memory.read_chip_ram_word(0x3000), 0x1234);
+    }
+
+    /// An A-to-D blit with an active write in flight wants every cell.
+    fn primed_a_to_d_blitter(nasty: bool) -> AmigaOcs {
+        let mut amiga = AmigaOcs::new(vec![0; 256 * 1024]);
+        amiga.cpu.state = State::Stopped;
+        amiga.memory.set_overlay(false);
+        amiga.agnus.vpos = 0x20;
+        amiga.agnus.hpos = 0x30;
+        amiga.agnus.bltcon0 = 0x09F0; // USEA+D, D = A
+        amiga.agnus.blt_afwm = 0xFFFF;
+        amiga.agnus.blt_alwm = 0xFFFF;
+        amiga.agnus.blt_apt = 0x4000;
+        amiga.agnus.blt_dpt = 0x2000;
+        amiga.agnus.bltsize = (8 << 6) | 4;
+        amiga.agnus.dmacon =
+            bits::DMACON_DMAEN | bits::DMACON_BLTEN | if nasty { bits::DMACON_BLTPRI } else { 0 };
+        amiga.agnus.start_blit();
+        advance_to_cck(&mut amiga, 0x40);
+        assert!(amiga.agnus.blitter_bus_used_this_cck());
+        amiga
+    }
+
+    /// Run a CPU chip-RAM write against an A-to-D blit, reaching its response
+    /// point in the given phase of a CCK. Returns the CCKs that began with
+    /// the CPU waiting and refused it, each with whether the blitter drove
+    /// the bus, and the CCK that served it, with whether the blitter drove
+    /// the bus and whether its main engine still ran.
+    #[allow(clippy::type_complexity)]
+    fn cpu_write_against_a_to_d_blit(
+        nasty: bool,
+        response_phase: u8,
+    ) -> (Vec<(u16, bool)>, (u16, bool, bool)) {
+        let mut amiga = primed_a_to_d_blitter(nasty);
+        if amiga.cck_phase != response_phase {
+            amiga.tick();
+        }
+        arm_chip_ram_write(&mut amiga, 0x3000, 0x1234);
+        let mut refused: Vec<(u16, bool)> = Vec::new();
+        for _ in 0..400 {
+            let running = amiga.agnus.next_blitter_dma_request().is_some();
+            let cck_start = amiga.cck_phase == 0;
+            amiga.tick();
+            let (hpos, blitter) = (amiga.agnus.hpos, amiga.agnus.blitter_bus_used_this_cck());
+            if amiga.memory.read_chip_ram_word(0x3000) == 0x1234 {
+                return (refused, (hpos, blitter, running));
+            }
+            if cck_start {
+                refused.push((hpos, blitter));
+            }
+        }
+        panic!("the CPU write never completed: {refused:x?}");
+    }
+
+    #[test]
+    fn non_nasty_blitter_releases_one_cell_after_three_refused_cpu_cycles() {
+        // HRM, chapter 6: "If the 68000 is unsatisfied for three consecutive
+        // memory cycles, the blitter will release the bus for one cycle."
+        // A request that matures mid-CCK misses that CCK's cell; it is
+        // refused from the next one.
+        for response_phase in [0, 1] {
+            let (refused, (served, blitter, running)) =
+                cpu_write_against_a_to_d_blit(false, response_phase);
+            assert_eq!(refused.len(), 3, "phase {response_phase}: {refused:x?}");
+            assert!(
+                refused.iter().all(|(_, blitter)| *blitter),
+                "the blitter took every refused cell: {refused:x?}"
+            );
+            assert_eq!(served, refused[2].0 + 1, "the next cell is the CPU's");
+            assert!(!blitter, "the blitter released the CPU's cell");
+            assert!(running, "the release happens mid-blit");
+        }
+    }
+
+    #[test]
+    fn nasty_blitter_keeps_every_cell_from_a_waiting_cpu() {
+        // BLTPRI "disables /BLS pin, preventing micro from stealing any bus
+        // cycles while blitter DMA is running" (HRM, appendix A).
+        let (refused, (_, blitter, running)) = cpu_write_against_a_to_d_blit(true, 0);
+        assert!(refused.len() > 3, "refused CCKs: {refused:x?}");
+        assert!(refused.iter().all(|(_, blitter)| *blitter));
+        assert!(
+            !blitter && !running,
+            "the CPU waits for the blit's last cell"
+        );
     }
 
     #[test]

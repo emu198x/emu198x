@@ -101,6 +101,15 @@ pub const AMIGA_CPU_BOUNDARY_QUEUE_CAPACITY: usize = 4096;
 /// both end the access six clocks after the count it coincides with.
 const CIA_ACCESS_END_PHASE: u64 = 6;
 
+/// Consecutive refused memory cycles after which a non-nasty blitter
+/// releases the next one to the processor. "If the 68000 is unsatisfied
+/// for three consecutive memory cycles, the blitter will release the bus
+/// for one cycle" (*Amiga Hardware Reference Manual*, 3rd edition,
+/// chapter 6, "Blitter Hardware"). WinUAE
+/// (`BLIT_NASTY_CPU_STEAL_CYCLE_COUNT`) and Minimig (`BLS_CNT_MAX`) count
+/// the same three.
+const BLITTER_SLOWDOWN_REFUSED_CCKS: u64 = 3;
+
 /// One instruction boundary crossed during a machine tick.
 ///
 /// Faster processors can cross more than one boundary between two runtime
@@ -769,7 +778,7 @@ pub trait AmigaDriver {
                 }
                 let blitter_free = self.agnus().dma_pipeline().address().is_none()
                     && self.agnus().dma_enabled(bits::DMACON_BLTEN);
-                let cpu_competes = self.cpu_has_mature_chip_bus_request();
+                let cpu_competes = self.cpu_blitter_slowdown_asserted();
                 let may_preempt = self.agnus().blitter_nasty_active()
                     || !self.agnus().next_blitter_progress_uses_bus();
                 let outcome = self
@@ -932,13 +941,9 @@ pub trait AmigaDriver {
         self.service_cpu_bus_with_motherboard_slot(true);
     }
 
-    /// Whether the active processor has reached the response point of a
-    /// chip-bus cycle that can compete for this CCK.
-    ///
-    /// Non-nasty blitter DMA uses CPU/free cells only when this is false.
-    /// BLTPRI may pre-empt the request, while a bus-free internal blitter
-    /// operation can retire without delaying it.
-    fn cpu_has_mature_chip_bus_request(&self) -> bool {
+    /// The cycle count of the active processor's chip-bus cycle, if it has
+    /// reached its response point and is waiting for the bus.
+    fn cpu_mature_chip_bus_request_cycles(&self) -> Option<u8> {
         let cpu = self.cpu_base();
         let State::BusCycle {
             addr,
@@ -948,19 +953,103 @@ pub trait AmigaDriver {
             ..
         } = &cpu.state
         else {
-            return false;
+            return None;
         };
         if *cycle_count < 2
             || *fc == FunctionCode::InterruptAck
             || !matches!(cpu.bus_status, BusStatus::Wait)
         {
-            return false;
+            return None;
         }
 
-        let Some(addr24) = self.motherboard_address(*addr) else {
+        let addr24 = self.motherboard_address(*addr)?;
+        self.cpu_cycle_uses_chip_bus(addr24, *is_read)
+            .then_some(*cycle_count)
+    }
+
+    /// Whether Agnus sees blitter slowdown (/BLS) from a waiting processor
+    /// when it admits the next CCK's blitter cycle.
+    ///
+    /// With BLTPRI clear, "the DMA manager will monitor the 68000 cycle
+    /// requests. If the 68000 is unsatisfied for three consecutive memory
+    /// cycles, the blitter will release the bus for one cycle" (*Amiga
+    /// Hardware Reference Manual*, 3rd edition, chapter 6). DMACON's BLTPRI
+    /// "disables /BLS pin, preventing micro from stealing any bus cycles"
+    /// (appendix A). Every refused cycle counts, whichever DMA took it.
+    ///
+    /// Admission at this CCK decides the next one. The blitter releases it
+    /// only to a processor that DMA also refuses in this CCK: one that gets
+    /// this cell no longer needs the next. A refused memory cycle is a CCK
+    /// that the processor was already waiting for when it began; a request
+    /// that matures mid-CCK arrives after that cycle was given out. The
+    /// refusals are then the earlier CCKs whose start found the processor
+    /// waiting, plus this one.
+    ///
+    /// A pending bus cycle is one uninterrupted request, so its waiting time
+    /// is the consecutive-refusal count: no separate counter is kept. The
+    /// processor polls once per CPU edge from its response point (cycle 2);
+    /// behind an accelerator bridge the bridge counts refused motherboard
+    /// slots instead. This runs at the first of a CCK's two system ticks, so
+    /// of the refused ticks counted back from here, every second one began a
+    /// CCK.
+    fn cpu_blitter_slowdown_asserted(&mut self) -> bool {
+        let Some(cycle_count) = self.cpu_mature_chip_bus_request_cycles() else {
             return false;
         };
-        self.cpu_cycle_uses_chip_bus(addr24, *is_read)
+        if !self.chip_bus_cell_held_by_dma() {
+            return false;
+        }
+        let refused_ticks = if let Some(bridge) = self.motherboard_bridge_mut() {
+            u64::from(bridge.refused_access_slots())
+        } else {
+            let clock = *self.cpu_clock_mut();
+            let edges_per_tick = (clock.numerator() / clock.denominator()).max(1);
+            u64::from(cycle_count - 2).div_ceil(edges_per_tick)
+        };
+        refused_ticks / 2 + 1 >= BLITTER_SLOWDOWN_REFUSED_CCKS
+    }
+
+    /// Whether DMA holds this CCK's chip-bus cell, so that a processor
+    /// chip-bus cycle must wait.
+    ///
+    /// Agnus owns the chip bus during DMA slots. The plan's explicit CPU
+    /// grant includes blitter-nasty ownership, which raw
+    /// `slot_owner == Cpu` does not. The copper is special: Agnus grants it
+    /// every even free cell, but a parked (WAIT) or throttled copper does not
+    /// actually drive the bus, so those cells fall through to the CPU
+    /// (matching real Agnus / vAmiga's busOwner). A copper-granted cell is
+    /// therefore held only when the copper truly fetched it this CCK
+    /// (`bus_used_this_cck`).
+    fn chip_bus_cell_held_by_dma(&self) -> bool {
+        let bus_plan = self
+            .agnus()
+            .dma_service_plan()
+            .unwrap_or_else(|| self.agnus_bus_plan());
+        // A sprite control fetch can latch a new VSTOP and make a fresh
+        // plan no longer show the request that consumed this CCK. Keep
+        // actual sprite use authoritative until the next CCK rather than
+        // retroactively granting the same bus cell to the CPU.
+        let blitter_holds_bus = if self.agnus().blitter_cck_bus_state_recorded() {
+            self.agnus().blitter_bus_used_this_cck() || self.agnus().blitter_nasty_owned_this_cck()
+        } else {
+            // Test/backdoor and other direct service callers may not have
+            // run the phase-0 DMA body. Preserve the general live-plan
+            // invariant in that case.
+            matches!(bus_plan.slot_owner, SlotOwner::Cpu) && !bus_plan.cpu_chip_bus_granted
+        };
+        self.agnus().disk_bus_used_this_cck()
+            || self.agnus().sprite_bus_used_this_cck()
+            || blitter_holds_bus
+            || self.copper().bus_used_this_cck
+            || match bus_plan.slot_owner {
+                // Blitter ownership for the current CPU/free cell is
+                // represented by the two pre-service/actual-use latches
+                // above. Re-reading the live blitter request here could see
+                // the next line operation and retroactively consume a
+                // bus-free ONEDOT would-be-write cell.
+                SlotOwner::Cpu | SlotOwner::Copper => false,
+                _ => true,
+            }
     }
 
     /// Service one active-CPU edge.
@@ -1081,55 +1170,17 @@ pub trait AmigaDriver {
             return;
         }
 
-        // Chip-bus arbitration: Agnus owns the chip bus during DMA
-        // slots; CPU chip-bus accesses stall to the next cell the
-        // concrete chipset plan leaves to the CPU. The plan's explicit
-        // CPU grant includes blitter-nasty ownership, which raw
-        // `slot_owner == Cpu` does not. The copper is special: Agnus
-        // grants it every even free cell, but a parked (WAIT) or
-        // throttled copper does not actually drive the bus, so those
-        // cells fall through to the CPU (matching real Agnus /
-        // vAmiga's busOwner). We therefore stall on a copper-granted
-        // cell only when the copper truly fetched it this CCK
-        // (`bus_used_this_cck`).
-        // Chip RAM, slow RAM and custom registers share that bus (see
-        // `cpu_cycle_uses_chip_bus`); CIA, ROM, expansion and unmapped
-        // accesses bypass arbitration.
+        // Chip-bus arbitration: CPU chip-bus accesses stall to the next
+        // cell the concrete chipset plan leaves to the CPU (see
+        // `chip_bus_cell_held_by_dma`). Chip RAM, slow RAM and custom
+        // registers share that bus (see `cpu_cycle_uses_chip_bus`); CIA,
+        // ROM, expansion and unmapped accesses bypass arbitration.
         let Some(addr24) = self.motherboard_address(addr) else {
             self.complete_motherboard_response(BusStatus::Error);
             return;
         };
         let is_chip_bus_access = self.cpu_cycle_uses_chip_bus(addr24, is_read);
-        let bus_plan = self
-            .agnus()
-            .dma_service_plan()
-            .unwrap_or_else(|| self.agnus_bus_plan());
-        // A sprite control fetch can latch a new VSTOP and make a fresh
-        // plan no longer show the request that consumed this CCK. Keep
-        // actual sprite use authoritative until the next CCK rather than
-        // retroactively granting the same bus cell to the CPU.
-        let blitter_holds_bus = if self.agnus().blitter_cck_bus_state_recorded() {
-            self.agnus().blitter_bus_used_this_cck() || self.agnus().blitter_nasty_owned_this_cck()
-        } else {
-            // Test/backdoor and other direct service callers may not have
-            // run the phase-0 DMA body. Preserve the general live-plan
-            // invariant in that case.
-            matches!(bus_plan.slot_owner, SlotOwner::Cpu) && !bus_plan.cpu_chip_bus_granted
-        };
-        let dma_holds_bus = self.agnus().disk_bus_used_this_cck()
-            || self.agnus().sprite_bus_used_this_cck()
-            || blitter_holds_bus
-            || self.copper().bus_used_this_cck
-            || match bus_plan.slot_owner {
-                // Blitter ownership for the current CPU/free cell is
-                // represented by the two pre-service/actual-use latches
-                // above. Re-reading the live blitter request here could see
-                // the next line operation and retroactively consume a
-                // bus-free ONEDOT would-be-write cell.
-                SlotOwner::Cpu | SlotOwner::Copper => false,
-                _ => true,
-            };
-        if is_chip_bus_access && dma_holds_bus {
+        if is_chip_bus_access && self.chip_bus_cell_held_by_dma() {
             self.cpu_base_mut().bus_status = BusStatus::Wait;
             return;
         }

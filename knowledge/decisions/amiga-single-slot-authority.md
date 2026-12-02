@@ -34,8 +34,55 @@ sampling in between. Fixed refresh, disk, audio and blitter transfers enter
 addressing directly and service on the next CCK. Thus another client's future
 admission may coexist with the current physical owner; admission itself does
 not read or write memory. Copper wins against the blitter at their shared input
-stage. A mature CPU request denies non-nasty blitter admission; outgoing
-internal and suppressed-D phases leave the physical bus available to the CPU.
+stage. A CPU refused for three consecutive CCKs denies non-nasty blitter
+admission (see [Blitter slowdown](#blitter-slowdown) below); outgoing internal
+and suppressed-D phases leave the physical bus available to the CPU.
+
+### Blitter slowdown
+
+Adopted 2026-12-02 for #2447, replacing "a mature CPU request outranks a
+non-nasty blitter". That rule gave the CPU every cell it asked for, so a blit
+that used every cycle ran about 1.6 times its BLTPRI time on an A500 whose CPU
+polled DMACONR from chip RAM. The HRM allows at most 4/3.
+
+With BLTPRI clear, "the DMA manager will monitor the 68000 cycle requests. If
+the 68000 is unsatisfied for three consecutive memory cycles, the blitter will
+release the bus for one cycle" (*Amiga Hardware Reference Manual*, 3rd
+edition, chapter 6, `reference/by-system/commodore-amiga/1989-amiga-hardware-reference-manual.txt`).
+BLTPRI "disables /BLS pin, preventing micro from stealing any bus cycles while
+blitter DMA is running" (appendix A). The *A500/A2000 Technical Reference
+Manual* (1987) gives the pin: "BLS* ... When this line is asserted, the device
+suspends its blitter operation and allows the processer to have control of the
+cycle". Its A2000 PAL equation asserts `/BLS` while the CPU's address strobe
+is out to chip RAM or `$C00000-$DFFFFF` without DTACK. Every refused cycle
+counts, whichever DMA refused it. WinUAE (`BLIT_NASTY_CPU_STEAL_CYCLE_COUNT`)
+and Minimig (`BLS_CNT_MAX`) count the same three; vAmiga releases after two.
+
+`AmigaDriver::cpu_blitter_slowdown_asserted` applies the rule at blitter
+admission, which decides the next CCK. It holds the blitter off when the CPU's
+chip-bus cycle is waiting, DMA also holds the current cell, and the CPU has
+then been refused for three CCKs counting this one. A refused memory cycle is
+a CCK the CPU was already waiting for when it began. The emulated 68000 often
+reaches its response point mid-CCK; that CCK's cell was given out before the
+request arrived, so it does not count. One pending bus cycle is one
+uninterrupted request, so the CPU's wait since its response point gives the
+consecutive-refusal count; no separate counter or saved state exists. Behind
+an accelerator bridge the bridge's refused motherboard slots supply the count.
+
+`crates/runtime-commodore-amiga/tests/blitter_cpu_sharing.rs` runs the Amiga
+Fingerprint probe's `blitrun` on an A500 and checks that A-to-D, A-B-D and
+cookie-cut blits take at most 4/3 of their BLTPRI time while the CPU keeps
+polling. The OCS unit tests
+`non_nasty_blitter_releases_one_cell_after_three_refused_cpu_cycles` and
+`nasty_blitter_keeps_every_cell_from_a_waiting_cpu` check single cells.
+
+On the A500 probe, cookie-cut, A-to-D and A-B-D blits take 20858, 10444 and
+15642 CCKs against BLTPRI's 16969, 8501 and 12737. FS-UAE 3.2.35 measures
+20633, 10446 and 15416. Counting the mid-CCK cell as a refusal instead gave
+22015, 11025 and 16520: inside the HRM bound, but further from FS-UAE.
+Commodore's own blitter timing table is disclaimed, and the CCK framing of
+68000 chip-bus cycles is not settled; real-A500 timings will decide between
+the two readings.
 
 The connected fixed DMAL admissions are refresh at 4/6/8, disk at 10/12/14
 and audio at 16/18/20/22. Their actual services are one CCK later. Timing
@@ -78,13 +125,14 @@ Minimig `agnus.v` priority chain):
 - Positional priority on a contended cell is
   `disk > refresh > audio > bitplane > sprite > copper > cpu`. Blitter
   arbitration then occupies an actually unused CPU/free or yielded-Copper
-  cell. A mature CPU chip-RAM request outranks a non-nasty blitter; `BLTPRI`
-  allows the blitter to pre-empt it.
+  cell. A non-nasty blitter releases one cell to a CPU refused for three
+  consecutive CCKs; `BLTPRI` keeps every cell.
 
 A Copper-eligible cell is offered first to the Copper. A waiting, stopped or
 internally throttled Copper yields that cell to an active blitter when the CPU
-does not need the chip bus. A mature CPU chip-RAM request wins against a
-non-nasty blitter, while a nasty blitter takes the cell before the CPU.
+does not need the chip bus. A non-nasty blitter takes the cell before a CPU
+until the CPU has been refused for three consecutive CCKs, while a nasty
+blitter takes it before the CPU regardless.
 `current_slot` is positional: it cannot see a parked WAIT. The scheduler
 therefore keys the second-stage choice off `Copper::bus_used_this_cck`,
 mirroring vAmiga's `busOwner`, which a waiting Copper never sets.
@@ -147,8 +195,8 @@ cell to a nasty blitter.
   through instead of reserving the bus.
 - `service_cpu_bus` consumes the plan's explicit CPU grant, including
   actual disk, sprite, Copper and blitter ownership. A parked-Copper
-  fallthrough reaches an idle-CPU or nasty blitter; a competing non-nasty
-  blitter yields to the CPU.
+  fallthrough reaches an idle-CPU or nasty blitter; a non-nasty blitter
+  yields only to a CPU refused for three consecutive CCKs.
 - A just-started blit consumes two accepted startup CCKs before its first
   channel operation. An accepted startup CCK is a CPU/free cell for which
   the same plan asserts `blitter_dma_progress_granted`; disabled blitter DMA
@@ -274,6 +322,9 @@ If I catch myself proposing any of these, stop and re-read the "Why".
 - Treating an enabled but unrequested D0/D1/D2 opportunity as disk ownership.
 - Letting a parked Copper hand its eligible cell directly to the CPU without
   first applying blitter priority.
+- Giving a waiting CPU priority over a non-nasty blitter before it has been
+  refused for three consecutive CCKs, or adding a saved slowdown counter that
+  can disagree with the CPU's own wait.
 - Recording only the Copper phase that completes the paired instruction read;
   both accepted fetch cells own the bus.
 - Reconstructing any installed Agnus's vertical bitplane eligibility as a
