@@ -1,7 +1,7 @@
 //! Runtime wrapper for the BBC Micro.
 
 use crate::machine::BbcMachine as BbcMicro;
-use common_acorn_cassette::TapePulse;
+use common_acorn_cassette::{TapePulse, csw};
 use emu198x_shell::{
     AudioPacket, CapabilitySet, ControlCommand, FirmwareSet, FramePacket, HostIo, MachineCore,
     MachineError, MachineProfile, MachineTime, MediaKind, MediaSet, MediaTransportAction,
@@ -372,16 +372,21 @@ impl MachineCore for BbcMicroRuntime {
             let slot = image.slot.as_ref();
             match image.kind {
                 MediaKind::Tape if slot == "tape-1" => {
-                    let tape = format_acorn_uef::parse(image.bytes).map_err(|reason| {
-                        MachineError::InvalidMedia {
-                            slot: slot.to_owned(),
-                            reason: reason.to_string(),
-                        }
+                    let pulses = if csw::is_csw(image.bytes) {
+                        csw::to_pulses(image.bytes).map_err(|error| error.to_string())
+                    } else {
+                        format_acorn_uef::parse(image.bytes)
+                            .map(|tape| tape.pulses)
+                            .map_err(|error| error.to_string())
+                    }
+                    .map_err(|reason| MachineError::InvalidMedia {
+                        slot: slot.to_owned(),
+                        reason,
                     })?;
                     if let Some(machine) = self.machine.as_mut() {
-                        machine.insert_tape(tape.pulses.clone());
+                        machine.insert_tape(pulses.clone());
                     }
-                    self.tape_pulses = Some(tape.pulses);
+                    self.tape_pulses = Some(pulses);
                 }
                 MediaKind::Disk => {
                     let drive = self.disk_drive(slot)?;

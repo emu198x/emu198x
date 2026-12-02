@@ -7,6 +7,7 @@
 //! to a callback, leaving each machine to wire them to its own register and
 //! interrupt.
 
+pub mod csw;
 mod pulse;
 mod receiver;
 
@@ -91,7 +92,13 @@ fn tone_runs(pulses: &[TapePulse]) -> Vec<Run> {
                     }),
                 }
             }
-            TapePulse::Gap { .. } => runs.push(Run::Silence),
+            // Atom SAVE emits only Cycles and Gap. A sampled input span is a
+            // boundary for this output decoder.
+            TapePulse::Gap { .. }
+            | TapePulse::SampledCycle { .. }
+            | TapePulse::SampledHold { .. } => {
+                runs.push(Run::Silence);
+            }
         }
     }
     runs

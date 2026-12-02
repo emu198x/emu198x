@@ -27,6 +27,23 @@ pub enum TapePulse {
         /// Gap length in nanoseconds.
         duration_ns: u32,
     },
+    // Keep the first two variant indices for existing postcard snapshots.
+    /// A sampled cycle with independent durations for its two levels.
+    SampledCycle {
+        /// Duration before the first transition.
+        first_ns: u64,
+        /// Duration after the first transition.
+        second_ns: u64,
+        /// Level before the transition.
+        initial_high: bool,
+    },
+    /// A sampled run without a matching half-cycle.
+    SampledHold {
+        /// Duration of the held level.
+        duration_ns: u64,
+        /// Level held for the run.
+        high: bool,
+    },
 }
 
 impl TapePulse {
@@ -39,6 +56,12 @@ impl TapePulse {
                 count,
             } => u64::from(half_period_ns) * 2 * u64::from(count),
             TapePulse::Gap { duration_ns } => u64::from(duration_ns),
+            TapePulse::SampledCycle {
+                first_ns,
+                second_ns,
+                ..
+            } => first_ns.saturating_add(second_ns),
+            TapePulse::SampledHold { duration_ns, .. } => duration_ns,
         }
     }
 }

@@ -456,6 +456,7 @@ dependencies = [
 name = "common-acorn-cassette"
 version = "0.48.8"
 dependencies = [
+ "format198x-csw",
  "serde",
 ]
 
