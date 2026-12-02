@@ -4,6 +4,36 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.49.0] - 2026-12-02
+
+
+### Added
+
+- Publish the seven single-machine families' libraries as emu198x-* crates
+- *(spectrum)* Load read-only TRD disks on Pentagon and Scorpion
+- *(spectrum)* Load PZX tapes through the guest tape input
+- *(spectrum)* Load SCL archives through Beta Disk
+- *(spectrum)* Load CSW v1 tapes through the guest tape input
+- *(spectrum)* Load standalone CSW 2.00 tapes
+- *(bbc-micro)* Load standalone CSW tapes through the cassette slot
+- *(electron)* Play standalone CSW tapes
+- *(electron)* Record cassette SAVE output and export it as UEF
+- *(oric)* Enable cassette recording in Emu198x
+- *(dragon)* Record and export cassette saves
+
+
+### Fixed
+
+- *(tzx)* Refuse unsupported tape signal before playback
+- *(spectrum)* Restore the hardware declared by .z80 snapshots
+- *(game-boy)* Model DMG OAM corruption during CPU address cycles
+- *(spectrum)* Load BASIC into the native 128K editor
+- *(shell)* Version Spectrum media support for publication
+- *(scripts)* Export a nightly corpus's paths with one redirect
+- *(atom)* Preserve existing files during cassette export
+- *(amiga)* Make CPU custom-register cycles wait for chip-bus DMA
+- *(amiga)* Make slow-RAM CPU cycles wait for chip-bus DMA
+
 ## [0.48.8] - 2026-12-01
 
 
