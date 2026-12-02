@@ -8,7 +8,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-nintendo-nes-cartridge = { path = "../nintendo-nes-cartridge", version = "0.48.0" }
+nintendo-nes-cartridge = { path = "../nintendo-nes-cartridge", version = "0.49.0" }
 emu198x-mos-6502 = "0.6.1"
 emu198x-ricoh-apu-2a03 = "0.6.2"
 emu198x-ricoh-ppu-2c02 = "0.1.2"
