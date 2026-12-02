@@ -183,6 +183,16 @@ impl<B: DragonBoard> DragonCore<B> {
     pub fn cassette_motor_on(&self) -> bool {
         self.state.cassette_motor_on()
     }
+
+    /// Returns the Dragon cassette output retained by this board.
+    pub fn cassette_recording(&self) -> &CassetteRecording {
+        self.state.cassette_recording()
+    }
+
+    /// Restores the recorder appended to the runtime save state.
+    pub fn restore_cassette_recording(&mut self, recording: CassetteRecording) {
+        self.state.restore_cassette_recording(recording);
+    }
     /// Delegate to the unchanged hardware state.
     pub fn cassette_finished(&self) -> bool {
         self.state.cassette_finished()

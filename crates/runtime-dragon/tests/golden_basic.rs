@@ -6,7 +6,7 @@ use emu198x_motorola_vdg_6847::{
 };
 use emu198x_shell::{
     FirmwareImage, FirmwareSet, HeadlessSession, InputEvent, MachineCore, MediaImage, MediaKind,
-    MediaSet, read_firmware_asset, read_media_asset,
+    MediaSet, ScriptStep, read_firmware_asset, read_media_asset,
 };
 use runtime_dragon::{DragonRuntime, DragonSessionQueryProvider, Model};
 
@@ -41,6 +41,76 @@ fn dragon32_real_rom_reaches_basic_prompt_and_captures_frame() {
     );
 
     compare_or_update_golden(GOLDEN_NAME, &png);
+}
+
+#[test]
+fn dragon32_real_rom_reloads_a_cas_exported_after_a_mid_save_restore() {
+    let Some(mut recorder) = booted_dragon_session() else {
+        emu198x_test_skip::skip!("Dragon 32 ROM not staged (EMU198X_DRAGON32_ROM)");
+    };
+    let marker: Vec<u8> = (0..600u32).map(|i| (i * 73 + i / 4) as u8).collect();
+    for (addr, value) in (0x5000..).zip(marker.iter().copied()) {
+        ScriptStep::PokeByte { addr, value }
+            .execute(&mut recorder)
+            .expect("seed known RAM bytes");
+    }
+    let type_command = |command: &str| ScriptStep::TypeString {
+        text: format!("{command}\n"),
+        hold_frames: Some(KEY_EDGE_FRAMES),
+        settle_frames: Some(KEY_EDGE_FRAMES),
+    };
+    type_command("CSAVEM\"MARK\",20480,21079,20480")
+        .execute(&mut recorder)
+        .expect("start the real ROM save");
+    recorder.run_frames(40).expect("enter the recorded leader");
+    let active = recorder.machine().export_media("tape-1", "cas");
+    assert!(
+        active.is_err_and(|error| error.to_string().contains("still active")),
+        "wait until the capture motor stops before exporting"
+    );
+    let saved = recorder.snapshot_bytes().expect("snapshot during save");
+    recorder.run_frames(350).expect("finish uninterrupted save");
+    let reference = recorder
+        .machine()
+        .export_media("tape-1", "cas")
+        .expect("export the complete recording");
+
+    let mut resumed = booted_dragon_session().expect("same ROM");
+    resumed
+        .restore_snapshot(&saved)
+        .expect("restore active save");
+    resumed.run_frames(350).expect("finish the restored save");
+    let cas = resumed
+        .machine()
+        .export_media("tape-1", "cas")
+        .expect("export the restored recording");
+    assert_eq!(cas, reference);
+    let parsed = format198x_dragon_data_dragon_cas::parse_cas(&cas).expect("strict CAS");
+    let data = &parsed.blocks[1..parsed.blocks.len() - 1];
+    assert_eq!(
+        data.iter()
+            .map(|block| block.data.len())
+            .collect::<Vec<_>>(),
+        [255, 255, 90]
+    );
+    assert!(data.iter().flat_map(|block| &block.data).eq(&marker));
+
+    let mut reader = booted_dragon_session().expect("fresh ROM session");
+    let read_memory = |session: &HeadlessSession<DragonRuntime, DragonSessionQueryProvider>| {
+        let bus = session.machine().debug_target().expect("inspect RAM");
+        (0x5000..=21079)
+            .map(|addr| bus.peek(addr))
+            .collect::<Vec<_>>()
+    };
+    assert_ne!(read_memory(&reader), marker);
+    let mut media = MediaSet::new();
+    media.push(MediaImage::new("tape-1", MediaKind::Tape, &cas));
+    reader.load_media(&media).expect("mount exported CAS");
+    type_command("CLOADM\"MARK\"")
+        .execute(&mut reader)
+        .expect("load through the stock ROM");
+    reader.run_frames(550).expect("finish loading");
+    assert_eq!(read_memory(&reader), marker);
 }
 
 #[test]

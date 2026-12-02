@@ -7,7 +7,10 @@
 //! deliberately stops short of a full native runtime; later runtime crates
 //! should build on this API rather than duplicating the harness wiring.
 
+mod cassette_recording;
 pub mod disk_serde;
+
+pub use cassette_recording::{CassetteDacRun, CassetteRecording};
 
 use std::collections::VecDeque;
 use std::error::Error;
@@ -3198,6 +3201,9 @@ pub struct DragonState {
     cycles: u64,
     master_ticks: u64,
     instructions: u64,
+    // The runtime stores this after the legacy board payload in version 3.
+    #[serde(skip)]
+    cassette_recording: CassetteRecording,
 }
 
 struct DiagnosticCycleTrace<'a> {
@@ -3248,6 +3254,7 @@ impl DragonState {
             cycles: 0,
             master_ticks: 0,
             instructions: 0,
+            cassette_recording: CassetteRecording::default(),
         };
         machine.cpu.reset();
         machine.memory.pia0.set_signal_level(PiaSignal::Ca1, true);
@@ -3635,6 +3642,17 @@ impl DragonState {
         self.memory.deck_running = running;
     }
 
+    /// Returns the live Dragon cassette output independently of mounted input.
+    #[must_use]
+    pub const fn cassette_recording(&self) -> &CassetteRecording {
+        &self.cassette_recording
+    }
+
+    /// Restores cassette output alongside a decoded legacy board payload.
+    pub fn restore_cassette_recording(&mut self, recording: CassetteRecording) {
+        self.cassette_recording = recording;
+    }
+
     /// Returns whether the cassette motor relay line is on.
     #[must_use]
     pub fn cassette_motor_on(&self) -> bool {
@@ -3955,6 +3973,16 @@ impl DragonState {
         mut diagnostics: Option<&mut DiagnosticCycleTrace<'_>>,
     ) {
         self.memory.advance_cassette(master_ticks);
+        if !matches!(
+            self.memory.model,
+            DragonHardwareModel::CoCo | DragonHardwareModel::CoCo64k
+        ) {
+            self.cassette_recording.sample(
+                self.memory.pia1.ca2 && self.memory.deck_running,
+                self.memory.pia1.pa & 0xfc,
+                master_ticks,
+            );
+        }
         let bus_cycle = diagnostics
             .as_ref()
             .and_then(|diagnostics| (diagnostics.trace_limit != 0).then_some(diagnostics.cycle));
@@ -4632,6 +4660,9 @@ fn decode_device_write(addr: u16) -> Option<DeviceRegion> {
         _ => None,
     }
 }
+
+#[cfg(test)]
+mod cassette_save_evidence;
 
 #[cfg(test)]
 mod tests {
