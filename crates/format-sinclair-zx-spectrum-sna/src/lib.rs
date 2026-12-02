@@ -16,7 +16,7 @@ use format198x_sinclair_zx_spectrum_sna::Sna;
 ///
 /// # Errors
 ///
-/// Returns an error when the file is truncated, or when a 48K snapshot's
+/// Returns an error when the file is malformed or when a 48K snapshot's
 /// stacked PC lies outside the saved RAM.
 pub fn parse_sna(data: &[u8]) -> Result<Snapshot, String> {
     let sna = Sna::parse(data).map_err(|error| error.to_string())?;
@@ -315,11 +315,19 @@ mod tests {
     }
 
     #[test]
-    fn parse_128k_sna_keeps_trailing_byte_tolerance() {
+    fn parse_128k_sna_rejects_trailing_bytes() {
         let mut data = sna_128k(0);
         data.extend_from_slice(&[0xAA, 0x55]);
-        let snap = parse_sna(&data).expect("existing trailing-byte tolerance");
-        assert_eq!(snap.pages.len(), 8);
+        let err = parse_sna(&data).expect_err("trailing bytes beyond the last bank");
+        assert!(err.contains("2 bytes after the snapshot"), "{err}");
+    }
+
+    #[test]
+    fn parse_128k_sna_rejects_disagreeing_copies_of_the_same_bank() {
+        let mut data = sna_128k(5);
+        data[27 + 2 * 16384] ^= 1; // The paged copy of bank 5.
+        let err = parse_sna(&data).expect_err("both copies of bank 5 must agree");
+        assert!(err.contains("bank 5"), "{err}");
     }
 
     fn sna_128k(current_bank: u8) -> Vec<u8> {

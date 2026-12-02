@@ -3614,15 +3614,15 @@ checksum = "f4ef3ee2c969ae8b612934bb729bc7bdc168fb8b5acac73330745236a725e557"
 
 [[package]]
 name = "format198x-sinclair-zx-spectrum-sna"
-version = "0.1.0"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "26802f2cc96b8e2e4e8fb125646f142e6165d2a55390c457af8d2ea08cf31b9f"
+checksum = "f923e1452d2d1976f449fd444cd4fa55744960e43af8de75b291ce1b30b60af1"
 
 [[package]]
 name = "format198x-sinclair-zx-spectrum-szx"
-version = "0.1.0"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7f69a54aa6d9afb23fd6d94f1afb67afb12372f9d08873200eb05408c43fdb64"
+checksum = "022128528a6cd8275a92a799aac08c453960522f5cc4d4702df1524ad081899a"
 dependencies = [
  "format198x-deflate",
 ]
@@ -3641,9 +3641,9 @@ checksum = "311212b4f3ab92ae4bf0f29e262044bcf44cd7ace23aeec207f189f16e46eb96"
 
 [[package]]
 name = "format198x-sinclair-zx-spectrum-z80"
-version = "0.3.0"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a92448932d65f440a540b0e74b4bae4489a3036037898f44ae8de24e066d034b"
+checksum = "cc611b21f3cd88b8128ae38525313cdb435cb99d8f60c4913ce76c626d06b535"
 
 [[package]]
 name = "format198x-sinclair-zx80-o"
