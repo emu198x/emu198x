@@ -425,6 +425,15 @@ mod tests {
         assert!(parse_szx(&f).is_err());
     }
 
+    #[test]
+    fn rejects_a_short_cpu_register_chunk() {
+        let mut f = header(1);
+        f.extend_from_slice(&chunk(b"Z80R", &z80r_body()[..36]));
+        f.extend_from_slice(&ramp(5, 0, false));
+        let err = parse_szx(&f).expect_err("Z80R must be 37 bytes");
+        assert!(err.contains("Z80R"), "{err}");
+    }
+
     /// A page that decompresses to the wrong length is a corrupt file, not
     /// a short read to be padded.
     #[test]

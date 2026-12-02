@@ -503,6 +503,22 @@ mod tests {
     }
 
     #[test]
+    fn v2_snapshot_with_slt_data_restores_the_ram_page() {
+        let mut data = v2_header(23, 0);
+        data.extend([0xFF, 0xFF, 8]); // Uncompressed page at $4000.
+        data.extend([0x42; 16384]);
+        data.extend(b"\0\0\0SLT");
+        data.extend(1u16.to_le_bytes()); // Level data.
+        data.extend(3u16.to_le_bytes()); // Level number.
+        data.extend(1u32.to_le_bytes()); // Payload length.
+        data.extend([0; 8]); // End of table.
+        data.push(0xA5); // Level payload.
+
+        let snap = parse_z80(&data).expect("snapshot with SLT data");
+        assert_eq!(snap.pages, vec![(8, vec![0x42; 16384])]);
+    }
+
+    #[test]
     fn v2_truncated_uncompressed_page_is_rejected() {
         let mut data = v2_header(23, 0);
         data.push(0xFF);
