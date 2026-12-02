@@ -26,7 +26,7 @@ mod pulse;
 
 pub use common_acorn_cassette::TapePulse;
 pub use decode::parse;
-pub use encode::encode_blocks;
+pub use encode::{encode_blocks, encode_cuts_bits};
 pub use format198x_acorn_uef::UefError;
 pub use pulse::UefTape;
 

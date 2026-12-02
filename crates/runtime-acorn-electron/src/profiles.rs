@@ -111,12 +111,13 @@ pub fn profile_for(model: Model) -> MachineProfile {
         "Cassette Tape",
         MediaKind::Tape,
         false,
-        WritebackPolicy::SidecarOnly,
+        WritebackPolicy::InMemoryOnly,
     )];
     let mut capabilities = CapabilitySet::with_all([
         known_capability(emu198x_shell::capability::ids::AUDIO_OUTPUT),
         known_capability("keyboard-input"),
         known_capability("scripted-input"),
+        known_capability(emu198x_shell::capability::ids::MEDIA_EXPORT),
     ]);
     let summary = if model.has_plus3() {
         firmware.push(FirmwareRequirement::new(
@@ -134,9 +135,6 @@ pub fn profile_for(model: Model) -> MachineProfile {
             ));
         }
         capabilities.insert(known_capability("disk-input"));
-        capabilities.insert(known_capability(
-            emu198x_shell::capability::ids::MEDIA_EXPORT,
-        ));
         "Acorn Electron with the Plus 3 — a WD1770 disc interface, two 3.5\" drives and ADFS 1.00."
     } else {
         "Acorn Electron — 6502A + ULA + 32 KB RAM, dual 16 KB ROMs (OS + BBC BASIC II)."

@@ -103,13 +103,7 @@ fn stock_os_loads_csw_marker_through_the_cassette_slot() {
         0xfe,
     ];
 
-    let roms = PathBuf::from(std::env::var_os("HOME").expect("home directory"))
-        .join(".emu198x/roms/acorn-electron");
-    let os = fs::read(roms.join("os.rom")).expect("stock OS");
-    let basic = fs::read(roms.join("basic.rom")).expect("stock BASIC");
-    let runtime = ElectronRuntime::new(Model::Electron, os, basic).expect("Electron");
-    let ticks = runtime.native_frame_ticks();
-    let mut session = HeadlessSession::new(runtime, ticks);
+    let mut session = stock_session();
 
     ScriptStep::LoadMedia {
         slot: "tape-1".to_owned(),
@@ -159,4 +153,125 @@ fn stock_os_loads_csw_marker_through_the_cassette_slot() {
     assert_eq!(marker(&session), [0; 16]);
     session.run_frames(220).expect("read restored cassette");
     assert_eq!(marker(&session), EXPECTED);
+}
+
+fn stock_session() -> HeadlessSession<ElectronRuntime> {
+    let roms = PathBuf::from(std::env::var_os("HOME").expect("home directory"))
+        .join(".emu198x/roms/acorn-electron");
+    let os = fs::read(roms.join("os.rom")).expect("stock OS");
+    let basic = fs::read(roms.join("basic.rom")).expect("stock BASIC");
+    let runtime = ElectronRuntime::new(Model::Electron, os, basic).expect("Electron");
+    let ticks = runtime.native_frame_ticks();
+    HeadlessSession::new(runtime, ticks)
+}
+
+fn type_text(session: &mut HeadlessSession<ElectronRuntime>, text: &str) {
+    ScriptStep::TypeString {
+        text: text.to_owned(),
+        hold_frames: None,
+        settle_frames: None,
+    }
+    .execute_collect(session)
+    .expect("type at the Electron keyboard");
+}
+
+#[test]
+#[ignore = "FIXTURE: needs the Electron OS and BASIC ROMs"]
+fn stock_os_saves_a_multiblock_recording_that_loads_in_a_fresh_electron() {
+    const START: u16 = 0x1900;
+    const LENGTH: u16 = 0x0280;
+    let expected: Vec<u8> = (0..LENGTH)
+        .map(|offset| {
+            let [low, high] = offset.to_le_bytes();
+            low.wrapping_mul(73).wrapping_add(45) ^ high.wrapping_mul(131)
+        })
+        .collect();
+    let mut recorder = stock_session();
+    recorder.run_frames(300).expect("boot to BASIC");
+    let machine = recorder.machine_mut().machine_mut().expect("Electron");
+    for (addr, byte) in (START..START + LENGTH).zip(&expected) {
+        machine.poke(addr, *byte);
+    }
+    type_text(&mut recorder, "*SAVE MARKER 1900 1B80\n");
+    type_text(&mut recorder, "\n"); // The stock OS asks for RECORD then RETURN.
+    recorder
+        .run_frames(300)
+        .expect("advance into the first data block");
+    let machine = recorder.machine().machine().expect("Electron");
+    assert!(
+        machine.capturing_cassette(),
+        "SAVE is still writing to tape"
+    );
+    let bits = machine
+        .cassette_output()
+        .recorded_bits()
+        .expect("valid captured bits");
+    assert!(bits.contains(&false), "the first byte has begun");
+    let active = recorder
+        .machine()
+        .export_media("tape-1", "uef")
+        .expect_err("active recording cannot export");
+    assert!(matches!(active, MachineError::InvalidMedia { reason, .. }
+        if reason.contains("still active")));
+    let snapshot = recorder.snapshot_bytes().expect("snapshot during SAVE");
+    let mut resumed = stock_session();
+    resumed
+        .restore_snapshot(&snapshot)
+        .expect("restore during SAVE");
+
+    recorder
+        .run_frames(700)
+        .expect("complete the original SAVE");
+    resumed.run_frames(700).expect("complete the restored SAVE");
+    let bytes = recorder
+        .machine()
+        .export_media("tape-1", "uef")
+        .expect("original recording");
+
+    let folder =
+        std::env::temp_dir().join(format!("emu198x-electron-cassette-{}", std::process::id()));
+    fs::create_dir(&folder).expect("create isolated export folder");
+    let folder = ExportFolder(folder);
+    let path = folder.0.join("marker.uef");
+    resumed
+        .export_media("tape-1", "uef", &path)
+        .expect("write UEF to a new path");
+    let exported = fs::read(&path).expect("read actual exported file");
+    assert_eq!(
+        exported, bytes,
+        "original and restored recordings must match"
+    );
+    assert!(exported.starts_with(b"UEF File!\0"));
+    assert!(resumed.export_media("tape-1", "uef", &path).is_err());
+    assert_eq!(fs::read(&path).expect("read preserved export"), exported);
+
+    let mut player = stock_session();
+    ScriptStep::LoadMedia {
+        slot: "tape-1".to_owned(),
+        kind: ScriptMediaKind::Tape,
+        path,
+        writable: false,
+        cart_type: None,
+    }
+    .execute_collect(&mut player)
+    .expect("mount the actual exported recording");
+    player.run_frames(300).expect("boot independently");
+    let read = |session: &HeadlessSession<ElectronRuntime>| {
+        let machine = session.machine().machine().expect("Electron");
+        (START..START + LENGTH)
+            .map(|addr| machine.peek(addr))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(read(&player), vec![0; usize::from(LENGTH)]);
+    type_text(&mut player, "*LOAD MARKER\n");
+    player.run_frames(1000).expect("complete the cassette LOAD");
+    assert_eq!(read(&player), expected);
+}
+
+struct ExportFolder(PathBuf);
+
+impl Drop for ExportFolder {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
 }

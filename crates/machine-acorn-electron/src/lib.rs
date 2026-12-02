@@ -72,6 +72,7 @@
 //! - `$FE08-$FE0F` w: palette mapping — each register sets two
 //!   logical-to-physical colour entries
 
+mod cassette_output;
 pub mod plus3;
 
 use common_acorn_cassette::{CassetteEvent, CassetteReceiver, TapePulse};
@@ -79,6 +80,7 @@ use emu198x_mos_6502::M6502;
 use serde::{Deserialize, Serialize};
 use serde_big_array::BigArray;
 
+pub use cassette_output::CassetteOutput;
 pub use emu198x_western_digital_wd1770::Disk;
 pub use plus3::{Plus3, adfs_disk};
 
@@ -88,10 +90,12 @@ const NS_PER_MASTER_TICK: u64 = 500;
 /// `$FE07` cassette motor relay bit.
 const MOTOR_BIT: u8 = 0x40;
 
-/// `$FE00` interrupt-status bits driven by the cassette: receive-data-full and
-/// high-tone detect.
+/// `$FE00` interrupt-status bits driven by the cassette.
 const RX_FULL_IRQ: u8 = 0x10;
+const TX_EMPTY_IRQ: u8 = 0x20;
 const HIGH_TONE_IRQ: u8 = 0x40;
+const COMMS_MODE_MASK: u8 = 0x06;
+const CASSETTE_OUTPUT_MODE: u8 = 0x04;
 
 /// Framebuffer width: 640 dots (modes 1/4/6 render 320 doubled, modes 2/5
 /// render 160 quadrupled).
@@ -409,6 +413,10 @@ pub struct AcornElectron {
     /// The Plus 3 disc expansion, when fitted. It sits on the expansion bus:
     /// it answers at `$FCC0-$FCC7`, drives paged ROM 4 and snoops `$FE05`.
     plus3: Option<Plus3>,
+    // The runtime's versioned envelope stores this extension separately to
+    // preserve the version-5 machine layout.
+    #[serde(skip)]
+    cassette_output: CassetteOutput,
 }
 
 impl AcornElectron {
@@ -434,6 +442,7 @@ impl AcornElectron {
             cassette: CassetteReceiver::new(),
             deck_running: true,
             plus3: None,
+            cassette_output: CassetteOutput::default(),
         }
     }
 
@@ -471,11 +480,15 @@ impl AcornElectron {
     /// start. The tape only advances while the motor relay is energised.
     pub fn insert_tape(&mut self, pulses: Vec<TapePulse>) {
         self.cassette.load(pulses);
+        self.cassette_output
+            .clear_recording(self.capturing_cassette());
     }
 
     /// Ejects the cassette tape.
     pub fn eject_tape(&mut self) {
         self.cassette.eject();
+        self.cassette_output
+            .clear_recording(self.capturing_cassette());
     }
 
     /// Returns `true` when a cassette tape is loaded.
@@ -492,12 +505,42 @@ impl AcornElectron {
 
     /// Starts or stops the deck, independently of the guest's motor relay.
     pub const fn set_deck_running(&mut self, running: bool) {
+        let was_capturing = self.capturing_cassette();
         self.deck_running = running;
+        self.cassette_output
+            .check_interruption(was_capturing != self.capturing_cassette());
+    }
+
+    /// Live transmitter state for runtime snapshots and export.
+    #[must_use]
+    pub fn cassette_output(&self) -> &CassetteOutput {
+        &self.cassette_output
+    }
+
+    /// Restore the separately serialized transmitter extension.
+    pub fn set_cassette_output(&mut self, output: CassetteOutput) {
+        self.cassette_output = output;
+    }
+
+    /// Preserve the recording in the deck when resetting the machine.
+    pub fn take_cassette_output_for_reset(&mut self) -> CassetteOutput {
+        self.cassette_output
+            .check_interruption(self.capturing_cassette());
+        self.cassette_output.leave_output_mode();
+        std::mem::take(&mut self.cassette_output)
+    }
+
+    /// Whether the tape is moving and receiving the ULA output.
+    #[must_use]
+    pub const fn capturing_cassette(&self) -> bool {
+        self.cassette_motor_on()
+            && self.deck_running
+            && self.ula.misc_control & COMMS_MODE_MASK == CASSETTE_OUTPUT_MODE
     }
 
     /// Returns `true` when the cassette motor relay (`$FE07` bit 6) is on.
     #[must_use]
-    pub fn cassette_motor_on(&self) -> bool {
+    pub const fn cassette_motor_on(&self) -> bool {
         self.ula.misc_control & MOTOR_BIT != 0
     }
 
@@ -590,11 +633,20 @@ impl AcornElectron {
         }
     }
 
-    /// Advances the cassette demodulator by `cost` master ticks while the motor
-    /// relay is energised, folding any recovered byte / carrier edge into the
-    /// ULA's `$FE04` register and interrupt status.
+    /// Clock the output shifter or deliver recovered input to the ULA. The
+    /// motor and deck gate tape motion independently of the output shifter.
     fn tick_cassette(&mut self, cost: u64) {
-        if self.ula.misc_control & MOTOR_BIT == 0 || !self.deck_running {
+        let deck_engaged = self.ula.misc_control & MOTOR_BIT != 0 && self.deck_running;
+        if self.ula.misc_control & COMMS_MODE_MASK == CASSETTE_OUTPUT_MODE {
+            if self.cassette_output.advance(cost, deck_engaged)
+                && self.ula.interrupt_status & TX_EMPTY_IRQ == 0
+            {
+                self.ula.interrupt_status |= TX_EMPTY_IRQ;
+                self.ula.refresh_master_irq();
+            }
+            return;
+        }
+        if !deck_engaged {
             return;
         }
         let ns = cost * NS_PER_MASTER_TICK;
@@ -758,7 +810,11 @@ impl AcornElectron {
                 self.ula.screen_start =
                     (self.ula.screen_start & 0x01FF) | ((u16::from(value) & 0x3F) << 9);
             }
-            0x04 => {} // Cassette data shift (stub)
+            0x04 if self.ula.misc_control & COMMS_MODE_MASK == CASSETTE_OUTPUT_MODE => {
+                self.cassette_output.write(value, self.capturing_cassette());
+                self.ula.interrupt_status &= !TX_EMPTY_IRQ;
+                self.ula.refresh_master_irq();
+            }
             0x05 => {
                 // With the keyboard or BASIC (pages 8-11) selected, only a
                 // write with bit 3 set changes the page; that is why the OS
@@ -790,7 +846,16 @@ impl AcornElectron {
                 self.ula.sound_counter = self.ula.sound_period;
             }
             0x07 => {
+                let was_output = self.ula.misc_control & COMMS_MODE_MASK == CASSETTE_OUTPUT_MODE;
+                let was_capturing = self.capturing_cassette();
                 self.ula.misc_control = value;
+                self.cassette_output
+                    .check_interruption(was_capturing != self.capturing_cassette());
+                if was_output && value & COMMS_MODE_MASK != CASSETTE_OUTPUT_MODE {
+                    self.cassette_output.leave_output_mode();
+                    self.ula.interrupt_status &= !TX_EMPTY_IRQ;
+                    self.ula.refresh_master_irq();
+                }
                 // FE07 bits 2-1 select the shared counter's function:
                 // 00 cassette input, 01 sound, 10 cassette output, 11 spare.
                 self.ula.sound_enabled = value & 0x06 == 0x02;
@@ -1426,6 +1491,45 @@ mod tests {
         }];
         push_tape_byte(&mut pulses, byte);
         pulses
+    }
+
+    #[test]
+    fn cassette_transmit_empty_follows_the_frame_at_1200_baud() {
+        let (os, basic) = trap_roms();
+        let mut sys = AcornElectron::new(os, basic);
+        sys.mem_write(0xFE00, TX_EMPTY_IRQ);
+        sys.mem_write(0xFE04, 0x31);
+        sys.tick_cassette(20_000);
+        assert!(!sys.irq_asserted(), "input mode does not transmit");
+        sys.mem_write(0xFE07, CASSETTE_OUTPUT_MODE);
+        sys.tick_cassette(1);
+        assert!(sys.irq_asserted(), "an empty transmitter requests a byte");
+
+        sys.mem_write(0xFE04, 0xA6);
+        assert!(!sys.irq_asserted(), "a write acknowledges the request");
+        sys.tick_cassette(16_665);
+        assert!(!sys.irq_asserted(), "the stop bit is still transmitting");
+        sys.tick_cassette(1);
+        assert!(
+            sys.irq_asserted(),
+            "the complete frame requests another byte"
+        );
+    }
+
+    #[test]
+    fn stopping_the_deck_during_a_frame_marks_recording_incomplete() {
+        let (os, basic) = trap_roms();
+        let mut sys = AcornElectron::new(os, basic);
+        sys.mem_write(0xFE07, MOTOR_BIT | CASSETTE_OUTPUT_MODE);
+        sys.tick_cassette(2_000);
+        sys.mem_write(0xFE04, 0xA6);
+        sys.tick_cassette(2_000);
+        sys.set_deck_running(false);
+        sys.tick_cassette(20_000);
+        assert_eq!(sys.cassette_output().recorded_bits(), None);
+        assert_ne!(sys.mem_read(0xFE00) & TX_EMPTY_IRQ, 0);
+        sys.eject_tape();
+        assert_eq!(sys.cassette_output().recorded_bits(), Some(&[][..]));
     }
 
     #[test]
