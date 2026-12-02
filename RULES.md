@@ -29,6 +29,8 @@ Flag genuinely out-of-roadmap work before expanding scope. Roadmap tiers live at
 
 **Drift triggers.** If you find yourself writing `for _ in 0..tstates_per_frame`, STOP — you're wrong. No extra ticks inside bus calls. No catch-up logic.
 
+Scheduling a device's next change as an event, computing its state from master-clock timestamps, and sleeping it until an access wakes it are allowed on every machine when the result is identical. Catching a device up before the CPU reads it is not. See [`knowledge/decisions/schedule-idle-work-on-the-master-clock.md`](knowledge/decisions/schedule-idle-work-on-the-master-clock.md).
+
 ## CPU
 
 5. The Z80 is a half-cycle signal-level state machine. No instruction-level abstraction. *Other CPUs we add* (6502, 68000, 6809, …) tick at *their* evidence-backed native observation granularity (one clock period for the current 6502 and 68000 cores) — but always cycle-accurate, never instruction-accurate. `Cpu68000::tick` is one modelled CPU clock period; four calls make up its minimum bus cycle.
