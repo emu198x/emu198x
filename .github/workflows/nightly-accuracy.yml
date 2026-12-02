@@ -695,8 +695,9 @@ jobs:
           path: target/accuracy/spectrum-timing-survey-128k/**/report.json
           if-no-files-found: warn
 
-  # The Amstrad CPC's fixture tests: firmware boot, keyboard and tape load,
-  # interrupt and microsecond-grid timing, and SHAKER. They are all
+  # The Amstrad CPC binary's fixture tests. The library crates' own (firmware
+  # boot, keyboard and tape load, interrupt and microsecond-grid timing, and
+  # SHAKER) run in emu198x/amstrad-cpc's nightly workflow. They are all
   # fixture-gated `#[ignore]` tests, so until this job existed nothing ran
   # them, and #1531's shared Z80 change moved two SHAKER results unseen
   # (#1602). The ROMs are mirrored under a maintainer decision rather than a
@@ -763,9 +764,7 @@ jobs:
         env:
           EMU198X_STRICT_FIXTURES: "1"
         run: |
-          cargo test --release -p emu198x-common-amstrad-cpc -p emu198x-machine-amstrad-cpc464 -p emu198x-machine-amstrad-cpc664 \
-            -p emu198x-machine-amstrad-cpc6128 -p emu198x-runtime-amstrad-cpc \
-            -p emu198x-amstrad-cpc -- --include-ignored
+          cargo test --release -p emu198x-amstrad-cpc -- --include-ignored
 
   # The VIC-20 VIC-I survey against VICE (#362): every case compares the
   # whole framebuffer with VICE xvic's capture of the same cycle and asserts
