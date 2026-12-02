@@ -497,17 +497,24 @@ pub trait AmigaDriver {
     /// cycles and, through the same multiplexer, custom-register cycles:
     /// "During a device DMA cycle, the multiplexer prevents the processor
     /// from doing a register access by asserting the DBR* line"
-    /// (*A500/A2000 Technical Reference Manual*, 1987). The A2000 board
-    /// PAL in the same manual shows the gating: `/RGAE` for
-    /// `$DC0000-$DFFFFF` waits for DBR negated just as `/RE` does for chip
-    /// RAM.
+    /// (*A500/A2000 Technical Reference Manual*, 1987). Slow ("ranger")
+    /// RAM is "arbitrated by the same gate that controls Chip memory, [so]
+    /// the custom chips can block processor access to slow memory"
+    /// (*Amiga Hardware Reference Manual*, 3rd edition, chapter 1). The
+    /// A2000 board PAL in the Technical Reference Manual shows the same
+    /// gating: `/RGAE` for `$C00000-$D7FFFF` and `$DC0000-$DFFFFF` waits
+    /// for DBR negated just as `/RE` does for chip RAM.
     ///
     /// Reads with OVL set land in ROM, which is off the chip bus; writes
     /// always reach chip RAM.
     fn cpu_cycle_uses_chip_bus(&self, addr24: u32, is_read: bool) -> bool {
         const CHIP_RAM_TOP: u32 = 0x20_0000;
+        const SLOW_RAM_BASE: u32 = 0xC0_0000;
         let chip_ram = addr24 < CHIP_RAM_TOP && (!is_read || !self.memory().overlay());
-        chip_ram || self.cpu_custom_register_offset(addr24).is_some()
+        let slow_ram = addr24
+            .checked_sub(SLOW_RAM_BASE)
+            .is_some_and(|offset| (offset as usize) < self.memory().slow_ram_size());
+        chip_ram || slow_ram || self.cpu_custom_register_offset(addr24).is_some()
     }
 
     // ---------- the shared body (provided) ----------
@@ -1085,9 +1092,9 @@ pub trait AmigaDriver {
         // vAmiga's busOwner). We therefore stall on a copper-granted
         // cell only when the copper truly fetched it this CCK
         // (`bus_used_this_cck`).
-        // Chip RAM and custom registers share that bus (see
-        // `cpu_cycle_uses_chip_bus`); CIA, ROM, slow RAM, expansion and
-        // unmapped accesses bypass arbitration.
+        // Chip RAM, slow RAM and custom registers share that bus (see
+        // `cpu_cycle_uses_chip_bus`); CIA, ROM, expansion and unmapped
+        // accesses bypass arbitration.
         let Some(addr24) = self.motherboard_address(addr) else {
             self.complete_motherboard_response(BusStatus::Error);
             return;
