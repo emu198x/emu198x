@@ -1,9 +1,14 @@
 //! Cassette `load_media` wiring for the Acorn Electron (#394).
 //!
-//! Drives the runtime's UEF tape path end to end with synthetic 16 KiB ROMs, so
-//! no external firmware is needed.
+//! The mount and reset checks use synthetic firmware. The CSW replay uses
+//! the stock Electron OS and BASIC ROMs.
 
-use emu198x_shell::{MachineCore, MachineError, MediaImage, MediaKind, MediaSet, ResetKind};
+use std::{fs, path::PathBuf};
+
+use emu198x_shell::{
+    FamilyRuntime, HeadlessSession, MachineCore, MachineError, MediaImage, MediaKind, MediaSet,
+    ResetKind, ScriptMediaKind, ScriptStep,
+};
 use runtime_acorn_electron::{ElectronRuntime, Model};
 
 /// A minimal valid UEF: magic + version, a carrier tone, and one data byte.
@@ -38,6 +43,28 @@ fn load_media_parses_a_uef_and_mounts_the_tape() {
 }
 
 #[test]
+fn load_media_mounts_a_standalone_csw() {
+    // CSW 1.01, 48 kHz, RLE, initially low, one cycle of 2400 Hz.
+    let tape = b"Compressed Square Wave\x1a\x01\x01\x80\xbb\x01\x00\x00\x00\x00\x0a\x0a";
+    let mut rt = runtime();
+    load(&mut rt, tape).expect("CSW tape loads");
+    assert!(rt.machine().expect("machine present").tape_loaded());
+    rt.reset(ResetKind::Hard);
+    assert!(rt.machine().expect("machine present").tape_loaded());
+}
+
+#[test]
+fn a_corrupt_csw_does_not_replace_the_mounted_tape() {
+    let mut rt = runtime();
+    load(&mut rt, &uef_with_byte(0x41)).expect("UEF tape loads");
+    let before = rt.snapshot().expect("mounted UEF snapshot");
+    let error = load(&mut rt, b"Compressed Square Wave\x1a").expect_err("truncated CSW");
+    assert!(matches!(error, MachineError::InvalidMedia { slot, reason }
+        if slot == "tape-1" && reason.contains("CSW")));
+    assert_eq!(rt.snapshot().expect("rejected tape snapshot"), before);
+}
+
+#[test]
 fn the_tape_survives_a_reset() {
     let mut rt = runtime();
     load(&mut rt, &uef_with_byte(0x41)).expect("UEF tape loads");
@@ -65,4 +92,71 @@ fn an_unknown_slot_is_rejected() {
         Err(MachineError::UnknownMediaSlot { slot }) => assert_eq!(slot, "tape-2"),
         other => panic!("expected UnknownMediaSlot, got {other:?}"),
     }
+}
+
+#[test]
+#[ignore = "FIXTURE: needs the Electron OS and BASIC ROMs"]
+fn stock_os_loads_csw_marker_through_the_cassette_slot() {
+    const ADDRESS: u16 = 0x1900;
+    const EXPECTED: [u8; 16] = [
+        0x6d, 0x2a, 0x9f, 0x53, 0x04, 0x7b, 0xb1, 0xec, 0x1d, 0xa8, 0x50, 0xd7, 0x2c, 0x46, 0x91,
+        0xfe,
+    ];
+
+    let roms = PathBuf::from(std::env::var_os("HOME").expect("home directory"))
+        .join(".emu198x/roms/acorn-electron");
+    let os = fs::read(roms.join("os.rom")).expect("stock OS");
+    let basic = fs::read(roms.join("basic.rom")).expect("stock BASIC");
+    let runtime = ElectronRuntime::new(Model::Electron, os, basic).expect("Electron");
+    let ticks = runtime.native_frame_ticks();
+    let mut session = HeadlessSession::new(runtime, ticks);
+
+    ScriptStep::LoadMedia {
+        slot: "tape-1".to_owned(),
+        kind: ScriptMediaKind::Tape,
+        path: PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../test-data/acorn/bbc-micro/csw/marker.csw"),
+        writable: false,
+        cart_type: None,
+    }
+    .execute_collect(&mut session)
+    .expect("mount CSW");
+
+    let marker = |session: &HeadlessSession<ElectronRuntime>| {
+        let machine = session.machine().machine().expect("Electron");
+        std::array::from_fn::<_, 16, _>(|index| {
+            machine.peek(ADDRESS + u16::try_from(index).expect("marker offset"))
+        })
+    };
+
+    session.run_frames(300).expect("boot to BASIC");
+    assert_eq!(marker(&session), [0; 16]);
+    ScriptStep::TypeString {
+        text: "*LOAD MARKER\n".to_owned(),
+        hold_frames: None,
+        settle_frames: None,
+    }
+    .execute_collect(&mut session)
+    .expect("type cassette LOAD");
+    assert!(
+        session
+            .machine()
+            .machine()
+            .expect("Electron")
+            .cassette_motor_on(),
+        "the OS switched the cassette motor on"
+    );
+    session.run_frames(80).expect("advance inside the carrier");
+    assert_eq!(marker(&session), [0; 16]);
+    let state = session.snapshot_bytes().expect("save during the carrier");
+    // The fixture has a five-second leader. At 50 Hz, 220 frames are
+    // enough to finish from the saved position and too few from rewind.
+    session.run_frames(220).expect("read cassette");
+    assert_eq!(marker(&session), EXPECTED);
+    session
+        .restore_snapshot(&state)
+        .expect("restore during the carrier");
+    assert_eq!(marker(&session), [0; 16]);
+    session.run_frames(220).expect("read restored cassette");
+    assert_eq!(marker(&session), EXPECTED);
 }
