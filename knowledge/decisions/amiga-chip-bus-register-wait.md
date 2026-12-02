@@ -33,7 +33,8 @@ hardware authority.
 cycle is a chip-bus cycle": chip RAM (writes always; reads only with OVL
 clear), installed slow-RAM bytes, or any address the board decodes as a custom
 register. It decides both whether the CPU stalls on a DMA-held cell and
-whether a waiting CPU holds off a non-nasty blitter. Each chipset owner
+whether a waiting CPU counts toward blitter slowdown (see
+[Blitter slowdown](amiga-single-slot-authority.md#blitter-slowdown)). Each chipset owner
 supplies its custom-register decode through `cpu_custom_register_offset`.
 
 `crates/runtime-commodore-amiga/tests/chip_bus_probe.rs` runs the Amiga

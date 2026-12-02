@@ -184,6 +184,17 @@ impl SynchronizedMotherboardBridge {
         self.admitted_slots
     }
 
+    /// Motherboard slots in which the admitted access tried the bus and was
+    /// refused. Outside [`BridgePhase::AddressAccepted`] no access is
+    /// waiting for the motherboard bus, so the count is zero.
+    #[must_use]
+    pub const fn refused_access_slots(self) -> u8 {
+        match self.phase {
+            BridgePhase::AddressAccepted => self.admitted_slots,
+            _ => 0,
+        }
+    }
+
     /// Whether no motherboard transaction is being synchronized.
     #[must_use]
     pub const fn is_idle(&self) -> bool {
