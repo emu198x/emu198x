@@ -2168,6 +2168,9 @@ impl<C: Configuration> AmigaDriver for EcsCore<C> {
     fn memory(&self) -> &Memory {
         &self.memory
     }
+    fn cpu_custom_register_offset(&self, addr24: u32) -> Option<u16> {
+        self.custom_offset_for_addr(addr24)
+    }
     fn memory_mut(&mut self) -> &mut Memory {
         &mut self.memory
     }

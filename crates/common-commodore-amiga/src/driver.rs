@@ -484,6 +484,31 @@ pub trait AmigaDriver {
     fn motherboard_address(&self, address: u32) -> Option<u32> {
         Some(address & 0x00FF_FFFF)
     }
+    /// The custom-register offset a CPU cycle at `addr24` selects, if any.
+    ///
+    /// Per-variant because each board decides which apertures mirror the
+    /// `$DFFxxx` register window.
+    fn cpu_custom_register_offset(&self, addr24: u32) -> Option<u16>;
+
+    /// Whether a motherboard CPU cycle at `addr24` runs on the chip bus,
+    /// and so can only use a cell that DMA leaves free.
+    ///
+    /// Agnus asserts DBR* for each DMA cycle. That stops processor chip-RAM
+    /// cycles and, through the same multiplexer, custom-register cycles:
+    /// "During a device DMA cycle, the multiplexer prevents the processor
+    /// from doing a register access by asserting the DBR* line"
+    /// (*A500/A2000 Technical Reference Manual*, 1987). The A2000 board
+    /// PAL in the same manual shows the gating: `/RGAE` for
+    /// `$DC0000-$DFFFFF` waits for DBR negated just as `/RE` does for chip
+    /// RAM.
+    ///
+    /// Reads with OVL set land in ROM, which is off the chip bus; writes
+    /// always reach chip RAM.
+    fn cpu_cycle_uses_chip_bus(&self, addr24: u32, is_read: bool) -> bool {
+        const CHIP_RAM_TOP: u32 = 0x20_0000;
+        let chip_ram = addr24 < CHIP_RAM_TOP && (!is_read || !self.memory().overlay());
+        chip_ram || self.cpu_custom_register_offset(addr24).is_some()
+    }
 
     // ---------- the shared body (provided) ----------
 
@@ -901,7 +926,7 @@ pub trait AmigaDriver {
     }
 
     /// Whether the active processor has reached the response point of a
-    /// chip-RAM cycle that can compete for this CCK.
+    /// chip-bus cycle that can compete for this CCK.
     ///
     /// Non-nasty blitter DMA uses CPU/free cells only when this is false.
     /// BLTPRI may pre-empt the request, while a bus-free internal blitter
@@ -928,7 +953,7 @@ pub trait AmigaDriver {
         let Some(addr24) = self.motherboard_address(*addr) else {
             return false;
         };
-        addr24 < 0x20_0000 && (!*is_read || !self.memory().overlay())
+        self.cpu_cycle_uses_chip_bus(addr24, *is_read)
     }
 
     /// Service one active-CPU edge.
@@ -1049,8 +1074,8 @@ pub trait AmigaDriver {
             return;
         }
 
-        // Chip-RAM bus arbitration: Agnus owns the chip-RAM bus during
-        // DMA slots; CPU chip-RAM accesses stall to the next cell the
+        // Chip-bus arbitration: Agnus owns the chip bus during DMA
+        // slots; CPU chip-bus accesses stall to the next cell the
         // concrete chipset plan leaves to the CPU. The plan's explicit
         // CPU grant includes blitter-nasty ownership, which raw
         // `slot_owner == Cpu` does not. The copper is special: Agnus
@@ -1060,14 +1085,14 @@ pub trait AmigaDriver {
         // vAmiga's busOwner). We therefore stall on a copper-granted
         // cell only when the copper truly fetched it this CCK
         // (`bus_used_this_cck`).
-        // Reads with OVL on land in ROM (not contended); writes always
-        // hit chip RAM (OVL only gates reads); non-chip-RAM accesses
-        // (CIA / custom / slow / ROM / unmapped) bypass arbitration.
+        // Chip RAM and custom registers share that bus (see
+        // `cpu_cycle_uses_chip_bus`); CIA, ROM, slow RAM, expansion and
+        // unmapped accesses bypass arbitration.
         let Some(addr24) = self.motherboard_address(addr) else {
             self.complete_motherboard_response(BusStatus::Error);
             return;
         };
-        let is_chip_ram_access = addr24 < 0x20_0000 && (!is_read || !self.memory().overlay());
+        let is_chip_bus_access = self.cpu_cycle_uses_chip_bus(addr24, is_read);
         let bus_plan = self
             .agnus()
             .dma_service_plan()
@@ -1097,7 +1122,7 @@ pub trait AmigaDriver {
                 SlotOwner::Cpu | SlotOwner::Copper => false,
                 _ => true,
             };
-        if is_chip_ram_access && dma_holds_bus {
+        if is_chip_bus_access && dma_holds_bus {
             self.cpu_base_mut().bus_status = BusStatus::Wait;
             return;
         }
