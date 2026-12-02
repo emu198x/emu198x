@@ -245,11 +245,15 @@ def attributes(crates: list[str], data: list[str]) -> str | None:
     )
 
 
-def nightly_workflow(entry: dict) -> str | None:
+def nightly_workflow(entry: dict, deps: set[str] = frozenset()) -> str | None:
     """A nightly corpus workflow for the repository, from its config entry.
 
     The corpora come from the family's private store, the same as this
     repository's `nightly-accuracy.yml`, whose jobs for these crates move here.
+    A corpus entry names one `crate` and one `test` target, or, for a family
+    whose fixture tests are spread across its crates, a `crates` list and no
+    `test`, which runs every test in those crates with the ignored ones
+    included.
     """
     corpora = entry.get("corpus", [])
     if not corpora:
@@ -262,6 +266,16 @@ def nightly_workflow(entry: dict) -> str | None:
         exports = "\n".join(f"          {line}" for line in exports)
         filter_arg = f' {corpus["filter"]}' if corpus.get("filter") else ""
         extra = f' {corpus["extra_args"]}' if corpus.get("extra_args") else ""
+        if "test" in corpus:
+            target = f'-p {corpus["crate"]} --test {corpus["test"]}{filter_arg}'
+        else:
+            target = " ".join(f"-p {crate}" for crate in corpus["crates"])
+        packages = (
+            "\n      - name: Install emu198x-shell's Linux build dependencies\n"
+            f"        run: sudo apt-get update && sudo apt-get install -y {SHELL_LINUX_PACKAGES}\n"
+            if "emu198x-shell" in deps
+            else ""
+        )
         jobs.append(f"""\
   {corpus["artifact"]}:
     name: {corpus["artifact"]}
@@ -280,7 +294,7 @@ def nightly_workflow(entry: dict) -> str | None:
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{{{ steps.toolchain.outputs.channel }}}}
-
+{packages}
       - name: Provision corpus from store
         env:
           GH_TOKEN: ${{{{ secrets.ACCURACY_CORPORA_TOKEN }}}}
@@ -295,7 +309,7 @@ def nightly_workflow(entry: dict) -> str | None:
 {exports}
 
       - name: Run {corpus["artifact"]}
-        run: cargo test --release -p {corpus["crate"]} --test {corpus["test"]}{filter_arg} -- --include-ignored{extra} --nocapture
+        run: cargo test --release {target} -- --include-ignored{extra} --nocapture
 """)
     return f"""\
 name: Nightly accuracy
@@ -478,7 +492,7 @@ An interface shape alone neither proves accuracy nor justifies a rewrite.
         ".github/workflows/release-pr.yml": RELEASE_PR,
         ".github/workflows/rust-toolchain.yml": RUST_TOOLCHAIN,
     }
-    nightly = nightly_workflow(entry)
+    nightly = nightly_workflow(entry, deps)
     if nightly:
         files[".github/workflows/nightly-accuracy.yml"] = nightly
     carried = attributes(crates, entry.get("data", []))
