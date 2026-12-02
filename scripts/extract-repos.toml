@@ -16,3 +16,50 @@
 # `corpus` entries become the repository's nightly workflow. They are the jobs
 # for these crates in .github/workflows/nightly-accuracy.yml, which leave it
 # when the crates do.
+
+[[repo]]
+name = "amstrad-cpc"
+crates = [
+    "emu198x-common-amstrad-cpc",
+    "emu198x-machine-amstrad-cpc464",
+    "emu198x-machine-amstrad-cpc664",
+    "emu198x-machine-amstrad-cpc6128",
+    "emu198x-runtime-amstrad-cpc",
+]
+summary = "The Amstrad CPC family: shared CPC wiring with the CDT tape adapter, the 464, 664 and 6128 boards, and the headless runtime."
+consumers = "Used by the Emu198x Amstrad CPC binary and the browser fleet."
+# 84.76% line coverage across the family's crates on 2026-12-02, measured
+# in the extracted repository without a corpus.
+coverage_floor = 84
+data = [
+    "test-data/amstrad-cpc",
+    "test-data/synthetic-firmware/build-synthetic-firmware.py",
+    "test-data/synthetic-firmware/amstrad-cpc-control.rom",
+    "test-data/synthetic-firmware/amstrad-cpc.rom",
+]
+# The CDT adapter's history before it became emu198x-common-amstrad-cpc's
+# cdt module (docs/plans/2026-12-02-amstrad-cpc-family.md).
+history = ["crates/format-amstrad-cpc-cdt/"]
+
+# The library half of nightly-accuracy.yml's cpc-fixtures job: firmware boot,
+# keyboard, tape and disc load, interrupt and microsecond-grid timing, and
+# SHAKER. The binary's half stays in emu198x/emu198x.
+[[repo.corpus]]
+artifact = "cpc-fixtures"
+crates = [
+    "emu198x-common-amstrad-cpc",
+    "emu198x-machine-amstrad-cpc464",
+    "emu198x-machine-amstrad-cpc664",
+    "emu198x-machine-amstrad-cpc6128",
+    "emu198x-runtime-amstrad-cpc",
+]
+timeout = 60
+[repo.corpus.extra_env]
+EMU198X_CPC_ROM = "roms/cpc464.rom"
+EMU198X_CPC_6128_ROM = "roms/cpc6128.rom"
+EMU198X_CPC6128_ROM = "roms/cpc6128.rom"
+EMU198X_CPC664_ROM = "roms/cpc664.rom"
+EMU198X_CPC_AMSDOS_ROM = "roms/cpcados.rom"
+EMU198X_CPC_ROM_DIR = "roms"
+EMU198X_CPC_SHAKER_DSK = "shaker26.dsk"
+EMU198X_CPC_CDT = "ascend.cdt"
