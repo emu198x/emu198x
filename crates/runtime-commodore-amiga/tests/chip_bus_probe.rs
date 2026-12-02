@@ -1,0 +1,247 @@
+//! CPU loops that read a custom register must share the chip bus with DMA.
+//!
+//! The loop is the Amiga Fingerprint probe's `measure` routine: count
+//! passes over a number of frames, polling INTREQR for VERTB on every
+//! pass. Each mode runs on a freshly built machine from a synthetic ROM,
+//! so no Kickstart is needed.
+//!
+//! Hardware rules under test:
+//!
+//! - Custom-register cycles are chip-bus cycles. Agnus asserts DBR* for
+//!   a DMA cycle, which stops the processor's register access as well as
+//!   its RAM access (Commodore *A500/A2000 Technical Reference Manual*,
+//!   1987, Agnus pin and multiplexer description: "During a device DMA
+//!   cycle, the multiplexer prevents the processor from doing a register
+//!   access by asserting the DBR* line"). The A2000 board PAL
+//!   equations in the same manual gate `/RGAE` for `$DC0000-$DFFFFF` on
+//!   DBR exactly as `/RE` is gated for chip RAM.
+
+use runtime_commodore_amiga::{AmigaLiveAccess, AmigaRuntimeKind, Model};
+
+const COPLIST: u32 = 0x0000_1000;
+const RESULT: u32 = 0x0000_0F00;
+const DONE: u32 = 0x0000_0F04;
+const DONE_MAGIC: u32 = 0x600D_F00D;
+const PLANES: u32 = 0x0002_0000;
+const ROWS: u32 = 200;
+const CHIP_CODE: u32 = 0x0001_0000;
+
+/// One display mode from the probe's `configs` table:
+/// DMACON, BPLCON0, DDFSTRT, DDFSTOP and bytes per row.
+#[derive(Clone, Copy, Debug)]
+struct Mode {
+    name: &'static str,
+    dmacon: u16,
+    bplcon0: u16,
+    ddfstrt: u16,
+    ddfstop: u16,
+    row_bytes: u32,
+}
+
+const fn mode(
+    name: &'static str,
+    dmacon: u16,
+    bplcon0: u16,
+    ddfstrt: u16,
+    ddfstop: u16,
+    row_bytes: u32,
+) -> Mode {
+    Mode {
+        name,
+        dmacon,
+        bplcon0,
+        ddfstrt,
+        ddfstop,
+        row_bytes,
+    }
+}
+
+const MODES: [Mode; 12] = [
+    mode("all DMA off", 0x0000, 0x0200, 0x0038, 0x00D0, 40),
+    mode("lowres 0", 0x8380, 0x0200, 0x0038, 0x00D0, 40),
+    mode("lowres 1", 0x8380, 0x1200, 0x0038, 0x00D0, 40),
+    mode("lowres 2", 0x8380, 0x2200, 0x0038, 0x00D0, 40),
+    mode("lowres 3", 0x8380, 0x3200, 0x0038, 0x00D0, 40),
+    mode("lowres 4", 0x8380, 0x4200, 0x0038, 0x00D0, 40),
+    mode("lowres 5", 0x8380, 0x5200, 0x0038, 0x00D0, 40),
+    mode("lowres 6", 0x8380, 0x6200, 0x0038, 0x00D0, 40),
+    mode("hires 1", 0x8380, 0x9200, 0x003C, 0x00D4, 80),
+    mode("hires 2", 0x8380, 0xA200, 0x003C, 0x00D4, 80),
+    mode("hires 3", 0x8380, 0xB200, 0x003C, 0x00D4, 80),
+    mode("hires 4", 0x8380, 0xC200, 0x003C, 0x00D4, 80),
+];
+
+const DMA_OFF: usize = 0;
+const LOWRES_6: usize = 7;
+const HIRES_4: usize = 11;
+
+/// The probe's `measure` routine. A5 = custom base, D2 = frames; returns
+/// the pass count in D0.
+const MEASURE: [u16; 19] = [
+    0x7000, // moveq #0,d0
+    0x3B7C, 0x0020, 0x009C, // move.w #$0020,INTREQ(a5)
+    0x082D, 0x0005, 0x001F, // .sync: btst #5,$1f(a5)
+    0x67F8, // beq.s .sync
+    0x3B7C, 0x0020, 0x009C, // .frame: move.w #$0020,INTREQ(a5)
+    0x5280, // .loop: addq.l #1,d0
+    0x082D, 0x0005, 0x001F, // btst #5,$1f(a5)
+    0x67F6, // beq.s .loop
+    0x5342, // subq.w #1,d2
+    0x66EC, // bne.s .frame
+    0x4E75, // rts
+];
+
+/// The probe's Copper template with the mode patched in: 200-line window,
+/// every plane pointer, BPLCON0 last.
+fn copper_list(mode: Mode) -> Vec<u16> {
+    let mut list = vec![
+        0x008E,
+        0x2C81,
+        0x0090,
+        0xF4C1, // DIWSTRT, DIWSTOP
+        0x0092,
+        mode.ddfstrt,
+        0x0094,
+        mode.ddfstop, // DDFSTRT, DDFSTOP
+        0x0108,
+        0x0000,
+        0x010A,
+        0x0000, // modulos
+        0x0102,
+        0x0000,
+        0x0104,
+        0x0000, // BPLCON1, BPLCON2
+        0x01FC,
+        0x0000,
+        0x0106,
+        0x0000, // FMODE, BPLCON3
+    ];
+    let plane_bytes = mode.row_bytes * ROWS;
+    for plane in 0..6u16 {
+        let pointer = PLANES + u32::from(plane) * plane_bytes;
+        list.extend([
+            0x00E0 + plane * 4,
+            (pointer >> 16) as u16,
+            0x00E2 + plane * 4,
+            pointer as u16,
+        ]);
+    }
+    list.extend([0x0100, mode.bplcon0, 0xFFFF, 0xFFFE]);
+    list
+}
+
+fn words(code: &mut Vec<u8>, words: &[u16]) {
+    for word in words {
+        code.extend(word.to_be_bytes());
+    }
+}
+
+fn long(code: &mut Vec<u8>, value: u32) {
+    code.extend(value.to_be_bytes());
+}
+
+/// Build a ROM that quiets the machine, copies `MEASURE` to `target`,
+/// installs the mode's Copper list, settles for one frame, counts eight
+/// frames and stores the count at `RESULT`.
+fn probe_rom(rom_bytes: usize, mode: Mode, target: u32, enable_icache: bool) -> Vec<u8> {
+    const ENTRY: usize = 8;
+    let mut rom = vec![0u8; rom_bytes];
+    rom[0..4].copy_from_slice(&0x0000_8000u32.to_be_bytes());
+    rom[4..8].copy_from_slice(&(0x00F8_0000 + ENTRY as u32).to_be_bytes());
+
+    let copper = copper_list(mode);
+    let mut code = Vec::new();
+    // Drop OVL: CIA-A DDRA = 3, PRA = 2.
+    words(&mut code, &[0x13FC, 0x0003]);
+    long(&mut code, 0x00BF_E201);
+    words(&mut code, &[0x13FC, 0x0002]);
+    long(&mut code, 0x00BF_E001);
+    // lea $DFF000,a5
+    words(&mut code, &[0x4BF9]);
+    long(&mut code, 0x00DF_F000);
+    // INTENA, DMACON and INTREQ all clear.
+    words(&mut code, &[0x3B7C, 0x7FFF, 0x009A]);
+    words(&mut code, &[0x3B7C, 0x7FFF, 0x0096]);
+    words(&mut code, &[0x3B7C, 0x7FFF, 0x009C]);
+    // Store MEASURE and the Copper list with immediate word moves.
+    for (index, word) in MEASURE.iter().enumerate() {
+        words(&mut code, &[0x33FC, *word]);
+        long(&mut code, target + 2 * index as u32);
+    }
+    for (index, word) in copper.iter().enumerate() {
+        words(&mut code, &[0x33FC, *word]);
+        long(&mut code, COPLIST + 2 * index as u32);
+    }
+    if enable_icache {
+        // moveq #9,d0; movec d0,cacr — clear and enable the
+        // instruction cache, as Kickstart 2.0+ leaves it on.
+        words(&mut code, &[0x7009, 0x4E7B, 0x0002]);
+    }
+    // move.l #COPLIST,COP1LC(a5); move.w d0,COPJMP1(a5)
+    words(&mut code, &[0x2B7C]);
+    long(&mut code, COPLIST);
+    words(&mut code, &[0x0080, 0x3B40, 0x0088]);
+    // move.w #dmacon,DMACON(a5)
+    words(&mut code, &[0x3B7C, mode.dmacon, 0x0096]);
+    // moveq #1,d2; jsr target; moveq #8,d2; jsr target
+    words(&mut code, &[0x7401, 0x4EB9]);
+    long(&mut code, target);
+    words(&mut code, &[0x7408, 0x4EB9]);
+    long(&mut code, target);
+    // move.l d0,RESULT; move.l #DONE_MAGIC,DONE; bra.s *
+    words(&mut code, &[0x23C0]);
+    long(&mut code, RESULT);
+    words(&mut code, &[0x23FC]);
+    long(&mut code, DONE_MAGIC);
+    long(&mut code, DONE);
+    words(&mut code, &[0x60FE]);
+
+    rom[ENTRY..ENTRY + code.len()].copy_from_slice(&code);
+    rom
+}
+
+fn read_long(machine: &AmigaRuntimeKind, address: u32) -> u32 {
+    (u32::from(machine.read_word(address)) << 16) | u32::from(machine.read_word(address + 2))
+}
+
+/// Run the probe for one mode on a fresh machine and return its count.
+fn count(model: Model, rom_bytes: usize, mode: Mode, target: u32, enable_icache: bool) -> u32 {
+    let rom = probe_rom(rom_bytes, mode, target, enable_icache);
+    let mut machine = AmigaRuntimeKind::new(model, rom).expect("probe machine");
+    // Eleven PAL or NTSC frames at two system ticks per CCK cover the
+    // settling frame, the counted frames and the first VERTB wait.
+    let budget = 12 * 313 * 227 * 2;
+    for _ in 0..budget {
+        machine.tick();
+        if machine.tick_count().is_multiple_of(4096) && read_long(&machine, DONE) == DONE_MAGIC {
+            return read_long(&machine, RESULT);
+        }
+    }
+    panic!("{model:?} {}: probe did not finish", mode.name);
+}
+
+fn a1200_count_drops_with_dma(model: Model) {
+    let counts: Vec<u32> = MODES
+        .iter()
+        .map(|mode| count(model, 512 * 1024, *mode, CHIP_CODE, true))
+        .collect();
+    eprintln!("{model:?}: {counts:?}");
+    assert!(
+        counts[LOWRES_6] < counts[DMA_OFF],
+        "six lowres planes take free cells from INTREQR reads: {counts:?}"
+    );
+    assert!(
+        u64::from(counts[HIRES_4]) * 4 < u64::from(counts[DMA_OFF]) * 3,
+        "four hires planes take most chip-bus slots: {counts:?}"
+    );
+}
+
+#[test]
+fn a1200_cached_loop_register_reads_wait_for_dma() {
+    a1200_count_drops_with_dma(Model::A1200AgaPal);
+}
+
+#[test]
+fn a1200_ntsc_cached_loop_register_reads_wait_for_dma() {
+    a1200_count_drops_with_dma(Model::A1200AgaNtsc);
+}
