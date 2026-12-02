@@ -238,7 +238,7 @@ fn fleet() -> Vec<(&'static str, Vec<Result<Observation, String>>)> {
         ),
         (
             "amstrad-cpc",
-            observe::<runtime_amstrad_cpc::AmstradCpcRuntime>(),
+            observe::<emu198x_runtime_amstrad_cpc::AmstradCpcRuntime>(),
         ),
         (
             "atari-2600",

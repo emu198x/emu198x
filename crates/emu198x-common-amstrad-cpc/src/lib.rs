@@ -84,6 +84,7 @@
 //! | A11 = 0 | 8255 PPI, port in A9-A8 |
 //! | A10 = 0 | expansion; with A7 = 0, the FDC on a 664 or 6128 |
 
+pub mod cdt;
 pub mod screen_text;
 
 pub use emu198x_amstrad_gate_array::GateArray;
@@ -785,7 +786,7 @@ impl AmstradCpc {
 
     /// Load a tape, as a timing-span stream in the CPC's own T-states.
     ///
-    /// `format-amstrad-cpc-cdt` produces these from a `.cdt`, having already
+    /// [`cdt::cdt_to_stream`] produces these from a `.cdt`, having already
     /// scaled the file's reference-clock figures to 4 MHz.
     pub fn insert_tape(&mut self, spans: Vec<TapeSpan>) {
         self.tape.load_stream(spans);

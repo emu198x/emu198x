@@ -22,7 +22,7 @@
 //! lands, this test *should* fail, and the new expected figure belongs here with
 //! its derivation.
 
-use common_amstrad_cpc::AmstradCpc;
+use emu198x_common_amstrad_cpc::AmstradCpc;
 use emu198x_zilog_z80::Z80Stepper;
 
 /// Zilog `NOP`: one `M1` fetch, four T-states.

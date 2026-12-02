@@ -1,14 +1,16 @@
 [package]
-name = "common-amstrad-cpc"
+name = "emu198x-common-amstrad-cpc"
 description = "Shared CPC wiring and regression tests for fixed board owners"
 edition.workspace = true
-version.workspace = true
-publish = false
+# Published, and versioned on its own, since 2026-12-02, when its family
+# moved to its own repository
+# (knowledge/decisions/workspace-shape.md, § Amendment 2026-11-02).
+version = "0.48.8"
 license.workspace = true
 repository.workspace = true
 
 [dependencies]
-emu198x-tape-playback = "0.2.0"
+emu198x-tape-playback = { version = "0.2.0", features = ["tzx"] }
 emu198x-amstrad-gate-array = "0.1.1"
 emu198x-z80-cadence = "0.1.0"
 emu198x-gi-ay-3-8912 = "0.1.0"
@@ -19,7 +21,6 @@ serde = { workspace = true }
 emu198x-zilog-z80 = "0.9.0"
 
 [dev-dependencies]
-format-amstrad-cpc-cdt = { path = "../format-amstrad-cpc-cdt", version = "0.48.0" }
 # SHAKER ships as a DSK; the harness reads its AMSDOS catalogue directly
 # rather than waiting on an FDC (#951).
 emu198x-nec-upd765a = { version = "0.1.1", features = ["dsk"] }

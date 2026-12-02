@@ -1,10 +1,10 @@
 //! Closed dispatch over the three concrete CPC model owners.
-use common_amstrad_cpc::{AmstradCpc as CpcState, CpcModel, *};
+use emu198x_common_amstrad_cpc::{AmstradCpc as CpcState, CpcModel, *};
 /// Concrete board held by the shared CPC runtime.
 pub enum AmstradCpc {
-    Cpc464(Box<machine_amstrad_cpc464::AmstradCpc>),
-    Cpc664(Box<machine_amstrad_cpc664::AmstradCpc>),
-    Cpc6128(Box<machine_amstrad_cpc6128::AmstradCpc>),
+    Cpc464(Box<emu198x_machine_amstrad_cpc464::AmstradCpc>),
+    Cpc664(Box<emu198x_machine_amstrad_cpc664::AmstradCpc>),
+    Cpc6128(Box<emu198x_machine_amstrad_cpc6128::AmstradCpc>),
 }
 macro_rules! dispatch {
     ($s:expr, $m:ident => $body:expr) => {
@@ -23,23 +23,21 @@ impl serde::Serialize for AmstradCpc {
 impl AmstradCpc {
     pub(crate) fn with_model(firmware: &[u8], model: CpcModel) -> Result<Self, String> {
         match model {
-            CpcModel::Cpc464 => {
-                machine_amstrad_cpc464::AmstradCpc::new(firmware).map(|m| Self::Cpc464(Box::new(m)))
-            }
-            CpcModel::Cpc664 => {
-                machine_amstrad_cpc664::AmstradCpc::new(firmware).map(|m| Self::Cpc664(Box::new(m)))
-            }
-            CpcModel::Cpc6128 => machine_amstrad_cpc6128::AmstradCpc::new(firmware)
+            CpcModel::Cpc464 => emu198x_machine_amstrad_cpc464::AmstradCpc::new(firmware)
+                .map(|m| Self::Cpc464(Box::new(m))),
+            CpcModel::Cpc664 => emu198x_machine_amstrad_cpc664::AmstradCpc::new(firmware)
+                .map(|m| Self::Cpc664(Box::new(m))),
+            CpcModel::Cpc6128 => emu198x_machine_amstrad_cpc6128::AmstradCpc::new(firmware)
                 .map(|m| Self::Cpc6128(Box::new(m))),
         }
     }
     pub(crate) fn from_state(state: CpcState, model: CpcModel) -> Result<Self, String> {
         match model {
-            CpcModel::Cpc464 => machine_amstrad_cpc464::AmstradCpc::from_state(state)
+            CpcModel::Cpc464 => emu198x_machine_amstrad_cpc464::AmstradCpc::from_state(state)
                 .map(|m| Self::Cpc464(Box::new(m))),
-            CpcModel::Cpc664 => machine_amstrad_cpc664::AmstradCpc::from_state(state)
+            CpcModel::Cpc664 => emu198x_machine_amstrad_cpc664::AmstradCpc::from_state(state)
                 .map(|m| Self::Cpc664(Box::new(m))),
-            CpcModel::Cpc6128 => machine_amstrad_cpc6128::AmstradCpc::from_state(state)
+            CpcModel::Cpc6128 => emu198x_machine_amstrad_cpc6128::AmstradCpc::from_state(state)
                 .map(|m| Self::Cpc6128(Box::new(m))),
         }
     }

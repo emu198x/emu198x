@@ -1,18 +1,18 @@
 //! One fixed Amstrad CPC664 configuration.
-pub use common_amstrad_cpc::CpcModel;
+pub use emu198x_common_amstrad_cpc::CpcModel;
 /// Immutable physical configuration.
 pub struct Board;
-impl common_amstrad_cpc::CpcBoard for Board {
+impl emu198x_common_amstrad_cpc::CpcBoard for Board {
     const MODEL: CpcModel = CpcModel::Cpc664;
     const MACHINE_ID: &'static str = "amstrad-cpc664";
 }
 /// This board over shared CPC hardware.
-pub type AmstradCpc = common_amstrad_cpc::CpcCore<Board>;
+pub type AmstradCpc = emu198x_common_amstrad_cpc::CpcCore<Board>;
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use common_amstrad_cpc::{DiskImage, DiskSector, DiskTrack, TapeSpan};
+    use emu198x_common_amstrad_cpc::{DiskImage, DiskSector, DiskTrack, TapeSpan};
     const FIRMWARE: &[u8] = include_bytes!("../../../test-data/synthetic-firmware/amstrad-cpc.rom");
     fn boot() -> AmstradCpc {
         let mut m = AmstradCpc::new(FIRMWARE).expect("project firmware");
@@ -155,7 +155,8 @@ mod tests {
         let mut live = boot();
         live.advance_tstates(137);
         let mut raw =
-            common_amstrad_cpc::AmstradCpc::with_model(FIRMWARE, CpcModel::Cpc664).expect("raw");
+            emu198x_common_amstrad_cpc::AmstradCpc::with_model(FIRMWARE, CpcModel::Cpc664)
+                .expect("raw");
         for _ in 0..20 {
             raw.run_frame();
         }
@@ -176,7 +177,7 @@ mod tests {
             if foreign != CpcModel::Cpc664 {
                 assert!(
                     AmstradCpc::from_state(
-                        common_amstrad_cpc::AmstradCpc::with_model(FIRMWARE, foreign)
+                        emu198x_common_amstrad_cpc::AmstradCpc::with_model(FIRMWARE, foreign)
                             .expect("foreign")
                     )
                     .is_err()

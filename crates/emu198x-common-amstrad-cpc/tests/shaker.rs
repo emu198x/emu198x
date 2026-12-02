@@ -37,14 +37,14 @@
 //! these tests establish that the suite loads and runs, not what it concludes.
 //!
 //! ```text
-//! cargo test -p common-amstrad-cpc --test shaker -- --ignored
+//! cargo test -p emu198x-common-amstrad-cpc --test shaker -- --ignored
 //! ```
 
 use std::env;
 use std::fs;
 use std::path::PathBuf;
 
-use common_amstrad_cpc::{AmstradCpc, CpcModel};
+use emu198x_common_amstrad_cpc::{AmstradCpc, CpcModel};
 use emu198x_nec_upd765a::DiskImage;
 
 /// CPC DATA format: nine 512-byte sectors per track, IDs `&C1..&C9`.

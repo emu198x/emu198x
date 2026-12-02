@@ -1,14 +1,16 @@
 [package]
-name = "machine-amstrad-cpc464"
+name = "emu198x-machine-amstrad-cpc464"
 description = "Fixed Amstrad CPC464 configuration over shared CPC wiring"
 edition.workspace = true
-version.workspace = true
-publish = false
+# Published, and versioned on its own, since 2026-12-02, when its family
+# moved to its own repository
+# (knowledge/decisions/workspace-shape.md, § Amendment 2026-11-02).
+version = "0.48.8"
 license.workspace = true
 repository.workspace = true
 
 [dependencies]
-common-amstrad-cpc = { path = "../common-amstrad-cpc", version = "0.48.0" }
+emu198x-common-amstrad-cpc = { path = "../emu198x-common-amstrad-cpc", version = "0.48.0" }
 
 [lints]
 workspace = true

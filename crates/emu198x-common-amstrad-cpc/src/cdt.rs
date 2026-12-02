@@ -1,6 +1,6 @@
 //! CDT tapes for the Amstrad CPC.
 //!
-//! A CDT is a TZX. The block parsing is [`emu198x_tape_playback::tzx`]'s; this crate is the
+//! A CDT is a TZX. The block parsing is [`emu198x_tape_playback::tzx`]'s; this module is the
 //! CPC's reading of it, and that reading is one multiplication.
 //!
 //! # Why the scale exists

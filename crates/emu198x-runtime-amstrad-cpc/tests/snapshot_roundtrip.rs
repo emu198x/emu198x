@@ -11,10 +11,10 @@
 //! copyrighted ROM, and gives the CPU, Gate Array, CRTC and PSG real state to
 //! preserve.
 
+use emu198x_runtime_amstrad_cpc::{AmstradCpcRuntime, Model};
 use emu198x_shell::{
     HostIo, MachineCore, MachineTime, NullAudioSink, NullFrameSink, NullTraceSink,
 };
-use runtime_amstrad_cpc::{AmstradCpcRuntime, Model};
 
 const MODEL: Model = Model::Cpc464;
 const WARMUP: u64 = 50_000;

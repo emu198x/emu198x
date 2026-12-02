@@ -30,11 +30,11 @@ impl Model {
 
     /// The machine this model builds.
     #[must_use]
-    pub const fn machine_model(self) -> common_amstrad_cpc::CpcModel {
+    pub const fn machine_model(self) -> emu198x_common_amstrad_cpc::CpcModel {
         match self {
-            Self::Cpc464 => common_amstrad_cpc::CpcModel::Cpc464,
-            Self::Cpc664 => common_amstrad_cpc::CpcModel::Cpc664,
-            Self::Cpc6128 => common_amstrad_cpc::CpcModel::Cpc6128,
+            Self::Cpc464 => emu198x_common_amstrad_cpc::CpcModel::Cpc464,
+            Self::Cpc664 => emu198x_common_amstrad_cpc::CpcModel::Cpc664,
+            Self::Cpc6128 => emu198x_common_amstrad_cpc::CpcModel::Cpc6128,
         }
     }
 
