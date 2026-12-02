@@ -8,7 +8,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-emu198x-tape-playback = { version = "0.1.5", features = ["tzx"] }
+emu198x-tape-playback = { version = "0.2.0", features = ["tzx"] }
 
 [lints]
 workspace = true

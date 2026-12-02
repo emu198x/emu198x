@@ -9,7 +9,7 @@ repository.workspace = true
 
 [dependencies]
 emu198x-amstrad-gate-array = "0.1.1"
-emu198x-tape-playback = "0.1.2"
+emu198x-tape-playback = "0.2.0"
 emu198x-shell = { workspace = true }
 format-amstrad-cpc-cdt = { path = "../format-amstrad-cpc-cdt", version = "0.48.0" }
 emu198x-nec-upd765a = { version = "0.1.1", features = ["dsk"] }
