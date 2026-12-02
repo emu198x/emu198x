@@ -5,7 +5,7 @@ const MARKER: [u8; 16] = [
 ];
 
 #[test]
-#[ignore = "requires local stock Dragon BASIC ROM via EMU198X_DRAGON32_ROM"]
+#[ignore = "DIAGNOSTIC: requires stock Dragon BASIC ROM via EMU198X_DRAGON32_ROM"]
 fn stock_dragon32_csave_waveform() {
     let rom_path = std::env::var_os("EMU198X_DRAGON32_ROM").expect("stock Dragon 32 ROM path");
     let rom = std::fs::read(rom_path).expect("read ROM");
