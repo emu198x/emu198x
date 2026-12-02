@@ -263,9 +263,15 @@ def nightly_workflow(entry: dict, deps: set[str] = frozenset()) -> str | None:
     for corpus in corpora:
         exports = []
         if "env_var" in corpus:
-            exports.append(f'echo "{corpus["env_var"]}=$(pwd)/{corpus["artifact"]}" >> "$GITHUB_ENV"')
+            exports.append(f'echo "{corpus["env_var"]}=$(pwd)/{corpus["artifact"]}"')
         for var, relative in corpus.get("extra_env", {}).items():
-            exports.append(f'echo "{var}=$(pwd)/{corpus["artifact"]}/{relative}" >> "$GITHUB_ENV"')
+            exports.append(f'echo "{var}=$(pwd)/{corpus["artifact"]}/{relative}"')
+        if len(exports) == 1:
+            exports = [f'{exports[0]} >> "$GITHUB_ENV"']
+        else:
+            # One redirect for the lot: shellcheck's SC2129 fails actionlint
+            # on a run of single `>>` lines.
+            exports = ["{", *(f"  {line}" for line in exports), '} >> "$GITHUB_ENV"']
         exports = "\n".join(f"          {line}" for line in exports)
         filter_arg = f' {corpus["filter"]}' if corpus.get("filter") else ""
         extra = f' {corpus["extra_args"]}' if corpus.get("extra_args") else ""
