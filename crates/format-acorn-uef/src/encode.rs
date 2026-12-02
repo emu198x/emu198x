@@ -41,9 +41,92 @@ pub fn encode_blocks(blocks: &[Vec<u8>], leader_cycles: u16) -> Vec<u8> {
         .expect("a cassette SAVE block fits a UEF chunk's 32-bit length")
 }
 
+/// Encode a captured 1200-baud CUTS bitstream as a UEF image.
+///
+/// # Errors
+///
+/// Rejects a recording without carrier or data, an incomplete or incorrectly
+/// framed byte, and data chunks too large for UEF.
+pub fn encode_cuts_bits(mut bits: &[bool]) -> Result<Vec<u8>, String> {
+    if bits.first() != Some(&true) {
+        return Err("the recording does not start with a CUTS carrier".to_owned());
+    }
+    let mut data = Vec::new();
+    let mut uef = Uef::new(0x0a, 0x00);
+    let mut has_data = false;
+    while !bits.is_empty() {
+        let idle = bits.iter().take_while(|&&mark| mark).count();
+        if idle != 0 {
+            if !data.is_empty() {
+                uef.chunks.push(Chunk::implicit_data(&data));
+                data.clear();
+            }
+            // Each mark spans two 2400 Hz cycles. Split long carriers at
+            // whole-bit boundaries within the chunk's 16-bit cycle count.
+            let mut left = idle;
+            while left != 0 {
+                let count = left.min(usize::from(u16::MAX / 2)) as u16;
+                uef.chunks.push(Chunk::carrier(count * 2));
+                left -= usize::from(count);
+            }
+            bits = &bits[idle..];
+            continue;
+        }
+        let Some((frame, rest)) = bits.split_first_chunk::<10>() else {
+            return Err("the recording ends during a CUTS frame".to_owned());
+        };
+        if !frame[9] {
+            return Err("the recording contains a CUTS frame without a stop bit".to_owned());
+        }
+        let byte = frame[1..9]
+            .iter()
+            .enumerate()
+            .fold(0, |acc, (index, &bit)| acc | (u8::from(bit) << index));
+        data.push(byte);
+        has_data = true;
+        bits = rest;
+    }
+    if !has_data {
+        return Err("the recording contains no CUTS data".to_owned());
+    }
+    if !data.is_empty() {
+        uef.chunks.push(Chunk::implicit_data(&data));
+    }
+    uef.encode().map_err(|error| error.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cuts_keeps_the_recorded_carrier_and_data() {
+        let bits = [
+            true, true, false, false, true, true, false, false, true, false, true, true, true,
+        ];
+        let image = encode_cuts_bits(&bits).expect("complete CUTS signal");
+        let uef = Uef::parse(&image).expect("UEF image");
+        assert_eq!(
+            uef.chunks,
+            [
+                Chunk::carrier(4),
+                Chunk::implicit_data(&[0xA6]),
+                Chunk::carrier(2)
+            ]
+        );
+    }
+
+    #[test]
+    fn cuts_refuses_a_partial_or_malformed_frame() {
+        assert!(encode_cuts_bits(&[true, false]).is_err());
+        assert!(
+            encode_cuts_bits(&[
+                true, false, false, false, false, false, false, false, false, false, false
+            ])
+            .is_err()
+        );
+        assert!(encode_cuts_bits(&[true; 10]).is_err());
+    }
 
     /// The exact image a one-block `SAVE` writes: magic, version 0.10, the
     /// 300-baud chunk, then leader, data and gap.

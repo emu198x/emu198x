@@ -65,3 +65,47 @@ fn snapshot_round_trip_preserves_live_state() {
         "a restored machine must evolve identically to the original",
     );
 }
+
+#[test]
+fn snapshot_can_resume_partway_through_a_cuts_frame() {
+    // Keep all instruction accesses in ROM so each CPU cycle is one master
+    // tick. A RAM loop would incur additional ULA display-contention ticks.
+    let mut os = vec![0; 16_384];
+    os[..3].copy_from_slice(&[0x4C, 0x00, 0xC0]); // JMP &C000
+    os[0x3FFC..0x3FFE].copy_from_slice(&0xC000u16.to_le_bytes());
+    let mut runtime = ElectronRuntime::new(MODEL, os, vec![0; 16_384]).expect("synthetic firmware");
+    let machine = runtime.machine_mut().expect("Electron");
+    machine.poke(0xFE07, 0x44); // Output mode and motor relay on.
+    run_to(&mut runtime, 10_000);
+    let machine = runtime.machine_mut().expect("Electron");
+    machine.poke(0xFE04, 0xA6);
+    // run_until rounds up to whole frames. Step the real CPU instead to
+    // save inside the frame sent by the cassette serializer.
+    let mut ticks = 0;
+    while ticks < 2_000 {
+        ticks += machine.step_instruction();
+    }
+    let bits = machine
+        .cassette_output()
+        .recorded_bits()
+        .expect("complete edges");
+    assert_eq!(bits.last(), Some(&false), "the start bit was emitted");
+
+    let state = runtime.snapshot().expect("snapshot during a frame");
+    let mut resumed = ElectronRuntime::blank(MODEL);
+    resumed.restore(&state).expect("restore during a frame");
+    run_to(&mut runtime, 60_000);
+    run_to(&mut resumed, 60_000);
+    for machine in [&mut runtime, &mut resumed] {
+        machine.machine_mut().expect("Electron").poke(0xFE07, 0);
+    }
+    let expected = runtime
+        .export_media("tape-1", "uef")
+        .expect("complete CUTS frame");
+    assert_eq!(
+        resumed
+            .export_media("tape-1", "uef")
+            .expect("resumed CUTS frame"),
+        expected
+    );
+}

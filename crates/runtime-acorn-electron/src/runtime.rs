@@ -203,6 +203,9 @@ impl ElectronRuntime {
         if let Some(pulses) = &self.tape_pulses {
             machine.insert_tape(pulses.clone());
         }
+        if let Some(old) = self.machine.as_mut() {
+            machine.set_cassette_output(old.take_cassette_output_for_reset());
+        }
         if self.model.has_plus3() {
             machine.fit_plus3(self.adfs_bytes.clone().unwrap_or_default());
             // Nor the discs, which keep whatever the machine wrote to them.
@@ -436,14 +439,31 @@ impl MachineCore for ElectronRuntime {
         Ok(())
     }
 
-    /// A disc exports as the ADFS image it is: `adf` for one side, `adl`
-    /// for two (interleaved by track), holding whatever the machine wrote.
     fn export_media(&self, slot: &str, format: &str) -> Result<Vec<u8>, MachineError> {
-        let drive = self.disk_drive(slot)?;
         let invalid = |reason: String| MachineError::InvalidMedia {
             slot: slot.to_owned(),
             reason,
         };
+        if slot == "tape-1" {
+            if format != "uef" {
+                return Err(invalid("cassette recordings export as uef".to_owned()));
+            }
+            let machine = self
+                .machine
+                .as_ref()
+                .ok_or_else(|| invalid("no cassette recording".to_owned()))?;
+            if machine.capturing_cassette() {
+                return Err(invalid("cassette recording is still active".to_owned()));
+            }
+            let bits = machine.cassette_output().recorded_bits().ok_or_else(|| {
+                invalid("the cassette recording was interrupted during a CUTS frame".to_owned())
+            })?;
+            if bits.is_empty() {
+                return Err(invalid("no cassette recording".to_owned()));
+            }
+            return format_acorn_uef::encode_cuts_bits(bits).map_err(invalid);
+        }
+        let drive = self.disk_drive(slot)?;
         let disk = self
             .machine
             .as_ref()
