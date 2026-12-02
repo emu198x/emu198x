@@ -4,6 +4,15 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.49.1] - 2026-12-02
+
+
+### Fixed
+
+- *(amiga)* Keep non-interlaced fields long while LOF is set
+- *(spectrum)* Load snapshots with updated codecs
+- *(amiga)* Give non-nasty blits three of every four chip-bus cycles
+
 ## [0.49.0] - 2026-12-02
 
 
