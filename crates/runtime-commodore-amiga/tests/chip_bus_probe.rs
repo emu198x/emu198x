@@ -12,9 +12,15 @@
 //!   its RAM access (Commodore *A500/A2000 Technical Reference Manual*,
 //!   1987, Agnus pin and multiplexer description: "During a device DMA
 //!   cycle, the multiplexer prevents the processor from doing a register
-//!   access by asserting the DBR* line"). The A2000 board PAL
-//!   equations in the same manual gate `/RGAE` for `$DC0000-$DFFFFF` on
-//!   DBR exactly as `/RE` is gated for chip RAM.
+//!   access by asserting the DBR* line").
+//! - Slow ("ranger") RAM at `$C00000` is arbitrated by the same gate as
+//!   chip RAM, so the custom chips block the processor there too
+//!   (*Amiga Hardware Reference Manual*, 3rd edition, chapter 1: "Since
+//!   slow memory is arbitrated by the same gate that controls Chip memory,
+//!   the custom chips can block processor access to slow memory"). The
+//!   A2000 board PAL equations in the same Technical Reference Manual gate
+//!   `/RGAE` for `$C00000-$D7FFFF` and `$DC0000-$DFFFFF` on DBR exactly as
+//!   `/RE` is gated for chip RAM.
 
 use runtime_commodore_amiga::{AmigaLiveAccess, AmigaRuntimeKind, Model};
 
@@ -25,6 +31,7 @@ const DONE_MAGIC: u32 = 0x600D_F00D;
 const PLANES: u32 = 0x0002_0000;
 const ROWS: u32 = 200;
 const CHIP_CODE: u32 = 0x0001_0000;
+const SLOW_CODE: u32 = 0x00C1_0000;
 
 /// One display mode from the probe's `configs` table:
 /// DMACON, BPLCON0, DDFSTRT, DDFSTOP and bytes per row.
@@ -218,6 +225,29 @@ fn count(model: Model, rom_bytes: usize, mode: Mode, target: u32, enable_icache:
         }
     }
     panic!("{model:?} {}: probe did not finish", mode.name);
+}
+
+#[test]
+fn a500_slow_ram_code_contends_with_dma_like_chip_ram_code() {
+    let mut rows = Vec::new();
+    for mode in MODES {
+        let slow = count(Model::A500OcsPalA501, 256 * 1024, mode, SLOW_CODE, false);
+        let chip = count(Model::A500OcsPalA501, 256 * 1024, mode, CHIP_CODE, false);
+        rows.push((mode.name, slow, chip));
+    }
+    eprintln!("{rows:#?}");
+    for (name, slow, chip) in &rows {
+        assert_eq!(
+            slow, chip,
+            "{name}: slow-RAM and chip-RAM code share one bus"
+        );
+    }
+    let (_, dma_off, _) = rows[DMA_OFF];
+    let (_, hires_4, _) = rows[HIRES_4];
+    assert!(
+        u64::from(hires_4) * 4 < u64::from(dma_off) * 3,
+        "four hires planes take most chip-bus slots: {hires_4} against {dma_off} with DMA off"
+    );
 }
 
 fn a1200_count_drops_with_dma(model: Model) {
