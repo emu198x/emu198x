@@ -410,6 +410,14 @@ class RepositoryList(unittest.TestCase):
                     self.assertTrue((ROOT / data).exists())
 
     def test_every_history_path_has_history(self) -> None:
+        # CI's checkout is shallow, so there is no history to look in; the
+        # extraction itself refuses a history path with no commits.
+        shallow = subprocess.run(
+            ["git", "rev-parse", "--is-shallow-repository"],
+            cwd=ROOT, capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        if shallow == "true":
+            self.skipTest("shallow checkout")
         for repo in self.repos:
             for path in repo.get("history", []):
                 with self.subTest(path=path):

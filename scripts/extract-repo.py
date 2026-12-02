@@ -543,6 +543,8 @@ def extract(repo: str, ref: str = "main") -> tuple[pathlib.Path, dict, list[str]
     # a crate folded into a module of a moving crate, for instance, so that
     # `git log --follow` on the module still reaches its first commit.
     for path in entry.get("history", []):
+        if not run("git", "log", "-1", "--format=%H", "--", path, cwd=repo_dir, capture=True).strip():
+            sys.exit(f"history path {path!r} has no commits on {ref}; check its spelling")
         filter_args += ["--path", path]
     run("git", "filter-repo", "--force", "--quiet", *filter_args, cwd=repo_dir)
     # filter-repo keeps this workspace's suite tags (v0.1.0 onwards), moved
