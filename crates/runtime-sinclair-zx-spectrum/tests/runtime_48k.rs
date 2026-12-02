@@ -64,9 +64,13 @@ fn malformed_waveform_keeps_the_current_tape_playing() {
     assert!(original.span_countdown() > 0);
 
     let broken_csw = b"Compressed Square Wave\x1a\x01\x01\x44\xac\x01\x00\x00\x00\x00\x23\x00";
+    let mut broken_zrle =
+        include_bytes!("../../../test-data/sinclair/zx-spectrum/csw/marker-v2-zrle.csw").to_vec();
+    *broken_zrle.last_mut().expect("Z-RLE checksum") ^= 1;
     for (bytes, expected_error) in [
         (b"PZXT".as_slice(), "PZX"),
         (broken_csw.as_slice(), "truncated CSW pulse at byte 33"),
+        (broken_zrle.as_slice(), "Z-RLE"),
     ] {
         let mut replacement = MediaSet::new();
         replacement.push(MediaImage::new("tape-1", MediaKind::Tape, bytes));
