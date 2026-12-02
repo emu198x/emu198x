@@ -32,6 +32,8 @@ use emu198x_shell::display::Display;
 
 /// Version 2 records the board's video standard, for the NTSC CoCo.
 const SNAPSHOT_VERSION: u32 = 2;
+/// Version 3 appends Dragon cassette output to the version-2 payload.
+const RECORDING_SNAPSHOT_VERSION: u32 = 3;
 const DRAGON64_COMPATIBLE_ROM_ID: &str = "dragon64-compatible-rom";
 const DRAGON64_MODE_ROM_ID: &str = "dragon64-basic-rom";
 const DRAGON64_COMPATIBLE_ROM_CRC32S: &[u32] = &[0x60A4_634C, 0x84F6_8BF9];
@@ -411,9 +413,9 @@ impl DragonRuntime {
             .map(DragonDiskImage::to_vdk_bytes)
     }
 
-    fn encode_snapshot(&self) -> Result<Vec<u8>, MachineError> {
-        postcard::to_allocvec(&DragonRuntimeSnapshotRefV1 {
-            version: SNAPSHOT_VERSION,
+    fn snapshot_payload(&self, version: u32) -> DragonRuntimeSnapshotRefV1<'_> {
+        DragonRuntimeSnapshotRefV1 {
+            version,
             profile_id: self.profile.profile_id.as_str().to_owned(),
             model: self.model,
             firmware_rom: self.firmware_rom.to_vec(),
@@ -431,23 +433,47 @@ impl DragonRuntime {
                 .or_else(|| self.disk.clone()),
             program: self.program.clone(),
             snapshot: self.snapshot.clone(),
-        })
-        .map_err(|reason| MachineError::InvalidSnapshot {
+        }
+    }
+
+    fn encode_snapshot(&self) -> Result<Vec<u8>, MachineError> {
+        let encoded = if self.model.is_coco() {
+            postcard::to_allocvec(&self.snapshot_payload(SNAPSHOT_VERSION))
+        } else {
+            postcard::to_allocvec(&(
+                self.snapshot_payload(RECORDING_SNAPSHOT_VERSION),
+                self.machine.cassette_recording(),
+            ))
+        };
+        encoded.map_err(|reason| MachineError::InvalidSnapshot {
             reason: format!("encode failed: {reason}"),
         })
     }
 
     fn decode_snapshot(&mut self, bytes: &[u8]) -> Result<(), MachineError> {
-        let snapshot: DragonRuntimeSnapshotV1 =
-            postcard::from_bytes(bytes).map_err(|reason| MachineError::InvalidSnapshot {
-                reason: format!("decode failed: {reason}"),
-            })?;
+        let invalid = |reason: postcard::Error| MachineError::InvalidSnapshot {
+            reason: format!("decode failed: {reason}"),
+        };
+        let (snapshot, rest) =
+            postcard::take_from_bytes::<DragonRuntimeSnapshotV1>(bytes).map_err(invalid)?;
 
-        if snapshot.version != SNAPSHOT_VERSION {
-            return Err(MachineError::InvalidSnapshot {
-                reason: format!("unsupported snapshot version {}", snapshot.version),
-            });
-        }
+        let recording = match snapshot.version {
+            SNAPSHOT_VERSION => None,
+            RECORDING_SNAPSHOT_VERSION if !self.model.is_coco() => {
+                let (recording, rest) = postcard::take_from_bytes(rest).map_err(invalid)?;
+                if !rest.is_empty() {
+                    return Err(MachineError::InvalidSnapshot {
+                        reason: "unexpected bytes after cassette recording".into(),
+                    });
+                }
+                Some(recording)
+            }
+            version => {
+                return Err(MachineError::InvalidSnapshot {
+                    reason: format!("unsupported snapshot version {version}"),
+                });
+            }
+        };
         if snapshot.profile_id != self.profile.profile_id.as_str() {
             return Err(MachineError::InvalidSnapshot {
                 reason: format!(
@@ -485,8 +511,11 @@ impl DragonRuntime {
                 reason: "snapshot profile and physical model disagree".into(),
             });
         }
-        let machine = Dragon32::from_state(snapshot.model, snapshot.machine)
+        let mut machine = Dragon32::from_state(snapshot.model, snapshot.machine)
             .map_err(|reason| MachineError::InvalidSnapshot { reason })?;
+        if let Some(recording) = recording {
+            machine.restore_cassette_recording(recording);
+        }
         self.profile = profile_for(snapshot.model);
         self.model = snapshot.model;
         self.firmware_rom = firmware_rom;
@@ -1244,6 +1273,25 @@ impl MachineCore for DragonRuntime {
                 slot: slot.to_owned(),
             }),
         }
+    }
+
+    fn export_media(&self, slot: &str, format: &str) -> Result<Vec<u8>, MachineError> {
+        if self.model.is_coco() {
+            return Err(MachineError::UnsupportedOperation {
+                operation: "export_media",
+            });
+        }
+        if slot != "tape-1" {
+            return Err(MachineError::UnknownMediaSlot { slot: slot.into() });
+        }
+        let invalid = |reason| MachineError::InvalidMedia {
+            slot: slot.into(),
+            reason,
+        };
+        if format != "cas" {
+            return Err(invalid("cassette recordings export as cas".into()));
+        }
+        crate::cassette_recording::export_cas(self.machine.cassette_recording()).map_err(invalid)
     }
 
     fn run_frame(&mut self, host: &mut HostIo<'_>) -> Result<RunResult, MachineError> {

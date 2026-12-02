@@ -39,7 +39,7 @@ fn continued(r: &mut DragonRuntime) -> Output {
     assert_eq!(frames.0.len(), 3);
     assert!(!audio.0.is_empty());
     (
-        r.snapshot().expect("continued state"),
+        legacy_snapshot(r),
         postcard::to_allocvec(&frames.0).expect("complete frames"),
         audio.0,
     )
@@ -146,6 +146,10 @@ fn prepared(model: Model, native: bool) -> DragonRuntime {
     }
     r
 }
+fn legacy_snapshot(runtime: &DragonRuntime) -> Vec<u8> {
+    postcard::to_allocvec(&runtime.snapshot_payload(SNAPSHOT_VERSION)).expect("version-2 payload")
+}
+
 fn exercise(root: &Path, capture: bool) {
     for (model, native) in Model::ALL
         .into_iter()
@@ -158,7 +162,7 @@ fn exercise(root: &Path, capture: bool) {
             if native { "-native" } else { "" }
         );
         let mut r = prepared(model, native);
-        let initial = r.snapshot().expect("initial state");
+        let initial = legacy_snapshot(&r);
         let (after, frames, audio) = continued(&mut r);
         for (suffix, value) in ["state", "after.state", "frames", "audio"]
             .into_iter()
@@ -176,7 +180,10 @@ fn exercise(root: &Path, capture: bool) {
         }
         let mut restored = DragonRuntime::blank(model);
         restored.restore(&initial).expect("restore original state");
-        assert_eq!(restored.snapshot().expect("same state"), initial);
+        assert!(
+            legacy_snapshot(&restored) == initial,
+            "same version-2 state"
+        );
         let (after, frames, audio) = continued(&mut restored);
         for (suffix, value) in ["after.state", "frames", "audio"]
             .into_iter()
@@ -222,10 +229,11 @@ fn wrong_profile_embedded_board_and_video_reject_atomically() {
         let initial = original(target.variant_id());
         let mut r = DragonRuntime::blank(target);
         r.restore(&initial).expect("occupied receiver");
+        let occupied = r.snapshot().expect("occupied receiver snapshot");
         for source in Model::ALL.into_iter().filter(|&m| m != target) {
             let bytes = original(source.variant_id());
             assert!(r.restore(&bytes).is_err());
-            assert_eq!(r.snapshot().expect("unchanged"), initial);
+            assert_eq!(r.snapshot().expect("unchanged"), occupied);
             let mut forged: DragonRuntimeSnapshotV1 =
                 postcard::from_bytes(&bytes).expect("owning envelope");
             forged.profile_id = profile_for(target).profile_id.as_str().to_owned();
@@ -233,13 +241,13 @@ fn wrong_profile_embedded_board_and_video_reject_atomically() {
                 r.restore(&postcard::to_allocvec(&forged).expect("forged model"))
                     .is_err()
             );
-            assert_eq!(r.snapshot().expect("unchanged"), initial);
+            assert_eq!(r.snapshot().expect("unchanged"), occupied);
             forged.model = target;
             assert!(
                 r.restore(&postcard::to_allocvec(&forged).expect("forged board"))
                     .is_err()
             );
-            assert_eq!(r.snapshot().expect("unchanged"), initial);
+            assert_eq!(r.snapshot().expect("unchanged"), occupied);
         }
         let mut wrong_video: DragonRuntimeSnapshotV1 =
             postcard::from_bytes(&initial).expect("owning envelope");
@@ -254,6 +262,6 @@ fn wrong_profile_embedded_board_and_video_reject_atomically() {
             r.restore(&postcard::to_allocvec(&wrong_video).expect("wrong video"))
                 .is_err()
         );
-        assert_eq!(r.snapshot().expect("unchanged"), initial);
+        assert_eq!(r.snapshot().expect("unchanged"), occupied);
     }
 }

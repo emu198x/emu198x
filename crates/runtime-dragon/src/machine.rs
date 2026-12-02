@@ -176,6 +176,17 @@ impl DragonMachine {
     pub fn cassette_motor_on(&self) -> bool {
         dispatch!(self,m=>m.cassette_motor_on())
     }
+
+    pub(crate) fn cassette_recording(&self) -> &common_dragon::CassetteRecording {
+        dispatch!(self,m=>m.cassette_recording())
+    }
+
+    pub(crate) fn restore_cassette_recording(
+        &mut self,
+        recording: common_dragon::CassetteRecording,
+    ) {
+        dispatch!(self,m=>m.restore_cassette_recording(recording));
+    }
     /// Delegate to the active fixed board.
     pub fn cassette_finished(&self) -> bool {
         dispatch!(self,m=>m.cassette_finished())
