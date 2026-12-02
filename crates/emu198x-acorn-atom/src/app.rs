@@ -3,6 +3,7 @@
 use std::fs;
 use std::path::PathBuf;
 
+use emu198x_shell::export::write_new_file;
 use emu198x_shell::launch::{Args, LaunchError, MachineApp};
 use emu198x_shell::{FirmwareOverrides, HeadlessSession, build_variant, build_variant_or_blank};
 use runtime_acorn_atom::{AtomRuntime, AtomSessionQueryProvider, Model};
@@ -14,7 +15,7 @@ pub struct Atom {
     pub firmware: FirmwareOverrides,
     pub model: Model,
     /// `--save-tape PATH`: write any cassette SAVE captured during the run
-    /// as a .uef.
+    /// to a new .uef file.
     pub save_tape: Option<PathBuf>,
     /// `--save-print PATH`: write any bytes sent to the Centronics printer.
     pub save_print: Option<PathBuf>,
@@ -47,7 +48,7 @@ impl MachineApp for Atom {
     --ram-kb N      legacy preset: <12 base 2.5 KB, >=12 full 32 KB;
                     default: base; last selector wins
     --save-tape PATH        write any cassette SAVE captured during a headless
-                            run as a .uef
+                            run to a new .uef file
     --save-print PATH       write any bytes sent to the Centronics printer
                             during a headless run";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
@@ -128,7 +129,7 @@ impl MachineApp for Atom {
             let uef = session.machine_mut().flush_tape_image().ok_or_else(|| {
                 LaunchError::Run("--save-tape: no cassette SAVE was captured".to_owned())
             })?;
-            fs::write(path, &uef).map_err(|err| {
+            write_new_file(path, &uef).map_err(|err| {
                 LaunchError::Run(format!("failed to write {}: {err}", path.display()))
             })?;
         }

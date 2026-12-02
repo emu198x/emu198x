@@ -234,3 +234,66 @@ fn valid_mcp_firmware_pins_are_not_reparsed_as_media() {
         );
     }
 }
+
+#[test]
+#[ignore = "FIXTURE: needs the stock Acorn Atom ROM"]
+fn save_tape_preserves_an_existing_destination_and_creates_a_loadable_uef() {
+    let fixture = Fixture::new();
+    let rom = PathBuf::from(std::env::var_os("HOME").expect("home directory"))
+        .join(".emu198x/roms/acorn-atom/atom.rom");
+    assert!(rom.is_file(), "stock ROM fixture: {}", rom.display());
+    let marker = [
+        0x6D, 0x2A, 0x9F, 0x53, 0x04, 0x7B, 0xB1, 0xEC, 0x1D, 0xA8, 0x50, 0xD7, 0x2C, 0x46, 0x91,
+        0xFE,
+    ];
+    let mut save = vec![json!({"action":"run_frames","frames":120})];
+    save.extend(
+        marker.iter().enumerate().map(
+            |(offset, value)| json!({"action":"poke_byte","addr":0x2900+offset,"value":value}),
+        ),
+    );
+    save.extend([
+        json!({"action":"type_string","text":"*SAVE \"MARKER\" 2900 2910\n"}),
+        json!({"action":"type_string","text":" "}),
+        json!({"action":"run_frames","frames":750}),
+    ]);
+    let record = |path: &std::path::Path| {
+        let mut command = fixture.script(json!(save));
+        command
+            .env("EMU198X_ACORN_ATOM_ROM", &rom)
+            .args(["--model", "acorn-atom-full", "--save-tape"])
+            .arg(path);
+        command
+    };
+
+    let occupied = fixture.0.join("occupied.uef");
+    let existing = b"original tape bytes";
+    std::fs::write(&occupied, existing).expect("existing destination");
+    let refused = record(&occupied).output().expect("launch acorn-atom");
+    assert_eq!(std::fs::read(&occupied).expect("preserved tape"), existing);
+    assert!(!refused.status.success());
+
+    let path = fixture.0.join("new.uef");
+    output(&mut record(&path));
+    let report = output(
+        fixture
+            .script(json!([
+                {"action":"run_frames","frames":120},
+                {"action":"type_string","text":"*LOAD \"MARKER\"\n"},
+                {"action":"load_media","slot":"tape-1","kind":"tape","path":path},
+                {"action":"type_string","text":" "},
+                {"action":"run_frames","frames":750},
+                {"action":"memory_read","addr":0x2900,"len":16}
+            ]))
+            .env("EMU198X_ACORN_ATOM_ROM", &rom)
+            .args(["--model", "acorn-atom-full"]),
+    );
+    assert_eq!(
+        report["observations"]
+            .as_array()
+            .expect("observations")
+            .last()
+            .expect("RAM read")["bytes"],
+        json!(marker),
+    );
+}
