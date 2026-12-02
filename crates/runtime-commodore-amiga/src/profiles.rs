@@ -1,7 +1,10 @@
 //! Commodore Amiga family profile catalogue.
 
 use common_commodore_amiga_ocs::RamConfig;
-use emu198x_commodore_agnus_ocs::{NTSC_CCKS_PER_FRAME, PAL_CCKS_PER_LINE, PAL_LINES_PER_FRAME};
+use emu198x_commodore_agnus_ocs::{
+    NTSC_CCKS_PER_LINE_LONG, NTSC_CCKS_PER_LINE_SHORT, NTSC_LINES_PER_FRAME, PAL_CCKS_PER_LINE,
+    PAL_LINES_PER_FRAME,
+};
 use emu198x_shell::{
     CapabilitySet, ClockDesc, ClockRate, Family, FirmwareRequirement, FirmwareSource, MachineId,
     MachineProfile, MediaKind, MediaSlot, ProfileId, Region, WritebackPolicy, known_capability,
@@ -15,10 +18,11 @@ use crate::amiga_model::{Accelerator, AmigaConfig, CpuConfig, CpuKind};
 ///
 /// Each variant bundles a named RAM layout and a video region. The
 /// PAL group covers the common A500 configurations users actually
-/// shipped in Europe (50 Hz, 312-line frames). The NTSC group covers
-/// the same configurations as sold in North America (60 Hz, 262-line
-/// frames with the short/long line alternation modelled in the chip
-/// layer per HRM p. 785). Custom layouts outside these presets are
+/// shipped in Europe (313-line non-interlaced fields at 49.92 Hz). The
+/// NTSC group covers the same configurations as sold in North America
+/// (263-line fields at 59.83 Hz, with the short/long line alternation
+/// modelled in the chip layer per HRM p. 785). See
+/// `knowledge/decisions/amiga-long-fields.md`. Custom layouts outside these presets are
 /// available through the runtime variant's `with_ram_config` constructor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Model {
@@ -81,24 +85,30 @@ pub enum Model {
     A500OcsNtscGvpA530,
 }
 
-/// Native PAL frame length in Agnus colour clocks.
-pub const A500_PAL_FRAME_CCKS: u64 = PAL_CCKS_PER_LINE as u64 * PAL_LINES_PER_FRAME as u64;
-
-/// Native PAL frame length in machine ticks (master/4 = 2 per CCK).
-pub const A500_PAL_FRAME_TICKS: u64 = A500_PAL_FRAME_CCKS * 2;
+/// Native PAL frame length in machine ticks (master/4 = 2 per CCK): one
+/// long field, 313 lines × 227 CCKs × 2 = 142,102.
+///
+/// LOF selects the long field with or without interlace and is set from
+/// reset, so a non-interlaced display repeats this field (49.92 Hz). See
+/// `knowledge/decisions/amiga-long-fields.md`.
+pub const A500_PAL_FRAME_TICKS: u64 =
+    (PAL_LINES_PER_FRAME as u64 + 1) * PAL_CCKS_PER_LINE as u64 * 2;
 
 /// PAL Agnus colour-clock rate in Hz. PAL master clock = 28.37516
 /// MHz; CCK = master / 8.
 pub const A500_PAL_CCK_HZ: u64 = 28_375_160 / 8;
 
-/// Native NTSC frame length in Agnus colour clocks. NTSC alternates
-/// short (227 CCK) and long (228 CCK) lines per HRM p. 785, totalling
-/// 131 × 227 + 131 × 228 = 59,605 CCKs across the 262-line frame.
-pub const A500_NTSC_FRAME_CCKS: u64 = NTSC_CCKS_PER_FRAME as u64;
-
-/// Native NTSC frame length in machine ticks (master/4 = 2 per CCK).
-/// 59,605 × 2 = 119,210 ticks.
-pub const A500_NTSC_FRAME_TICKS: u64 = A500_NTSC_FRAME_CCKS * 2;
+/// Native NTSC frame length in machine ticks (master/4 = 2 per CCK),
+/// averaged over two long fields: 263 lines × 455 = 119,665.
+///
+/// Lines alternate 227 and 228 CCKs (HRM p. 785), so a line averages
+/// 455 ticks. The 263-line field has an odd line count, so it is 59,832
+/// or 59,833 CCKs (119,664 or 119,666 ticks) as its first line is short
+/// or long, and consecutive fields alternate. The shell paces a runtime
+/// with one budget, so this is the pair average, exact over every two
+/// fields (59.83 Hz).
+pub const A500_NTSC_FRAME_TICKS: u64 = (NTSC_LINES_PER_FRAME as u64 + 1)
+    * (NTSC_CCKS_PER_LINE_SHORT as u64 + NTSC_CCKS_PER_LINE_LONG as u64);
 
 /// NTSC Agnus colour-clock rate in Hz. NTSC master clock = 28.63636
 /// MHz (4 × the colour subcarrier 3.579545 MHz); CCK = master / 8.
@@ -617,7 +627,7 @@ pub fn profiles() -> Vec<MachineProfile> {
 /// It is deliberately the tick rate, not the 3.5 MHz colour clock: the
 /// session derives the recording frame rate as `clock.rate /
 /// native_frame_ticks`, and `native_frame_ticks` is counted in ticks
-/// (`A500_PAL_FRAME_TICKS = CCKS * 2`). Advertising the colour clock here
+/// (`A500_PAL_FRAME_TICKS` is the field's CCKs × 2). Advertising the colour clock here
 /// would halve the computed fps (25 instead of 50) and, via the
 /// `-shortest` audio mux, truncate recordings to half their frames — the
 /// double-buffer "freeze" of issue #470. Every other core follows the same

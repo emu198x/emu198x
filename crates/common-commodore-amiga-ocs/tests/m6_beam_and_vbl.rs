@@ -2,7 +2,8 @@
 //!
 //! Per `knowledge/decisions/amiga-restart-plan.md`. Adds Agnus beam
 //! counter (vpos / hpos) and VBL interrupt delivery: every PAL frame
-//! (227 × 312 = 70824 CCKs) the VERTB bit gets latched into INTREQ;
+//! (a 313-line long field, 227 × 313 = 71,051 CCKs) the VERTB bit gets
+//! latched into INTREQ;
 //! IPL computation routes that to the CPU when INTENA's master + VERTB
 //! bits are set.
 //!

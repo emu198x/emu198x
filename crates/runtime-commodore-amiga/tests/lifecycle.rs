@@ -251,7 +251,8 @@ fn run_until_publishes_pal_frame_after_raster_carry_reaches_right_edge() {
     assert_eq!(runtime.machine().agnus().vpos, 0);
     assert_eq!(runtime.machine().agnus().hpos, 0x16);
 
-    let final_vpos = runtime.machine().agnus().lines_per_frame - 1;
+    // LOF holds without LACE, so the field was long: its final line is 312.
+    let final_vpos = runtime.machine().agnus().lines_per_frame;
     let first_row = u32::from(final_vpos - 0x19) * 2;
     for y in first_row..=first_row + 1 {
         for x in 732..768 {
@@ -280,7 +281,9 @@ fn run_until_emits_on_actual_long_interlace_field_boundary() {
     runtime.machine_mut().poke_word(0x00DF_F100, 0x0004);
 
     let target = MachineTime::new(A500_PAL_FRAME_TICKS);
-    let long_field_ticks = A500_PAL_FRAME_TICKS + (A500_PAL_FRAME_TICKS / 312);
+    // LOF starts set, so the first interlaced field is the long field, the
+    // same length as a non-interlaced field.
+    let long_field_ticks = A500_PAL_FRAME_TICKS;
     let completed_field_ticks = long_field_ticks + FIRST_FRAME_PUBLICATION_DELAY_TICKS;
     let expected_time = MachineTime::new(completed_field_ticks);
     let mut frame_sink = NullFrameSink;
@@ -308,6 +311,28 @@ fn run_until_emits_on_actual_long_interlace_field_boundary() {
         audio_sink.last_samples.len(),
         audio_sample_frames_for_ticks(completed_field_ticks) * usize::from(AUDIO_CHANNELS)
     );
+
+    // The long field toggled LOF, so the next field is one line short of the
+    // frame budget. A target inside it still completes exactly that field.
+    assert!(!runtime.machine().agnus().lof);
+    let short_field_ticks = A500_PAL_FRAME_TICKS - A500_PAL_FRAME_TICKS / 313;
+    let result = runtime
+        .run_until(
+            MachineTime::new(completed_field_ticks + 1),
+            &mut HostIo {
+                input_events: &[],
+                frame_sink: &mut NullFrameSink,
+                audio_sink: &mut NullAudioSink,
+                trace_sink: &mut NullTraceSink,
+            },
+        )
+        .expect("one short interlace field should run");
+    assert_eq!(
+        result.reached,
+        MachineTime::new(completed_field_ticks + short_field_ticks)
+    );
+    assert_eq!(runtime.machine().agnus().vbl_count, 2);
+    assert!(runtime.machine().agnus().lof);
 }
 
 #[test]
@@ -953,6 +978,13 @@ fn ntsc_profile_advertises_ntsc_region_and_ntsc_clock_rate() {
     assert_ne!(pal.clock.rate.numerator_hz, A500_NTSC_CCK_HZ * 2);
 }
 
+/// Ticks in the first NTSC field after construction.
+///
+/// The 263-line long field holds an odd number of alternating 227/228-CCK
+/// lines. Construction starts on a short line, so the first field has one
+/// more short line than long: one tick below the two-field average.
+const FIRST_NTSC_FIELD_TICKS: u64 = runtime_commodore_amiga::A500_NTSC_FRAME_TICKS - 1;
+
 #[test]
 fn ntsc_runtime_runs_one_frame_at_ntsc_tick_count() {
     use runtime_commodore_amiga::A500_NTSC_FRAME_TICKS;
@@ -977,20 +1009,35 @@ fn ntsc_runtime_runs_one_frame_at_ntsc_tick_count() {
         .expect("one NTSC frame should run");
     assert_eq!(
         runtime.time(),
-        MachineTime::new(A500_NTSC_FRAME_TICKS + FIRST_FRAME_PUBLICATION_DELAY_TICKS),
+        MachineTime::new(FIRST_NTSC_FIELD_TICKS + FIRST_FRAME_PUBLICATION_DELAY_TICKS),
     );
 }
 
 #[test]
-fn ntsc_frame_ticks_constant_is_smaller_than_pal() {
+fn frame_budgets_are_one_long_field() {
     use runtime_commodore_amiga::{A500_NTSC_FRAME_TICKS, A500_PAL_FRAME_TICKS};
-    // Sanity: NTSC has fewer lines per frame even with line
-    // alternation, so the frame is shorter in absolute ticks even
-    // though it advances at slightly higher CCK Hz. Pinned to exact
-    // values so a future tweak to either constant has to update this
-    // test deliberately.
-    assert_eq!(A500_NTSC_FRAME_TICKS, 119_210);
-    assert_eq!(A500_PAL_FRAME_TICKS, 141_648);
+    // LOF selects the long field without interlace: 313 PAL lines of 227
+    // CCKs, and 263 NTSC lines averaging 227.5 CCKs (455 ticks).
+    assert_eq!(A500_PAL_FRAME_TICKS, 313 * 227 * 2);
+    assert_eq!(A500_NTSC_FRAME_TICKS, 263 * 455);
+    // The runtime's host budgets and each chipset's budgets are computed
+    // separately; they must describe the same field.
+    for (pal, ntsc) in [
+        (
+            common_commodore_amiga_ocs::PAL_FRAME_TICKS,
+            common_commodore_amiga_ocs::NTSC_FRAME_TICKS,
+        ),
+        (
+            common_commodore_amiga_ecs::PAL_FRAME_TICKS,
+            common_commodore_amiga_ecs::NTSC_FRAME_TICKS,
+        ),
+        (
+            common_commodore_amiga_aga::PAL_FRAME_TICKS,
+            common_commodore_amiga_aga::NTSC_FRAME_TICKS,
+        ),
+    ] {
+        assert_eq!((pal, ntsc), (A500_PAL_FRAME_TICKS, A500_NTSC_FRAME_TICKS));
+    }
 }
 
 #[test]
@@ -1072,7 +1119,7 @@ fn ecs_runtime_runs_one_ntsc_frame() {
         .expect("one ECS NTSC frame should run");
     assert_eq!(
         runtime.time(),
-        MachineTime::new(A500_NTSC_FRAME_TICKS + FIRST_FRAME_PUBLICATION_DELAY_TICKS),
+        MachineTime::new(FIRST_NTSC_FIELD_TICKS + FIRST_FRAME_PUBLICATION_DELAY_TICKS),
     );
 }
 

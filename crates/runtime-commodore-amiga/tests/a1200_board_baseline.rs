@@ -1,5 +1,7 @@
 //! Immutable v66 saves and native continuations from before board extraction.
 mod legacy_v66;
+#[allow(dead_code)]
+mod long_fields;
 use std::path::{Path, PathBuf};
 
 use emu198x_shell::{
@@ -285,6 +287,7 @@ fn verify_original_continuations(debug_cut: bool) {
         );
     }
     let capture = capture_directory();
+    let mut refrozen = long_fields::Refrozen::open("a1200-v66");
     for model in [Model::A1200AgaPal, Model::A1200AgaNtsc] {
         for interlace in [false, true] {
             let mut name = format!(
@@ -337,6 +340,7 @@ fn verify_original_continuations(debug_cut: bool) {
                 false,
             );
             let actual = continuation(&mut restored);
+            let expected = refrozen.expected(&name, &expected, &actual, || actual == expected);
             if actual != expected {
                 diagnose(&name, &actual, &expected);
             }
@@ -348,6 +352,7 @@ fn verify_original_continuations(debug_cut: bool) {
         let mut inactive = AmigaRuntimeKind::new(model, firmware(false, false)).expect("inactive");
         field(&mut inactive, &[], false);
     }
+    refrozen.finish(|name| name.ends_with("-debug-cut") == debug_cut);
 }
 
 #[test]

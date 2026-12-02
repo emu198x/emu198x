@@ -20,6 +20,15 @@ onboard RTC inaccessible. Full original final envelopes allow the approved
 v67 migration to be checked without throwing away preserved clock history.
 No tolerance or blanket hash re-recording is permitted for that correction.
 
+## Exception: long fields (2026-12-02)
+
+The long-field correction changed every progressive case here. Steve approved
+re-freezing their expected continuations on 2026-12-02. The original files are
+unchanged and still restored and checked; the replacement outputs live in
+`../long-fields/ecs-v66/`. See `../long-fields/README.md` and
+`knowledge/decisions/amiga-long-fields.md`. The never-regenerate rule still
+holds for every original here.
+
 | File | Bytes | SHA-256 |
 |---|---:|---|
 | active-interlaced.rom | 524288 | `d83f832c29e8595123e9dab10bcdd6f12d61666004cdee7656e43eda5fe83810` |

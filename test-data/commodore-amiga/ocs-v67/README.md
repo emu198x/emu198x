@@ -26,3 +26,12 @@ ZIP dependencies to those crates. The runtime fixture test compares each copy
 byte-for-byte with its independently hashed member in `original-v67.zip`.
 The archive remains the original authority; never regenerate either from the
 extracted engine.
+
+## Exception: long fields (2026-12-02)
+
+The long-field correction changed every progressive case here. Steve approved
+re-freezing their expected continuations on 2026-12-02. The original files are
+unchanged and still restored and checked; the replacement outputs live in
+`../long-fields/ocs-v67/`. See `../long-fields/README.md` and
+`knowledge/decisions/amiga-long-fields.md`. The never-regenerate rule still
+holds for every original here.

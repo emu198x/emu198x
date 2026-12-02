@@ -1,5 +1,6 @@
 //! Immutable v66 saves and native continuations from before board extraction.
 mod legacy_v66;
+mod long_fields;
 use std::path::{Path, PathBuf};
 
 use emu198x_shell::{
@@ -284,6 +285,7 @@ fn verify_original_continuations(debug_cut: bool) {
         );
     }
     let capture = capture_directory();
+    let mut refrozen = long_fields::Refrozen::open("ecs-v66");
     for model in [
         Model::A500PlusEcsPal,
         Model::A500PlusEcsNtsc,
@@ -354,18 +356,38 @@ fn verify_original_continuations(debug_cut: bool) {
             let actual = continuation(&mut restored);
             let (actual_fields, actual_hash): (Vec<Field>, [u8; 32]) =
                 postcard::from_bytes(&actual).expect("current fields");
-            let (expected_fields, expected_hash): (Vec<Field>, [u8; 32]) =
+            let (original_fields, original_hash): (Vec<Field>, [u8; 32]) =
                 postcard::from_bytes(&expected).expect("original fields");
             let original_final = std::fs::read(root.join(format!("{name}.final-state")))
                 .expect("original final envelope");
             assert_eq!(
                 digest(&original_final),
-                expected_hash,
+                original_hash,
                 "original complete final state hash"
             );
             let current_final = restored.snapshot().expect("current final envelope");
             assert_eq!(digest(&current_final), actual_hash);
-            legacy_v66::assert_migrated_save(&original_final, &current_final, rtc_added);
+            let expected = refrozen.expected(&name, &expected, &actual, || {
+                postcard::to_allocvec(&actual_fields).expect("current packets")
+                    == postcard::to_allocvec(&original_fields).expect("original packets")
+                    && long_fields::passes(|| {
+                        legacy_v66::assert_migrated_save(
+                            &original_final,
+                            &current_final,
+                            rtc_added,
+                        );
+                    })
+            });
+            let (expected_fields, expected_hash): (Vec<Field>, [u8; 32]) =
+                postcard::from_bytes(&expected).expect("expected fields");
+            if refrozen.is_refrozen(&name) {
+                // The longer fields move the guest's progress, so the final
+                // save is compared whole against the re-frozen hash.
+                assert_eq!(current_final.first(), Some(&68), "{name}: v68 final save");
+                assert_eq!(actual_hash, expected_hash, "{name}: re-frozen final save");
+            } else {
+                legacy_v66::assert_migrated_save(&original_final, &current_final, rtc_added);
+            }
             let a = postcard::to_allocvec(&actual_fields).expect("current packets");
             let e = postcard::to_allocvec(&expected_fields).expect("original packets");
             if a != e {
@@ -379,6 +401,7 @@ fn verify_original_continuations(debug_cut: bool) {
         let mut inactive = AmigaRuntimeKind::new(model, firmware(false, false)).expect("inactive");
         field(&mut inactive, &[], false);
     }
+    refrozen.finish(|name| name.ends_with("-debug-cut") == debug_cut);
 }
 
 #[test]

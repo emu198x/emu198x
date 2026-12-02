@@ -15,6 +15,7 @@ pub use emu198x_commodore_agnus_ocs::{
     OriginalAgnusRevision, PAL_CCKS_PER_FRAME, PAL_CCKS_PER_LINE, PAL_LINES_PER_FRAME, SlotOwner,
     VBL_END_LINE, bits,
 };
+use emu198x_commodore_agnus_ocs::{NTSC_CCKS_PER_LINE_LONG, NTSC_CCKS_PER_LINE_SHORT};
 
 /// Agnus silicon installed in an OCS-shaped machine.
 ///
@@ -272,17 +273,27 @@ impl DerefMut for InstalledAgnus {
 /// the name the machine has historically used.
 pub const PAL_LINE_CCKS: u16 = PAL_CCKS_PER_LINE;
 
-/// PAL frame line count.
+/// PAL short-field line count. The long field adds one line.
 pub const PAL_FRAME_LINES: u16 = PAL_LINES_PER_FRAME;
 
 /// PAL line length in master/4 ticks (= lores pixels = 68000 CPU
 /// clocks). One CCK = 2 ticks.
 pub const PAL_LINE_TICKS: u16 = PAL_CCKS_PER_LINE * 2;
 
-/// PAL frame length in master/4 ticks: 227 × 312 × 2 = 141,648.
-pub const PAL_FRAME_TICKS: u64 = (PAL_LINE_TICKS as u64) * (PAL_FRAME_LINES as u64);
+/// PAL frame length in master/4 ticks: one long field, 227 × 313 × 2 =
+/// 142,102.
+///
+/// LOF selects the long field with or without interlace and is set from
+/// reset, so a non-interlaced display repeats this field (49.92 Hz). See
+/// `knowledge/decisions/amiga-long-fields.md`.
+pub const PAL_FRAME_TICKS: u64 = (PAL_LINE_TICKS as u64) * (PAL_FRAME_LINES as u64 + 1);
 
-/// NTSC frame length in master/4 ticks. NTSC alternates short (227
-/// CCK) and long (228 CCK) lines per HRM p. 785, so the frame total
-/// is 131 × 227 + 131 × 228 = 59,605 CCK = 119,210 ticks.
-pub const NTSC_FRAME_TICKS: u64 = (NTSC_CCKS_PER_FRAME as u64) * 2;
+/// NTSC frame length in master/4 ticks, averaged over two long fields:
+/// 263 lines × 455 = 119,665.
+///
+/// NTSC alternates short (227 CCK) and long (228 CCK) lines per HRM
+/// p. 785, so a line averages 455 ticks. The 263-line field is 59,832 or
+/// 59,833 CCKs as its first line is short or long, and consecutive fields
+/// alternate; the average is exact over every pair (59.83 Hz).
+pub const NTSC_FRAME_TICKS: u64 = (NTSC_LINES_PER_FRAME as u64 + 1)
+    * (NTSC_CCKS_PER_LINE_SHORT as u64 + NTSC_CCKS_PER_LINE_LONG as u64);

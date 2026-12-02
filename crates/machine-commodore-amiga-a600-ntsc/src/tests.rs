@@ -8,8 +8,9 @@ const ACTIVE: &[u8] =
 const INACTIVE: &[u8] = include_bytes!("../../../test-data/commodore-amiga/ecs-v66/inactive.rom");
 const EXPECTED_REGION: AgnusRegion = AgnusRegion::Ntsc;
 const EXPECTED_ID: &str = "commodore-amiga-a600-ntsc";
-// Complete progressive fields measured in the immutable original v66 fixture.
-const ORIGINAL_FIELD_TICKS: u64 = 119210;
+// The long field LOF selects without interlace. See
+// knowledge/decisions/amiga-long-fields.md.
+const FIELD_TICKS: u64 = common_commodore_amiga_ecs::NTSC_FRAME_TICKS;
 
 struct Field {
     ticks: u64,
@@ -106,12 +107,16 @@ fn guest_reset_executes_through_ram_and_board_ports() {
     }
 }
 #[test]
-fn native_fields_retain_the_original_regional_period() {
+fn native_progressive_fields_are_long_fields() {
     let mut board = Board::new(ACTIVE.to_vec());
     field(&mut board);
-    for _ in 0..3 {
-        assert_eq!(field(&mut board).ticks, ORIGINAL_FIELD_TICKS);
-    }
+    // A 263-line field has an odd number of alternating 227/228-CCK lines,
+    // so consecutive fields differ by one CCK and each pair is exact.
+    let ticks: [u64; 4] = std::array::from_fn(|_| field(&mut board).ticks);
+    assert_eq!(ticks[0] + ticks[1], 2 * FIELD_TICKS);
+    assert_eq!(ticks[2] + ticks[3], 2 * FIELD_TICKS);
+    assert_eq!(ticks[0].abs_diff(ticks[1]), 2, "one CCK apart");
+    assert_eq!(ticks[0], ticks[2]);
 }
 #[test]
 fn chip_ram_last_word_and_rom_write_protection_are_wired() {
