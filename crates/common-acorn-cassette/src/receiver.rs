@@ -110,6 +110,12 @@ impl CassetteReceiver {
             Some(&TapePulse::Cycles { half_period_ns, .. }) => {
                 self.elapsed_ns >= u64::from(half_period_ns)
             }
+            Some(&TapePulse::SampledCycle {
+                first_ns,
+                initial_high,
+                ..
+            }) => initial_high ^ (self.elapsed_ns >= first_ns),
+            Some(&TapePulse::SampledHold { high, .. }) => high,
             _ => false,
         }
     }
@@ -173,6 +179,22 @@ impl CassetteReceiver {
                         return;
                     }
                     remaining -= gap_remaining;
+                    self.next_span();
+                }
+                TapePulse::SampledCycle { .. } | TapePulse::SampledHold { .. } => {
+                    let duration = span.duration_ns();
+                    let span_remaining = duration - self.elapsed_ns;
+                    if matches!(span, TapePulse::SampledHold { .. }) && self.elapsed_ns == 0 {
+                        self.reset_framing();
+                    }
+                    if remaining < span_remaining {
+                        self.elapsed_ns += remaining;
+                        return;
+                    }
+                    remaining -= span_remaining;
+                    if matches!(span, TapePulse::SampledCycle { .. }) && duration != 0 {
+                        self.feed_cycle(duration < u64::from(HIGH_LOW_THRESHOLD_NS) * 2, on_event);
+                    }
                     self.next_span();
                 }
             }

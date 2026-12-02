@@ -1026,7 +1026,7 @@ mod tests {
             .iter()
             .filter_map(|p| match p {
                 TapePulse::Cycles { half_period_ns, .. } => Some(*half_period_ns),
-                TapePulse::Gap { .. } => None,
+                _ => None,
             })
             .collect();
         assert!(!cycles.is_empty(), "the carrier is captured as cycles");
