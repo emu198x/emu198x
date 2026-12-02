@@ -1100,7 +1100,7 @@ pub fn register_tools_for_profiles<M, Q>(
     if has(ids::MEDIA_EXPORT) {
         registry.register(Box::new(ScriptStepTool::<M, Q>::common(
             "export_media",
-            "Export live media or a completed recording to a new file. The path extension must match the format. Existing paths, unsupported slots or formats, and active media writes are refused.",
+            "Export the live mounted medium to a new file. Never overwrites an existing path. Refuses unsupported slots/formats and active media writes. Path extension must match format; +3 initially supports disk-a / edsk.",
             json!({
                 "type": "object", "additionalProperties": false,
                 "properties": {
