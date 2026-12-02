@@ -1,9 +1,9 @@
 //! Disc media on the CPC664 and CPC6128: load, write-back, reset, eject and
 //! export, and the 464's lack of a drive.
 
-use common_amstrad_cpc::DiskImage;
+use emu198x_common_amstrad_cpc::DiskImage;
+use emu198x_runtime_amstrad_cpc::{AmstradCpcRuntime, Model};
 use emu198x_shell::{MachineCore, MachineError, MediaImage, MediaKind, MediaSet, ResetKind};
-use runtime_amstrad_cpc::{AmstradCpcRuntime, Model};
 
 fn firmware() -> Vec<u8> {
     let mut rom = vec![0x00u8; 0x8000];

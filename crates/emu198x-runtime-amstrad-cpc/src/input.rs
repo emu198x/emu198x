@@ -1,6 +1,6 @@
 //! Amstrad CPC keyboard and joystick input mapping.
 //!
-//! [`common_amstrad_cpc::key_for_char`] already covers everything with a
+//! [`emu198x_common_amstrad_cpc::key_for_char`] already covers everything with a
 //! printable legend. What it cannot cover is the keys that produce no
 //! character — cursors, `ESC`, `COPY`, the function keypad — and the joystick,
 //! which on a CPC is not a separate device but row 9 of the same matrix.
@@ -16,7 +16,7 @@
 //! matrix is the check worth having.
 
 use crate::machine::AmstradCpc;
-use common_amstrad_cpc::key_for_char;
+use emu198x_common_amstrad_cpc::key_for_char;
 use emu198x_shell::{InputEvent, KeyTiming, KeyboardTarget, STANDARD_KEY_TIMING};
 
 use crate::runtime::AmstradCpcRuntime;

@@ -22,7 +22,7 @@ pub(super) fn create(
         #[cfg(feature = "acorn-electron")]
         "acorn-electron" => build::<runtime_acorn_electron::ElectronRuntime>(variant, firmware),
         #[cfg(feature = "amstrad-cpc")]
-        "amstrad-cpc" => build::<runtime_amstrad_cpc::AmstradCpcRuntime>(variant, firmware),
+        "amstrad-cpc" => build::<emu198x_runtime_amstrad_cpc::AmstradCpcRuntime>(variant, firmware),
         #[cfg(feature = "atari-2600")]
         "atari-2600" => build::<runtime_atari_2600::Atari2600Runtime>(variant, firmware),
         #[cfg(feature = "atari-5200")]
@@ -135,7 +135,7 @@ pub(super) fn catalogue() -> Vec<Value> {
         "acorn-electron",
     ));
     #[cfg(feature = "amstrad-cpc")]
-    result.extend(profiles::<runtime_amstrad_cpc::AmstradCpcRuntime>(
+    result.extend(profiles::<emu198x_runtime_amstrad_cpc::AmstradCpcRuntime>(
         "amstrad-cpc",
     ));
     #[cfg(feature = "atari-2600")]

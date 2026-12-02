@@ -2,10 +2,10 @@
 
 use std::path::PathBuf;
 
+use emu198x_runtime_amstrad_cpc::{AmstradCpcRuntime, AmstradCpcSessionQueryProvider, Model};
 use emu198x_shell::launch::{Args, LaunchError, MachineApp};
 use emu198x_shell::{FirmwareOverrides, build_variant, build_variant_or_blank};
 use emu198x_shell::{MachineCore, MediaImage, MediaKind, MediaSet, read_media_asset};
-use runtime_amstrad_cpc::{AmstradCpcRuntime, AmstradCpcSessionQueryProvider, Model};
 use serde_json::{Map, Value};
 
 /// One PAL frame: 64 character clocks per line x 312 lines x 4 T-states.
@@ -228,7 +228,9 @@ mod tests {
             panic!("expected a run");
         };
         assert_eq!(
-            app.firmware.by_id.get(runtime_amstrad_cpc::ROM_FIRMWARE_ID),
+            app.firmware
+                .by_id
+                .get(emu198x_runtime_amstrad_cpc::ROM_FIRMWARE_ID),
             Some(&PathBuf::from("cpc464.rom"))
         );
         assert_eq!(app.tape, Some(PathBuf::from("game.cdt")));
@@ -254,7 +256,9 @@ mod tests {
             panic!("expected a run");
         };
         assert_eq!(
-            app.firmware.by_id.get(runtime_amstrad_cpc::ROM_FIRMWARE_ID),
+            app.firmware
+                .by_id
+                .get(emu198x_runtime_amstrad_cpc::ROM_FIRMWARE_ID),
             Some(&PathBuf::from("cpc464.rom"))
         );
         assert_eq!(app.tape, Some(PathBuf::from("game.cdt")));
@@ -289,7 +293,7 @@ mod tests {
         assert_eq!(
             app.firmware
                 .by_id
-                .get(runtime_amstrad_cpc::AMSDOS_FIRMWARE_ID),
+                .get(emu198x_runtime_amstrad_cpc::AMSDOS_FIRMWARE_ID),
             Some(&PathBuf::from("amsdos.rom"))
         );
         assert_eq!(
@@ -352,7 +356,8 @@ mod tests {
         let rom = dir.join("short.rom");
         fs::write(&rom, vec![0u8; 16 * 1024]).expect("write short rom");
         let mut app = Cpc::default();
-        app.firmware.pin(runtime_amstrad_cpc::ROM_FIRMWARE_ID, &rom);
+        app.firmware
+            .pin(emu198x_runtime_amstrad_cpc::ROM_FIRMWARE_ID, &rom);
         let err = app
             .build_runtime()
             .err()

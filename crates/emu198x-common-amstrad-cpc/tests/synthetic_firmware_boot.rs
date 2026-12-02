@@ -19,7 +19,7 @@
 
 use std::path::PathBuf;
 
-use common_amstrad_cpc::{AmstradCpc, CpcModel};
+use emu198x_common_amstrad_cpc::{AmstradCpc, CpcModel};
 use emu198x_zilog_z80::Z80Stepper;
 
 /// What pen 0 and the border set to hardware colour 6 render. The control

@@ -6,7 +6,7 @@
 //! envelope for encode (no clone), an owning envelope for decode.
 
 use crate::machine::AmstradCpc;
-use common_amstrad_cpc::MonitorScan;
+use emu198x_common_amstrad_cpc::MonitorScan;
 use emu198x_shell::{MachineCore, MachineError, MachineTime};
 use serde::{Deserialize, Serialize};
 
@@ -33,7 +33,7 @@ struct CpcRuntimeSnapshotV2 {
     version: u16,
     time: u64,
     model_id: String,
-    machine: Option<common_amstrad_cpc::AmstradCpc>,
+    machine: Option<emu198x_common_amstrad_cpc::AmstradCpc>,
     monitor: Option<MonitorScan>,
 }
 

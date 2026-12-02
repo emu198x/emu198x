@@ -1,9 +1,11 @@
 [package]
-name = "runtime-amstrad-cpc"
+name = "emu198x-runtime-amstrad-cpc"
 description = "Amstrad CPC family metadata and headless runtime wrapper"
 edition.workspace = true
-version.workspace = true
-publish = false
+# Published, and versioned on its own, since 2026-12-02, when its family
+# moved to its own repository
+# (knowledge/decisions/workspace-shape.md, § Amendment 2026-11-02).
+version = "0.48.8"
 license.workspace = true
 repository.workspace = true
 
@@ -11,12 +13,11 @@ repository.workspace = true
 emu198x-amstrad-gate-array = "0.1.1"
 emu198x-tape-playback = "0.2.0"
 emu198x-shell = { workspace = true }
-format-amstrad-cpc-cdt = { path = "../format-amstrad-cpc-cdt", version = "0.48.0" }
 emu198x-nec-upd765a = { version = "0.1.1", features = ["dsk"] }
-common-amstrad-cpc = { path = "../common-amstrad-cpc", version = "0.48.0" }
-machine-amstrad-cpc464 = { path = "../machine-amstrad-cpc464", version = "0.48.0" }
-machine-amstrad-cpc664 = { path = "../machine-amstrad-cpc664", version = "0.48.0" }
-machine-amstrad-cpc6128 = { path = "../machine-amstrad-cpc6128", version = "0.48.0" }
+emu198x-common-amstrad-cpc = { path = "../emu198x-common-amstrad-cpc", version = "0.48.0" }
+emu198x-machine-amstrad-cpc464 = { path = "../emu198x-machine-amstrad-cpc464", version = "0.48.0" }
+emu198x-machine-amstrad-cpc664 = { path = "../emu198x-machine-amstrad-cpc664", version = "0.48.0" }
+emu198x-machine-amstrad-cpc6128 = { path = "../emu198x-machine-amstrad-cpc6128", version = "0.48.0" }
 postcard = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

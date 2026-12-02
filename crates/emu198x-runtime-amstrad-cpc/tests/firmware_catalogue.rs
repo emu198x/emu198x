@@ -1,5 +1,5 @@
+use emu198x_runtime_amstrad_cpc::{AMSDOS_FIRMWARE_ID, AmstradCpcRuntime, Model};
 use emu198x_shell::{FamilyRuntime, FirmwareImage, FirmwareSet, MachineCore, MachineError};
-use runtime_amstrad_cpc::{AMSDOS_FIRMWARE_ID, AmstradCpcRuntime, Model};
 
 #[test]
 fn the_catalogue_names_the_464_664_and_6128() {

@@ -12,10 +12,10 @@
 
 use std::time::Duration;
 
-use common_amstrad_cpc::{FB_HEIGHT, FB_WIDTH};
+use emu198x_common_amstrad_cpc::{FB_HEIGHT, FB_WIDTH};
+use emu198x_runtime_amstrad_cpc::AmstradCpcRuntime;
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, UiSystem};
-use runtime_amstrad_cpc::AmstradCpcRuntime;
 
 use crate::app::{Cpc, FRAME_TICKS_PAL};
 
@@ -26,7 +26,7 @@ const DEFAULT_SCALE: u32 = 2;
 const PAL_FRAME_HZ: f64 = 1_000_000.0 / (64.0 * 312.0);
 
 /// Joystick 0, which on a CPC is row 9 of the keyboard matrix. The names are
-/// the ones `runtime-amstrad-cpc`'s input layer resolves.
+/// the ones `emu198x-runtime-amstrad-cpc`'s input layer resolves.
 const CPC_BUTTON_MAP: ButtonInputMap = ButtonInputMap::new(&[
     (HostControl::Up, ButtonTarget::new(1, "joyup")),
     (HostControl::Down, ButtonTarget::new(1, "joydown")),
@@ -90,7 +90,7 @@ impl UiSystem for CpcSystem {
 }
 
 /// Map a physical host key to its CPC key name, as
-/// `runtime-amstrad-cpc`'s `key_for_name` resolves them.
+/// `emu198x-runtime-amstrad-cpc`'s `key_for_name` resolves them.
 ///
 /// Only the unshifted legends are mapped: the harness reports Shift as its own
 /// key, so a host `Shift+1` arrives as `shift` plus `1` and the matrix does
@@ -183,7 +183,7 @@ mod tests {
         assert_eq!(map_cpc_keys(KeyCode::Tab), Some(&["tab"][..]));
         assert_eq!(map_cpc_keys(KeyCode::Escape), Some(&["escape"][..]));
     }
-    use runtime_amstrad_cpc::key_for_name;
+    use emu198x_runtime_amstrad_cpc::key_for_name;
 
     #[test]
     fn the_window_defaults_to_scale_two() {
@@ -231,7 +231,7 @@ mod tests {
         // how fast the machine runs.
         assert_eq!(
             CpcSystem.frame_ticks(&AmstradCpcRuntime::blank(
-                runtime_amstrad_cpc::Model::Cpc464
+                emu198x_runtime_amstrad_cpc::Model::Cpc464
             )),
             79_872
         );

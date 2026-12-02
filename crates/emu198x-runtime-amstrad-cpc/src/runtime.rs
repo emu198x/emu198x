@@ -382,12 +382,10 @@ impl MachineCore for AmstradCpcRuntime {
                     // Already scaled from the TZX reference clock to the CPC's
                     // 4 MHz by the parser, so these spans are in the same
                     // T-states the machine counts.
-                    let spans =
-                        format_amstrad_cpc_cdt::cdt_to_stream(image.bytes).map_err(|reason| {
-                            MachineError::InvalidMedia {
-                                slot: slot.to_owned(),
-                                reason,
-                            }
+                    let spans = emu198x_common_amstrad_cpc::cdt::cdt_to_stream(image.bytes)
+                        .map_err(|reason| MachineError::InvalidMedia {
+                            slot: slot.to_owned(),
+                            reason,
                         })?;
                     if let Some(machine) = self.machine.as_mut() {
                         machine.insert_tape(spans.clone());

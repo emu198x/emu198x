@@ -460,23 +460,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "common-amstrad-cpc"
-version = "0.48.8"
-dependencies = [
- "emu198x-amstrad-gate-array",
- "emu198x-gi-ay-3-8912",
- "emu198x-intel-8255",
- "emu198x-motorola-6845",
- "emu198x-nec-upd765a",
- "emu198x-tape-playback",
- "emu198x-test-skip",
- "emu198x-z80-cadence",
- "emu198x-zilog-z80 0.9.0",
- "format-amstrad-cpc-cdt",
- "serde",
-]
-
-[[package]]
 name = "common-atari-2600"
 version = "0.48.8"
 dependencies = [
@@ -1314,11 +1297,11 @@ dependencies = [
 name = "emu198x-amstrad-cpc"
 version = "0.48.8"
 dependencies = [
- "common-amstrad-cpc",
  "emu198x-app-icon",
+ "emu198x-common-amstrad-cpc",
+ "emu198x-runtime-amstrad-cpc",
  "emu198x-shell",
  "emu198x-ui",
- "runtime-amstrad-cpc",
  "serde_json",
 ]
 
@@ -1717,6 +1700,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "emu198x-common-amstrad-cpc"
+version = "0.48.8"
+dependencies = [
+ "emu198x-amstrad-gate-array",
+ "emu198x-gi-ay-3-8912",
+ "emu198x-intel-8255",
+ "emu198x-motorola-6845",
+ "emu198x-nec-upd765a",
+ "emu198x-tape-playback",
+ "emu198x-test-skip",
+ "emu198x-z80-cadence",
+ "emu198x-zilog-z80 0.9.0",
+ "serde",
+]
+
+[[package]]
 name = "emu198x-common-atari-7800"
 version = "0.46.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1833,6 +1832,7 @@ version = "0.48.8"
 dependencies = [
  "emu198x-fleet-web",
  "emu198x-pointer",
+ "emu198x-runtime-amstrad-cpc",
  "emu198x-runtime-apple-ii",
  "emu198x-runtime-atari-7800",
  "emu198x-runtime-coleco-colecovision",
@@ -1850,7 +1850,6 @@ dependencies = [
  "runtime-acorn-atom",
  "runtime-acorn-bbc-micro",
  "runtime-acorn-electron",
- "runtime-amstrad-cpc",
  "runtime-atari-2600",
  "runtime-atari-5200",
  "runtime-atari-800xl",
@@ -1958,6 +1957,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "142c2ecaf4b525bf3f0b1fb450b13331c1f6366aa9e559c8f07cffa99233abba"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "emu198x-machine-amstrad-cpc464"
+version = "0.48.8"
+dependencies = [
+ "emu198x-common-amstrad-cpc",
+]
+
+[[package]]
+name = "emu198x-machine-amstrad-cpc6128"
+version = "0.48.8"
+dependencies = [
+ "emu198x-common-amstrad-cpc",
+]
+
+[[package]]
+name = "emu198x-machine-amstrad-cpc664"
+version = "0.48.8"
+dependencies = [
+ "emu198x-common-amstrad-cpc",
 ]
 
 [[package]]
@@ -2559,6 +2579,24 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e69fd41437b59ef91dc069184fab9fcf34867259459f799dcb4d05ca42665218"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "emu198x-runtime-amstrad-cpc"
+version = "0.48.8"
+dependencies = [
+ "emu198x-amstrad-gate-array",
+ "emu198x-common-amstrad-cpc",
+ "emu198x-machine-amstrad-cpc464",
+ "emu198x-machine-amstrad-cpc6128",
+ "emu198x-machine-amstrad-cpc664",
+ "emu198x-nec-upd765a",
+ "emu198x-shell",
+ "emu198x-tape-playback",
+ "emu198x-zilog-z80 0.9.0",
+ "postcard",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -3294,13 +3332,6 @@ dependencies = [
  "flate2",
  "format198x-acorn-uef",
  "serde",
-]
-
-[[package]]
-name = "format-amstrad-cpc-cdt"
-version = "0.48.8"
-dependencies = [
- "emu198x-tape-playback",
 ]
 
 [[package]]
@@ -4424,27 +4455,6 @@ dependencies = [
  "postcard",
  "serde",
  "serde-big-array",
-]
-
-[[package]]
-name = "machine-amstrad-cpc464"
-version = "0.48.8"
-dependencies = [
- "common-amstrad-cpc",
-]
-
-[[package]]
-name = "machine-amstrad-cpc6128"
-version = "0.48.8"
-dependencies = [
- "common-amstrad-cpc",
-]
-
-[[package]]
-name = "machine-amstrad-cpc664"
-version = "0.48.8"
-dependencies = [
- "common-amstrad-cpc",
 ]
 
 [[package]]
@@ -6413,25 +6423,6 @@ dependencies = [
  "format-acorn-uef",
  "format198x-acorn-adfs",
  "machine-acorn-electron",
- "postcard",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "runtime-amstrad-cpc"
-version = "0.48.8"
-dependencies = [
- "common-amstrad-cpc",
- "emu198x-amstrad-gate-array",
- "emu198x-nec-upd765a",
- "emu198x-shell",
- "emu198x-tape-playback",
- "emu198x-zilog-z80 0.9.0",
- "format-amstrad-cpc-cdt",
- "machine-amstrad-cpc464",
- "machine-amstrad-cpc6128",
- "machine-amstrad-cpc664",
  "postcard",
  "serde",
  "serde_json",

@@ -1,7 +1,7 @@
 //! The real firmware loads a real game off a real tape.
 //!
 //! ```text
-//! cargo test --release -p common-amstrad-cpc --test firmware_tape -- --ignored --nocapture
+//! cargo test --release -p emu198x-common-amstrad-cpc --test firmware_tape -- --ignored --nocapture
 //! ```
 //!
 //! Needs the CPC464 firmware at `~/.emu198x/roms/amstrad-cpc/cpc464.rom` and a
@@ -24,7 +24,7 @@ use std::env;
 use std::fs;
 use std::path::PathBuf;
 
-use common_amstrad_cpc::AmstradCpc;
+use emu198x_common_amstrad_cpc::AmstradCpc;
 
 fn firmware_path() -> Option<PathBuf> {
     if let Ok(p) = env::var("EMU198X_CPC_ROM") {
@@ -84,7 +84,7 @@ fn the_firmware_loads_a_game_from_tape() {
     };
     let firmware = fs::read(&rom).expect("read firmware");
     let cdt = fs::read(&tape).expect("read tape");
-    let spans = format_amstrad_cpc_cdt::cdt_to_stream(&cdt).expect("parse CDT");
+    let spans = emu198x_common_amstrad_cpc::cdt::cdt_to_stream(&cdt).expect("parse CDT");
     let total = spans.len();
     eprintln!("tape parsed to {total} spans");
 
