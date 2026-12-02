@@ -8,6 +8,7 @@ import importlib.util
 import io
 import pathlib
 import re
+import subprocess
 import tempfile
 import textwrap
 import tomllib
@@ -372,6 +373,12 @@ class NightlyWorkflow(unittest.TestCase):
         self.assertIn(f"apt-get install -y {extract_repo.SHELL_LINUX_PACKAGES}", workflow)
         self.assertLess(workflow.index("apt-get install"), workflow.index("Provision corpus"))
 
+    def test_a_corpus_without_a_root_variable_exports_only_its_paths(self) -> None:
+        family = {k: v for k, v in self.FAMILY.items() if k != "env_var"}
+        workflow = extract_repo.nightly_workflow({"name": "amstrad-cpc", "corpus": [family]})
+        self.assertIn('EMU198X_A_ROM=$(pwd)/cpc-fixtures/roms/a.rom', workflow)
+        self.assertNotIn("EMU198X_A_DIR", workflow)
+
     def test_a_chip_nightly_installs_nothing(self) -> None:
         self.assertNotIn("apt-get", extract_repo.nightly_workflow({"name": "zilog-z80", "corpus": [self.SINGLE]}))
 
@@ -401,6 +408,16 @@ class RepositoryList(unittest.TestCase):
             for data in repo.get("data", []):
                 with self.subTest(data=data):
                     self.assertTrue((ROOT / data).exists())
+
+    def test_every_history_path_has_history(self) -> None:
+        for repo in self.repos:
+            for path in repo.get("history", []):
+                with self.subTest(path=path):
+                    log = subprocess.run(
+                        ["git", "log", "-1", "--format=%H", "--", path],
+                        cwd=ROOT, capture_output=True, text=True, check=True,
+                    ).stdout
+                    self.assertTrue(log.strip(), f"no commits touch {path}")
 
     def test_every_corpus_job_names_a_test_its_crate_has(self) -> None:
         for repo in self.repos:

@@ -253,14 +253,17 @@ def nightly_workflow(entry: dict, deps: set[str] = frozenset()) -> str | None:
     A corpus entry names one `crate` and one `test` target, or, for a family
     whose fixture tests are spread across its crates, a `crates` list and no
     `test`, which runs every test in those crates with the ignored ones
-    included.
+    included. `env_var` names the unpacked corpus's root and `extra_env` paths
+    inside it; a corpus whose tests read only the latter can omit `env_var`.
     """
     corpora = entry.get("corpus", [])
     if not corpora:
         return None
     jobs = []
     for corpus in corpora:
-        exports = [f'echo "{corpus["env_var"]}=$(pwd)/{corpus["artifact"]}" >> "$GITHUB_ENV"']
+        exports = []
+        if "env_var" in corpus:
+            exports.append(f'echo "{corpus["env_var"]}=$(pwd)/{corpus["artifact"]}" >> "$GITHUB_ENV"')
         for var, relative in corpus.get("extra_env", {}).items():
             exports.append(f'echo "{var}=$(pwd)/{corpus["artifact"]}/{relative}" >> "$GITHUB_ENV"')
         exports = "\n".join(f"          {line}" for line in exports)
@@ -536,6 +539,11 @@ def extract(repo: str, ref: str = "main") -> tuple[pathlib.Path, dict, list[str]
     # other crates here may read it too.
     for data in entry.get("data", []):
         filter_args += ["--path", data]
+    # Paths that no longer exist here but whose history a moving file carries:
+    # a crate folded into a module of a moving crate, for instance, so that
+    # `git log --follow` on the module still reaches its first commit.
+    for path in entry.get("history", []):
+        filter_args += ["--path", path]
     run("git", "filter-repo", "--force", "--quiet", *filter_args, cwd=repo_dir)
     # filter-repo keeps this workspace's suite tags (v0.1.0 onwards), moved
     # onto whichever filtered commit they now reach. They are this
