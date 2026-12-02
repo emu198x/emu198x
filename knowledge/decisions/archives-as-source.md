@@ -67,7 +67,7 @@ These categories are *almost always* lift-and-shift, possibly with edition bumps
 The **April 2026 fresh-start rewrite** changed the cycle-accuracy approach. The new constraints are non-negotiable (see [`RULES.md`](../../RULES.md) items 1–14):
 
 - The master oscillator drives the loop. Not the CPU, not the ULA.
-- The ULA ticks every half-cycle; the CPU ticks only when the ULA allows it.
+- The ULA decides every half-cycle whether the CPU's clock runs; the CPU ticks only when the ULA allows it.
 - Contention skips the CPU's clock slot — no extra ticks, no catch-up logic.
 - The Z80 is a half-cycle signal-level state machine. No instruction-level abstraction.
 - No `Bus` trait. The machine inspects Z80 signals and performs bus transactions directly.

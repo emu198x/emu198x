@@ -2,6 +2,7 @@
 
 **Date**: April 2026 (architecture revision)
 **Supersedes**: CPU-drives model from original codebase
+**Amended**: 2026-12-02. The ULA still gates the CPU clock every half-cycle, but its display work may be scheduled, timestamped or batched when the result is identical. See [Idle work on the master clock](schedule-idle-work-on-the-master-clock.md#rule-2-the-ula-gates-the-clock-every-half-cycle).
 
 ## The decision
 

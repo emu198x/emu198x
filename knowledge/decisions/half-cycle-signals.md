@@ -4,7 +4,7 @@
 
 ## The decision
 
-The Z80 advances one half-cycle per `tick()` call. States follow the pattern `M1_T1_Rise` → `M1_T1_Fall` → `M1_T2_Rise` → etc. The ULA ticks every half-cycle. The CPU ticks only on the appropriate edge.
+The Z80 advances one half-cycle per `tick()` call. States follow the pattern `M1_T1_Rise` → `M1_T1_Fall` → `M1_T2_Rise` → etc. The ULA gates the CPU clock every half-cycle. The CPU ticks only on the appropriate edge.
 
 ## Why
 
