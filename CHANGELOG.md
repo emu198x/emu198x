@@ -4,6 +4,19 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.50.0] - 2026-12-03
+
+
+### Added
+
+- *(amiga)* Play mechanical floppy drive sounds
+
+
+### Fixed
+
+- *(spectrum)* Preserve flag-only TAP blocks
+- *(spectrum-web)* Publish the npm module at the release version
+
 ## [0.49.1] - 2026-12-02
 
 
