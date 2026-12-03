@@ -626,7 +626,7 @@ dependencies = [
  "emu198x-mos-cia-6526",
  "emu198x-mos-sid-6581",
  "emu198x-mos-vic-ii",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "postcard",
  "serde",
  "serde-big-array",
@@ -735,7 +735,7 @@ dependencies = [
  "emu198x-yamaha-v9938",
  "emu198x-yamaha-ym2413",
  "emu198x-z80-cadence",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "postcard",
  "serde",
 ]
@@ -791,7 +791,7 @@ dependencies = [
  "emu198x-ti-sn76489",
  "emu198x-yamaha-ym2413",
  "emu198x-z80-cadence",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "postcard",
  "serde",
  "serde-big-array",
@@ -804,7 +804,7 @@ dependencies = [
  "emu198x-sega-315-5313",
  "emu198x-ti-sn76489",
  "emu198x-yamaha-ym2612",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "motorola-68000",
  "postcard",
  "serde",
@@ -817,7 +817,7 @@ dependencies = [
  "emu198x-ti-sn76489",
  "emu198x-ti-tms9918",
  "emu198x-z80-cadence",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "postcard",
  "serde",
  "serde-big-array",
@@ -831,7 +831,7 @@ dependencies = [
  "emu198x-gi-ay-3-8912",
  "emu198x-sinclair-zx-spectrum-ula 0.2.1",
  "emu198x-tape-playback",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "format-sinclair-zx-spectrum-snapshot",
  "serde",
  "serde-big-array",
@@ -850,7 +850,7 @@ dependencies = [
  "emu198x-peripheral-sinclair-zx-spectrum-divmmc",
  "emu198x-peripheral-sinclair-zx-spectrum-interface1",
  "emu198x-sinclair-ula-7k010e",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "serde",
  "serde_json",
 ]
@@ -867,7 +867,7 @@ dependencies = [
  "emu198x-peripheral-romantic-robot-sinclair-zx-spectrum-multiface",
  "emu198x-peripheral-sinclair-zx-spectrum-divmmc",
  "emu198x-peripheral-sinclair-zx-spectrum-interface1",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "serde",
  "serde_json",
 ]
@@ -882,7 +882,7 @@ dependencies = [
  "emu198x-nec-upd765a",
  "emu198x-peripheral-romantic-robot-sinclair-zx-spectrum-multiface",
  "emu198x-peripheral-sinclair-zx-spectrum-divmmc",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "serde",
  "serde_json",
 ]
@@ -894,7 +894,7 @@ dependencies = [
  "emu198x-sinclair-zx81-ula",
  "emu198x-test-skip",
  "emu198x-z80-cadence",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "format198x-sinclair-zx80-o",
  "png",
  "postcard",
@@ -908,7 +908,7 @@ dependencies = [
  "emu198x-sinclair-zx81-ula",
  "emu198x-test-skip",
  "emu198x-z80-cadence",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "format198x-sinclair-zx81-p",
  "png",
  "postcard",
@@ -923,7 +923,7 @@ dependencies = [
  "emu198x-gi-ay-3-8912",
  "emu198x-peripheral-kempston-sinclair-zx-spectrum-joystick",
  "emu198x-timex-scld",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "format-sinclair-zx-spectrum-snapshot",
  "serde",
  "serde-big-array",
@@ -1713,7 +1713,7 @@ dependencies = [
  "emu198x-nec-upd765a",
  "emu198x-tape-playback",
  "emu198x-z80-cadence",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "serde",
 ]
 
@@ -1754,7 +1754,7 @@ checksum = "1d8a1fe7b6895e85e250643f31b2453ac1d5ebf0f9a8698cba6646e734c2803d"
 dependencies = [
  "emu198x-gi-ay-3-8910",
  "emu198x-z80-cadence",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "serde",
  "serde-big-array",
 ]
@@ -1768,7 +1768,7 @@ dependencies = [
  "emu198x-ti-sn76489",
  "emu198x-ti-tms9918",
  "emu198x-z80-cadence",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "emu198x-zilog-z80-ctc",
  "serde",
  "serde-big-array",
@@ -1784,7 +1784,7 @@ dependencies = [
  "emu198x-intel-8255",
  "emu198x-ti-tms9918",
  "emu198x-z80-cadence",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "serde",
 ]
 
@@ -2042,7 +2042,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cd9fb45d081033e0c2c80cb4150ac251fc82b509efab75ede239b7a954b45728"
 dependencies = [
  "emu198x-z80-cadence",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "serde",
 ]
 
@@ -2073,7 +2073,7 @@ dependencies = [
  "emu198x-ti-sn76489",
  "emu198x-ti-tms9918",
  "emu198x-z80-cadence",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "emu198x-zilog-z80-ctc",
  "serde",
 ]
@@ -2138,7 +2138,7 @@ dependencies = [
  "emu198x-ti-tms9918",
  "emu198x-western-digital-wd1770",
  "emu198x-z80-cadence",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "format198x-amstrad-cpc-dsk",
  "serde",
  "serde-big-array",
@@ -2603,7 +2603,7 @@ dependencies = [
  "emu198x-nec-upd765a",
  "emu198x-shell",
  "emu198x-tape-playback",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "postcard",
  "serde",
  "serde_json",
@@ -2663,7 +2663,7 @@ checksum = "c955cab3607fc7b1917ae218f13391eb6f6d0283eb7935f3ba1ebad3a7256b2b"
 dependencies = [
  "emu198x-machine-jupiter-ace",
  "emu198x-shell",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "format198x-jupiter-ace-ace",
  "postcard",
  "serde",
@@ -2680,7 +2680,7 @@ dependencies = [
  "emu198x-machine-mattel-aquarius",
  "emu198x-machine-mattel-aquarius-pal",
  "emu198x-shell",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "postcard",
  "serde",
  "serde_json",
@@ -2695,7 +2695,7 @@ dependencies = [
  "emu198x-machine-memotech-mtx",
  "emu198x-shell",
  "emu198x-ti-tms9918",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "postcard",
  "serde",
  "serde_json",
@@ -2726,7 +2726,7 @@ dependencies = [
  "emu198x-machine-sord-m5-pal",
  "emu198x-shell",
  "emu198x-ti-tms9918",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "postcard",
  "serde",
  "serde_json",
@@ -2743,7 +2743,7 @@ dependencies = [
  "emu198x-machine-spectravideo-svi-328-pal",
  "emu198x-shell",
  "emu198x-ti-tms9918",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "format198x-spectravideo-svi-cas",
  "postcard",
  "serde",
@@ -2759,7 +2759,7 @@ dependencies = [
  "emu198x-machine-tatung-einstein",
  "emu198x-shell",
  "emu198x-ti-tms9918",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "postcard",
  "serde",
  "serde_json",
@@ -2999,7 +2999,7 @@ dependencies = [
  "emu198x-shell",
  "emu198x-ti-tms9918",
  "emu198x-ui",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "png",
  "serde_json",
 ]
@@ -3026,7 +3026,7 @@ dependencies = [
  "emu198x-shell",
  "emu198x-test-skip",
  "emu198x-ui",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "format-sinclair-zx-spectrum-sna",
  "format-sinclair-zx-spectrum-szx",
  "format-sinclair-zx-spectrum-z80",
@@ -3227,9 +3227,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-zilog-z80"
-version = "0.9.0"
+version = "0.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bb7caf1f7f56be3bbbc5315162fda69cf0c30cd32701b75f3a607af612359b99"
+checksum = "476e0409015673dd241bb1f451f281546c743a9db723a8278a5a68f5cdadd565"
 dependencies = [
  "serde",
 ]
@@ -4817,7 +4817,7 @@ version = "0.50.0"
 dependencies = [
  "common-msx",
  "emu198x-test-skip",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
@@ -4826,7 +4826,7 @@ version = "0.50.0"
 dependencies = [
  "common-msx",
  "emu198x-test-skip",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
@@ -4909,7 +4909,7 @@ version = "0.50.0"
 dependencies = [
  "common-msx",
  "emu198x-test-skip",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
@@ -4922,7 +4922,7 @@ dependencies = [
  "emu198x-peripheral-kempston-sinclair-zx-spectrum-joystick",
  "emu198x-peripheral-sinclair-zx-spectrum-beta-disk",
  "emu198x-test-skip",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "format-sinclair-zx-spectrum-z80",
  "png",
  "serde",
@@ -4934,7 +4934,7 @@ version = "0.50.0"
 dependencies = [
  "common-msx",
  "emu198x-test-skip",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
@@ -4947,7 +4947,7 @@ dependencies = [
  "emu198x-peripheral-sinclair-zx-spectrum-beta-disk",
  "emu198x-scorpion-ula",
  "emu198x-test-skip",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "format-sinclair-zx-spectrum-z80",
  "serde",
 ]
@@ -4958,7 +4958,7 @@ version = "0.50.0"
 dependencies = [
  "common-sega-master-system",
  "emu198x-sega-315-5124",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "sha2",
 ]
 
@@ -4976,7 +4976,7 @@ version = "0.50.0"
 dependencies = [
  "common-sega-master-system",
  "emu198x-sega-315-5124",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
@@ -4985,7 +4985,7 @@ version = "0.50.0"
 dependencies = [
  "common-sega-master-system",
  "emu198x-sega-315-5124",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
@@ -4994,7 +4994,7 @@ version = "0.50.0"
 dependencies = [
  "common-sega-master-system",
  "emu198x-sega-315-5124",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
@@ -5003,7 +5003,7 @@ version = "0.50.0"
 dependencies = [
  "common-sega-master-system",
  "emu198x-sega-315-5124",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
@@ -5012,7 +5012,7 @@ version = "0.50.0"
 dependencies = [
  "common-sega-master-system",
  "emu198x-sega-315-5124",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
@@ -5021,7 +5021,7 @@ version = "0.50.0"
 dependencies = [
  "common-sega-master-system",
  "emu198x-sega-315-5124",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
@@ -5030,7 +5030,7 @@ version = "0.50.0"
 dependencies = [
  "common-sega-master-system",
  "emu198x-sega-315-5124",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
@@ -5039,7 +5039,7 @@ version = "0.50.0"
 dependencies = [
  "common-sega-master-system",
  "emu198x-sega-315-5124",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
@@ -5229,7 +5229,7 @@ version = "0.50.0"
 dependencies = [
  "emu198x-snk-lspc2",
  "emu198x-yamaha-ym2610",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "motorola-68000",
  "postcard",
  "serde",
@@ -5241,7 +5241,7 @@ version = "0.50.0"
 dependencies = [
  "common-msx",
  "emu198x-test-skip",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
@@ -5250,7 +5250,7 @@ version = "0.50.0"
 dependencies = [
  "common-msx",
  "emu198x-test-skip",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
@@ -5259,7 +5259,7 @@ version = "0.50.0"
 dependencies = [
  "common-msx",
  "emu198x-test-skip",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
@@ -5288,7 +5288,7 @@ dependencies = [
  "emu198x-peripheral-kempston-sinclair-zx-spectrum-joystick",
  "emu198x-test-skip",
  "emu198x-timex-scld",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "format-sinclair-zx-spectrum-snapshot",
  "png",
  "serde",
@@ -5325,7 +5325,7 @@ version = "0.50.0"
 dependencies = [
  "common-msx",
  "emu198x-test-skip",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
@@ -5334,7 +5334,7 @@ version = "0.50.0"
 dependencies = [
  "common-msx",
  "emu198x-test-skip",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
@@ -6643,7 +6643,7 @@ dependencies = [
  "emu198x-shell",
  "emu198x-test-skip",
  "emu198x-ti-tms9918",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "machine-mitsubishi-ml-f80",
  "machine-mitsubishi-ml-fx1",
  "machine-panasonic-fs-a1",
@@ -6726,7 +6726,7 @@ version = "0.50.0"
 dependencies = [
  "emu198x-sega-315-5124",
  "emu198x-shell",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "machine-sega-master-system",
  "postcard",
  "runtime-sega-game-gear",
@@ -6741,7 +6741,7 @@ dependencies = [
  "common-sega-master-system",
  "emu198x-sega-315-5124",
  "emu198x-shell",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "machine-sega-game-gear",
  "machine-sega-mark-iii",
  "machine-sega-master-system",
@@ -6778,7 +6778,7 @@ dependencies = [
  "common-sega-sg-1000",
  "emu198x-shell",
  "emu198x-ti-tms9918",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "machine-sega-sg-1000-ii-ntsc",
  "machine-sega-sg-1000-ntsc",
  "machine-sega-sg-1000-pal",
@@ -6806,7 +6806,7 @@ dependencies = [
  "emu198x-shell",
  "emu198x-tape-playback",
  "emu198x-test-skip",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "format-sinclair-zx-spectrum-sna",
  "format-sinclair-zx-spectrum-snapshot",
  "format-sinclair-zx-spectrum-szx",
@@ -6851,7 +6851,7 @@ version = "0.50.0"
 dependencies = [
  "common-sinclair-zx80",
  "emu198x-shell",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "format198x-sinclair-zx80-o",
  "machine-sinclair-zx80",
  "machine-sinclair-zx80-usa",
@@ -6867,7 +6867,7 @@ dependencies = [
  "common-sinclair-zx81",
  "emu198x-shell",
  "emu198x-test-skip",
- "emu198x-zilog-z80 0.9.0",
+ "emu198x-zilog-z80 0.9.1",
  "format198x-sinclair-zx81-p",
  "machine-sinclair-zx81",
  "machine-timex-ts1000",

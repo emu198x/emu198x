@@ -53,7 +53,9 @@ impl Spectrum {
     pub fn restore_state(&mut self, bytes: &[u8]) -> Result<(), JsError> {
         self.machine
             .restore_state(bytes)
-            .map_err(|e| JsError::new(&e.to_string()))
+            .map_err(|e| JsError::new(&e.to_string()))?;
+        self.machine.runtime_mut().start_instruction_observation();
+        Ok(())
     }
     /// Builds a 48K attached to `canvas`, from ROM bytes the page supplies.
     ///
@@ -96,8 +98,10 @@ impl Spectrum {
     pub fn create_headless(rom: Vec<u8>) -> Result<Spectrum, JsError> {
         let mut firmware = FirmwareSet::new();
         firmware.push(FirmwareImage::new(ROM_ID, &rom));
-        let runtime = SpectrumRuntimeKind::from_firmware(Model::SpectrumIssue3Ram48kPal, &firmware)
-            .map_err(|error| JsError::new(&format!("building the 48K: {error}")))?;
+        let mut runtime =
+            SpectrumRuntimeKind::from_firmware(Model::SpectrumIssue3Ram48kPal, &firmware)
+                .map_err(|error| JsError::new(&format!("building the 48K: {error}")))?;
+        runtime.start_instruction_observation();
 
         Ok(Spectrum {
             machine: WebMachine::new_with_query_provider(runtime, SpectrumSessionQueryProvider),
@@ -219,8 +223,9 @@ impl Spectrum {
     /// not reach a boot prompt within `max_boot_frames`, or if the prompt
     /// never becomes ready for keyword entry.
     pub fn autoload(&mut self, max_boot_frames: u32) -> Result<u32, JsError> {
-        crate::autoload_tape(&mut self.machine, max_boot_frames)
-            .map_err(|error| JsError::new(&format!("autoloading the tape: {error}")))
+        let result = crate::autoload_tape(&mut self.machine, max_boot_frames);
+        self.machine.runtime_mut().start_instruction_observation();
+        result.map_err(|error| JsError::new(&format!("autoloading the tape: {error}")))
     }
 
     /// Presses the tape deck's PLAY (`playing` true) or STOP key.
@@ -506,20 +511,19 @@ impl Spectrum {
         Ok(())
     }
 
-    /// The machine's media slots, for a page that wants to name one.
     /// Asks the machine a question, and hands back the answer as JSON.
     ///
     /// The same query surface the headless session and the MCP server use, so
     /// a page sees what a script sees rather than a browser-only subset. The
-    /// paths a Spectrum answers include `cpu.pc`, `cpu.halted`, `cpu.iff1`,
-    /// `cpu.instructions_retired`, `screen.text.lines`, `tape.playing` and
-    /// `boot.detected`.
+    /// paths include `cpu.pc`, `cpu.instruction_pc`, `cpu.halted`,
+    /// `cpu.iff1`, `cpu.instructions_retired`, `screen.text.lines`,
+    /// `tape.playing` and `boot.detected`.
     ///
-    /// This is what lets a lesson say *why* a machine stopped rather than
-    /// offering a reset and moving on: a program that ran past its own last
-    /// instruction has a `cpu.pc` outside the bytes it was assembled into, and
-    /// one that halted with interrupts disabled is `cpu.halted` with
-    /// `cpu.iff1` false. Both are mistakes a unit is teaching against.
+    /// Use `cpu.instruction_pc` to check which instruction is running.
+    /// It gives the first opcode or prefix address, or the next fetch at
+    /// a boundary. A null value means there is no observed instruction,
+    /// such as during HALT or interrupt entry. `cpu.pc` is the raw Z80
+    /// register, which advances while operands are fetched.
     ///
     /// JSON rather than a native value: the answers are already JSON inside
     /// the query layer, and a page parses one string more cheaply than this

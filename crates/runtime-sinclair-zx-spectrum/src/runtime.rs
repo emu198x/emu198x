@@ -443,6 +443,11 @@ pub trait SpectrumMachine: Serialize + for<'de> Deserialize<'de> + SpectrumDrive
     /// expose register state to scripts.
     fn z80_registers(&self) -> &emu198x_zilog_z80::Registers;
 
+    /// The current opcode address when host execution observation is active.
+    fn z80_instruction_pc(&self) -> Option<u16> {
+        None
+    }
+
     /// Whether the Z80 is currently halted (executing NOPs while
     /// waiting for an interrupt). Read off the Z80 chip's `halt` pin
     /// rather than the register file.

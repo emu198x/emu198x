@@ -622,6 +622,9 @@ macro_rules! impl_48k_board_machine {
             fn z80_registers(&self) -> &emu198x_zilog_z80::Registers {
                 &self.z80().regs
             }
+            fn z80_instruction_pc(&self) -> Option<u16> {
+                self.z80().observed_instruction_pc()
+            }
             fn z80_halted(&self) -> bool {
                 self.z80().halt
             }
@@ -884,6 +887,9 @@ impl SpectrumMachine for Spectrum128K {
     fn z80_registers(&self) -> &emu198x_zilog_z80::Registers {
         &self.z80.regs
     }
+    fn z80_instruction_pc(&self) -> Option<u16> {
+        self.z80.observed_instruction_pc()
+    }
     fn z80_halted(&self) -> bool {
         self.z80.halt
     }
@@ -1099,6 +1105,9 @@ impl SpectrumMachine for SpectrumPlus2 {
     }
     fn z80_registers(&self) -> &emu198x_zilog_z80::Registers {
         &self.z80.regs
+    }
+    fn z80_instruction_pc(&self) -> Option<u16> {
+        self.z80.observed_instruction_pc()
     }
     fn z80_halted(&self) -> bool {
         self.z80.halt
@@ -1376,6 +1385,9 @@ impl<V: AmstradVariant> SpectrumMachine for SpectrumAmstradClassCore<V> {
     fn z80_registers(&self) -> &emu198x_zilog_z80::Registers {
         &self.z80.regs
     }
+    fn z80_instruction_pc(&self) -> Option<u16> {
+        self.z80.observed_instruction_pc()
+    }
     fn z80_halted(&self) -> bool {
         self.z80.halt
     }
@@ -1592,6 +1604,9 @@ impl SpectrumMachine for Pentagon128 {
     fn z80_registers(&self) -> &emu198x_zilog_z80::Registers {
         &self.z80.regs
     }
+    fn z80_instruction_pc(&self) -> Option<u16> {
+        self.z80.observed_instruction_pc()
+    }
     fn z80_halted(&self) -> bool {
         self.z80.halt
     }
@@ -1783,6 +1798,9 @@ impl SpectrumMachine for ScorpionZS256 {
     fn z80_registers(&self) -> &emu198x_zilog_z80::Registers {
         &self.z80.regs
     }
+    fn z80_instruction_pc(&self) -> Option<u16> {
+        self.z80.observed_instruction_pc()
+    }
     fn z80_halted(&self) -> bool {
         self.z80.halt
     }
@@ -1940,6 +1958,9 @@ impl SpectrumMachine for TimexTC2048 {
     fn z80_registers(&self) -> &emu198x_zilog_z80::Registers {
         &self.z80.regs
     }
+    fn z80_instruction_pc(&self) -> Option<u16> {
+        self.z80.observed_instruction_pc()
+    }
     fn z80_halted(&self) -> bool {
         self.z80.halt
     }
@@ -2096,6 +2117,9 @@ impl<B: TimexBoard> SpectrumMachine for Timex2068<B> {
 
     fn z80_registers(&self) -> &emu198x_zilog_z80::Registers {
         &self.z80.regs
+    }
+    fn z80_instruction_pc(&self) -> Option<u16> {
+        self.z80.observed_instruction_pc()
     }
     fn z80_halted(&self) -> bool {
         self.z80.halt
