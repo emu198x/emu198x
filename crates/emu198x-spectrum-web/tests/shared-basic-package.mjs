@@ -28,6 +28,24 @@ try{
  machine.runCode(Uint8Array.from([0x3e,73,0x32,0x01,0x80,0xc9]),0x9000,0x9000);
  assert.equal(machine.readMemory(32769,1)[0],73);
 }finally{machine.free();}
+machine = Spectrum.createHeadlessBundled();
+try {
+    // LD A,2 / OUT ($FE),A / JR to the start of the JR.
+    machine.runCode(Uint8Array.from([0x3e, 2, 0xd3, 0xfe, 0x18, 0xfe]), 0x8000, 0x8000);
+    let rawPastEnd = 0;
+    for (let frame = 0; frame < 200; frame++) {
+        machine.tick(machine.frame_ms());
+        assert.equal(JSON.parse(machine.query('cpu.instruction_pc')), 0x8004);
+        rawPastEnd += Number(JSON.parse(machine.query('cpu.pc')) === 0x8006);
+    }
+    assert.ok(rawPastEnd > 0, 'the frame sampling must see operand fetches');
+    const saved = machine.save_state();
+    machine.restore_state(saved);
+    machine.step();
+    assert.equal(JSON.parse(machine.query('cpu.instruction_pc')), 0x8004);
+} finally {
+    machine.free();
+}
 for(const line of (await readFile(new URL('refused.bas',fixture),'utf8')).trim().split('\n'))assert.throws(()=>basicTape(line,'refused'));
 const [buildArg,samplesArg]=process.argv.slice(2);
 assert.equal(Boolean(buildArg),Boolean(samplesArg),'Pass both executable and sample checkout, or neither');

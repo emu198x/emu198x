@@ -637,6 +637,15 @@ macro_rules! match_kind {
 }
 
 impl SpectrumRuntimeKind {
+    /// Starts or reattaches Z80 instruction observation for an interactive host.
+    pub fn start_instruction_observation(&mut self) {
+        use crate::profiling::ProfileMachine;
+        match_kind!(self, |rt| rt
+            .machine_mut()
+            .cpu_mut()
+            .start_execution_observation());
+    }
+
     /// Pixel width of the active variant's framebuffer: 352, or 704 on the
     /// Timex machines, whose frame holds the 512-dot high-resolution mode.
     #[must_use]

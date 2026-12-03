@@ -138,6 +138,12 @@ These APIs are available from npm version 0.4.0.
 inspectors. It is read-only and rejects ranges outside the 64 KiB address space.
 This API is available from npm version 0.4.0.
 
+Use `JSON.parse(machine.query('cpu.instruction_pc'))` to check whether an
+instruction is within the program's address range. A null result means no
+instruction address is available at that moment. The raw register at
+`cpu.pc` can already point beyond the end of an instruction as its operands
+are being fetched.
+
 For lesson replay, call `enableScreenWriteTrace(address, length)` on a fresh machine before
 `runCode()`, then read `screenWriteTrace()`. Choose a narrow bitmap range to avoid filling the capture with ROM clearing.
 It returns captured writes within that range
