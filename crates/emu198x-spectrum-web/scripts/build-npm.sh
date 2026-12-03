@@ -22,27 +22,34 @@ if [ "${1:-}" = "--publish" ]; then
   shift
 fi
 
-# Name and version come from the crate's own manifest, not from here. A version
-# in a shell script drifts from the thing it versions, and the last publish
-# needed this line edited by hand — exactly the step a person forgets.
-read_meta() {
-  python3 - "$crate_dir/Cargo.toml" "$1" <<'META'
+if [ "$#" -ne 0 ]; then
+  echo "usage: build-npm.sh [--publish]" >&2
+  exit 1
+fi
+
+# The release workflow supplies the version from the qualified tag. Local
+# builds can use the workspace version already written by wasm-pack.
+release_version="${EMU198X_NPM_RELEASE_VERSION:-}"
+if [ "$publish" -eq 1 ] || [ -n "$release_version" ]; then
+  if ! [[ "$release_version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+    echo "error: EMU198X_NPM_RELEASE_VERSION must be the release version (X.Y.Z)" >&2
+    exit 1
+  fi
+fi
+
+package_name="$(python3 - "$crate_dir/Cargo.toml" <<'META'
 import re, sys
-key = sys.argv[2]
 text = open(sys.argv[1]).read()
 parts = text.split("[package.metadata.npm]", 1)
 if len(parts) < 2:
     sys.exit("Cargo.toml has no [package.metadata.npm] section")
 body = re.split(r"\n\[", parts[1], maxsplit=1)[0]
-found = re.search(r'^' + key + r'\s*=\s*"([^"]+)"', body, re.M)
+found = re.search(r'^name\s*=\s*"([^"]+)"', body, re.M)
 if not found:
-    sys.exit("[package.metadata.npm] has no " + key)
+    sys.exit("[package.metadata.npm] has no name")
 print(found.group(1))
 META
-}
-
-package_name="$(read_meta name)"
-package_version="$(read_meta version)"
+)"
 
 rom="${EMU198X_SPECTRUM_48K_ROM:-$HOME/.emu198x/roms/sinclair-zx-spectrum-48k/48.rom}"
 
@@ -72,17 +79,15 @@ EMU198X_SPECTRUM_48K_ROM="$rom" \
   wasm-pack build --target web --release --out-dir pkg --scope emu198x \
   -- --features bundled-rom
 
-python3 - "$package_name" "$package_version" <<'PY'
+python3 - "$package_name" "$release_version" <<'PY'
 import json, sys
 name, version = sys.argv[1], sys.argv[2]
 path = "pkg/package.json"
 with open(path) as f:
     pkg = json.load(f)
 pkg["name"] = name
-# Versioned on its own API rather than the emulator's: this package has had
-# one consumer, and 0.20.x would imply twenty releases of history it has not
-# had. The emulator build it came from is recorded separately.
-pkg["version"] = version
+if version:
+    pkg["version"] = version
 
 # The crate is GPL-2.0-or-later and wasm-pack copies that through, but this
 # artifact is not: it also contains the Sinclair 48K ROM, which is copyright
@@ -102,7 +107,7 @@ pkg["files"] = files
 with open(path, "w") as f:
     json.dump(pkg, f, indent=2)
     f.write("\n")
-print(f"{name}@{version}")
+print(f'{name}@{pkg["version"]}')
 PY
 
 echo "built $(du -h pkg/*_bg.wasm | cut -f1) of wasm in $crate_dir/pkg"
@@ -120,8 +125,8 @@ if [ "$publish" -eq 1 ]; then
   # Already there? Say so and stop. npm would refuse anyway, but with an error
   # that fails a workflow running on every push — and "this version is already
   # published" is a normal outcome for a reconciling job, not a fault.
-  if npm view "$package_name@$package_version" version >/dev/null 2>&1; then
-    echo "already published: $package_name@$package_version"
+  if npm view "$package_name@$release_version" version >/dev/null 2>&1; then
+    echo "already published: $package_name@$release_version"
     exit 0
   fi
 
@@ -132,10 +137,10 @@ if [ "$publish" -eq 1 ]; then
   # Then wait for the registry to serve it. A new package's first version can
   # take minutes to appear, and "is it there yet" is a question this should
   # answer rather than a person refreshing a page.
-  echo "waiting for $package_name@$package_version to be served..."
+  echo "waiting for $package_name@$release_version to be served..."
   for _ in $(seq 1 60); do
-    if npm view "$package_name@$package_version" version >/dev/null 2>&1; then
-      echo "live: $package_name@$package_version"
+    if npm view "$package_name@$release_version" version >/dev/null 2>&1; then
+      echo "live: $package_name@$release_version"
       exit 0
     fi
     sleep 10
