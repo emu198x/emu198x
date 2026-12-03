@@ -110,6 +110,55 @@ const CIA_ACCESS_END_PHASE: u64 = 6;
 /// the same three.
 const BLITTER_SLOWDOWN_REFUSED_CCKS: u64 = 3;
 
+/// The processor clock at which the shared compatibility bus cycle first
+/// accepts a response.
+const CPU_RESPONSE_CYCLE: u8 = 2;
+
+/// Processor clocks in one chip-bus cell for a motherboard-clocked
+/// processor: one CCK.
+const CHIP_BUS_CELL_CLOCKS: u8 = TICKS_PER_CCK as u8;
+
+/// Where a processor chip-bus cycle may take a cell.
+#[derive(Clone, Copy)]
+enum ChipBusCellPacing {
+    /// Behind an accelerator bridge, or on a processor clocked faster than
+    /// the motherboard: every poll may take the current cell.
+    Unpaced,
+    /// The cycle's own response point: the first cell it can take.
+    ResponsePoint,
+    /// A whole number of cells after the response point. A grant here
+    /// restarts the cycle's count at the response point, so the cycle ends
+    /// two clocks after this cell as it would after the first.
+    LaterCell,
+    /// Partway through a cell the processor was refused; it waits for the
+    /// next.
+    BetweenCells,
+}
+
+/// Where a motherboard-clocked processor chip-bus cycle, `cycle_count`
+/// clocks old, stands against the chip-bus cells.
+///
+/// A refused processor cycle waits a whole cell. Memory cycles are color
+/// clocks, two processor clocks each, and when an instruction misses its
+/// cycle "the 68000 must wait until its next available memory slot before
+/// continuing" (*Amiga Hardware Reference Manual*, 1985, chapter 6). The
+/// processor reaches its response point at cycle 2, so it can take a cell
+/// only there or a whole number of cells later, and the cycle then ends two
+/// clocks after the cell it took, just as it does when the first cell is
+/// free. FS-UAE (`dma_cycle` runs one `do_cck` per refused cell) and vAmiga
+/// (`Agnus::executeUntilBusIsFree` adds `DMA_CYCLES(delay)` wait states)
+/// both wait in whole cells.
+fn chip_bus_cell_pacing(cycle_count: u8) -> ChipBusCellPacing {
+    let late = cycle_count.saturating_sub(CPU_RESPONSE_CYCLE);
+    if late == 0 {
+        ChipBusCellPacing::ResponsePoint
+    } else if late.is_multiple_of(CHIP_BUS_CELL_CLOCKS) {
+        ChipBusCellPacing::LaterCell
+    } else {
+        ChipBusCellPacing::BetweenCells
+    }
+}
+
 /// One instruction boundary crossed during a machine tick.
 ///
 /// Faster processors can cross more than one boundary between two runtime
@@ -1009,6 +1058,21 @@ pub trait AmigaDriver {
         refused_ticks / 2 + 1 >= BLITTER_SLOWDOWN_REFUSED_CCKS
     }
 
+    /// Whether processor chip-bus cycles take cells only at their response
+    /// point or a whole number of cells later (see
+    /// [`chip_bus_cell_pacing`]).
+    ///
+    /// An accelerator bridge paces its own motherboard slots, and a
+    /// processor clocked faster than the motherboard does not poll once per
+    /// system tick; both keep polling every cell.
+    fn cpu_chip_bus_cells_paced(&mut self) -> bool {
+        if self.motherboard_bridge_mut().is_some() {
+            return false;
+        }
+        let clock = *self.cpu_clock_mut();
+        clock.numerator() == clock.denominator()
+    }
+
     /// Whether DMA holds this CCK's chip-bus cell, so that a processor
     /// chip-bus cycle must wait.
     ///
@@ -1180,9 +1244,34 @@ pub trait AmigaDriver {
             return;
         };
         let is_chip_bus_access = self.cpu_cycle_uses_chip_bus(addr24, is_read);
-        if is_chip_bus_access && self.chip_bus_cell_held_by_dma() {
-            self.cpu_base_mut().bus_status = BusStatus::Wait;
-            return;
+        if is_chip_bus_access {
+            let pacing = if self.cpu_chip_bus_cells_paced() {
+                chip_bus_cell_pacing(cycle_count)
+            } else {
+                ChipBusCellPacing::Unpaced
+            };
+            if matches!(pacing, ChipBusCellPacing::BetweenCells) {
+                self.cpu_base_mut().bus_status = BusStatus::Wait;
+                return;
+            }
+            if self.chip_bus_cell_held_by_dma() {
+                self.cpu_base_mut().bus_status = BusStatus::Wait;
+                // A long wait would saturate the count and lose the cell
+                // phase. Step it back a whole cell instead; it still counts
+                // far more refusals than blitter slowdown needs.
+                if !matches!(pacing, ChipBusCellPacing::Unpaced)
+                    && let State::BusCycle { cycle_count, .. } = &mut self.cpu_base_mut().state
+                    && *cycle_count > u8::MAX - CHIP_BUS_CELL_CLOCKS
+                {
+                    *cycle_count -= CHIP_BUS_CELL_CLOCKS;
+                }
+                return;
+            }
+            if matches!(pacing, ChipBusCellPacing::LaterCell)
+                && let State::BusCycle { cycle_count, .. } = &mut self.cpu_base_mut().state
+            {
+                *cycle_count = CPU_RESPONSE_CYCLE;
+            }
         }
 
         if let Some((remaining, sized_data)) = sized_phase {

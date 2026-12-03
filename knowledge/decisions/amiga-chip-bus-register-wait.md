@@ -70,7 +70,9 @@ field. In those cases:
 
 The test admits only those differences for only the A530 profiles. Any other
 difference, any picture or audio change, or any change in a profile without
-an accelerator still fails.
+an accelerator still fails. The one exception came later: on the fresh path
+every profile's first field may now end at a different CPU boundary; see
+[amiga-chip-bus-whole-cell-wait.md](amiga-chip-bus-whole-cell-wait.md#frozen-v67-baseline).
 
 The fixtures are not regenerated. They record pre-change behaviour from an
 untouched production commit, and the README forbids rewriting them from the
@@ -86,3 +88,4 @@ applies to the A530 interlaced cases.
 
 - [A2000 onboard clock and v68 migration](amiga-a2000-onboard-rtc-migration.md)
 - [One Agnus DMA-slot authority per CCK](amiga-single-slot-authority.md)
+- [Amiga CPU chip-bus cycles refused by DMA wait a whole cell](amiga-chip-bus-whole-cell-wait.md)
