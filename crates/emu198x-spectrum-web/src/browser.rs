@@ -119,7 +119,11 @@ impl Spectrum {
         Self::create_headless(crate::BUNDLED_ROM.to_vec())
     }
 
-    /// Runs the machine for `elapsed_ms` of real time and draws the result.
+    /// Advances the machine based on `elapsed_ms` and draws any new frame.
+    ///
+    /// In real time, each call runs at most four frames so the page stays
+    /// responsive after a stalled animation callback. To run a fixed number
+    /// of frames, call `step()` once per frame.
     ///
     /// Returns the number of machine frames that ran, which is often zero: a
     /// 60 Hz display driving a 50 Hz machine has nothing to do on roughly one
