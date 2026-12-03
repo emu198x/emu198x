@@ -273,11 +273,13 @@ impl UiSystem for AmigaSystem {
         // --rom-dir / --kickstart override is not carried across a switch
         // (it's model-specific). The inserted disk is lost — this is a
         // hardware model change.
+        let drive_sounds = runtime.drive_sounds_enabled();
         *runtime = build_variant::<AmigaRuntimeKind>(model, &FirmwareOverrides::none()).map_err(
             |err| MachineError::Host {
                 reason: format!("switching to {}: {err}", model.display_name()),
             },
         )?;
+        runtime.set_drive_sounds(drive_sounds);
         self.model = model;
         Ok(())
     }

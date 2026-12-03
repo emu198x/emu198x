@@ -2315,6 +2315,47 @@ impl AmigaRuntimeKind {
         }
     }
 
+    /// Whether the runtime mixes mechanical floppy drive sounds.
+    #[must_use]
+    pub fn drive_sounds_enabled(&self) -> bool {
+        match self {
+            Self::A1000Pal(rt) => rt.drive_sounds_enabled(),
+            Self::A1000Ntsc(rt) => rt.drive_sounds_enabled(),
+            Self::A500Rev5Pal(rt) => rt.drive_sounds_enabled(),
+            Self::A500Rev5Ntsc(rt) => rt.drive_sounds_enabled(),
+            Self::A500Rev6APal(rt) => rt.drive_sounds_enabled(),
+            Self::A500Rev6ANtsc(rt) => rt.drive_sounds_enabled(),
+            Self::A2000CrRev6Pal(rt) => rt.drive_sounds_enabled(),
+            Self::A2000CrRev6Ntsc(rt) => rt.drive_sounds_enabled(),
+            Self::A500PlusPal(rt) => rt.drive_sounds_enabled(),
+            Self::A500PlusNtsc(rt) => rt.drive_sounds_enabled(),
+            Self::A600Pal(rt) => rt.drive_sounds_enabled(),
+            Self::A600Ntsc(rt) => rt.drive_sounds_enabled(),
+            Self::AgaPal(rt) => rt.drive_sounds_enabled(),
+            Self::AgaNtsc(rt) => rt.drive_sounds_enabled(),
+        }
+    }
+
+    /// Enable or disable mechanical floppy drive sounds for this session.
+    pub fn set_drive_sounds(&mut self, enabled: bool) {
+        match self {
+            Self::A1000Pal(rt) => rt.set_drive_sounds(enabled),
+            Self::A1000Ntsc(rt) => rt.set_drive_sounds(enabled),
+            Self::A500Rev5Pal(rt) => rt.set_drive_sounds(enabled),
+            Self::A500Rev5Ntsc(rt) => rt.set_drive_sounds(enabled),
+            Self::A500Rev6APal(rt) => rt.set_drive_sounds(enabled),
+            Self::A500Rev6ANtsc(rt) => rt.set_drive_sounds(enabled),
+            Self::A2000CrRev6Pal(rt) => rt.set_drive_sounds(enabled),
+            Self::A2000CrRev6Ntsc(rt) => rt.set_drive_sounds(enabled),
+            Self::A500PlusPal(rt) => rt.set_drive_sounds(enabled),
+            Self::A500PlusNtsc(rt) => rt.set_drive_sounds(enabled),
+            Self::A600Pal(rt) => rt.set_drive_sounds(enabled),
+            Self::A600Ntsc(rt) => rt.set_drive_sounds(enabled),
+            Self::AgaPal(rt) => rt.set_drive_sounds(enabled),
+            Self::AgaNtsc(rt) => rt.set_drive_sounds(enabled),
+        }
+    }
+
     /// Advance exactly to the next active-CPU instruction boundary.
     ///
     /// Returns completed Amiga system ticks. A higher-clocked processor can
@@ -2526,7 +2567,10 @@ impl emu198x_shell::MachineCore for AmigaRuntimeKind {
         session: &mut emu198x_shell::HeadlessSession<Self, Q>,
         machine: &str,
     ) -> Result<emu198x_shell::VariantSwitched, emu198x_shell::LoaderError> {
-        emu198x_shell::swap_variant(session, machine)
+        let drive_sounds = session.machine().drive_sounds_enabled();
+        let switched = emu198x_shell::swap_variant(session, machine)?;
+        session.machine_mut().set_drive_sounds(drive_sounds);
+        Ok(switched)
     }
 
     fn time(&self) -> emu198x_shell::MachineTime {

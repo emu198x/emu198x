@@ -31,6 +31,7 @@ use emu198x_shell::{
     StopReason,
 };
 
+use crate::drive_sounds::DriveSounds;
 use crate::input::apply_input_event;
 use crate::live_access::AmigaLiveAccess;
 use crate::snapshot;
@@ -95,6 +96,7 @@ pub struct AmigaRuntime<M: AmigaMachine> {
     /// Last 48 sampled LED controls, aligned with the resampler delay.
     audio_led_history: u64,
     audio_buffer: Vec<f32>,
+    drive_sounds: Option<Box<DriveSounds>>,
     /// Tick rate in Hz (= 2 × cck_hz). Cached at construction so the
     /// audio resampler doesn't query the machine every tick.
     tick_hz: u64,
@@ -451,6 +453,23 @@ impl<M: AmigaMachine> AmigaRuntime<M> {
 // Kept off the bulk `impl<M: AmigaMachine>` block so the bound doesn't
 // cascade onto the query / snapshot siblings.
 impl<M: AmigaMachine + AmigaLiveAccess> AmigaRuntime<M> {
+    pub(crate) fn drive_sounds_enabled(&self) -> bool {
+        self.drive_sounds.is_some()
+    }
+
+    pub(crate) fn set_drive_sounds(&mut self, enabled: bool) {
+        if enabled != self.drive_sounds_enabled() {
+            self.drive_sounds = enabled.then(Box::default);
+            self.sync_drive_sounds();
+        }
+    }
+
+    fn sync_drive_sounds(&mut self) {
+        if let Some(sounds) = &mut self.drive_sounds {
+            sounds.sync(self.machine.drives());
+        }
+    }
+
     /// Advance the host-audio resampler after one completed Amiga system tick.
     fn sample_audio_after_tick(&mut self) {
         // Observe the same completed-tick level at its original integer phase.
@@ -473,6 +492,11 @@ impl<M: AmigaMachine + AmigaLiveAccess> AmigaRuntime<M> {
                 & ((1 << DELAY) - 1);
             let (mut left, mut right) = (left as f32, right as f32);
             self.audio_filter.apply(&mut left, &mut right, led_bright);
+            if let Some(sounds) = &mut self.drive_sounds {
+                let mechanical = sounds.sample(self.machine.drives());
+                left += mechanical;
+                right += mechanical;
+            }
             self.audio_buffer.push(left.clamp(-1.0, 1.0));
             self.audio_buffer.push(right.clamp(-1.0, 1.0));
         }
@@ -647,6 +671,7 @@ impl<M: AmigaMachine + AmigaLiveAccess> MachineCore for AmigaRuntime<M> {
         self.audio_led_history = 0;
         self.audio_buffer.clear();
         self.reset_audio_filter();
+        self.sync_drive_sounds();
         // Drop pre-reset trace entries so they don't bleed into
         // post-reset analysis (arm-state + filter are kept).
         self.cpu_trace.clear_on_reset();
@@ -664,6 +689,9 @@ impl<M: AmigaMachine + AmigaLiveAccess> MachineCore for AmigaRuntime<M> {
             // only the drive's selected step pulse acknowledges that change.
             let change_pending = self.time.get() != 0 || self.model().is_a1000();
             self.insert_floppy_bytes(unit, image.bytes, image.writable, change_pending)?;
+            if let Some(sounds) = &mut self.drive_sounds {
+                sounds.insert(unit);
+            }
         }
         Ok(())
     }
@@ -692,7 +720,9 @@ impl<M: AmigaMachine + AmigaLiveAccess> MachineCore for AmigaRuntime<M> {
     }
 
     fn restore(&mut self, bytes: &[u8]) -> Result<(), MachineError> {
-        snapshot::decode(self, bytes)
+        snapshot::decode(self, bytes)?;
+        self.sync_drive_sounds();
+        Ok(())
     }
 
     fn command(&mut self, command: &ControlCommand) -> Result<(), MachineError> {
@@ -831,6 +861,7 @@ impl<C: OcsConfiguration> AmigaRuntime<OcsCore<C>> {
             audio_sample_accumulator: 0,
             audio_resampler: BandLimitedStereo::default(),
             audio_led_history: 0,
+            drive_sounds: None,
             audio_buffer: Vec::with_capacity(audio_buffer_capacity_for_frame(tick_hz)),
             tick_hz,
             cpu_trace: crate::cpu_trace::CpuTrace::default(),
@@ -957,6 +988,7 @@ impl<C: EcsConfiguration> AmigaRuntime<EcsCore<C>> {
             audio_sample_accumulator: 0,
             audio_resampler: BandLimitedStereo::default(),
             audio_led_history: 0,
+            drive_sounds: None,
             audio_buffer: Vec::with_capacity(audio_buffer_capacity_for_frame(tick_hz)),
             tick_hz,
             cpu_trace: crate::cpu_trace::CpuTrace::default(),
@@ -1092,6 +1124,7 @@ impl<C: A1200Configuration> AmigaRuntime<A1200Core<C>> {
             audio_sample_accumulator: 0,
             audio_resampler: BandLimitedStereo::default(),
             audio_led_history: 0,
+            drive_sounds: None,
             audio_buffer: Vec::with_capacity(audio_buffer_capacity_for_frame(tick_hz)),
             tick_hz,
             cpu_trace: crate::cpu_trace::CpuTrace::default(),
