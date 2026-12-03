@@ -4,6 +4,7 @@ pub mod amiga_model;
 mod audio_filter;
 mod cpu_trace;
 mod debug;
+mod drive_sounds;
 mod input;
 mod live_access;
 mod pointer;

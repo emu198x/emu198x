@@ -43,6 +43,7 @@ pub struct Amiga {
     pub external_disks: [Option<PathBuf>; 3],
     /// Drives to fit, DF0 included, whether or not they hold a disk.
     pub drives: Option<usize>,
+    pub drive_sounds: bool,
     pub wait_for_boot: Option<u32>,
     pub print_queries: Vec<String>,
 }
@@ -56,6 +57,7 @@ impl Default for Amiga {
             disk: None,
             external_disks: [None, None, None],
             drives: None,
+            drive_sounds: false,
             wait_for_boot: None,
             print_queries: Vec::new(),
         }
@@ -87,6 +89,7 @@ impl Amiga {
                 .fit_floppy_drives(count)
                 .map_err(|err| err.to_string())?;
         }
+        runtime.set_drive_sounds(self.drive_sounds);
         let disks = self.read_disks()?;
         let mut media = MediaSet::new();
         for (slot, bytes) in &disks {
@@ -135,6 +138,7 @@ impl MachineApp for Amiga {
     --disk2 PATH         insert an ADF into DF2:, fitting that drive
     --disk3 PATH         insert an ADF into DF3:, fitting that drive
     --drives N           fit N drives, DF0 included, even if empty (1-4)
+    --drive-sounds       mix mechanical floppy sounds into playback and captures
     --wait-for-boot N    run up to N frames until boot.detected is true (headless)
     --print-query PATH   resolve one query path after running (repeatable, headless)";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
@@ -166,6 +170,7 @@ impl MachineApp for Amiga {
             "--disk1" => self.external_disks[0] = Some(args.path(flag)?),
             "--disk2" => self.external_disks[1] = Some(args.path(flag)?),
             "--disk3" => self.external_disks[2] = Some(args.path(flag)?),
+            "--drive-sounds" => self.drive_sounds = true,
             "--drives" => {
                 let count: usize = args.parse(flag, "a drive count from 1 to 4")?;
                 if !(1..=MAX_FLOPPY_DRIVES).contains(&count) {
@@ -367,6 +372,19 @@ mod tests {
         // --disk and the firmware flags are shared with the window.
         let (.., mode) = parsed(&["--model", "a500-a501", "--disk", "wb.adf"]);
         assert_eq!(mode, Mode::Ui);
+    }
+
+    #[test]
+    fn drive_sounds_are_opt_in_for_window_and_headless_runs() {
+        for args in [&[][..], &["--headless"][..]] {
+            let (quiet, _, _) = parsed(args);
+            assert!(!quiet.drive_sounds);
+
+            let mut args = args.to_vec();
+            args.push("--drive-sounds");
+            let (audible, _, _) = parsed(&args);
+            assert!(audible.drive_sounds);
+        }
     }
 
     #[test]

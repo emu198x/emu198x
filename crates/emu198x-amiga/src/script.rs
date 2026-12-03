@@ -105,6 +105,7 @@ fn run_cli(cli: &Amiga, common: &CommonCli) -> Result<RunnerReport, LaunchError>
         AmigaSessionQueryProvider,
     );
 
+    session.machine_mut().set_drive_sounds(cli.drive_sounds);
     if let Some(count) = cli.drives {
         session
             .machine_mut()
