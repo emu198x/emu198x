@@ -780,20 +780,7 @@ impl<M: SpectrumMachine> SpectrumRuntime<M> {
             return None;
         }
 
-        // A recorded block's `data` is the full on-tape stream (flag, payload,
-        // checksum); retain its parity separately from the payload.
-        let tap_blocks: Vec<_> = blocks
-            .into_iter()
-            .map(|block| format198x_sinclair_zx_spectrum_tap::TapBlock {
-                flag: block.flag,
-                stored_parity: block.data.get(1..).and_then(|bytes| bytes.last()).copied(),
-                data: block
-                    .data
-                    .get(1..block.data.len().saturating_sub(1))
-                    .unwrap_or(&[])
-                    .to_vec(),
-            })
-            .collect();
+        let tap_blocks: Vec<_> = blocks.into_iter().map(recorded_block_to_tap).collect();
 
         Some(format198x_sinclair_zx_spectrum_tap::encode(&tap_blocks))
     }
@@ -1313,6 +1300,18 @@ fn is_tzx(bytes: &[u8]) -> bool {
     bytes.len() >= 8 && &bytes[..7] == b"ZXTape!" && bytes[7] == 0x1A
 }
 
+fn recorded_block_to_tap(block: TapeBlock) -> format198x_sinclair_zx_spectrum_tap::TapBlock {
+    use format198x_sinclair_zx_spectrum_tap::{Parity, TapBlock};
+
+    // Captured data starts with the flag. Split the remaining bytes into
+    // payload and parity, which may be absent on a flag-only block.
+    let (parity, payload) = match block.data.get(1..).and_then(<[u8]>::split_last) {
+        Some((&parity, payload)) => (Parity::Stored(parity), payload),
+        None => (Parity::Missing, &[][..]),
+    };
+    TapBlock::new(block.flag, payload.to_vec()).with_parity(parity)
+}
+
 fn tap_blocks_to_tape_blocks(
     blocks: Vec<format198x_sinclair_zx_spectrum_tap::TapBlock>,
 ) -> Vec<TapeBlock> {
@@ -1361,11 +1360,7 @@ mod tests {
     /// original cassette delivered, even when its parity is wrong.
     #[test]
     fn tap_blocks_to_tape_blocks_round_trip_with_checksum() {
-        let blocks = vec![TapBlock {
-            flag: 0xFF,
-            data: vec![0x01, 0x02, 0x03],
-            stored_parity: None,
-        }];
+        let blocks = vec![TapBlock::data(vec![0x01, 0x02, 0x03])];
         let out = tap_blocks_to_tape_blocks(blocks);
         assert_eq!(out.len(), 1);
         assert_eq!(out[0].flag, 0xFF);
@@ -1382,6 +1377,34 @@ mod tests {
             .expect("damaged parity does not prevent insertion");
         let blocks = tap_blocks_to_tape_blocks(decoded);
         assert_eq!(blocks[0].data, tape[2..]);
+    }
+
+    #[test]
+    fn tap_playback_preserves_a_flag_without_parity() {
+        let tape = [1, 0, 0xFF];
+        let decoded = format198x_sinclair_zx_spectrum_tap::decode(&tape)
+            .expect("a flag-only block can be loaded");
+        let blocks = tap_blocks_to_tape_blocks(decoded);
+        assert_eq!(blocks[0].data, tape[2..]);
+    }
+
+    #[test]
+    fn tap_export_preserves_recorded_bytes() {
+        let recorded = [
+            TapeBlock {
+                flag: 0xFF,
+                data: vec![0xFF],
+            },
+            TapeBlock {
+                flag: 0xFF,
+                data: vec![0xFF, 0x42, 0],
+            },
+        ];
+        let blocks: Vec<_> = recorded.into_iter().map(recorded_block_to_tap).collect();
+        assert_eq!(
+            format198x_sinclair_zx_spectrum_tap::encode(&blocks),
+            [1, 0, 0xFF, 3, 0, 0xFF, 0x42, 0]
+        );
     }
 
     /// `tap_blocks_to_tape_blocks` returns an empty vector for an

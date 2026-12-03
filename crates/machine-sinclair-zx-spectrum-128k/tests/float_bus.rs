@@ -472,11 +472,7 @@ fn save_framebuffer_png(machine: &Spectrum128K, path: &Path) -> std::io::Result<
 
 #[test]
 fn tap_blocks_to_tape_blocks_reattaches_flag_and_checksum() {
-    let blocks = vec![TapBlock {
-        flag: 0xFF,
-        data: vec![0x01, 0x02, 0x03],
-        stored_parity: None,
-    }];
+    let blocks = vec![TapBlock::data(vec![0x01, 0x02, 0x03])];
     let tape = tap_blocks_to_tape_blocks(blocks);
     assert_eq!(tape.len(), 1);
     assert_eq!(tape[0].flag, 0xFF);
