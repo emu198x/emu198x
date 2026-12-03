@@ -2,8 +2,7 @@
 #
 # Two packages (umbrella decisions/browser-bundles-ship-as-npm-packages.md):
 #   @emu198x/player       the whole browser player, at the release's version;
-#   @emu198x/zx-spectrum  the Spectrum module, at its own [package.metadata.npm]
-#                         version, republished only when that is bumped.
+#   @emu198x/zx-spectrum  the Spectrum module, at the release's version.
 #
 # Only a release publishes: this runs after the Release workflow succeeds for a
 # vX.Y.Z tag, so a site only ever pins a build that passed release
@@ -140,6 +139,8 @@ jobs:
           echo "EMU198X_SPECTRUM_48K_ROM=${RUNNER_TEMP}/spectrum-48k.rom" >> "$GITHUB_ENV"
 
       - name: Build and publish
+        env:
+          EMU198X_NPM_RELEASE_VERSION: ${{ needs.release.outputs.version }}
         run: bash crates/emu198x-spectrum-web/scripts/build-npm.sh --publish
 
   player:
