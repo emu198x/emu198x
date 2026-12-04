@@ -1636,9 +1636,8 @@ impl<C: Configuration> OcsCore<C> {
                 self.apply_drive_control_from_cia_b();
             }
         } else if let Some(offset) = self.custom_offset_for_addr(addr) {
-            // Custom registers are word-only; byte writes pad with
-            // the same byte in both halves on real hardware. For our
-            // purposes a byte write just writes the byte value.
+            // Custom registers are word-only; a byte write lands in both
+            // halves, as on the CPU bus path.
             let word = u16::from(val) << 8 | u16::from(val);
             self.dispatch_custom_write(offset, word);
         } else if self.gary.decode(addr) == ChipSelect::Rtc {
@@ -2155,7 +2154,19 @@ impl<C: Configuration> OcsCore<C> {
                     tx.is_word,
                 ));
             }
-            self.dispatch_custom_write(offset, tx.data);
+            // A 68000 byte write drives the byte on both halves of the data
+            // bus, and the custom registers take the whole word: `move.b`
+            // writes the byte into both halves (vAmigaTS byteacc1 on an A500,
+            // umbrella `reference/by-system/commodore-amiga/
+            // 2026-vamigats-hardware-observations.md`). Chip RAM honours the
+            // byte strobes, so this applies to custom registers only.
+            let data = if tx.is_word {
+                tx.data
+            } else {
+                let byte = tx.data & 0x00FF;
+                byte << 8 | byte
+            };
+            self.dispatch_custom_write(offset, data);
             BusResponse::WriteAck
         })
     }
@@ -2791,6 +2802,27 @@ mod tests {
     use support::*;
 
     use super::*;
+
+    #[test]
+    fn cpu_byte_write_reaches_both_halves_of_a_custom_register() {
+        // vAmigaTS byteacc1: `move.b #$F,COLOR00` and `move.b #$F,COLOR00+1`
+        // both give $F0F on an A500. COP2LCL stores the written word directly.
+        for addr in [0x00DF_F086, 0x00DF_F087] {
+            let mut amiga = AmigaOcs::new(vec![0; 256 * 1024]);
+            let write = BusTransaction {
+                addr,
+                is_read: false,
+                is_word: false,
+                data: 0x000F,
+            };
+            assert!(amiga.dispatch_custom_register(&write).is_some());
+            assert_eq!(
+                amiga.copper.cop2lc & 0xFFFF,
+                0x0F0E,
+                "byte write at {addr:#08x}"
+            );
+        }
+    }
 
     fn a530_compatibility_config() -> A530Config {
         A530Config::new(A530RamSize::Mib1, 1)
