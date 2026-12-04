@@ -26,9 +26,8 @@
 //! a RAM access while the video circuits are fetching (the first 40 µs
 //! of a displayed scanline) stops the CPU's clock until the fetch ends,
 //! per `electron_ula::waitforramsync` — modelled in `display_halt_ticks`.
-//! Still TODO: the half-cycle 2→1 MHz sync penalty on every clock change
-//! outside the fetch halt, and excluding mode 3's spaced blank lines from
-//! the halt (a known MAME limitation too).
+//! Outside the fetch halt, RAM accesses align to the next 1 MHz phase.
+//! Mode 3's spaced blank lines still need separate fetch-halt qualification.
 //!
 //! - **CPU:** 6502A @ 2 MHz, 1 MHz under ULA RAM contention
 //! - **ULA:** custom — video / sound / keyboard / cassette /
@@ -604,8 +603,17 @@ impl AcornElectron {
         // for it, part-way through loading (#1193).
         self.cpu.irq = self.ula.irq_active();
         self.cpu.tick();
-        let cost = self.access_master_ticks(self.cpu.addr)
-            + self.display_halt_ticks(self.cpu.addr, self.master_ticks - self.frame_base);
+        let addr = self.cpu.addr;
+        let halt = self.display_halt_ticks(addr, self.master_ticks - self.frame_base);
+        // On an odd 2 MHz tick, RAM must wait half a 1 MHz cycle for its
+        // next slot. The display-fetch halt already accounts for resync
+        // when it holds the CPU (Electron Advanced User Guide §15.3.2).
+        let ram_sync = if addr <= 0x7fff && halt == 0 {
+            self.master_ticks & 1
+        } else {
+            0
+        };
+        let cost = self.access_master_ticks(addr) + halt + ram_sync;
         if self.cpu.rw {
             self.cpu.data_in = self.mem_read(self.cpu.addr);
         } else {
@@ -670,8 +678,8 @@ impl AcornElectron {
     /// ROM (slots 8/9) run the CPU at 1 MHz (two ticks); ROM, OS and I/O
     /// run at 2 MHz (one tick). Mirrors MAME `electron_ula::set_cpu_clock`
     /// (which also leaves the `$FCxx/$FDxx/$FExx` I/O pages at 2 MHz to
-    /// avoid breaking tape loading). The harsher modes-0-3 display-fetch
-    /// halt (`waitforramsync`) is not yet modelled — see the crate docs.
+    /// avoid breaking tape loading). The CPU scheduler accounts for
+    /// 1 MHz phase alignment and display contention separately.
     fn access_master_ticks(&self, addr: u16) -> u64 {
         match addr {
             0x0000..=0x7FFF => 2,
@@ -1138,6 +1146,38 @@ mod tests {
         assert_eq!(sys.access_master_ticks(0xC000), 1); // OS ROM
         assert_eq!(sys.access_master_ticks(0xFE00), 1); // ULA I/O
         assert_eq!(sys.access_master_ticks(0x8000), 1); // paged ROM (slot 0)
+    }
+
+    #[test]
+    fn ram_reads_wait_for_the_one_megahertz_phase_outside_the_fetch_halt() {
+        for (mode, line_tick) in [(4, 20), (4, 21), (0, 100), (0, 101)] {
+            let (mut os, basic) = trap_roms();
+            os[..5].copy_from_slice(&[0xa5, 0x20, 0x4c, 0x00, 0xc0]); // LDA $20; JMP $C000
+            let mut sys = AcornElectron::new(os, basic);
+            sys.poke(0x20, 0x5a);
+            sys.ula_write(0xfe07, mode << 3);
+            for _ in 0..16 {
+                sys.tick_cpu_cycle();
+                if sys.cpu.addr == 0xc001 {
+                    break;
+                }
+            }
+            assert_eq!(sys.cpu.addr, 0xc001, "LDA fetched its zero-page operand");
+
+            sys.scanline = 10;
+            let start = 10 * CYCLES_PER_SCANLINE + line_tick;
+            sys.master_ticks = start;
+            sys.tick_cpu_cycle();
+
+            assert_eq!(sys.cpu.addr, 0x20);
+            assert_eq!(sys.cpu.data_in, 0x5a);
+            let expected_ticks = if line_tick % 2 == 0 { 2 } else { 3 };
+            assert_eq!(
+                sys.master_ticks - start,
+                expected_ticks,
+                "mode {mode}, master tick {line_tick} of scanline"
+            );
+        }
     }
 
     #[test]
