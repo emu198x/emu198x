@@ -271,3 +271,54 @@ jobs:
             test ! -e "$RUNNER_TEMP/amiga-pattern-$name"
           done
           test -z "$(docker ps -aq --filter "label=emu198x.amiga-pattern-run=$AMIGA_PATTERN_RUN_LABEL")"
+
+  a500-plus-boot:
+    name: A500+ PAL Kickstart 2.04 boot (private firmware)
+    if: github.repository == 'emu198x/emu198x' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CORPORA_REPO: ${{ vars.ACCURACY_CORPORA_REPO }}
+      CORPORA_TAG: ${{ vars.ACCURACY_CORPORA_TAG || 'v1' }}
+      EMU198X_REQUIRE_GOLDEN_ASSETS: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Linux build dependencies
+        run: bash scripts/ci/apt-install.sh pkg-config libasound2-dev libudev-dev
+      - name: Read pinned toolchain
+        id: toolchain
+        run: echo "channel=$(awk -F'"' '/^channel/{print $2}' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.toolchain.outputs.channel }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: amiga-a500-plus-boot
+      - name: Provision the Kickstart 2.04 fixture
+        env:
+          GH_TOKEN: ${{ secrets.ACCURACY_CORPORA_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN" && test -n "$CORPORA_REPO" || { echo '::error::Private corpus is not configured'; exit 1; }
+          delivery=$(mktemp -d "$RUNNER_TEMP/a500-plus-delivery.XXXXXX")
+          trap 'rm -rf "$delivery"' EXIT
+          timeout 60 gh release download "$CORPORA_TAG" --repo "$CORPORA_REPO" \
+            --pattern amiga-accuracy.tar.zst --pattern SHA256SUMS --dir "$delivery"
+          (
+            cd "$delivery"
+            awk '$2 == "amiga-accuracy.tar.zst" || $2 == "*amiga-accuracy.tar.zst" { print; count++ } END { if (count != 1) exit 1 }' SHA256SUMS > archive.sha256
+            sha256sum --check --strict archive.sha256
+          )
+          rom_dir="$RUNNER_TEMP/a500-plus-boot-rom"
+          mkdir -p "$rom_dir"
+          echo "EMU198X_AMIGA_ROM_DIR=$rom_dir" >> "$GITHUB_ENV"
+          tar --zstd -xOf "$delivery/amiga-accuracy.tar.zst" \
+            amiga-accuracy/kickstart-2.04-r37.175.rom > "$rom_dir/kick204.rom"
+      - name: Check the ROM and insert-disk golden
+        run: cargo test --locked --release -p runtime-commodore-amiga --test golden_matrix a500_plus_pal_ks204_no_disk -- --exact --nocapture
+      - name: Remove private firmware
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/a500-plus-boot-rom"

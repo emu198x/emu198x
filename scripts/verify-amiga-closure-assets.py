@@ -328,7 +328,7 @@ def main() -> int:
         return 2
 
     roots = {
-        "golden-rom": args.golden_rom_root
+        "golden-rom": optional_path(args.golden_rom_root, "EMU198X_AMIGA_ROM_DIR")
         or home / ".emu198x/roms/commodore-amiga",
         "golden-media": args.golden_media_root
         or home / ".emu198x/media/commodore-amiga",
