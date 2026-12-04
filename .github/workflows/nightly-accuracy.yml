@@ -93,11 +93,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # `filter` narrows to the comprehensive sweep test. `--include-ignored`
-        # would otherwise also run the per-opcode helper tests (run_named_opcode
-        # etc.) that require an env var and panic when it is unset — those are
-        # for driving a single opcode by hand, not for CI.
+        # With a filter, run one named fixture test and check its registration.
+        # With an empty filter, run the whole integration test file.
         include:
+          - name: NES 2A03 interrupt timing
+            artifact: nes-cpu-interrupts
+            crate: common-nintendo-nes
+            test: nes_sweep
+            env_var: NES_BLARGG_ROOT
+            filter: cpu_interrupts_v2
+            manifest: test-data/nes-cpu-interrupts.sha256
           # AROS m68k, the Amiga's free firmware. Nightly rather than
           # per-PR: 1500 frames of a 68000 costs ~140s in a debug build,
           # against 8s here in release. The firmware-boot job on every PR
@@ -141,10 +146,25 @@ jobs:
           # Verify only the asset we pulled against the store's checksums.
           grep ' ${{ matrix.artifact }}.tar.zst$' SHA256SUMS | sha256sum -c -
           tar --zstd -xf '${{ matrix.artifact }}.tar.zst'
-          echo "${{ matrix.env_var }}=$(pwd)/${{ matrix.artifact }}" >> "$GITHUB_ENV"
+          cd '${{ matrix.artifact }}'
+          if [ -n '${{ matrix.manifest }}' ]; then
+            sha256sum -c "$GITHUB_WORKSPACE/${{ matrix.manifest }}"
+          fi
+          echo "${{ matrix.env_var }}=$(pwd)" >> "$GITHUB_ENV"
 
       - name: Run ${{ matrix.name }}
-        run: cargo test --release -p ${{ matrix.crate }} --test ${{ matrix.test }} ${{ matrix.filter }} -- --include-ignored --nocapture
+        env:
+          TEST_NAME: ${{ matrix.filter }}
+        run: |
+          set -euo pipefail
+          target=(-p '${{ matrix.crate }}' --test '${{ matrix.test }}')
+          if [ -n "$TEST_NAME" ]; then
+            listed=$(cargo test --locked --release "${target[@]}" -- --list)
+            grep -Fx "${TEST_NAME}: test" <<< "$listed"
+            cargo test --locked --release "${target[@]}" "$TEST_NAME" -- --exact --ignored --nocapture
+          else
+            cargo test --locked --release "${target[@]}" -- --include-ignored --nocapture
+          fi
 
   # SingleStepTests 68000 — 124 fixture files containing 1,000,060 rows.
   # The harness excludes two named invalid rows and compares the remaining
