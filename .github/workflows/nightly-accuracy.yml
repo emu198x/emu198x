@@ -516,13 +516,12 @@ jobs:
         # on the wrong edge, and it is cheap; the two ratchets below are
         # aggregates and cannot say *where* a regression happened.
         #
-        # `io_contention_matches_the_four_fuse_port_classes` is skipped by
-        # name, not by `#[ignore]` — this step passes `--include-ignored`,
-        # which runs ignored tests by design. It is the same instrument
-        # pointed at FUSE's four port classes and it is red on one of them:
-        # `$40FF` gets two withheld runs per I/O M-cycle where FUSE charges
-        # four. That is a live finding, not a flake, and neither the gate
-        # nor the reference is being adjusted to hide it.
+        # Skip the legacy I/O diagnostic by name because this step uses
+        # `--include-ignored`. Adjacent contention charges can merge into
+        # one contiguous run of withheld half-cycles. On `$40FF` four
+        # lookups can appear as two runs. The FUSE differential below
+        # scores elapsed instruction time for every port class. See
+        # knowledge/decisions/io-contention-is-a-count-not-a-level.md.
         run: |
           cargo test --release -p runtime-sinclair-zx-spectrum --test legacy_spectrum_48k_contention_arming -- --include-ignored --nocapture \
             --skip io_contention_matches_the_four_fuse_port_classes
