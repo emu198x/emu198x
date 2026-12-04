@@ -8,8 +8,8 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-common-commodore-amiga = { path = "../common-commodore-amiga", version = "0.50.0" }
-motorola-68000 = { path = "../motorola-68000", version = "0.50.0" }
+common-commodore-amiga = { path = "../common-commodore-amiga", version = "0.51.0" }
+motorola-68000 = { path = "../motorola-68000", version = "0.51.0" }
 emu198x-mos-cia-8520 = "0.1.0"
 emu198x-commodore-paula-8364 = "0.7.1"
 emu198x-commodore-agnus-ocs = "0.1.4"

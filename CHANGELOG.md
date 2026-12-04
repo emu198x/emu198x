@@ -4,6 +4,20 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.51.0] - 2026-12-04
+
+
+### Added
+
+- *(nes)* Support MMC2 and MMC4 cartridges
+
+
+### Fixed
+
+- *(bbc)* Avoid copying every screen row during power-on
+- *(atari2600)* Let slow-starting cartridges reach their first video field
+- *(atari800xl)* Preserve warm starts with the cartridge sense line
+
 ## [0.50.1] - 2026-12-03
 
 
