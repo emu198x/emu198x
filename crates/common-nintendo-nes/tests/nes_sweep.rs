@@ -52,6 +52,10 @@ const SLOW_ROMS: &[(&str, u64)] = &[
 ];
 
 fn nes_test_roms_root() -> Option<PathBuf> {
+    if let Some(path) = std::env::var_os("NES_BLARGG_ROOT") {
+        let root = PathBuf::from(path);
+        return root.is_dir().then_some(root);
+    }
     let home = std::env::var_os("HOME")?;
     let d = PathBuf::from(home).join("Projects/198x/assets/test-suites/nes-test-roms");
     d.is_dir().then_some(d)
@@ -635,7 +639,7 @@ const UNSWEPT_DIRS: &[(&str, &str)] = &[
 #[ignore = "FIXTURE: local cpu_interrupts_v2 ROMs; run with --release --ignored --nocapture"]
 fn cpu_interrupts_v2() {
     let root = nes_test_roms_root()
-        .expect("cpu_interrupts_v2 requires ~/Projects/198x/assets/test-suites/nes-test-roms")
+        .expect("set NES_BLARGG_ROOT to the NES test ROM directory or stage the local corpus")
         .join("cpu_interrupts_v2");
     let roms = [
         "rom_singles/1-cli_latency.nes",
