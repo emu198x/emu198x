@@ -1439,9 +1439,8 @@ impl<C: Configuration> EcsCore<C> {
                 self.apply_drive_control_from_cia_b();
             }
         } else if let Some(offset) = self.custom_offset_for_addr(addr & 0xFF_FFFF) {
-            // Custom registers are word-only; byte writes pad with
-            // the same byte in both halves on real hardware. For our
-            // purposes a byte write just writes the byte value.
+            // Custom registers are word-only; a byte write lands in both
+            // halves, as on the CPU bus path.
             let word = u16::from(val) << 8 | u16::from(val);
             self.dispatch_custom_write(offset, word);
         } else if (0x00DA_0000..0x00DC_0000).contains(&(addr & 0xFF_FFFF))
@@ -1933,7 +1932,19 @@ impl<C: Configuration> EcsCore<C> {
                     tx.is_word,
                 ));
             }
-            self.dispatch_custom_write(offset, tx.data);
+            // A 68000 byte write drives the byte on both halves of the data
+            // bus, and the custom registers take the whole word: `move.b`
+            // writes the byte into both halves (vAmigaTS byteacc1 on an A500,
+            // umbrella `reference/by-system/commodore-amiga/
+            // 2026-vamigats-hardware-observations.md`). Chip RAM honours the
+            // byte strobes, so this applies to custom registers only.
+            let data = if tx.is_word {
+                tx.data
+            } else {
+                let byte = tx.data & 0x00FF;
+                byte << 8 | byte
+            };
+            self.dispatch_custom_write(offset, data);
             BusResponse::WriteAck
         })
     }
