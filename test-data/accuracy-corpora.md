@@ -27,6 +27,7 @@ locally; the workflow uses the same env-var contract.
 | Spectrum system tests | `machine-sinclair-zx-spectrum-48k` · `float_bus`, `tape_smoke`; `machine-sinclair-zx-spectrum-128k` · `float_bus` | `EMU198X_SPECTRUM_SYSTEM_TESTS_DIR` (tapes) — the Spectron screens are **checked in**, see below | tapes are third-party programs Spectron bundles — RAMSOFT floatspy v0.33 and Woody's Float48k/Float128k | tapes are long-circulated freeware, not covered by Spectron's licence, redistributed in the **private** store only | 48K Spectrum ROM — reuses the one in the `z80test` tarball |
 | C-BIOS (MSX) | `common-msx` · `cbios_boot`; `runtime-msx` · `models_boot` | `EMU198X_ROMS_ROOT` (joins `microsoft-msx/`) | github.com/cbios/cbios, built with Pasmo | BSD — redistribution in binary form permitted, notice ships beside the ROMs | is firmware — a clean-room MSX BIOS, not Microsoft's |
 | AROS m68k (Amiga) | `machine-commodore-amiga-ocs` · `aros_boot` | `EMU198X_ROMS_ROOT` (joins `commodore-amiga/`) | Copperline's build of AROS master + two upstream PRs | AROS Public License 1.1 — redistribution permitted; licence and build notes ship beside the ROMs | is firmware — a reimplemented AmigaOS, not Commodore's |
+| Game Boy Blargg OAM and interrupt timing | `runtime-nintendo-game-boy` · `phase2_verification` | `EMU198X_GB_BLARGG_ROOT` | [Pinned upstream files and replay](game-boy-blargg-oam-interrupt.md) | Maintainer decision, private store only | DMG OAM and normal-speed timing, CGB timing at both speeds |
 | Amiga accuracy fixtures | `runtime-commodore-amiga` · Test Kit video and programmable blanking gates | `EMU198X_AMIGA_TEST_KIT_V121_ADF`, `EMU198X_AMIGA_KICKSTART_{13,204,31_A1200}_ROM` | retained official Kickstart 1.3/2.04/3.1 dumps and upstream Amiga Test Kit v1.21; identities pinned by the registered reference manifests | Kickstart: **maintainer decision, private store only**; Test Kit: upstream licence and README included | official firmware; free AROS remains an additional lane |
 | Amiga boot goldens | `runtime-commodore-amiga` · `golden_matrix` | existing `~/.emu198x/{roms,media}/commodore-amiga/` layout | seven unchanged firmware/Workbench images pinned by `commodore/amiga/closure-assets-v1.json` | **maintainer decision, private store only** | A1000 bootstrap, Kickstart 1.3 and A1200 3.1; canonical A1000 Kickstart 1.2 disk included |
 | AltirraOS (800XL) | `machine-atari-800xl` · `altirraos_boot` | `EMU198X_ROMS_ROOT` (joins `atari-800xl/`) | Avery Lee's XL/XE OS + Altirra BASIC, via atari800's vendored copy | all-permissive notice of its own — **not** the emulator's GPLv2; notice ships beside the ROMs | is firmware — a reimplemented Atari OS, not Atari's |
@@ -562,7 +563,7 @@ machine works without them, and it is what public CI and readers can use.
   `harte-6502`, `harte-z80`, `harte-68000`, `harte-spc700`, `sm83`, `dormann-6502`,
   `fuse-z80`, `lorenz-6502` (the Lorenz tarball includes the KERNAL),
   `z80test`, `spectrum-system-tests`, `zx-spectrum-tests`, `cpc-fixtures`,
-  `vic20-survey`.
+  `vic20-survey`, `game-boy-blargg`.
 
   The last three carry ROMs as well as cases: `z80test` ships the free
   (Amstrad-permissioned) 48K ROM the exerciser boots on, and

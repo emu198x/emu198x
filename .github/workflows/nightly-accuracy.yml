@@ -206,6 +206,62 @@ jobs:
       - name: Run SingleStepTests 68000 full sweep
         run: cargo test --release -p motorola-68000 --test tom_harte harte_full_sweep -- --ignored --exact --nocapture
 
+  game-boy-blargg:
+    name: Game Boy Blargg (OAM and interrupt timing)
+    runs-on: ubuntu-latest
+    needs: preflight
+    if: needs.preflight.outputs.configured == 'true'
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Read pinned toolchain
+        id: toolchain
+        run: |
+          channel=$(awk -F'"' '/^channel/{print $2}' rust-toolchain.toml)
+          echo "channel=${channel}" >> "$GITHUB_OUTPUT"
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.toolchain.outputs.channel }}
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: nightly-accuracy-runtime-nintendo-game-boy
+
+      - name: Provision Blargg from the private store
+        env:
+          GH_TOKEN: ${{ secrets.ACCURACY_CORPORA_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p corpora
+          cd corpora
+          gh release download "${CORPORA_TAG}" -R "${CORPORA_REPO}" \
+            -p 'game-boy-blargg.tar.zst' -p 'SHA256SUMS'
+          grep ' game-boy-blargg.tar.zst$' SHA256SUMS | sha256sum -c -
+          tar --zstd -xf game-boy-blargg.tar.zst
+          cd game-boy-blargg
+          sha256sum -c "${GITHUB_WORKSPACE}/test-data/game-boy-blargg-oam-interrupt.sha256"
+          echo "EMU198X_GB_BLARGG_ROOT=$(pwd)" >> "$GITHUB_ENV"
+
+      - name: Run Blargg OAM and interrupt timing
+        run: |
+          set -euo pipefail
+          listed=$(cargo test --locked --release -p runtime-nintendo-game-boy \
+            --test phase2_verification -- --list --ignored)
+          for gate in blargg_oam_bug_passes_aggregate_and_all_singles \
+            blargg_interrupt_time_normal_speed_passes blargg_interrupt_time_full_rom_passes; do
+            if ! grep -Fxq "${gate}: test" <<< "$listed"; then
+              echo "::error::Missing Blargg gate: ${gate}"
+              exit 1
+            fi
+            cargo test --locked --release -p runtime-nintendo-game-boy --test phase2_verification \
+              "$gate" -- --ignored --exact --nocapture
+          done
+
   # Patrik Rak's z80test exerciser (MIT). Runs on a full 48K Spectrum, so it
   # needs the free (Amstrad-permissioned) 48K ROM — the z80test tarball ships
   # it alongside the .tap corpus. Previously local-only; added to CI 2026-07-04.
