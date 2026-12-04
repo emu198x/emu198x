@@ -119,8 +119,15 @@ struct SweepCounts {
 }
 
 fn load_runtime(rom_path: &Path) -> Result<GameBoyRuntime, Box<dyn std::error::Error>> {
+    load_runtime_with_model(rom_path, model_for_mooneye_rom(rom_path))
+}
+
+fn load_runtime_with_model(
+    rom_path: &Path,
+    model: Model,
+) -> Result<GameBoyRuntime, Box<dyn std::error::Error>> {
     let bytes = std::fs::read(rom_path)?;
-    let mut runtime = GameBoyRuntime::blank(model_for_mooneye_rom(rom_path));
+    let mut runtime = GameBoyRuntime::blank(model);
     let mut media = MediaSet::new();
     media.push(MediaImage::new("cartridge", MediaKind::Cartridge, &bytes));
     runtime.load_media(&media)?;
@@ -672,9 +679,9 @@ fn interrupt_console(runtime: &GameBoyRuntime) -> Option<String> {
         .then_some(output)
 }
 
-fn run_interrupt_time() -> Result<BlarggRunResult, Box<dyn std::error::Error>> {
+fn run_interrupt_time(model: Model) -> Result<BlarggRunResult, Box<dyn std::error::Error>> {
     let path = required_blargg_root()?.join("interrupt_time/interrupt_time.gb");
-    let mut runtime = load_runtime(&path)?;
+    let mut runtime = load_runtime_with_model(&path, model)?;
     let mut frame_sink = NullFrameSink;
     let mut audio_sink = NullAudioSink;
     let mut trace_sink = NullTraceSink;
@@ -800,18 +807,23 @@ fn check_oam_standalone_seven_diagnostic(root: &Path) -> Result<(), Box<dyn std:
 #[test]
 #[ignore = "FIXTURE: needs local Blargg interrupt_time ROM; checks normal speed only"]
 fn blargg_interrupt_time_normal_speed_passes() -> Result<(), Box<dyn std::error::Error>> {
-    normal_speed_interrupts_pass(&run_interrupt_time()?.output)?;
+    normal_speed_interrupts_pass(&run_interrupt_time(Model::Dmg)?.output)?;
     Ok(())
 }
 
 #[test]
-#[ignore = "KNOWN LIMITATION: #324 full interrupt_time requires CGB; needs local Blargg ROM"]
+#[ignore = "FIXTURE: needs local Blargg interrupt_time ROM; checks CGB at both speeds"]
 fn blargg_interrupt_time_full_rom_passes() -> Result<(), Box<dyn std::error::Error>> {
-    let result = run_interrupt_time()?;
+    let result = run_interrupt_time(Model::Cgb)?;
     assert!(
         blargg_passed(&result),
-        "full interrupt_time verdict fails on DMG; CGB speed switching is tracked in #324: {}",
+        "full CGB interrupt_time verdict failed: {}",
         result.output
+    );
+    assert_eq!(
+        interrupt_measurements(&result.output)?,
+        [[0, 0, 0], [0, 8, 13], [1, 0, 0], [1, 8, 13]],
+        "CGB interrupt timing at normal and double speed"
     );
     Ok(())
 }

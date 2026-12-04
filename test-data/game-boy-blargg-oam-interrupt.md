@@ -3,7 +3,8 @@
 The DMG runtime passes the original OAM aggregate, including all eight internal
 cases, and standalone ROMs 1–6 and 8. The original standalone ROM 7 leaves its
 signed cartridge-RAM status at `0x80` after 3,600 frames. SameBoy shows the same
-reporting limit. The full `interrupt_time` ROM requires CGB speed switching.
+reporting limit. The Game Boy Color runtime passes the full `interrupt_time`
+ROM at normal and double speed.
 
 ## Corpus identity and rights
 
@@ -40,8 +41,25 @@ cargo test --release -p runtime-nintendo-game-boy --test phase2_verification bla
 cargo test --release -p runtime-nintendo-game-boy --test phase2_verification blargg_interrupt_time_full_rom_passes -- --ignored --exact --nocapture
 ```
 
-Expected exit codes are **0, 0, 101**, respectively. The last command loads
-the DMG runtime and still needs the CGB path tracked in #324.
+All three commands should exit with status **0**. The second command runs on
+DMG and checks the normal-speed rows. The third runs on CGB and requires the
+four measured rows and the ROM's pass verdict.
+
+## CGB interrupt replay — 2026-12-04
+
+The unmodified ROM reached `Passed` at frame 29 with these rows:
+
+```text
+00 00 00
+00 08 0D
+01 00 00
+01 08 0D
+```
+
+The first field selects normal or double speed, the second is the interrupt
+request and the third is the elapsed M-cycle count. The older full test booted
+on DMG, where the last two rows repeat the normal-speed measurements and the
+ROM reports `Failed`. The CGB runtime shipped in [#2076](https://github.com/emu198x/emu198x/pull/2076).
 
 ## OAM replay — 2026-12-01
 
@@ -105,8 +123,8 @@ The author's [source](https://github.com/retrio/gb-test-roms/blob/c240dd7d700e5c
 requires CGB and measures speed, interrupt request, then elapsed M-cycles.
 The first two rows prove the normal-speed zero/13-cycle pair, including
 interrupt dispatch plus vector JP and RET. They do not prove the full ROM
-passes. The last two rows remain at normal speed because the runtime lacks
-CGB; this remains tracked by [#324](https://github.com/emu198x/emu198x/issues/324).
+passes. This DMG replay repeats the normal-speed values on the last two rows.
+The CGB replay above covers speed switching.
 This binary emits no observed serial/cartridge-RAM report. The harness reads
 its visible ASCII tile console, including vertical scroll, and requires a
 title and terminal verdict. Guest ROM bytes and RAM are never patched.
