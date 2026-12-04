@@ -651,6 +651,40 @@ fn pixel<B: Board>(sys: &BbcCore<B>, x: usize, y: usize) -> u32 {
     sys.framebuffer()[y * FB_WIDTH as usize + x]
 }
 
+#[test]
+fn a_short_field_seeds_the_next_field_without_losing_unscanned_rows() {
+    let mut sys = BbcMicro::new(trap_rom());
+    let next_line = FB_WIDTH as usize * ROWS_PER_LINE;
+    let bottom = sys.state.framebuffer.len() - 1;
+    sys.state.framebuffer[bottom] = WHITE;
+    sys.state.back_buffer[bottom] = WHITE;
+    sys.state.back_buffer[next_line..next_line * 2].fill(WHITE);
+    sys.state.beam_line = 1;
+
+    let mut reference = sys.state.back_buffer.clone();
+    sys.start_video_line();
+    assert_eq!(sys.framebuffer(), reference);
+    reference[..next_line].fill(BLANK);
+    assert_eq!(sys.state.back_buffer, reference);
+}
+
+#[test]
+fn the_first_field_after_restore_seeds_all_rows_from_the_completed_scanout() {
+    let mut sys = BbcMicro::new(trap_rom());
+    let bottom = sys.state.framebuffer.len() - 1;
+    sys.state.back_buffer[bottom] = WHITE;
+    let bytes = postcard::to_allocvec(&sys).expect("save distinct buffers");
+    let mut restored: BbcMicro = postcard::from_bytes(&bytes).expect("restore the saved field");
+
+    restored.start_video_line();
+    assert_eq!(restored.framebuffer()[bottom], WHITE);
+    assert_eq!(restored.state.back_buffer[bottom], WHITE);
+
+    restored.state.video_frame_ended = true;
+    restored.start_video_line();
+    assert_eq!(restored.framebuffer()[bottom], WHITE);
+}
+
 /// A screen scrolled so its first row sits at the top of RAM carries on
 /// from `$3000`, not from ROM: the wrap circuit takes MODE 0's 20K off
 /// any address past `$7FFF` (Advanced User Guide §18.10) (#164). Before,
