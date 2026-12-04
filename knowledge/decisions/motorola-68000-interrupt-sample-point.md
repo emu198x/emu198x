@@ -1,7 +1,8 @@
 # Decision: sample 68000 interrupt requests at the final prefetch, and delay Paula's output
 
 **Date:** 2026-12-04
-**Status:** proposed, for review. Nothing is implemented until this is approved.
+**Status:** approved 2026-12-04: change the shared core, and model the input
+synchronizer as its own stage. Implementation follows in its own PR.
 
 ## Question
 
@@ -44,6 +45,12 @@ photos match vAmiga's goldens in every case checked.
   "happens at a specific point in the instruction execution", with a two-cycle
   latency; WinUAE samples just before each instruction's final prefetch. That is
   implementation precedent, not hardware authority.
+- The same manual documents an input synchronizer. Section 5.3: asynchronous
+  inputs are "sampled on the falling edge of the clock and" are "valid
+  internally after the next falling edge"; synchronization "requires a maximum
+  of one cycle of the system clock". The note to Figure 10-7 names IPL2-IPL0
+  among those asynchronous inputs, and Figure 5-11 marks "IPL2-IPL0 sampled"
+  and "IPL2-IPL0 valid internally" as separate points.
 - Nothing in the library documents Paula's delay from an INTREQ or INTENA write
   to its IPL outputs. WinUAE delays the register write by one colour clock;
   vAmiga runs the level through a three-stage pipeline. Precedent again.
@@ -68,11 +75,14 @@ Harte single-step traces.
    has no prefetch. The level-7 transition latch
    (`motorola-68000-level-7-transition.md`) keeps sampling every tick and stays
    as it is.
-2. **Amiga: a Paula output stage.** INTREQ and INTENA changes reach the CPU's IPL
+2. **Core: the input synchronizer.** The IPL input is sampled every clock and
+   becomes valid internally one clock later (section 5.3). The final-prefetch
+   latch and STOP read the synchronized level, never the raw input.
+3. **Amiga: a Paula output stage.** INTREQ and INTENA changes reach the CPU's IPL
    input a fixed number of system ticks later. The number is fitted to the
    measurements above, chiefly `cpucol` (4 colour clocks in STOP) together with
    the `inttim` instruction counts, not copied from WinUAE or vAmiga.
-3. **Where an instruction samples elsewhere,** the `CPU/IPL` family shows it, one
+4. **Where an instruction samples elsewhere,** the `CPU/IPL` family shows it, one
    instruction form per script. Exceptions are listed in this record as they are
    found, each with its script.
 
@@ -93,10 +103,10 @@ Amiga only.
 - Then re-run #2466 (whole-cell CPU waits) on top, since most of the suite times
   its display from an interrupt.
 
-## Open for review
+## Decided
 
-- Whether to change the shared core (step 1) or keep the change Amiga-only with
-  a delay alone. The `-(An)` case is the argument for the core.
-- Whether the 68000's input synchronizer needs modelling as its own stage, or is
-  absorbed into the fitted Paula delay. Decide from whether one fitted number
-  satisfies both `cpucol` and the `inttim` counts.
+- The shared core changes (step 1), because the `-(An)` case is a statement
+  about where in an instruction the level is sampled, and that is the 68000's
+  behaviour on every machine.
+- The input synchronizer is its own stage (step 2), because the user's manual
+  documents it. Only Paula's output delay is fitted.
