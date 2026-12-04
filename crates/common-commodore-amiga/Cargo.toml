@@ -13,11 +13,11 @@ emu198x-commodore-paula-8364 = "0.7.1"
 emu198x-commodore-denise-ocs = "0.1.3"
 emu198x-commodore-denise-ecs = "0.1.1"
 emu198x-commodore-agnus-ocs = "0.1.4"
-motorola-68000 = { path = "../motorola-68000", version = "0.50.0" }
-motorola-68010 = { path = "../motorola-68010", version = "0.50.0" }
-motorola-68020 = { path = "../motorola-68020", version = "0.50.0" }
-motorola-68030 = { path = "../motorola-68030", version = "0.50.0" }
-motorola-68040 = { path = "../motorola-68040", version = "0.50.0" }
+motorola-68000 = { path = "../motorola-68000", version = "0.51.0" }
+motorola-68010 = { path = "../motorola-68010", version = "0.51.0" }
+motorola-68020 = { path = "../motorola-68020", version = "0.51.0" }
+motorola-68030 = { path = "../motorola-68030", version = "0.51.0" }
+motorola-68040 = { path = "../motorola-68040", version = "0.51.0" }
 emu198x-peripheral-commodore-amiga-floppy = "0.1.1"
 emu198x-peripheral-commodore-amiga-keyboard = "0.1.1"
 serde = { workspace = true }
