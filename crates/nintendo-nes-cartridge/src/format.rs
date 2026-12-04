@@ -67,7 +67,8 @@ pub struct ParsedCartridge {
 /// - The magic bytes are not `NES\x1A`.
 /// - The declared PRG/CHR size exceeds the file's actual length.
 /// - A NES 2.0 size or total ROM extent exceeds the host address space.
-/// - A NES 2.0 payload cannot fill the selected mapper's bank windows.
+/// - A NES 2.0 payload cannot fill the selected mapper's bank windows or uses
+///   a CHR layout the explicit mapper 34 board cannot map.
 /// - The mapper number is not supported by this port — see the
 ///   crate-level doc comment for the current scope.
 pub fn parse_ines(data: &[u8]) -> Result<ParsedCartridge, String> {
@@ -128,8 +129,19 @@ pub fn parse_ines(data: &[u8]) -> Result<ParsedCartridge, String> {
             submapper,
         )),
         28 => Box::new(Action53::new(prg_rom, chr_data)),
-        34 if chr_data.is_empty() => Box::new(BxRom::new(prg_rom, mirroring)),
-        34 => Box::new(Nina001::new(prg_rom, chr_data, mirroring)),
+        // NES 2.0 identifies the two boards explicitly. Reject layouts
+        // the chosen board cannot map. Older dumps still use the CHR heuristic.
+        // https://www.nesdev.org/wiki/INES_Mapper_034
+        34 => match (submapper, chr_data.is_empty()) {
+            (1, true) => {
+                return Err("NES 2.0 mapper 34 submapper 1 (NINA-001) requires CHR ROM".into());
+            }
+            (2, false) => {
+                return Err("NES 2.0 mapper 34 submapper 2 (BNROM) requires CHR RAM".into());
+            }
+            (_, true) => Box::new(BxRom::new(prg_rom, mirroring)),
+            (_, false) => Box::new(Nina001::new(prg_rom, chr_data, mirroring)),
+        },
         66 => Box::new(GxRom::new(prg_rom, chr_data, mirroring)?),
         68 => Box::new(Sunsoft4::new(prg_rom, chr_data, mirroring)),
         71 => Box::new(Camerica::new(prg_rom, mirroring)),
