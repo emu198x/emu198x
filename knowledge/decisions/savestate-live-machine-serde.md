@@ -214,6 +214,29 @@ The bridge's live state therefore includes the count, and the Amiga
 runtime envelope advances from version 65 to version 66 and rejects
 version 65 before decoding.
 
+## MC68000 interrupt sample-point amendment
+
+An instruction takes an interrupt on the level synchronized when its final
+prefetch began (MC68000 User's Manual 5.3; see
+[MC68000 interrupt sample point](motorola-68000-interrupt-sample-point.md)).
+Between that prefetch and the boundary the latched level is live state, so
+the CPU's layout gains `prefetch_ipl`, after `level7_transition_pending`.
+On the Amiga, Paula's IPL output stage holds the levels on their way to the
+pins, so each Amiga machine snapshot gains it as its last field.
+
+Every envelope that embeds the CPU advances: Amiga 68 to 69, Atari ST 1 to
+2, Mega Drive 2 to 3, Neo Geo 1 to 2. Unlike earlier CPU amendments, the
+previous version is migrated rather than rejected. A runtime reads it inside
+`motorola_68000::snapshot_layout::with_layout_before_prefetch_latch` (and,
+on the Amiga, `common_commodore_amiga::paula_ipl::with_layout_before_paula_ipl_stage`),
+which skip the missing fields. The CPU restores with no latched level, as
+after reset; its boundary compares the synchronized level until its next
+prefetch latches one. The Paula stage settles at Paula's current level,
+because those saves drove the pins with it directly. Every other byte is
+kept, and tests re-encode the migrated save in the older layout and compare
+it with the original bytes. Older builds reject the new versions in their
+version check, before decoding the payload.
+
 ## Atari (decided 2026-06-26): use serde, same as everyone else
 
 The Atari chips (TIA, RIOT/6532, ANTIC, GTIA, POKEY, MARIA) carry **hand-rolled
@@ -236,6 +259,7 @@ run→snapshot→restore→run test would close this — tracked as a follow-up.
 
 - [Z80 interrupt snapshot identity](z80-interrupt-snapshot-identity.md)
 - [MC68000 level-7 transition recognition](motorola-68000-level-7-transition.md)
+- [MC68000 interrupt sample point](motorola-68000-interrupt-sample-point.md)
 - [MC68010+ acknowledged interrupt vectors](motorola-68010-acknowledged-interrupt-vector.md)
 - [MC68020 master-mode interrupt stacks](motorola-68020-master-interrupt-stacks.md)
 - [MC68020/MC68030 dynamic bus sizing](motorola-68020-dynamic-bus-sizing.md)

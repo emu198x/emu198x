@@ -120,7 +120,7 @@ pub struct AmigaRuntime<M: AmigaMachine> {
 
 impl<M: AmigaMachine> AmigaRuntime<M> {
     /// This runtime's save in the version-68 layout, without the 68000's
-    /// prefetch interrupt latch. Tests compare it with
+    /// prefetch interrupt latch and Paula's IPL stage. Tests compare it with
     /// the original bytes of a migrated save.
     #[doc(hidden)]
     pub fn snapshot_in_v68_layout(&self) -> Result<Vec<u8>, MachineError> {

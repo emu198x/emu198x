@@ -83,6 +83,10 @@ pub trait AmigaMachine {
     /// Applied after the v66 step when reading either v66 or v67.
     fn migrate_v67_snapshot(_state: &mut Self::Snapshot, _config: AmigaConfig) {}
 
+    /// Fill the Paula IPL output stage a pre-v69 save did not hold. Applied
+    /// after the earlier steps when reading v66, v67 or v68.
+    fn migrate_v68_snapshot(state: &mut Self::Snapshot);
+
     // ---------- clock / lifecycle ----------
 
     /// Build a fresh chip stack from firmware and canonical construction
@@ -1345,6 +1349,10 @@ impl<C: OcsConfiguration> AmigaMachine for OcsCore<C> {
 
     type Snapshot = OcsSnapshot<C>;
 
+    fn migrate_v68_snapshot(state: &mut Self::Snapshot) {
+        state.settle_paula_ipl_stage();
+    }
+
     fn migrate_v67_snapshot(state: &mut Self::Snapshot, config: AmigaConfig) {
         if matches!(config.model(), Model::A2000OcsPal | Model::A2000OcsNtsc) {
             state.enable_onboard_rtc();
@@ -1588,6 +1596,10 @@ impl<C: EcsConfiguration> AmigaMachine for EcsCore<C> {
     const CHIPSET_FB_HEIGHT: u32 = FB_HEIGHT;
 
     type Snapshot = AmigaEcsSnapshot;
+
+    fn migrate_v68_snapshot(state: &mut Self::Snapshot) {
+        state.settle_paula_ipl_stage();
+    }
 
     fn migrate_v66_snapshot(state: &mut Self::Snapshot, config: AmigaConfig) {
         if matches!(
@@ -1847,6 +1859,10 @@ impl<C: A1200Configuration> AmigaMachine for A1200Core<C> {
     const CHIPSET_FB_HEIGHT: u32 = FB_HEIGHT;
 
     type Snapshot = AmigaA1200Snapshot;
+
+    fn migrate_v68_snapshot(state: &mut Self::Snapshot) {
+        state.settle_paula_ipl_stage();
+    }
 
     fn build(firmware: &[u8], config: AmigaConfig) -> Self {
         crate::runtime::build_amiga_a1200(config, firmware)

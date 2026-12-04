@@ -1,8 +1,9 @@
 # Decision: sample 68000 interrupt requests at the final prefetch, and delay Paula's output
 
 **Date:** 2026-12-04
-**Status:** approved 2026-12-04: change the shared core, and model the input
-synchronizer as its own stage. Implementation follows in its own PR.
+**Status:** implemented 2026-12-04 (approved the same day): the shared core,
+the input synchronizer as its own stage, and a fitted Paula output delay. See
+[Implementation](#implementation).
 
 ## Question
 
@@ -110,3 +111,52 @@ Amiga only.
   behaviour on every machine.
 - The input synchronizer is its own stage (step 2), because the user's manual
   documents it. Only Paula's output delay is fitted.
+
+## Implementation
+
+**Step 1, where the boundary is.** The core used to check for interrupts in
+`end_instruction`, before promoting the next instruction. Unless an
+instruction prefetched early, its final prefetch is the FetchIRC that
+promotion queues, so it came after that check. The check now runs at the
+promoted instruction's Execute, after the prefetch, where trace is already
+taken; the interrupt stacks the promoted instruction's address. With that,
+the most recent prefetch at the boundary is the final prefetch for every
+form, with no per-form exceptions. STOP compares the synchronized level
+every clock. The level-7 transition is detected on the synchronized level.
+
+**Step 2.** `sampled_ipl` is the synchronizer: the pins are sampled as each
+clock ends and the level is valid internally on the next.
+
+**Step 3, the Paula delay: fitted, not sourced.** No source in the library
+gives Paula's delay from a register change to its IPL outputs. The value is
+fitted to vAmigaTS tests whose goldens Dirk Hoffmann's A500 photos confirm.
+`PAULA_IPL_DELAY_TICKS` (system ticks, half colour clocks) was swept over the
+whole `Paula/Interrupts` and `CPU/IPL` families on the A500 and A2000
+stand-ins, and chosen as the delay that passes `inttim1` and loses no script
+that passes on main, with the total distance across both families as the
+tie-break:
+
+| Delay (ticks) | `CPU/IPL` pass | `Paula/Interrupts` pass | `inttim1` (OCS, ECS) | Lost against main | Total distance |
+|---|---:|---:|---|---:|---:|
+| main (no stage) | 2/215 | 16/164 | fail | n/a | 7,482,004 |
+| **2** | 2/215 | 24/164 | pass | 0 | **5,527,890** |
+| 3 | 2/215 | 24/164 | pass | 0 | 6,306,372 |
+| 4 | 2/215 | 24/164 | pass | 0 | 6,433,852 |
+| 5 | 2/215 | 22/164 | pass | 0 | 5,824,034 |
+
+Distance is the sum of differing pixels against vAmiga's goldens over the
+scripts the gate runs (`scripts/vamigats/run.py`, 2026-12-04). Delays 2 to 5
+all pass `inttim1` and lose nothing, and 2 is the closest overall, so
+`PAULA_IPL_DELAY_TICKS` is 2. The window is measured, not derived. Delays 0
+and 1 fail `inttim1`, and 6 and above fail it too (earlier sweep of the three
+targets only).
+
+`cpucol` and `vhpos2` are not met by any delay and are filed separately
+(#2551 for `cpucol`, #2546 for `vhpos2`).
+
+**Snapshots.** The latched level is a CPU field and the stage is the last
+field of each Amiga machine snapshot, so the Amiga envelope advances to 69,
+the Atari ST to 2, the Mega Drive to 3 and the Neo Geo to 2. Older versions
+still load; see the amendment in
+[savestate-live-machine-serde.md](savestate-live-machine-serde.md).
+

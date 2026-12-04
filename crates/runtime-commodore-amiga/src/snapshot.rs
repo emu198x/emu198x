@@ -51,11 +51,13 @@ use emu198x_peripheral_commodore_amiga_floppy::MAX_DRIVES;
 // other fields; other models retain their version-66 payloads unchanged.
 // Version 68 also requires the A2000's fitted RTC. The explicit v66/v67
 // migration enables only its saved presence flag, retaining all clock history.
-// Version 69 retains the 68000's prefetch interrupt latch. v66 to v68
-// payloads are read through the earlier CPU layout: the CPU restores with no
-// latched level, as after reset.
+// Version 69 retains the 68000's prefetch interrupt latch and Paula's IPL
+// output stage. v66 to v68 payloads are read through the earlier CPU and
+// machine layouts: the CPU restores with no latched level, as after reset,
+// and the stage settles at Paula's current level, which those saves drove
+// the pins with directly.
 const SNAPSHOT_VERSION: u32 = 69;
-/// The last version saved before the prefetch latch.
+/// The last version saved before the prefetch latch and the Paula stage.
 const BEFORE_INTERRUPT_SAMPLING: u32 = 68;
 
 /// Persistable Amiga runtime envelope. Wraps the variant's chip-stack
@@ -85,12 +87,16 @@ struct SnapshotEnvelopeV69<M: AmigaMachine> {
 }
 
 /// Run `f` with the CPU and machine serde layouts of versions 66 to 68,
-/// which do not hold the 68000's prefetch interrupt latch.
+/// which hold neither the 68000's prefetch interrupt latch nor Paula's IPL
+/// output stage.
 fn in_layout_before_interrupt_sampling<R>(f: impl FnOnce() -> R) -> R {
-    motorola_68000::snapshot_layout::with_layout_before_prefetch_latch(f)
+    motorola_68000::snapshot_layout::with_layout_before_prefetch_latch(|| {
+        common_commodore_amiga::paula_ipl::with_layout_before_paula_ipl_stage(f)
+    })
 }
 
-/// Encode a runtime in the version-68 layout, without the prefetch latch. Only tests use it, to compare a migrated save with
+/// Encode a runtime in the version-68 layout, without the prefetch latch
+/// and the Paula stage. Only tests use it, to compare a migrated save with
 /// the original bytes it came from.
 pub(crate) fn encode_in_v68_layout<M: AmigaMachine>(
     runtime: &AmigaRuntime<M>,
@@ -206,6 +212,9 @@ pub(crate) fn decode<M: AmigaMachine>(
     }
     if version <= 67 {
         M::migrate_v67_snapshot(&mut envelope.machine, envelope.config);
+    }
+    if version <= BEFORE_INTERRUPT_SAMPLING {
+        M::migrate_v68_snapshot(&mut envelope.machine);
     }
     let mut candidate_machine = M::build(runtime.firmware_rom(), envelope.config);
     candidate_machine
