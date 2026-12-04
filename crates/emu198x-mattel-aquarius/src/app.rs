@@ -38,7 +38,7 @@ impl MachineApp for Aquarius {
     --rom-dir DIR   firmware directory (or set EMU198X_AQUARIUS_ROM_DIR)
     --cart PATH     cartridge ROM (mapped at $E000-$FFFF, up to 8 KB)
     --expansion-kb N
-                    RAM expansion in KB (0..=16) [default: 0]";
+                    RAM expansion in KiB (0..=32) [default: 0]";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
     Cmd/Ctrl+Shift+R  hard reset
     Cmd/Ctrl+P      pause / resume

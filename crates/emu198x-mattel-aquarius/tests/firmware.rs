@@ -219,7 +219,7 @@ fn tool_body(response: &Value) -> Value {
 }
 
 #[test]
-fn cartridge_and_capped_expansion_reach_scripts_and_mcp_and_survive_reset() {
+fn cartridge_and_full_expansion_reach_scripts_and_mcp_and_survive_reset() {
     let fixture = Fixture::new();
     let cart = fixture.0.join("cart.rom");
     std::fs::write(&cart, vec![0x5a; 8192]).expect("cartridge");
@@ -228,6 +228,8 @@ fn cartridge_and_capped_expansion_reach_scripts_and_mcp_and_survive_reset() {
         &script,
         json!([
             {"action":"poke_byte","addr":16384,"value":90},
+            {"action":"poke_byte","addr":49151,"value":165},
+            {"action":"memory_read","addr":49151,"len":1},
             {"action":"memory_read","addr":16384,"len":1},
             {"action":"memory_read","addr":57344,"len":1},
         ])
@@ -249,7 +251,7 @@ fn cartridge_and_capped_expansion_reach_scripts_and_mcp_and_survive_reset() {
         String::from_utf8_lossy(&result.stderr)
     );
     let report: Value = serde_json::from_slice(&result.stdout).expect("report");
-    assert_eq!(report["expansion_kb"], 16);
+    assert_eq!(report["expansion_kb"], 32);
     assert_eq!(report["cart_loaded"], true);
     let reads: Vec<_> = report["observations"]
         .as_array()
@@ -258,7 +260,7 @@ fn cartridge_and_capped_expansion_reach_scripts_and_mcp_and_survive_reset() {
         .filter(|observation| observation["kind"] == "memory_read")
         .map(|observation| observation["bytes"].clone())
         .collect();
-    assert_eq!(reads, vec![json!([0x5a]), json!([0x5a])]);
+    assert_eq!(reads, vec![json!([0xa5]), json!([0x5a]), json!([0x5a])]);
     let replies = mcp(
         &fixture,
         &[
@@ -275,11 +277,11 @@ fn cartridge_and_capped_expansion_reach_scripts_and_mcp_and_survive_reset() {
             json!({"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"query","arguments":{"path":"expansion.kb"}}}),
         ],
     );
-    assert_eq!(tool_body(&replies[0])["result"]["value"], 16);
+    assert_eq!(tool_body(&replies[0])["result"]["value"], 32);
     assert_eq!(tool_body(&replies[1])["bytes"], json!([0x5a]));
     assert_ne!(replies[2]["result"]["isError"], true);
     assert_eq!(tool_body(&replies[3])["result"]["value"], true);
-    assert_eq!(tool_body(&replies[4])["result"]["value"], 16);
+    assert_eq!(tool_body(&replies[4])["result"]["value"], 32);
     fails(
         fixture
             .conventional("--mcp")
