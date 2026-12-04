@@ -56,8 +56,7 @@
 //! paths, with and without a Workbench ADF inserted. Plus one AGA row:
 //! A1200 + Kickstart 3.1 booting Workbench 3.1 to the desktop (issue
 //! #42), which locks the FMODE wide-fetch and 68020 EA-decode paths.
-//! Remaining phases extend the matrix to ECS (A500+/A600), more AGA
-//! (A4000/CD32), and HDD boot.
+//! The full-ECS PAL A500+ row checks the Kickstart 2.04 insert-disk screen.
 
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
@@ -67,9 +66,10 @@ use emu198x_shell::{
     HeadlessScript, HeadlessSession, MediaKind, ScriptMediaKind, ScriptStep, read_media_asset,
 };
 use runtime_commodore_amiga::{
-    A500_PAL_FRAME_TICKS, AmigaA1200NtscRuntime, AmigaA1200PalRuntime, AmigaSessionQueryProvider,
-    DISPLAY_HEIGHT, DISPLAY_WIDTH, Model,
+    A500_PAL_FRAME_TICKS, AmigaA1200NtscRuntime, AmigaA1200PalRuntime, AmigaLiveAccess,
+    AmigaSessionQueryProvider, DISPLAY_HEIGHT, DISPLAY_WIDTH, Model,
 };
+use sha2::{Digest, Sha256};
 
 /// One row in the golden matrix.
 struct GoldenRow {
@@ -136,6 +136,8 @@ enum BootFlow {
 /// scan-lines top and bottom of our 768×576 PAL Standard frame.
 const FSUAE_W: u32 = 752;
 const FSUAE_H: u32 = 572;
+
+const KS204_SHA256: &str = "d0b70e8a1772614b897f92c33cb299bed3fc8e3de488fc12f67f97fc2486eb79";
 
 /// Historical settle-frame count retained by the current regression
 /// baselines. The Kickstart 1.2 / 1.3 insert-disk rows capture frame 250.
@@ -219,9 +221,22 @@ const MATRIX: &[GoldenRow] = &[
         },
         ignored_regions: &[],
     },
+    GoldenRow {
+        name: "a500-plus-pal-ks204-no-disk",
+        model: Model::A500PlusEcsPal,
+        kickstart: "kick204.rom",
+        boot: BootFlow::Direct {
+            disk: None,
+            settle_frames: 500,
+        },
+        ignored_regions: &[],
+    },
 ];
 
 fn roms_dir() -> Option<PathBuf> {
+    if let Some(path) = std::env::var_os("EMU198X_AMIGA_ROM_DIR") {
+        return Some(PathBuf::from(path));
+    }
     let home = std::env::var_os("HOME")?;
     Some(PathBuf::from(home).join(".emu198x/roms/commodore-amiga"))
 }
@@ -282,7 +297,7 @@ fn report_missing_artifact(row: &str, message: &str) {
     if require_all_assets() {
         panic!("{row}: {message}");
     }
-    eprintln!("skipping {row}: {message}");
+    emu198x_test_skip::record(&format!("{row}: {message}"));
 }
 
 /// Read a single file, returning `None` with a skip message if
@@ -498,12 +513,26 @@ fn count_unignored_differences(
 /// cases: byte mismatch in strict mode.
 fn run_row(row: &GoldenRow) {
     let Some(roms) = roms_dir() else {
-        emu198x_test_skip::skip!("skipping {}: $HOME not set", row.name);
+        report_missing_artifact(row.name, "set EMU198X_AMIGA_ROM_DIR or HOME");
+        return;
     };
     let rom_path = roms.join(row.kickstart);
     let Some(rom_bytes) = load_optional_artifact(&rom_path, "Kickstart ROM", row.name) else {
         return;
     };
+
+    let a500_plus_ks204 = row.model == Model::A500PlusEcsPal;
+    if a500_plus_ks204 {
+        assert_eq!(
+            Sha256::digest(&rom_bytes)
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<String>(),
+            KS204_SHA256,
+            "{}: expected Kickstart 2.04 revision 37.175",
+            row.name
+        );
+    }
 
     let actual_rgb = match row.boot {
         BootFlow::Direct {
@@ -553,6 +582,14 @@ fn run_row(row: &GoldenRow) {
                 runtime_commodore_amiga::AmigaLiveAccess::insert_floppy0(&mut rt, adf, false);
             }
             tick_frames(&mut rt, settle_frames);
+            if a500_plus_ks204 {
+                let pc = rt.cpu_pc();
+                assert!(
+                    (0xf8_0000..=0xff_ffff).contains(&pc),
+                    "{}: expected the CPU to be executing Kickstart at the insert-disk screen, PC=${pc:06X}",
+                    row.name
+                );
+            }
             capture_fsuae_rgb(&rt)
         }
         BootFlow::A1000KickstartSwap {
@@ -773,4 +810,9 @@ fn a1000_ks12_wb12() {
 #[test]
 fn a1200_ks31_wb31() {
     run_row(&MATRIX[5]);
+}
+
+#[test]
+fn a500_plus_pal_ks204_no_disk() {
+    run_row(&MATRIX[6]);
 }

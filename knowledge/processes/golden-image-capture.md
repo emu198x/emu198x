@@ -140,6 +140,34 @@ now records this corrected pointer position without an ignored pointer region.
 Both independent Test Kit profiles require exact equality after this change;
 their producer images and absolute crops remain untouched.
 
+## A500+ PAL Kickstart 2.04 insert-disk screen
+
+Commodore's A500 Plus Service Manual, § A500 Plus Specifications, lists the 8375 Agnus, 8373 ECS Denise,
+1 MiB chip RAM and 512 KiB Kickstart 2.04 ROM for this board. The regression
+uses the PAL profile, a 68000, no RAM expansion and an empty DF0. The ROM is
+revision 37.175 with SHA-256
+`d0b70e8a1772614b897f92c33cb299bed3fc8e3de488fc12f67f97fc2486eb79`.
+
+The Emu198x baseline is the frame at 500 PAL frames, in the standard 752 × 572
+crop. The test also checks that the CPU is executing in the Kickstart ROM
+window. The A500+ test applies to this profile and firmware revision.
+
+Copperline 0.13.0 at `eec5806778dab8b60f3b05fa7ab2428e4e18b073` ran the same
+ROM on its `A500Plus` profile with PAL video and an empty DF0:
+
+```sh
+copperline --model A500Plus --noaudio --dump-frames copperline-frames \
+  --dump-start 9.7 --dump-count 48 kick204.rom
+```
+
+`frame-000019.png` from that capture has SHA-256
+`5d331762047a6e76b2d5a7d924165e734e546684e817a8cb6049b80f293617b2`.
+Compare the matching animation phase starting at (48, 22) in the Emu198x
+golden and (0, 0) in the Copperline capture. All 367,200 pixels in the shared
+680 × 540 RGB region match without scaling, including the logo, revision
+text, drive and disk. Copperline adds 12 black columns on the right of its
+692 × 540 capture. The full Emu198x golden is compared without masks.
+
 ## Volatile Workbench memory readouts
 
 Workbench computes the free-memory figure shown in the title bar from live

@@ -6,7 +6,7 @@
       "catalogue-ten"
     ],
     "logical_asset_count": 16,
-    "source_use_count": 20
+    "source_use_count": 21
   },
   "roots": {
     "a1000-kickstart-disk": {
@@ -103,6 +103,18 @@
         "sha256": "d0b70e8a1772614b897f92c33cb299bed3fc8e3de488fc12f67f97fc2486eb79"
       },
       "uses": [
+        {
+          "lane": "golden-matrix",
+          "consumers": [
+            "a500-plus-pal-ks204-no-disk"
+          ],
+          "root": "golden-rom",
+          "relative_path": "kick204.rom",
+          "source": {
+            "bytes": 524288,
+            "sha256": "d0b70e8a1772614b897f92c33cb299bed3fc8e3de488fc12f67f97fc2486eb79"
+          }
+        },
         {
           "lane": "catalogue-ten",
           "consumers": [
