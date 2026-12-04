@@ -100,6 +100,9 @@ jobs:
       - name: Check crate extraction rewrites manifests and lists movable crates
         run: python3 scripts/test_extract_repo.py
 
+      - name: Check the vAmigaTS comparison and gate
+        run: python3 scripts/vamigats/test_vamigats.py
+
       - name: Check crates.io probes identify themselves
         run: python3 scripts/check-crates-io-user-agent.py --self-test
 
