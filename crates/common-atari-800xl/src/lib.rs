@@ -333,6 +333,8 @@ impl Atari800xlState {
             option_held_until_frame,
         };
 
+        sys.update_cartridge_sense();
+
         // Prime CPU's PC from reset vector via our memory map.
         let lo = sys.mem_read(0xFFFC);
         let hi = sys.mem_read(0xFFFD);
@@ -720,6 +722,7 @@ impl Atari800xlState {
             0xD500..=0xD5FF => {
                 if let Some(ref mut cart) = self.cart {
                     cart.cctl_access(addr);
+                    self.update_cartridge_sense();
                 }
                 0xFF
             }
@@ -754,12 +757,20 @@ impl Atari800xlState {
             0xD500..=0xD5FF => {
                 if let Some(ref mut cart) = self.cart {
                     cart.cctl_write(addr, value);
+                    self.update_cartridge_sense();
                 }
             }
             0xD600..=0xD7FF => {}
             // Writes under OS ROM go to underlying RAM.
             0xD800..=0xFFFF => self.ram[addr as usize] = value,
         }
+    }
+
+    fn update_cartridge_sense(&mut self) {
+        // XL/XE GTIA T3 is wired to RD5, which selects the external cartridge
+        // over built-in memory at $A000-$BFFF. The trigger API is active-low.
+        let rd5 = self.cart.as_ref().is_some_and(|cart| cart.covers(0xA000));
+        self.gtia.set_trigger(3, !rd5);
     }
 
     /// Read a byte as the CPU would see it through the current PORTB banking,
@@ -2038,6 +2049,67 @@ mod tests {
             Atari800xlState::new(None, Some(basic), Some(cart), Atari800xlRegion::Ntsc, true)
                 .expect("init");
         assert_eq!(sys.mem_read(0xA000), 0xCC);
+    }
+
+    #[test]
+    fn cartridge_sense_distinguishes_external_rom_from_basic() {
+        let basic = vec![0xAA; 8192];
+        let mut empty = Atari800xlState::with_cartridge(
+            None,
+            Some(basic.clone()),
+            None,
+            Atari800xlRegion::Ntsc,
+            true,
+        );
+        assert_eq!(empty.mem_read(0xA000), 0xAA);
+        assert_eq!(empty.mem_read(0xD013), 0);
+        assert_eq!(empty.mem_read(0xD010), 1);
+
+        let cart = Cartridge::with_kind(CartridgeKind::Standard, &[0xCC; 8192])
+            .expect("standard cartridge");
+        let mut mounted = Atari800xlState::with_cartridge(
+            None,
+            Some(basic),
+            Some(cart),
+            Atari800xlRegion::Pal,
+            true,
+        );
+        assert_eq!(mounted.mem_read(0xA000), 0xCC);
+        assert_eq!(mounted.mem_read(0xD013), 1);
+    }
+
+    #[test]
+    fn cartridge_sense_tracks_oss_control_reads_and_gtia_latching() {
+        let cart =
+            Cartridge::with_kind(CartridgeKind::OssOneChip, &[0xCC; 16384]).expect("OSS cartridge");
+        let mut board =
+            Atari800xlState::with_cartridge(None, None, Some(cart), Atari800xlRegion::Ntsc, false)
+                .with_memory(MemoryModel::Xe128k);
+        assert_eq!(board.mem_read(0xD013), 1);
+        board.mem_write(0xD01D, 4);
+        assert_eq!(board.mem_read(0xD508), 0xFF);
+        assert_eq!(board.mem_read(0xA000), 0);
+        assert_eq!(board.mem_read(0xD013), 0);
+        assert_eq!(board.mem_read(0xD500), 0xFF);
+        assert_eq!(board.mem_read(0xA000), 0xCC);
+        assert_eq!(board.mem_read(0xD013), 0);
+        board.mem_write(0xD01D, 0);
+        assert_eq!(board.mem_read(0xD013), 1);
+    }
+
+    #[test]
+    fn cartridge_sense_tracks_megacart_control_writes() {
+        let cart = Cartridge::with_kind(CartridgeKind::Mega, &[0xCC; 16384]).expect("MegaCart");
+        let mut board =
+            Atari800xlState::with_cartridge(None, None, Some(cart), Atari800xlRegion::Pal, false)
+                .with_memory(MemoryModel::Xe128k);
+        assert_eq!(board.mem_read(0xD013), 1);
+        board.mem_write(0xD500, 0x80);
+        assert_eq!(board.mem_read(0xA000), 0);
+        assert_eq!(board.mem_read(0xD013), 0);
+        board.mem_write(0xD500, 0);
+        assert_eq!(board.mem_read(0xA000), 0xCC);
+        assert_eq!(board.mem_read(0xD013), 1);
     }
 
     #[test]

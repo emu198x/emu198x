@@ -46,7 +46,7 @@ impl<B: Atari800xlBoard> Atari800xlCore<B> {
         }
     }
     /// Bind legacy state only when its board and complete raster match.
-    pub fn from_state(state: Atari800xlState) -> Result<Self, String> {
+    pub fn from_state(mut state: Atari800xlState) -> Result<Self, String> {
         let ram_len = match B::MEMORY {
             MemoryModel::Xl64k => 65536,
             MemoryModel::Xe128k => 131072,
@@ -62,6 +62,8 @@ impl<B: Atari800xlBoard> Atari800xlCore<B> {
         {
             return Err("snapshot hardware does not match this Atari XL/XE board".into());
         }
+        // Older saves carried the unconnected GTIA input. The board owns RD5.
+        state.update_cartridge_sense();
         Ok(Self {
             state,
             board: std::marker::PhantomData,
