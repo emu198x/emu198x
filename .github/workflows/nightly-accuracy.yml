@@ -232,6 +232,9 @@ jobs:
         with:
           shared-key: nightly-accuracy-runtime-nintendo-game-boy
 
+      - name: Install Linux build dependencies
+        run: bash scripts/ci/apt-install.sh pkg-config libasound2-dev libudev-dev
+
       - name: Provision Blargg from the private store
         env:
           GH_TOKEN: ${{ secrets.ACCURACY_CORPORA_TOKEN }}
