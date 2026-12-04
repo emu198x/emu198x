@@ -36,21 +36,28 @@ Stays draft. Re-run the suite on top of step 2; understand the `intreqcia2`
 regression before it leaves draft, whatever the 5 December hardware readings
 show.
 
-## 4. Clear-cut fixes
+## 4. Single-cause fixes
 
 Each is one PR with a regression test that fails before the fix, citing the
 issue's hardware evidence, and a gate run. Fixes to one extracted chip repo are
 batched into one release of that crate, then one flagship lockfile bump.
 
+An issue's named code is a lead until a fix moves the suite. Two leads first
+filed as causes were wrong: the BPU=7 clamp (#2496; the gate lost `modes0-2`)
+and the ECSENA accessor (#2500; it feeds only diagnostics, and no pixel moved).
+Both moved to step 5.
+
 | Repo | Issues |
 |---|---|
-| `commodore-agnus` | #2482 fill carry, #2496 BPU=7 |
-| `commodore-denise` | #2503 HAM with dual playfield, #2500 ECSENA bit, #2499 OCS super-hires bit |
+| `commodore-agnus` | #2482 fill carry (fixed in 0.1.5) |
+| `commodore-denise` | #2503 HAM with dual playfield, #2499 OCS super-hires bit |
 | `commodore-paula-8364` | #2479 POTGOR |
 | `commodore-gary` | #2480 address mirrors |
-| `emu198x` | #2478 byte writes, #2486 COP1LC reload, #2497 VPOSW LOF |
+| `emu198x` | #2478 byte writes, #2486 COP1LC reload (after the #2476 snapshot bump), #2497 VPOSW LOF |
 
 ## 5. Larger display work, then investigations
 
 #2489, #2498, #2490 (amends `amiga-enhanced-ddf-hard-limits.md`), #2495,
-#2483, #2492-#2494; then #2481, #2485 and the unexplained scripts in #2475.
+#2483, #2492-#2494; #2496 BPU=7, which needs a rule per mode from the
+`block`, `modes` and `invplanes` photos; #2500 ECS border blanking in the
+drawing path; then #2481, #2485 and the unexplained scripts in #2475.
