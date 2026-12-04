@@ -4,6 +4,16 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.51.1] - 2026-12-04
+
+
+### Fixed
+
+- *(amiga)* Make CPU byte writes reach both halves of a custom register
+- *(amiga)* Fill blitter areas the way the Hardware Reference Manual describes
+- *(aquarius)* Expose the full 32 KiB expansion in the native app
+- *(nes)* Honour NES 2.0 mapper 34 board declarations
+
 ## [0.51.0] - 2026-12-04
 
 
