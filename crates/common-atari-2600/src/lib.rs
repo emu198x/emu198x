@@ -157,8 +157,16 @@ impl Atari2600State {
     /// roll is not a sync event and must not be counted as a completed frame.
     pub fn run_native_frame(&mut self) -> (u64, bool) {
         let start = self.master_clock;
+        let normal_budget = 2 * self.clocks_per_frame;
+        // Cartridges can spend several nominal fields initialising before
+        // issuing their first VSYNC. Bound that extra wait from power-on.
+        let budget = if self.frame_count == 0 {
+            normal_budget.max((4 * self.clocks_per_frame).saturating_sub(start))
+        } else {
+            normal_budget
+        };
         self.tia.take_frame_complete();
-        while self.master_clock - start < 2 * self.clocks_per_frame {
+        while self.master_clock - start < budget {
             let sync = self.tia.frame_sync_pending();
             self.tick_colour_clock();
             if self.tia.take_frame_complete() && sync {
@@ -558,7 +566,11 @@ mod tests {
             let mut machine = Atari2600State::new(trap_rom(), region).expect("cartridge");
             let (ticks, completed) = machine.run_native_frame();
             assert!(!completed, "the safety roll is not VSYNC");
-            assert_eq!(ticks, 2 * machine.clocks_per_frame);
+            assert_eq!(ticks, 4 * machine.clocks_per_frame);
+            assert_eq!(
+                machine.run_native_frame(),
+                (2 * machine.clocks_per_frame, false)
+            );
             assert_eq!(machine.frame_count(), 0);
             machine.tia.write(0, 2);
             for _ in 0..(228 + 37) {
@@ -570,6 +582,30 @@ mod tests {
             assert!(completed);
             assert_eq!(ticks, remaining);
             assert_eq!(machine.tia.vpos(), 0);
+            assert_eq!(machine.frame_count(), 1);
+        }
+    }
+
+    #[test]
+    fn first_native_field_can_arrive_after_two_nominal_fields() {
+        let mut rom = trap_rom();
+        // Delay with 48 passes through a 256-iteration loop, then pulse
+        // VSYNC across two scanlines and stop without generating more fields.
+        rom[..26].copy_from_slice(&[
+            0xa2, 0x30, 0xa0, 0x00, 0x88, 0xd0, 0xfd, 0xca, 0xd0, 0xf8, 0xa9, 0x02, 0x85, 0x00,
+            0x85, 0x02, 0x85, 0x02, 0xa9, 0x00, 0x85, 0x00, 0x4c, 0x16, 0xf0, 0xea,
+        ]);
+        for region in [Atari2600Region::Ntsc, Atari2600Region::Pal] {
+            let mut machine = Atari2600State::new(rom.clone(), region).expect("cartridge");
+            let (ticks, completed) = machine.run_native_frame();
+            assert!(completed, "{region:?} stopped after {ticks} clocks");
+            assert!(ticks > 2 * machine.clocks_per_frame);
+            assert_eq!(machine.frame_count(), 1);
+            assert_eq!(machine.tia.vpos(), 0);
+            assert_eq!(
+                machine.run_native_frame(),
+                (2 * machine.clocks_per_frame, false)
+            );
             assert_eq!(machine.frame_count(), 1);
         }
     }
