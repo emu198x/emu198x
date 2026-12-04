@@ -88,7 +88,7 @@ runtime-sinclair-zx81 = { path = "../runtime-sinclair-zx81", version = "0.51.0",
 runtime-snk-neo-geo = { path = "../runtime-snk-neo-geo", version = "0.51.0", optional = true }
 emu198x-runtime-sord-m5 = { version = "0.48.8", optional = true }
 emu198x-runtime-spectravideo-svi-328 = { version = "0.48.8", optional = true }
-emu198x-runtime-tatung-einstein = { version = "0.48.8", optional = true }
+emu198x-runtime-tatung-einstein = { version = "0.48.9", optional = true }
 # The capability conformance test probes every family, so its build links them
 # all whichever features the caller selected. A dev-dependency on this crate
 # is how a plain `cargo test --workspace` gets that without a separate CI step.
