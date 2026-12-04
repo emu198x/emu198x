@@ -16,7 +16,7 @@ use crate::mappers::{
     colordreams::ColorDreams, gxrom::GxRom, mmc1::Mmc1, mmc3::Mmc3, mmc5::Mmc5, nina001::Nina001,
     nrom::Nrom, sunsoft4::Sunsoft4, uxrom::UxRom, vrc2a::Vrc2a, vrc4::Vrc4,
 };
-use crate::mappers::{fme7::Fme7, namco163::Namco163, vrc6::Vrc6, vrc7::Vrc7};
+use crate::mappers::{fme7::Fme7, mmc2_mmc4::Mmc2Mmc4, namco163::Namco163, vrc6::Vrc6, vrc7::Vrc7};
 
 /// Parsed iNES header fields. Both iNES 1.0 and NES 2.0 files map
 /// onto this struct; the NES 2.0 upper nibbles are folded into the
@@ -113,6 +113,12 @@ pub fn parse_ines(data: &[u8]) -> Result<ParsedCartridge, String> {
         4 => Box::new(Mmc3::new(prg_rom, chr_data)),
         5 => Box::new(Mmc5::new(prg_rom, chr_data)),
         7 => Box::new(AxRom::new(prg_rom)),
+        9 | 10 => Box::new(Mmc2Mmc4::new(
+            prg_rom,
+            chr_data,
+            mirroring,
+            header.mapper_number == 10,
+        )?),
         11 => Box::new(ColorDreams::new(prg_rom, chr_data, mirroring)),
         22 => Box::new(Vrc2a::new(prg_rom, chr_data)),
         21 | 23 | 25 => Box::new(Vrc4::new(
@@ -137,7 +143,7 @@ pub fn parse_ines(data: &[u8]) -> Result<ParsedCartridge, String> {
                 "Unsupported mapper: {n} — this port currently carries Mapper 0 \
                  (NROM), Mapper 1 (MMC1), Mapper 2 (UxROM), and Mapper 3 \
                  (CNROM), Mapper 4 (MMC3), Mapper 5 (MMC5), Mapper 7 \
-                 (AxROM), Mapper 11 (Color Dreams), Mapper 22 (VRC2a), \
+                 (AxROM), Mapper 9 (MMC2), Mapper 10 (MMC4), Mapper 11 (Color Dreams), Mapper 22 (VRC2a), \
                  Mappers 21, 23 and 25 (VRC2b/c and VRC4), \
                  Mapper 19 (Namco 163), Mapper 24 and 26 (VRC6), \
                  Mapper 28 (Action 53), Mapper 34 (BxROM/BNROM and NINA-001), Mapper 66 (GxROM), Mapper 68 \
