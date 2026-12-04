@@ -186,11 +186,13 @@ mod tests {
         std::fs::write(&cart, vec![0x5a; 8192]).expect("cartridge");
         app.cart = Some(cart.clone());
         let mut runtime = app.build_ui_runtime().expect("window runtime");
-        assert_eq!(runtime.expansion_kb(), 16);
+        assert_eq!(runtime.expansion_kb(), 32);
         let machine = runtime.machine_mut().expect("machine");
         assert_eq!(machine.peek(0xe000), 0x5a);
         machine.poke(0x4000, 0x42);
+        machine.poke(0xbfff, 0xa5);
         assert_eq!(machine.peek(0x4000), 0x42);
+        assert_eq!(machine.peek(0xbfff), 0xa5);
         machine.poke(0x3000, 0);
         machine.poke(0x3400, 0xf0);
         machine.run_frame();
