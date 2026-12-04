@@ -879,6 +879,40 @@ fn parse_mapper_34_with_chr_rom_selects_nina001() {
 }
 
 #[test]
+fn nes2_mapper_34_uses_the_explicit_board() {
+    let mut nina = make_nes2(4, 2, 34);
+    nina[8] |= 0x10;
+    nina[16 + 32768] = 0xa5;
+    let mut mapper = parse_ines(&nina).expect("NINA-001 with CHR ROM").mapper;
+    assert_eq!(mapper.cpu_read(0x8000), 0);
+    mapper.cpu_write(0x7ffd, 1);
+    assert_eq!(mapper.cpu_read(0x8000), 0xa5);
+
+    let mut bnrom = make_nes2(4, 0, 34);
+    bnrom[8] |= 0x20;
+    let mut mapper = parse_ines(&bnrom).expect("BNROM with CHR RAM").mapper;
+    mapper.chr_write(0, 0xa5);
+    assert_eq!(mapper.chr_read(0), 0xa5);
+}
+
+#[test]
+fn nes2_mapper_34_refuses_chr_layouts_its_explicit_board_cannot_map() {
+    let mut nina = make_nes2(4, 0, 34);
+    nina[8] |= 0x10;
+    assert_eq!(
+        expect_err(parse_ines(&nina), "NINA-001 without CHR ROM"),
+        "NES 2.0 mapper 34 submapper 1 (NINA-001) requires CHR ROM"
+    );
+
+    let mut bnrom = make_nes2(4, 1, 34);
+    bnrom[8] |= 0x20;
+    assert_eq!(
+        expect_err(parse_ines(&bnrom), "BNROM with CHR ROM"),
+        "NES 2.0 mapper 34 submapper 2 (BNROM) requires CHR RAM"
+    );
+}
+
+#[test]
 fn nina001_switches_32k_prg_bank_via_7ffd() {
     let mut prg = vec![0u8; 4 * 32768];
     for bank in 0..4usize {
