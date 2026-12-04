@@ -227,6 +227,53 @@ fn count(model: Model, rom_bytes: usize, mode: Mode, target: u32, enable_icache:
     panic!("{model:?} {}: probe did not finish", mode.name);
 }
 
+/// The probe's chip-RAM counts for every mode in [`MODES`] on a stock
+/// 512K A500 running Kickstart 1.3, from FS-UAE 3.2.35 cycle-exact
+/// (emu198x/accuracy-corpora `amiga-fingerprint/results/emulators/`,
+/// commit 98c3447). vAmiga 4.4.0, which shares no code with UAE, matches
+/// these counts (emu198x#2460).
+const FS_UAE_A500_PAL: [u32; 12] = [
+    33380, 33376, 32576, 32521, 32521, 32442, 29108, 27244, 32521, 32443, 27356, 18441,
+];
+const FS_UAE_A500_NTSC: [u32; 12] = [
+    28047, 28043, 27242, 27189, 27189, 27111, 23777, 21913, 27242, 27189, 22043, 13108,
+];
+
+/// The references start each run at a different beam position, after
+/// Kickstart, so a count may land one pass either side.
+const REFERENCE_PASS_TOLERANCE: u32 = 1;
+
+/// A CPU cycle that DMA refuses waits a whole chip-bus cell, not half of
+/// one. When an instruction misses its cycle, "the 68000 must wait until
+/// its next available memory slot before continuing" (*Amiga Hardware
+/// Reference Manual*, 1985, chapter 6). With four or fewer lowres planes
+/// the loop's odd-parity passes meet the planes' odd cells, so the CPU
+/// loses time even though the HRM's even cells stay free.
+fn a500_counts_match_references(model: Model, references: [u32; 12]) {
+    let counts: Vec<u32> = MODES
+        .iter()
+        .map(|mode| count(model, 512 * 1024, *mode, CHIP_CODE, false))
+        .collect();
+    eprintln!("{model:?}: {counts:?}");
+    for ((mode, count), reference) in MODES.iter().zip(&counts).zip(references) {
+        assert!(
+            count.abs_diff(reference) <= REFERENCE_PASS_TOLERANCE,
+            "{model:?} {}: {count} passes against FS-UAE and vAmiga's {reference}",
+            mode.name
+        );
+    }
+}
+
+#[test]
+fn a500_pal_display_dma_costs_match_fs_uae_and_vamiga() {
+    a500_counts_match_references(Model::A500OcsPal, FS_UAE_A500_PAL);
+}
+
+#[test]
+fn a500_ntsc_display_dma_costs_match_fs_uae_and_vamiga() {
+    a500_counts_match_references(Model::A500OcsNtsc, FS_UAE_A500_NTSC);
+}
+
 #[test]
 fn a500_slow_ram_code_contends_with_dma_like_chip_ram_code() {
     let mut rows = Vec::new();

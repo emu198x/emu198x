@@ -3059,6 +3059,10 @@ mod tests {
             machine.tick(); // second half of the consumed CCK
             assert_eq!(machine.cpu.bus_status, BusStatus::Wait);
             assert_eq!(machine.memory.read_chip_ram_word(0x3000), 0);
+            // A refused cycle waits a whole cell: it takes the next free
+            // CCK at the phase it was refused in, not that CCK's first half.
+            machine.tick();
+            assert_eq!(machine.cpu.bus_status, BusStatus::Wait);
             machine.tick(); // next free CCK
             assert!(matches!(machine.cpu.bus_status, BusStatus::Ready(0)));
             assert_eq!(machine.memory.read_chip_ram_word(0x3000), 0x1234);
@@ -3102,6 +3106,10 @@ mod tests {
             <AmigaOcs as AmigaDriver>::service_cpu_bus(machine);
             assert_eq!(machine.cpu.bus_status, BusStatus::Wait);
             assert_eq!(machine.memory.read_chip_ram_word(0x3000), 0);
+            machine.tick();
+            assert_eq!(machine.cpu.bus_status, BusStatus::Wait);
+            // A refused cycle waits a whole cell: it takes the next free
+            // CCK at the phase it was refused in, not that CCK's first half.
             machine.tick();
             assert_eq!(machine.cpu.bus_status, BusStatus::Wait);
             machine.tick();
@@ -4290,9 +4298,9 @@ mod tests {
 
     /// Run a CPU chip-RAM write against an A-to-D blit, reaching its response
     /// point in the given phase of a CCK. Returns the CCKs that began with
-    /// the CPU waiting and refused it, each with whether the blitter drove
-    /// the bus, and the CCK that served it, with whether the blitter drove
-    /// the bus and whether its main engine still ran.
+    /// the CPU waiting and ended with it still refused, each with whether
+    /// the blitter drove the bus, and the CCK that served it, with whether
+    /// the blitter drove the bus and whether its main engine still ran.
     #[allow(clippy::type_complexity)]
     fn cpu_write_against_a_to_d_blit(
         nasty: bool,
@@ -4304,6 +4312,7 @@ mod tests {
         }
         arm_chip_ram_write(&mut amiga, 0x3000, 0x1234);
         let mut refused: Vec<(u16, bool)> = Vec::new();
+        let mut waiting_cell = None;
         for _ in 0..400 {
             let running = amiga.agnus.next_blitter_dma_request().is_some();
             let cck_start = amiga.cck_phase == 0;
@@ -4313,7 +4322,9 @@ mod tests {
                 return (refused, (hpos, blitter, running));
             }
             if cck_start {
-                refused.push((hpos, blitter));
+                waiting_cell = Some((hpos, blitter));
+            } else if let Some(cell) = waiting_cell.take() {
+                refused.push(cell);
             }
         }
         panic!("the CPU write never completed: {refused:x?}");

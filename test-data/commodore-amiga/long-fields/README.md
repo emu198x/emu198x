@@ -43,3 +43,17 @@ comparison fails. Two independent captures were byte-identical.
 
 Do not regenerate these files to absorb a later change. A later change that
 moves these cases needs its own decision and its own record, as this one has.
+
+## Re-captured for the whole-cell wait
+
+Steve approved re-capturing two restored-path outputs on 2026-12-03, for the
+change that makes a refused CPU chip-bus cycle wait a whole cell:
+
+- `ocs-v67/commodore-amiga-a1000-ocs-ntsc-wom-locked-progressive.output`
+- `ocs-v67/commodore-amiga-a1000-ocs-ntsc-wom-locked-progressive-debug-cut.output`
+
+Only the final-save hash changed: the guest CPU ends the continuation in a
+different state. Every field, picture, audio packet and clock is
+byte-identical to the 2026-12-02 capture. They were captured the same way,
+after removing just these two files. The reasons are in
+`knowledge/decisions/amiga-chip-bus-whole-cell-wait.md`.

@@ -312,6 +312,13 @@ fn cpu_progress_may_differ(model: Model) -> bool {
 
 /// Every packet matches the original except the first field's elapsed
 /// clocks, which end at the CPU boundary the slower guest reaches.
+///
+/// The fresh path applies this to every profile. Its first field runs from
+/// the specimen's cut to the first field boundary at an instruction
+/// boundary, and a refused chip-bus cycle waits a whole cell
+/// (`knowledge/decisions/amiga-chip-bus-whole-cell-wait.md`), so in the
+/// interlaced debug cuts that field ends a few ticks later. Every later
+/// field, every picture and every audio packet stays exact.
 fn assert_only_first_field_tick_differs(name: &str, live: &[Field], original: &[Field]) {
     assert_eq!(live.len(), original.len(), "{name}: field count");
     for (index, (live, original)) in live.iter().zip(original).enumerate() {
@@ -495,15 +502,11 @@ fn original_v67_native_and_boot_phase_continuations_remain_exact() {
                         &live_comparable,
                         || {
                             long_fields::passes(|| {
-                                if cpu_progress_may_differ(model) {
-                                    assert_only_first_field_tick_differs(
-                                        &name,
-                                        &live_fields,
-                                        &original_fields,
-                                    );
-                                } else {
-                                    assert!(live_comparable == original_comparable);
-                                }
+                                assert_only_first_field_tick_differs(
+                                    &name,
+                                    &live_fields,
+                                    &original_fields,
+                                );
                             })
                         },
                     );
@@ -526,18 +529,11 @@ fn original_v67_native_and_boot_phase_continuations_remain_exact() {
                                 .collect::<Vec<_>>()
                         );
                     }
-                    if cpu_progress_may_differ(model) && !refrozen.is_refrozen(&fresh_key) {
-                        assert_only_first_field_tick_differs(
-                            &name,
-                            &live_fields,
-                            &fresh_expected_fields,
-                        );
-                    } else {
-                        assert!(
-                            live_fields_bytes == fresh_expected_bytes,
-                            "{name}: every independently constructed video/audio/clock packet"
-                        );
-                    }
+                    assert_only_first_field_tick_differs(
+                        &name,
+                        &live_fields,
+                        &fresh_expected_fields,
+                    );
                     cases += 1;
                     eprintln!("original case {cases}: {name} exact");
                 }
