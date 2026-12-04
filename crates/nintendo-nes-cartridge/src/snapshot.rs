@@ -14,7 +14,9 @@ use crate::mappers::{
     colordreams::ColorDreams, gxrom::GxRom, mmc1::Mmc1, mmc3::Mmc3, mmc5::Mmc5, nina001::Nina001,
     nrom::Nrom, sunsoft4::Sunsoft4, uxrom::UxRom, vrc2a::Vrc2a,
 };
-use crate::mappers::{fme7::Fme7, namco163::Namco163, vrc4::Vrc4, vrc6::Vrc6, vrc7::Vrc7};
+use crate::mappers::{
+    fme7::Fme7, mmc2_mmc4::Mmc2Mmc4, namco163::Namco163, vrc4::Vrc4, vrc6::Vrc6, vrc7::Vrc7,
+};
 
 /// Serializable state for every mapper currently supported by this crate.
 #[derive(Clone, Serialize, Deserialize)]
@@ -62,6 +64,10 @@ pub enum MapperSnapshot {
     // Append only: postcard encodes existing variants by their ordinal.
     /// Mapper 66.
     GxRom(GxRom),
+    /// Mapper 9.
+    Mmc2(Mmc2Mmc4),
+    /// Mapper 10.
+    Mmc4(Mmc2Mmc4),
 }
 
 /// Rebuild a boxed mapper from a previously exported mapper snapshot.
@@ -89,5 +95,6 @@ pub fn mapper_from_snapshot(snapshot: MapperSnapshot) -> Box<dyn Mapper> {
         MapperSnapshot::Vrc4(mapper) => mapper,
         MapperSnapshot::Fds(mapper) => mapper,
         MapperSnapshot::GxRom(mapper) => Box::new(mapper),
+        MapperSnapshot::Mmc2(mapper) | MapperSnapshot::Mmc4(mapper) => Box::new(mapper),
     }
 }
