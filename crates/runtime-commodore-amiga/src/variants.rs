@@ -2095,6 +2095,28 @@ pub enum AmigaRuntimeKind {
 }
 
 impl AmigaRuntimeKind {
+    /// This runtime's save in the version-68 layout; see
+    /// [`AmigaRuntime::snapshot_in_v68_layout`].
+    #[doc(hidden)]
+    pub fn snapshot_in_v68_layout(&self) -> Result<Vec<u8>, emu198x_shell::MachineError> {
+        match self {
+            Self::A1000Pal(rt) => rt.snapshot_in_v68_layout(),
+            Self::A1000Ntsc(rt) => rt.snapshot_in_v68_layout(),
+            Self::A500Rev5Pal(rt) => rt.snapshot_in_v68_layout(),
+            Self::A500Rev5Ntsc(rt) => rt.snapshot_in_v68_layout(),
+            Self::A500Rev6APal(rt) => rt.snapshot_in_v68_layout(),
+            Self::A500Rev6ANtsc(rt) => rt.snapshot_in_v68_layout(),
+            Self::A2000CrRev6Pal(rt) => rt.snapshot_in_v68_layout(),
+            Self::A2000CrRev6Ntsc(rt) => rt.snapshot_in_v68_layout(),
+            Self::A500PlusPal(rt) => rt.snapshot_in_v68_layout(),
+            Self::A500PlusNtsc(rt) => rt.snapshot_in_v68_layout(),
+            Self::A600Pal(rt) => rt.snapshot_in_v68_layout(),
+            Self::A600Ntsc(rt) => rt.snapshot_in_v68_layout(),
+            Self::AgaPal(rt) => rt.snapshot_in_v68_layout(),
+            Self::AgaNtsc(rt) => rt.snapshot_in_v68_layout(),
+        }
+    }
+
     /// Construct using the model's preset RAM layout. Picks the OCS, ECS or
     /// AGA runtime tier from the model.
     ///

@@ -324,6 +324,34 @@ fn snapshot_round_trip_preserves_live_state() {
     blank(Model::Aes).restore(&empty).expect("restore");
 }
 
+/// A version-1 save, made before the 68000 saved its prefetch interrupt
+/// latch, still loads: the CPU comes back with no latched level, and every
+/// other byte is kept.
+#[test]
+fn version_1_snapshot_loads_through_the_earlier_cpu_layout() {
+    let mut runtime = loaded();
+    run_to(&mut runtime, 3 * FRAME + 1234);
+    assert_eq!(runtime.snapshot().expect("snapshot")[0], 2);
+    let mut legacy = motorola_68000::snapshot_layout::with_layout_before_prefetch_latch(|| {
+        runtime
+            .snapshot()
+            .expect("snapshot in the version-1 layout")
+    });
+    legacy[0] = 1;
+
+    let mut restored = loaded();
+    restored.restore(&legacy).expect("version-1 restore");
+    assert_eq!(restored.time(), runtime.time());
+    assert_eq!(restored.snapshot().expect("snapshot")[0], 2);
+    let mut resaved = motorola_68000::snapshot_layout::with_layout_before_prefetch_latch(|| {
+        restored.snapshot().expect("resave in the version-1 layout")
+    });
+    resaved[0] = 1;
+    assert_eq!(resaved, legacy, "every saved byte survives the migration");
+    run_to(&mut restored, 9 * FRAME);
+    assert!(ram_word(&restored, RAM + 2) >= 7);
+}
+
 /// Native events, rather than the session's pacing hint, determine both count
 /// and elapsed time. The independent machine path advances the same fields.
 #[test]

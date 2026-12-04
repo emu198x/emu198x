@@ -51,7 +51,12 @@ use emu198x_peripheral_commodore_amiga_floppy::MAX_DRIVES;
 // other fields; other models retain their version-66 payloads unchanged.
 // Version 68 also requires the A2000's fitted RTC. The explicit v66/v67
 // migration enables only its saved presence flag, retaining all clock history.
-const SNAPSHOT_VERSION: u32 = 68;
+// Version 69 retains the 68000's prefetch interrupt latch. v66 to v68
+// payloads are read through the earlier CPU layout: the CPU restores with no
+// latched level, as after reset.
+const SNAPSHOT_VERSION: u32 = 69;
+/// The last version saved before the prefetch latch.
+const BEFORE_INTERRUPT_SAMPLING: u32 = 68;
 
 /// Persistable Amiga runtime envelope. Wraps the variant's chip-stack
 /// snapshot (`M::Snapshot`) with the surrounding runtime context
@@ -60,7 +65,7 @@ const SNAPSHOT_VERSION: u32 = 68;
 /// Versioned so future snapshot extensions can bump the major version
 /// cleanly.
 #[derive(Serialize, Deserialize)]
-struct SnapshotEnvelopeV68<M: AmigaMachine> {
+struct SnapshotEnvelopeV69<M: AmigaMachine> {
     version: u32,
     config: AmigaConfig,
     time: MachineTime,
@@ -79,6 +84,23 @@ struct SnapshotEnvelopeV68<M: AmigaMachine> {
     audio_filter_history: crate::audio_filter::AudioFilterHistory,
 }
 
+/// Run `f` with the CPU and machine serde layouts of versions 66 to 68,
+/// which do not hold the 68000's prefetch interrupt latch.
+fn in_layout_before_interrupt_sampling<R>(f: impl FnOnce() -> R) -> R {
+    motorola_68000::snapshot_layout::with_layout_before_prefetch_latch(f)
+}
+
+/// Encode a runtime in the version-68 layout, without the prefetch latch. Only tests use it, to compare a migrated save with
+/// the original bytes it came from.
+pub(crate) fn encode_in_v68_layout<M: AmigaMachine>(
+    runtime: &AmigaRuntime<M>,
+) -> Result<Vec<u8>, MachineError> {
+    let mut bytes = in_layout_before_interrupt_sampling(|| encode(runtime))?;
+    // A version this small is one postcard varint byte.
+    bytes[0] = BEFORE_INTERRUPT_SAMPLING as u8;
+    Ok(bytes)
+}
+
 /// Encode a runtime as postcard bytes. Caller-side error type is
 /// [`MachineError::InvalidSnapshot`] with the postcard reason.
 pub(crate) fn encode<M: AmigaMachine>(runtime: &AmigaRuntime<M>) -> Result<Vec<u8>, MachineError> {
@@ -87,7 +109,7 @@ pub(crate) fn encode<M: AmigaMachine>(runtime: &AmigaRuntime<M>) -> Result<Vec<u
     for unit in 0..MAX_DRIVES {
         (floppy_bytes[unit], floppy_writable[unit]) = runtime.floppy_media(unit);
     }
-    let envelope = SnapshotEnvelopeV68::<M> {
+    let envelope = SnapshotEnvelopeV69::<M> {
         version: SNAPSHOT_VERSION,
         config: runtime.config(),
         time: runtime.time_value(),
@@ -125,18 +147,23 @@ pub(crate) fn decode<M: AmigaMachine>(
             reason: reason.to_string(),
         }
     })?;
-    if version != 66 && version != 67 && version != SNAPSHOT_VERSION {
+    if !(66..=SNAPSHOT_VERSION).contains(&version) {
         return Err(MachineError::InvalidSnapshot {
             reason: format!(
-                "unsupported snapshot version {version}; expected 66, 67 or {SNAPSHOT_VERSION}"
+                "unsupported snapshot version {version}; expected 66, 67, 68 or {SNAPSHOT_VERSION}"
             ),
         });
     }
 
-    let mut envelope: SnapshotEnvelopeV68<M> =
-        postcard::from_bytes(bytes).map_err(|reason| MachineError::InvalidSnapshot {
-            reason: reason.to_string(),
-        })?;
+    let decode_payload = || postcard::from_bytes::<SnapshotEnvelopeV69<M>>(bytes);
+    let mut envelope = if version <= BEFORE_INTERRUPT_SAMPLING {
+        in_layout_before_interrupt_sampling(decode_payload)
+    } else {
+        decode_payload()
+    }
+    .map_err(|reason| MachineError::InvalidSnapshot {
+        reason: reason.to_string(),
+    })?;
     debug_assert_eq!(envelope.version, version);
     if envelope.config.model() != runtime.model() {
         return Err(MachineError::InvalidSnapshot {
@@ -403,7 +430,7 @@ mod tests {
         let source = crate::AmigaA500Rev5PalRuntime::blank_with_config(Model::A500OcsPal.config())
             .expect("matching fixed owner");
         let encoded = encode(&source).expect("encode source snapshot");
-        let mut envelope: SnapshotEnvelopeV68<AmigaOcs> =
+        let mut envelope: SnapshotEnvelopeV69<AmigaOcs> =
             postcard::from_bytes(&encoded).expect("decode internal envelope");
         envelope.audio_sample_accumulator = u64::MAX;
         let forged = postcard::to_allocvec(&envelope).expect("encode forged audio phase");
@@ -431,7 +458,7 @@ mod tests {
         let stock = crate::AmigaA500Rev5PalRuntime::blank_with_config(Model::A500OcsPal.config())
             .expect("matching fixed owner");
         let encoded = encode(&stock).expect("encode stock snapshot");
-        let mut envelope: SnapshotEnvelopeV68<AmigaOcs> =
+        let mut envelope: SnapshotEnvelopeV69<AmigaOcs> =
             postcard::from_bytes(&encoded).expect("decode internal envelope");
         envelope.config = Model::A500OcsPalGvpA530.config();
         let forged = postcard::to_allocvec(&envelope).expect("encode forged envelope");
@@ -498,7 +525,7 @@ mod tests {
         let source = crate::AmigaA500Rev5PalRuntime::blank_with_config(Model::A500OcsPal.config())
             .expect("matching fixed owner");
         let encoded = encode(&source).expect("encode source snapshot");
-        let mut envelope: SnapshotEnvelopeV68<AmigaOcs> =
+        let mut envelope: SnapshotEnvelopeV69<AmigaOcs> =
             postcard::from_bytes(&encoded).expect("decode internal envelope");
         envelope.floppy_bytes[1] = Some(vec![0; DD.len()]);
         let forged = postcard::to_allocvec(&envelope).expect("encode forged envelope");
@@ -524,7 +551,7 @@ mod tests {
         let source = crate::AmigaA500Rev5PalRuntime::blank_with_config(Model::A500OcsPal.config())
             .expect("matching fixed owner");
         let encoded = encode(&source).expect("encode source snapshot");
-        let mut envelope: SnapshotEnvelopeV68<AmigaOcs> =
+        let mut envelope: SnapshotEnvelopeV69<AmigaOcs> =
             postcard::from_bytes(&encoded).expect("decode internal envelope");
         envelope.floppy_bytes[0] = Some(vec![0; 17]);
         let forged = postcard::to_allocvec(&envelope).expect("encode forged envelope");
@@ -611,7 +638,7 @@ mod tests {
             .expect("matching fixed owner");
         let encoded = encode(&source).expect("encode source");
         for damage in 0..14 {
-            let mut envelope: SnapshotEnvelopeV68<AmigaOcs> =
+            let mut envelope: SnapshotEnvelopeV69<AmigaOcs> =
                 postcard::from_bytes(&encoded).expect("decode source envelope");
             match damage {
                 0 => envelope.audio_resampler.level[0] = f64::NAN,

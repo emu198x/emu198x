@@ -2,6 +2,7 @@
 mod legacy_v66;
 #[allow(dead_code)]
 mod long_fields;
+mod sample_point_saves;
 use std::path::{Path, PathBuf};
 
 use emu198x_shell::{
@@ -208,7 +209,9 @@ fn continuation(runtime: &mut AmigaRuntimeKind) -> Vec<u8> {
     postcard::to_allocvec(&(
         fields,
         digest(&v66_comparison_bytes(
-            runtime.snapshot().expect("final v68 save"),
+            runtime
+                .snapshot_in_v68_layout()
+                .expect("final save, v68 layout"),
         )),
     ))
     .expect("native observations")
@@ -288,6 +291,7 @@ fn verify_original_continuations(debug_cut: bool) {
     }
     let capture = capture_directory();
     let mut refrozen = long_fields::Refrozen::open("a1200-v66");
+    let mut saves = sample_point_saves::SamplePointSaves::open("a1200-v66");
     for model in [Model::A1200AgaPal, Model::A1200AgaNtsc] {
         for interlace in [false, true] {
             let mut name = format!(
@@ -336,23 +340,34 @@ fn verify_original_continuations(debug_cut: bool) {
             );
             legacy_v66::assert_migrated_save(
                 &original,
-                &restored.snapshot().expect("reencoded v68"),
+                &restored
+                    .snapshot_in_v68_layout()
+                    .expect("reencoded, v68 layout"),
                 false,
             );
             let actual = continuation(&mut restored);
             let expected = refrozen.expected(&name, &expected, &actual, || actual == expected);
+            let (actual_fields, actual_hash): (Vec<Field>, [u8; 32]) =
+                postcard::from_bytes(&actual).expect("current observations");
+            let (expected_fields, expected_hash): (Vec<Field>, [u8; 32]) =
+                postcard::from_bytes(&expected).expect("expected observations");
+            let a = postcard::to_allocvec(&actual_fields).expect("current fields");
+            let e = postcard::to_allocvec(&expected_fields).expect("expected fields");
             if actual != expected {
                 diagnose(&name, &actual, &expected);
             }
-            assert!(
-                actual == expected,
-                "{name}: first frame/audio/clocks/final bytes"
-            );
+            assert!(a == e, "{name}: first frame/audio/clocks");
+            if refrozen.is_refrozen(&name) {
+                saves.check_refrozen(&name, &actual, actual_hash, expected_hash);
+            } else {
+                saves.check(&name, actual_hash, || actual_hash == expected_hash);
+            }
         }
         let mut inactive = AmigaRuntimeKind::new(model, firmware(false, false)).expect("inactive");
         field(&mut inactive, &[], false);
     }
     refrozen.finish(|name| name.ends_with("-debug-cut") == debug_cut);
+    saves.finish(|name| name.ends_with("-debug-cut") == debug_cut);
 }
 
 #[test]

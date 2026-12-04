@@ -1,6 +1,7 @@
 //! Immutable original v67 continuations before the RTC correction and OCS split.
 mod legacy_v67;
 mod long_fields;
+mod sample_point_saves;
 use legacy_v67::Originals;
 use std::path::{Path, PathBuf};
 
@@ -268,8 +269,15 @@ fn continuation(runtime: &mut AmigaRuntimeKind) -> Vec<u8> {
     ];
     assert_eq!(runtime.read_word(0x1202), 0, "guest saw released joystick");
     assert_ne!(runtime.read_word(0x00BF_E001) & 0x40, 0, "released mouse");
-    postcard::to_allocvec(&(fields, digest(&runtime.snapshot().expect("final v67 save"))))
-        .expect("native observations")
+    postcard::to_allocvec(&(
+        fields,
+        digest(
+            &runtime
+                .snapshot_in_v68_layout()
+                .expect("final save, v68 layout"),
+        ),
+    ))
+    .expect("native observations")
 }
 fn diagnose(name: &str, actual: &[u8], expected: &[u8]) {
     let (a, final_a): (Vec<Field>, [u8; 32]) =
@@ -376,6 +384,7 @@ fn original_v67_native_and_boot_phase_continuations_remain_exact() {
     }
     let mut cases = 0;
     let mut refrozen = long_fields::Refrozen::open("ocs-v67");
+    let mut saves = sample_point_saves::SamplePointSaves::open("ocs-v67");
     for model in models() {
         let phases: &[bool] = if model.is_a1000() {
             &[true, false]
@@ -424,7 +433,9 @@ fn original_v67_native_and_boot_phase_continuations_remain_exact() {
                     let rtc_added = matches!(model, Model::A2000OcsPal | Model::A2000OcsNtsc);
                     legacy_v67::assert_migrated_save(
                         &original,
-                        &restored.snapshot().expect("reencoded v68"),
+                        &restored
+                            .snapshot_in_v68_layout()
+                            .expect("reencoded, v68 layout"),
                         rtc_added,
                     );
                     assert_eq!(
@@ -435,7 +446,9 @@ fn original_v67_native_and_boot_phase_continuations_remain_exact() {
                     let (original_fields, original_final_hash): (Vec<Field>, [u8; 32]) =
                         postcard::from_bytes(&original_output).expect("original packets");
                     assert_eq!(digest(&final_state), original_final_hash);
-                    let current_final = restored.snapshot().expect("complete resumed save");
+                    let current_final = restored
+                        .snapshot_in_v68_layout()
+                        .expect("complete resumed save, v68 layout");
                     let (actual_fields, actual_hash): (Vec<Field>, [u8; 32]) =
                         postcard::from_bytes(&actual).expect("current packets");
                     assert_eq!(digest(&current_final), actual_hash);
@@ -460,19 +473,6 @@ fn original_v67_native_and_boot_phase_continuations_remain_exact() {
                         postcard::from_bytes(&expected).expect("expected packets");
                     let expected_fields_bytes =
                         postcard::to_allocvec(&expected_fields).expect("expected fields");
-                    if refrozen.is_refrozen(&name) {
-                        // The longer fields move the guest's progress, so the
-                        // final save is compared whole against the re-frozen
-                        // hash.
-                        assert_eq!(current_final.first(), Some(&68), "{name}: v68 final save");
-                        assert_eq!(actual_hash, expected_final_hash, "{name}: final save");
-                    } else if cpu_progress_may_differ(model) {
-                        // Guest CPU state (registers, counters, bridge phase)
-                        // legitimately differs; the envelope must still be v68.
-                        assert_eq!(current_final.first(), Some(&68), "{name}: v68 final save");
-                    } else {
-                        legacy_v67::assert_migrated_save(&final_state, &current_final, rtc_added);
-                    }
                     if actual_fields_bytes != expected_fields_bytes {
                         diagnose(&name, &actual, &expected);
                     }
@@ -480,6 +480,35 @@ fn original_v67_native_and_boot_phase_continuations_remain_exact() {
                         actual_fields_bytes == expected_fields_bytes,
                         "{name}: every expected video/audio/clock packet"
                     );
+                    if refrozen.is_refrozen(&name) {
+                        // The longer fields move the guest's progress, so the
+                        // final save is compared whole against the re-frozen
+                        // hash.
+                        assert_eq!(
+                            current_final.first(),
+                            Some(&68),
+                            "{name}: v68-layout final save"
+                        );
+                        saves.check_refrozen(&name, &actual, actual_hash, expected_final_hash);
+                    } else if cpu_progress_may_differ(model) {
+                        // Guest CPU state (registers, counters, bridge phase)
+                        // legitimately differs; the envelope must still be v68.
+                        assert_eq!(
+                            current_final.first(),
+                            Some(&68),
+                            "{name}: v68-layout final save"
+                        );
+                    } else {
+                        saves.check(&name, actual_hash, || {
+                            long_fields::passes(|| {
+                                legacy_v67::assert_migrated_save(
+                                    &final_state,
+                                    &current_final,
+                                    rtc_added,
+                                );
+                            })
+                        });
+                    }
 
                     // Fresh path: its specimen fields ran on this engine too,
                     // so a changed case has its own re-frozen output. Its
@@ -553,6 +582,7 @@ fn original_v67_native_and_boot_phase_continuations_remain_exact() {
         "twelve profiles, both A1000 boot phases, video modes and cuts"
     );
     refrozen.finish(|_| true);
+    saves.finish(|_| true);
 }
 
 #[test]

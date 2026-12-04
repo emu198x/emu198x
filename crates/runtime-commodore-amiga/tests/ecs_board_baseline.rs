@@ -1,6 +1,7 @@
 //! Immutable v66 saves and native continuations from before board extraction.
 mod legacy_v66;
 mod long_fields;
+mod sample_point_saves;
 use std::path::{Path, PathBuf};
 
 use emu198x_shell::{
@@ -206,8 +207,15 @@ fn continuation(runtime: &mut AmigaRuntimeKind) -> Vec<u8> {
     ];
     assert_eq!(runtime.read_word(0x1202), 0, "guest saw released joystick");
     assert_ne!(runtime.read_word(0x00BF_E001) & 0x40, 0, "released mouse");
-    postcard::to_allocvec(&(fields, digest(&runtime.snapshot().expect("final v66 save"))))
-        .expect("native observations")
+    postcard::to_allocvec(&(
+        fields,
+        digest(
+            &runtime
+                .snapshot_in_v68_layout()
+                .expect("final save, v68 layout"),
+        ),
+    ))
+    .expect("native observations")
 }
 fn diagnose(name: &str, actual: &[u8], expected: &[u8]) {
     let (a, final_a): (Vec<Field>, [u8; 32]) =
@@ -286,6 +294,7 @@ fn verify_original_continuations(debug_cut: bool) {
     }
     let capture = capture_directory();
     let mut refrozen = long_fields::Refrozen::open("ecs-v66");
+    let mut saves = sample_point_saves::SamplePointSaves::open("ecs-v66");
     for model in [
         Model::A500PlusEcsPal,
         Model::A500PlusEcsNtsc,
@@ -350,7 +359,9 @@ fn verify_original_continuations(debug_cut: bool) {
             );
             legacy_v66::assert_migrated_save(
                 &original,
-                &restored.snapshot().expect("reencoded v67"),
+                &restored
+                    .snapshot_in_v68_layout()
+                    .expect("reencoded, v68 layout"),
                 rtc_added,
             );
             let actual = continuation(&mut restored);
@@ -365,7 +376,9 @@ fn verify_original_continuations(debug_cut: bool) {
                 original_hash,
                 "original complete final state hash"
             );
-            let current_final = restored.snapshot().expect("current final envelope");
+            let current_final = restored
+                .snapshot_in_v68_layout()
+                .expect("current final envelope, v68 layout");
             assert_eq!(digest(&current_final), actual_hash);
             let expected = refrozen.expected(&name, &expected, &actual, || {
                 postcard::to_allocvec(&actual_fields).expect("current packets")
@@ -380,14 +393,6 @@ fn verify_original_continuations(debug_cut: bool) {
             });
             let (expected_fields, expected_hash): (Vec<Field>, [u8; 32]) =
                 postcard::from_bytes(&expected).expect("expected fields");
-            if refrozen.is_refrozen(&name) {
-                // The longer fields move the guest's progress, so the final
-                // save is compared whole against the re-frozen hash.
-                assert_eq!(current_final.first(), Some(&68), "{name}: v68 final save");
-                assert_eq!(actual_hash, expected_hash, "{name}: re-frozen final save");
-            } else {
-                legacy_v66::assert_migrated_save(&original_final, &current_final, rtc_added);
-            }
             let a = postcard::to_allocvec(&actual_fields).expect("current packets");
             let e = postcard::to_allocvec(&expected_fields).expect("original packets");
             if a != e {
@@ -397,11 +402,32 @@ fn verify_original_continuations(debug_cut: bool) {
                 a == e,
                 "{name}: every original frame/audio/clock observation"
             );
+            if refrozen.is_refrozen(&name) {
+                // The longer fields move the guest's progress, so the final
+                // save is compared whole against the re-frozen hash.
+                assert_eq!(
+                    current_final.first(),
+                    Some(&68),
+                    "{name}: v68-layout final save"
+                );
+                saves.check_refrozen(&name, &actual, actual_hash, expected_hash);
+            } else {
+                saves.check(&name, actual_hash, || {
+                    long_fields::passes(|| {
+                        legacy_v66::assert_migrated_save(
+                            &original_final,
+                            &current_final,
+                            rtc_added,
+                        );
+                    })
+                });
+            }
         }
         let mut inactive = AmigaRuntimeKind::new(model, firmware(false, false)).expect("inactive");
         field(&mut inactive, &[], false);
     }
     refrozen.finish(|name| name.ends_with("-debug-cut") == debug_cut);
+    saves.finish(|name| name.ends_with("-debug-cut") == debug_cut);
 }
 
 #[test]

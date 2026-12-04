@@ -12,9 +12,13 @@ use serde::{Deserialize, Serialize};
 
 use crate::runtime::AtariStRuntime;
 
-/// Version 1 is the first. The machine serialises positionally, so any
-/// change to its layout needs a bump here.
-const SNAPSHOT_VERSION: u16 = 1;
+/// Version 2 adds the 68000's prefetch interrupt latch. Version 1 is read
+/// through the CPU's earlier layout and restores with no latched level. The
+/// machine serialises positionally, so any change to its layout needs a
+/// bump here.
+const SNAPSHOT_VERSION: u16 = 2;
+/// The last version saved before the 68000's prefetch interrupt latch.
+const BEFORE_PREFETCH_LATCH: u16 = 1;
 
 /// Borrowing envelope used during encode — avoids cloning the live machine.
 #[derive(Serialize)]
@@ -52,16 +56,23 @@ pub(crate) fn decode(runtime: &mut AtariStRuntime, bytes: &[u8]) -> Result<(), M
             reason: format!("decode failed: {reason}"),
         }
     })?;
-    if version != SNAPSHOT_VERSION {
+    if version != SNAPSHOT_VERSION && version != BEFORE_PREFETCH_LATCH {
         return Err(MachineError::InvalidSnapshot {
-            reason: format!("unsupported snapshot version {version}; expected {SNAPSHOT_VERSION}"),
+            reason: format!(
+                "unsupported snapshot version {version}; expected {BEFORE_PREFETCH_LATCH} or {SNAPSHOT_VERSION}"
+            ),
         });
     }
-    let snapshot: AtariStSnapshotV1 =
-        postcard::from_bytes(bytes).map_err(|reason| MachineError::InvalidSnapshot {
-            reason: format!("decode failed: {reason}"),
-        })?;
-    debug_assert_eq!(snapshot.version, SNAPSHOT_VERSION);
+    let decode = || postcard::from_bytes::<AtariStSnapshotV1>(bytes);
+    let snapshot = if version == BEFORE_PREFETCH_LATCH {
+        motorola_68000::snapshot_layout::with_layout_before_prefetch_latch(decode)
+    } else {
+        decode()
+    }
+    .map_err(|reason| MachineError::InvalidSnapshot {
+        reason: format!("decode failed: {reason}"),
+    })?;
+    debug_assert_eq!(snapshot.version, version);
     if snapshot.model_id != runtime.model_id() {
         return Err(MachineError::InvalidSnapshot {
             reason: format!(

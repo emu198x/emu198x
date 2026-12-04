@@ -34,6 +34,7 @@ pub mod disasm;
 pub mod ea;
 pub mod execute;
 pub mod icache;
+pub mod snapshot_layout;
 
 pub use cpu::{
     AddressErrorAccess, AddressErrorObservation, Cpu68000, CpuAddressErrorDiagnosticSnapshot,
