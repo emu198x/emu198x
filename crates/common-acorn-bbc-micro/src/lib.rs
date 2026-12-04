@@ -825,6 +825,8 @@ pub trait Board {
 pub struct BbcCore<B: Board> {
     // Keep the 32 KiB RAM out of by-value board/runtime/launcher stack frames.
     state: Box<BbcState>,
+    // Re-establish matching unscanned rows after loading saved buffers.
+    copy_full_field: bool,
     board: std::marker::PhantomData<B>,
 }
 impl BbcState {
@@ -844,6 +846,7 @@ impl<B: Board> BbcCore<B> {
         }
         let mut machine = Self {
             state: Box::new(state),
+            copy_full_field: true,
             board: std::marker::PhantomData,
         };
         machine.finish_restore();
@@ -916,6 +919,7 @@ impl<B: Board> BbcCore<B> {
                 cassette: CassetteReceiver::new(),
                 deck_running: true,
             }),
+            copy_full_field: false,
             board: std::marker::PhantomData,
         };
         for bank in 0..16 {
@@ -1740,12 +1744,20 @@ impl<B: Board> BbcCore<B> {
     /// an interlaced set shows (see [`FB_HEIGHT`]).
     fn start_video_line(&mut self) {
         if self.state.video_frame_ended {
+            // Both buffers start the field with the same pixels. Scanout
+            // can change only the rows up to and including the current line.
+            let field_pixels =
+                (usize::from(self.state.beam_line) + 1) * ROWS_PER_LINE * FB_WIDTH as usize;
+            let copy_pixels = if core::mem::take(&mut self.copy_full_field) {
+                self.state.framebuffer.len()
+            } else {
+                field_pixels.min(self.state.framebuffer.len())
+            };
             self.state.video_frame_ended = false;
             self.state.beam_line = 0;
             core::mem::swap(&mut self.state.framebuffer, &mut self.state.back_buffer);
-            self.state
-                .back_buffer
-                .copy_from_slice(&self.state.framebuffer);
+            self.state.back_buffer[..copy_pixels]
+                .copy_from_slice(&self.state.framebuffer[..copy_pixels]);
         } else {
             self.state.beam_line = self.state.beam_line.saturating_add(1);
         }
