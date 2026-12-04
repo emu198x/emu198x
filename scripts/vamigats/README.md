@@ -1,0 +1,51 @@
+# vAmigaTS gate
+
+Runs Dirk Hoffmann's [vAmigaTS](https://github.com/dirkwhoffmann/vAmigaTS) on
+Emu198x and compares the run with `baseline.csv`. It fails if a script that
+matched vAmiga stops matching. For every other script it reports, without
+failing, how far it moved from vAmiga's golden: totals per family, and the
+scripts that moved furthest away. A correct fix can move tests away from vAmiga
+while another error remains, so a PR explains a large move instead of being
+blocked by it.
+
+Run it before merging an Amiga accuracy change, and commit the refreshed
+baseline with the change.
+
+## Running it
+
+```sh
+git clone https://github.com/dirkwhoffmann/vAmigaTS /path/to/vAmigaTS
+git -C /path/to/vAmigaTS checkout "$(sed -n 2p scripts/vamigats/suite.lock)"
+cargo build --release -p emu198x-amiga
+scripts/vamigats/run.py --suite /path/to/vAmigaTS \
+  --binary target/release/emu198x-amiga \
+  --kickstart ~/.emu198x/roms/commodore-amiga/kick13.rom --out /tmp/vamigats
+scripts/vamigats/check.py /tmp/vamigats/results.csv
+```
+
+A full run takes about 45 minutes on 10 cores. Use `--filter` or `--list` to
+run part of the suite while working; the check then reports the scripts it
+didn't run as lost, so only a full run decides. `check.py --update` rewrites
+`baseline.csv` from a full run.
+
+The suite (6 GB, GPL-3.0) and Kickstart 1.3 are local inputs. Neither is
+vendored, so the gate runs locally, not in CI. `test_vamigats.py` checks the
+comparison and the gate itself, and does run in CI.
+
+## What a pass means
+
+A pass means Emu198x matches vAmiga's golden screenshot, which is vAmiga's
+output, not the hardware's. Issues found with the suite are confirmed against
+Dirk's photos of real machines before they are filed (#2475).
+
+- **Models:** `A500_OCS_1MB` runs as `a500-a501`, an exact match.
+  `A500_ECS_1MB` runs as `a2000`: the same 8372A Agnus and OCS Denise, but
+  1 MB of chip RAM instead of 512K chip plus 512K slow. `A500_PLUS_1MB` runs as
+  `a500-plus` and `A1200_2MB` as `a1200`. All use Kickstart 1.3, as the scripts
+  specify.
+- **Skipped:** scripts that need a 68010 or keyboard, joystick or mouse input,
+  and scripts with no golden.
+- **Colours:** compared as 12-bit Amiga values. The palette is identified from
+  each golden alone: plain RGB, or vAmiga's older adjusted palette, under which
+  $000, $111 and $222 all look black. AGA goldens use 24-bit colour and a
+  gamma curve that `compare.py` does not model yet, so they can't pass.
