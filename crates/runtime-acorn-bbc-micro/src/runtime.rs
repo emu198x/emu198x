@@ -412,14 +412,23 @@ impl MachineCore for BbcMicroRuntime {
         }
         Ok(())
     }
-    /// A disc exports as the DFS image it is: `ssd` for one side, `dsd` for
-    /// two, holding whatever the machine wrote.
     fn export_media(&self, slot: &str, format: &str) -> Result<Vec<u8>, MachineError> {
-        let drive = self.disk_drive(slot)?;
         let invalid = |reason: String| MachineError::InvalidMedia {
             slot: slot.to_owned(),
             reason,
         };
+        if slot == "tape-1" {
+            if format != "uef" {
+                return Err(invalid("a cassette recording exports as uef".to_owned()));
+            }
+            let bits = self
+                .machine
+                .as_ref()
+                .and_then(|machine| machine.serial_output().completed())
+                .ok_or_else(|| invalid("no completed cassette recording".to_owned()))?;
+            return format_acorn_uef::encode_cuts_bits(bits).map_err(invalid);
+        }
+        let drive = self.disk_drive(slot)?;
         let disk = self
             .machine
             .as_ref()

@@ -7,7 +7,7 @@
 //! envelope for decode.
 
 use crate::machine::BbcMachine as BbcMicro;
-use common_acorn_bbc_micro::MonitorScan;
+use common_acorn_bbc_micro::{MonitorScan, SerialOutput};
 use emu198x_shell::{MachineCore, MachineError, MachineTime};
 use serde::{Deserialize, Serialize};
 
@@ -29,7 +29,9 @@ use crate::runtime::BbcMicroRuntime;
 // (emu198x/emu198x#2229), so a restore resumes mid-scan as the live machine
 // would. A version 10 save still loads; its monitor re-locks at the next
 // vertical sync.
-const SNAPSHOT_VERSION: u16 = 11;
+// Version 12 appends the serial transmitter and cassette recording.
+const SNAPSHOT_VERSION: u16 = 12;
+const SNAPSHOT_VERSION_WITH_MONITOR: u16 = 11;
 /// The version before the monitor's scan joined the envelope.
 const SNAPSHOT_VERSION_WITHOUT_MONITOR: u16 = 10;
 
@@ -70,16 +72,18 @@ pub(crate) fn encode(runtime: &BbcMicroRuntime) -> Result<Vec<u8>, MachineError>
         machine: runtime.machine(),
         monitor: runtime.machine().map(BbcMicro::monitor_scan),
     };
-    postcard::to_allocvec(&snapshot).map_err(|reason| MachineError::InvalidSnapshot {
-        reason: format!("encode failed: {reason}"),
-    })
+    postcard::to_allocvec(&(snapshot, runtime.machine().map(BbcMicro::serial_output))).map_err(
+        |reason| MachineError::InvalidSnapshot {
+            reason: format!("encode failed: {reason}"),
+        },
+    )
 }
 
 pub(crate) fn decode(runtime: &mut BbcMicroRuntime, bytes: &[u8]) -> Result<(), MachineError> {
     // Reject an incompatible layout before postcard reads its chip state.
     let (version, _) = postcard::take_from_bytes::<u16>(bytes).map_err(undecodable)?;
     match version {
-        SNAPSHOT_VERSION => decode_with_monitor(runtime, bytes),
+        SNAPSHOT_VERSION | SNAPSHOT_VERSION_WITH_MONITOR => decode_with_monitor(runtime, bytes),
         SNAPSHOT_VERSION_WITHOUT_MONITOR => decode_without_monitor(runtime, bytes),
         _ => Err(MachineError::InvalidSnapshot {
             reason: format!("unsupported snapshot version {version}; expected {SNAPSHOT_VERSION}"),
@@ -98,12 +102,26 @@ fn undecodable(reason: postcard::Error) -> MachineError {
 // thread's stack in a debug build.
 #[inline(never)]
 fn decode_with_monitor(runtime: &mut BbcMicroRuntime, bytes: &[u8]) -> Result<(), MachineError> {
-    let mut snapshot =
-        postcard::from_bytes::<BbcMicroRuntimeSnapshotV3>(bytes).map_err(undecodable)?;
-    debug_assert_eq!(snapshot.version, SNAPSHOT_VERSION);
+    let (mut snapshot, rest) =
+        postcard::take_from_bytes::<BbcMicroRuntimeSnapshotV3>(bytes).map_err(undecodable)?;
+    let serial = if snapshot.version == SNAPSHOT_VERSION {
+        let (output, trailing) =
+            postcard::take_from_bytes::<Option<SerialOutput>>(rest).map_err(undecodable)?;
+        if !trailing.is_empty() || output.is_some() != snapshot.machine.is_some() {
+            return Err(MachineError::InvalidSnapshot {
+                reason: "invalid serial transmitter state".to_owned(),
+            });
+        }
+        output
+    } else {
+        None
+    };
     check_board(runtime, &snapshot.model_id, snapshot.machine.as_ref())?;
     if let (Some(machine), Some(scan)) = (snapshot.machine.as_mut(), snapshot.monitor) {
         machine.set_monitor_scan(scan);
+    }
+    if let (Some(machine), Some(output)) = (snapshot.machine.as_mut(), serial) {
+        machine.set_serial_output(output);
     }
     runtime.set_time(MachineTime::new(snapshot.time));
     runtime.set_machine(snapshot.machine);
@@ -179,6 +197,29 @@ mod tests {
             }
             other => panic!("expected InvalidSnapshot, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn legacy_monitor_snapshot_restores_with_an_idle_transmitter() {
+        let runtime = BbcMicroRuntime::new(Model::BbcModelB, vec![0; 16384]).expect("BBC");
+        let bytes = postcard::to_allocvec(&BbcMicroRuntimeSnapshotRefV3 {
+            version: super::SNAPSHOT_VERSION_WITH_MONITOR,
+            time: 123,
+            model_id: runtime.model().model_id(),
+            machine: runtime.machine(),
+            monitor: runtime.machine().map(super::BbcMicro::monitor_scan),
+        })
+        .expect("legacy envelope");
+
+        let mut restored = BbcMicroRuntime::blank(Model::BbcModelB);
+        decode(&mut restored, &bytes).expect("restore version 11");
+        assert_eq!(super::MachineCore::time(&restored).get(), 123);
+        let board = restored.machine().expect("restored board");
+        assert!(board.serial_output().completed().is_none());
+        assert_eq!(
+            board.monitor_scan(),
+            runtime.machine().expect("board").monitor_scan()
+        );
     }
 
     #[test]

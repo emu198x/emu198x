@@ -158,3 +158,81 @@ fn stock_mos_loads_csw_marker_through_the_cassette_slot() {
     session.run_frames(320).expect("read restored cassette");
     assert_eq!(marker(&session), EXPECTED);
 }
+
+#[test]
+#[ignore = "FIXTURE: needs the BBC MOS and BASIC ROMs"]
+fn stock_mos_save_exports_a_recording_that_loads_in_a_fresh_machine() {
+    const ADDRESS: u16 = 0x1900;
+    const MARKER: [u8; 16] = [
+        0x6d, 0x2a, 0x9f, 0x53, 0x04, 0x7b, 0xb1, 0xec, 0x1d, 0xa8, 0x50, 0xd7, 0x2c, 0x46, 0x91,
+        0xfe,
+    ];
+    let roms = PathBuf::from(std::env::var_os("HOME").expect("home"))
+        .join(".emu198x/roms/acorn-bbc-micro");
+    let make_session = || {
+        let mos = fs::read(roms.join("os.rom")).expect("stock MOS");
+        let basic = fs::read(roms.join("basic.rom")).expect("stock BASIC");
+        let mut runtime = BbcMicroRuntime::new(Model::BbcModelB, mos).expect("BBC Model B");
+        runtime.insert_sideways_rom(15, basic);
+        let ticks = runtime.native_frame_ticks();
+        HeadlessSession::new(runtime, ticks)
+    };
+    let type_command = |session: &mut HeadlessSession<BbcMicroRuntime>, text: &str| {
+        ScriptStep::TypeString {
+            text: text.to_owned(),
+            hold_frames: None,
+            settle_frames: None,
+        }
+        .execute_collect(session)
+        .expect("type MOS command");
+    };
+
+    let mut source = make_session();
+    source.run_frames(100).expect("boot");
+    let board = source.machine_mut().machine_mut().expect("BBC Model B");
+    for (i, byte) in MARKER.into_iter().enumerate() {
+        board.poke(ADDRESS + u16::try_from(i).expect("offset"), byte);
+    }
+    type_command(&mut source, "*SAVE MARKER 1900 1910\n");
+    // The MOS prompts for Record and Return before sending the file.
+    source.run_frames(20).expect("record prompt");
+    type_command(&mut source, "\n");
+    source.run_frames(248).expect("run into SAVE");
+    assert!(source.machine().export_media("tape-1", "uef").is_err());
+    let state = source.machine().snapshot().expect("snapshot during SAVE");
+    let mut restored = make_session();
+    restored
+        .machine_mut()
+        .restore(&state)
+        .expect("restore during SAVE");
+    restored.run_frames(280).expect("complete restored SAVE");
+    let image = restored
+        .machine()
+        .export_media("tape-1", "uef")
+        .expect("export restored recording");
+    source.run_frames(280).expect("complete original SAVE");
+    assert_eq!(
+        source
+            .machine()
+            .export_media("tape-1", "uef")
+            .expect("export original recording"),
+        image
+    );
+
+    let mut replay = make_session();
+    load(replay.machine_mut(), &image).expect("mount recording");
+    replay.run_frames(100).expect("boot");
+    assert_ne!(
+        replay
+            .machine()
+            .machine()
+            .expect("fresh board")
+            .peek(ADDRESS),
+        MARKER[0]
+    );
+    type_command(&mut replay, "*LOAD MARKER\n");
+    replay.run_frames(350).expect("complete LOAD");
+    let board = replay.machine().machine().expect("BBC Model B");
+    let actual = std::array::from_fn(|i| board.peek(ADDRESS + u16::try_from(i).expect("offset")));
+    assert_eq!(actual, MARKER);
+}
