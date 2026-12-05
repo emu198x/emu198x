@@ -26,6 +26,7 @@ pub struct Mtx {
     pub firmware: FirmwareOverrides,
     pub model: Model,
     pub run: Option<PathBuf>,
+    pub tape: Option<PathBuf>,
 }
 
 impl Default for Mtx {
@@ -34,6 +35,7 @@ impl Default for Mtx {
             firmware: FirmwareOverrides::none(),
             model: Model::Mtx500,
             run: None,
+            tape: None,
         }
     }
 }
@@ -50,7 +52,8 @@ impl MachineApp for Mtx {
     --rom-dir DIR   firmware directory (or set EMU198X_MTX_ROM_DIR)
                     firmware ID: memotech-mtx-rom
     --model KIND    mtx500 | mtx512 [default: mtx500]
-    --run PATH      quick-load an MTX .RUN program after BASIC starts";
+    --run PATH      quick-load an MTX .RUN program after BASIC starts
+    --tape PATH     mount a read-only .mtx cassette, then type LOAD \"\" in BASIC";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
     Cmd/Ctrl+Shift+R  hard reset
     Cmd/Ctrl+P      pause / resume
@@ -69,7 +72,13 @@ impl MachineApp for Mtx {
                 )
                 .map_err(|err| LaunchError::Usage(err.to_string()))?,
             "--rom-dir" => self.firmware.dir = Some(args.path(flag)?),
-            "--run" => self.run = Some(args.path(flag)?),
+            "--run" if self.tape.is_none() => self.run = Some(args.path(flag)?),
+            "--tape" if self.run.is_none() => self.tape = Some(args.path(flag)?),
+            "--run" | "--tape" => {
+                return Err(LaunchError::Usage(
+                    "choose either --run or --tape".to_owned(),
+                ));
+            }
             "--model" => {
                 let id = args.value(flag)?;
                 self.model = Model::from_variant_id(&id).ok_or_else(|| {
@@ -113,11 +122,17 @@ impl MachineApp for Mtx {
     }
 
     fn startup_media(&self) -> Result<Vec<(String, MediaKind, Vec<u8>)>, LaunchError> {
-        let Some(path) = &self.run else {
-            return Ok(Vec::new());
+        let (path, flag, slot, kind) = match (&self.run, &self.tape) {
+            (Some(path), None) => (path, "--run", "program-1", MediaKind::Program),
+            (None, Some(path)) => (path, "--tape", "tape-1", MediaKind::Tape),
+            (None, None) => return Ok(Vec::new()),
+            (Some(_), Some(_)) => {
+                return Err(LaunchError::Usage(
+                    "choose either --run or --tape".to_owned(),
+                ));
+            }
         };
-        let bytes = read_rom(path, "--run")?;
-        Ok(vec![("program-1".to_owned(), MediaKind::Program, bytes)])
+        Ok(vec![(slot.to_owned(), kind, read_rom(path, flag)?)])
     }
 
     fn report(&self, runtime: &MtxRuntime, report: &mut Map<String, Value>) {
@@ -145,6 +160,7 @@ mod tests {
         assert_eq!(app.firmware, FirmwareOverrides::none());
         assert_eq!(app.model, Model::Mtx500);
         assert_eq!(app.run, None);
+        assert_eq!(app.tape, None);
     }
 
     #[test]
@@ -168,6 +184,28 @@ mod tests {
         assert_eq!(common.scale, Some(4));
         assert_eq!(common.video.as_deref(), Some("crt"));
         assert_eq!(mode, Mode::Ui);
+    }
+
+    #[test]
+    fn parse_cli_accepts_tape() {
+        let Parsed::Run { app, .. } = parse::<Mtx>(&args(&["--tape", "Demo.mtx"])).expect("parses")
+        else {
+            panic!("expected a run");
+        };
+        assert_eq!(app.tape, Some(PathBuf::from("Demo.mtx")));
+    }
+
+    #[test]
+    fn tape_and_run_cannot_be_combined() {
+        for flags in [
+            ["--tape", "Demo.mtx", "--run", "Demo.RUN"],
+            ["--run", "Demo.RUN", "--tape", "Demo.mtx"],
+        ] {
+            assert_eq!(
+                parse::<Mtx>(&args(&flags)).expect_err("rejects both media"),
+                LaunchError::Usage("choose either --run or --tape".to_owned())
+            );
+        }
     }
 
     #[test]
