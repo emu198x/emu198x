@@ -7,7 +7,7 @@ use std::{fs, path::PathBuf};
 
 use emu198x_shell::{
     FamilyRuntime, HeadlessSession, MachineCore, MachineError, MediaImage, MediaKind, MediaSet,
-    ResetKind, ScriptMediaKind, ScriptStep,
+    ResetKind, ScriptError, ScriptMediaKind, ScriptObservation, ScriptStep, SessionError,
 };
 use runtime_acorn_bbc_micro::{BbcMicroRuntime, Model};
 
@@ -33,6 +33,75 @@ fn load(rt: &mut BbcMicroRuntime, bytes: &[u8]) -> Result<(), MachineError> {
     let mut media = MediaSet::new();
     media.push(MediaImage::new("tape-1", MediaKind::Tape, bytes));
     rt.load_media(&media)
+}
+
+#[test]
+fn model_b_exports_guest_recording_through_the_shared_script() {
+    const MARKER: u8 = 0xa3;
+    let program = [
+        0x78, // SEI
+        0xa9, 0x85, 0x8d, 0x10, 0xfe, // Motor on, cassette selected, 1200 baud.
+        0xa9, 0x15, 0x8d, 0x08, 0xfe, // ACIA: divide by 16, 8N1.
+        0xa9, MARKER, 0x8d, 0x09, 0xfe, // Queue the marker.
+        0xa2, 0x20, // LDX #32
+        0xa0, 0x00, // outer: LDY #0
+        0x88, 0xd0, 0xfd, // inner: DEY; BNE inner
+        0xca, 0xd0, 0xf8, // DEX; BNE outer
+        0xa9, 0x05, 0x8d, 0x10, 0xfe, // Motor off, finishing the recording.
+        0x4c, 0x1f, 0xc0, // Stay here.
+    ];
+    let mut rom = vec![0; 16_384];
+    rom[..program.len()].copy_from_slice(&program);
+    rom[0x3ffc..0x3ffe].copy_from_slice(&0xc000u16.to_le_bytes());
+    let runtime = BbcMicroRuntime::new(Model::BbcModelB, rom).expect("Model B");
+    let ticks = runtime.native_frame_ticks();
+    let mut session = HeadlessSession::new(runtime, ticks);
+
+    let scratch = std::env::temp_dir().join(format!("bbc-script-export-{}", std::process::id()));
+    fs::create_dir(&scratch).expect("scratch directory");
+    let path = scratch.join("recording.uef");
+    let step = ScriptStep::ExportMedia {
+        slot: "tape-1".to_owned(),
+        format: "uef".to_owned(),
+        path: path.clone(),
+    };
+    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        assert!(matches!(
+            step.execute_collect(&mut session),
+            Err(ScriptError::Session(SessionError::Machine(MachineError::InvalidMedia {
+                slot, reason
+            }))) if slot == "tape-1" && reason == "no completed cassette recording"
+        ));
+        assert!(!path.exists());
+        session.run_frames(3).expect("transmit the marker");
+        let exported = step.execute_collect(&mut session).expect("script export");
+        let bytes = fs::read(&path).expect("exported file");
+        assert_eq!(
+            exported,
+            Some(ScriptObservation::MediaExport {
+                slot: "tape-1".to_owned(),
+                format: "uef".to_owned(),
+                path: path.clone(),
+                bytes: bytes.len(),
+            }),
+        );
+        let recorded = format_acorn_uef::parse(&bytes).expect("valid UEF recording");
+        let marker = format_acorn_uef::parse(&uef_with_byte(MARKER)).expect("known UEF");
+        let serial_frame = &marker.pulses[1..];
+        assert!(
+            recorded
+                .pulses
+                .windows(serial_frame.len())
+                .any(|window| window == serial_frame),
+            "recording must contain the guest's complete serial frame",
+        );
+        assert!(step.execute_collect(&mut session).is_err());
+        assert_eq!(fs::read(&path).expect("existing file preserved"), bytes);
+    }));
+    fs::remove_dir_all(scratch).expect("cleanup");
+    if let Err(panic) = outcome {
+        std::panic::resume_unwind(panic);
+    }
 }
 
 #[test]
