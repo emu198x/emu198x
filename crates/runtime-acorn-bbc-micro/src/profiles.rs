@@ -239,6 +239,7 @@ pub fn profile_for(model: Model) -> MachineProfile {
     let mut capabilities = CapabilitySet::with_all([
         known_capability(emu198x_shell::capability::ids::AUDIO_OUTPUT),
         known_capability("keyboard-input"),
+        known_capability(emu198x_shell::capability::ids::MEDIA_EXPORT),
         known_capability("scripted-input"),
     ]);
     if model == Model::BbcBPlus {
@@ -259,9 +260,6 @@ pub fn profile_for(model: Model) -> MachineProfile {
             ));
         }
         capabilities.insert(known_capability("disk-input"));
-        capabilities.insert(known_capability(
-            emu198x_shell::capability::ids::MEDIA_EXPORT,
-        ));
     }
     MachineProfile {
         machine_id: match model {
@@ -330,6 +328,14 @@ mod tests {
         );
         assert_eq!(profiles().len(), 3);
         assert_eq!(profile_for(Model::BbcModelB).media_slots.len(), 1);
+    }
+
+    #[test]
+    fn cassette_export_is_available_on_every_board() {
+        let export = emu198x_shell::known_capability(emu198x_shell::capability::ids::MEDIA_EXPORT);
+        for model in Model::ALL {
+            assert!(profile_for(model).capabilities.contains(&export));
+        }
     }
 
     #[test]
