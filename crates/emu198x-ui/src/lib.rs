@@ -50,6 +50,8 @@ use winit::error::{EventLoopError, OsError};
 use winit::event::{ElementState, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::PhysicalKey;
+#[cfg(target_os = "macos")]
+use winit::platform::macos::WindowExtMacOS;
 use winit::window::{Fullscreen, Window, WindowAttributes, WindowId};
 
 // Re-exported so a `UiSystem` impl can describe itself without depending on
@@ -641,14 +643,20 @@ impl<S: UiSystem> App<S> {
         let attributes = icon::with_icon(
             WindowAttributes::default()
                 .with_title(self.core.window_title())
+                .with_visible(!self.start_fullscreen || !cfg!(target_os = "macos"))
                 .with_fullscreen(
-                    self.start_fullscreen
+                    (self.start_fullscreen && !cfg!(target_os = "macos"))
                         .then_some(Fullscreen::Borderless(None)),
                 )
                 .with_inner_size(LogicalSize::new(width, height))
                 .with_min_inner_size(LogicalSize::new(display_width, display_height)),
         );
         let window = Arc::new(event_loop.create_window(attributes)?);
+        #[cfg(target_os = "macos")]
+        if self.start_fullscreen {
+            window.set_simple_fullscreen(true);
+            window.set_visible(true);
+        }
         icon::show_in_dock();
         let (fb_width, fb_height) = self.core.system.framebuffer_size(&self.core.runner.runtime);
         let video = WgpuVideoPresenter::new(window.clone(), fb_width, fb_height)?;
@@ -838,12 +846,7 @@ impl<S: UiSystem> App<S> {
                     FullscreenAction::Consume => {}
                     FullscreenAction::Toggle => {
                         if let Some(window) = &self.window {
-                            window.set_fullscreen(
-                                window
-                                    .fullscreen()
-                                    .is_none()
-                                    .then_some(Fullscreen::Borderless(None)),
-                            );
+                            toggle_fullscreen(window);
                         }
                     }
                 }
@@ -856,6 +859,26 @@ impl<S: UiSystem> App<S> {
             _ => {}
         }
     }
+}
+
+fn toggle_fullscreen(window: &Window) {
+    #[cfg(target_os = "macos")]
+    {
+        // The native fullscreen Space handles Escape before the guest sees it.
+        // Use the borderless window mode on the current display instead.
+        if window.fullscreen().is_some() {
+            window.set_fullscreen(None);
+        } else {
+            window.set_simple_fullscreen(!window.simple_fullscreen());
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    window.set_fullscreen(
+        window
+            .fullscreen()
+            .is_none()
+            .then_some(Fullscreen::Borderless(None)),
+    );
 }
 
 /// Open a native window for `system` driving `runtime`, and run the winit
