@@ -4,6 +4,14 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.52.1] - 2026-12-05
+
+
+### Fixed
+
+- *(bbc)* Expose cassette export on the Model B
+- *(mtx)* Use the published sound strobe on desktop and web
+
 ## [0.52.0] - 2026-12-05
 
 
