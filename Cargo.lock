@@ -2066,9 +2066,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-memotech-mtx"
-version = "0.48.11"
+version = "0.48.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e8ff2f66e6bad53c30d4f7fca1a028bdaa98ed44b01ec891cfe787ebac923df3"
+checksum = "ce269f1f81efc5e5074a911cbbb2f64c0a07bb30ee6e892487ce28057d7a10ff"
 dependencies = [
  "emu198x-ti-sn76489",
  "emu198x-ti-tms9918",
@@ -2688,9 +2688,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-memotech-mtx"
-version = "0.48.11"
+version = "0.48.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3a349a0ca9afc82f8d036af24e5a1ceeca96d270ff803ab9dbe76c0185e80e88"
+checksum = "bb4f96946652e3e3685b46f3281057703e3492beb98238af27cbe322491ba1d6"
 dependencies = [
  "emu198x-machine-memotech-mtx",
  "emu198x-shell",
