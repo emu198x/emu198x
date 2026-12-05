@@ -29,15 +29,26 @@ impl FullscreenKey {
         if code != KeyCode::KeyF {
             return FullscreenAction::Forward;
         }
+        if !pressed || repeat {
+            let held = if pressed {
+                self.held
+            } else {
+                std::mem::take(&mut self.held)
+            };
+            return if held {
+                FullscreenAction::Consume
+            } else {
+                FullscreenAction::Forward
+            };
+        }
+        // A window transition can lose the previous key-up. A fresh
+        // press still starts a new chord.
+        self.held = modifiers == ModifiersState::ALT;
         if self.held {
-            self.held = pressed;
-            return FullscreenAction::Consume;
+            FullscreenAction::Toggle
+        } else {
+            FullscreenAction::Forward
         }
-        if pressed && !repeat && modifiers == ModifiersState::ALT {
-            self.held = true;
-            return FullscreenAction::Toggle;
-        }
-        FullscreenAction::Forward
     }
 }
 
@@ -62,5 +73,9 @@ mod tests {
         }
         assert_eq!(key.event(KeyF, alt, true, true), Forward);
         assert_eq!(key.event(KeyF, alt, true, false), Toggle);
+        // The transition consumed the earlier key-up.
+        assert_eq!(key.event(KeyF, alt, true, false), Toggle);
+        assert_eq!(key.event(KeyF, plain, true, false), Forward);
+        assert_eq!(key.event(KeyF, plain, false, false), Forward);
     }
 }
