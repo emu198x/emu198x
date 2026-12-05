@@ -49,12 +49,14 @@ struct Window {
     /// Physical keys held, so GTK's auto-repeat presses reach the machine as
     /// repeats, as winit reports them.
     held_keys: HashSet<KeyCode>,
+    fullscreen_key: emu198x_ui::FullscreenKey,
     /// The file chooser on screen, kept alive until it answers.
     chooser: Option<gtk4::FileChooserNative>,
 }
 
 /// Run the window until the machine binary closes it or the user does.
 pub(crate) fn main() -> ExitCode {
+    let fullscreen = std::env::args_os().any(|arg| arg == "--fullscreen");
     let mut input = BufReader::new(io::stdin());
     let out = Outbox::new();
     let setup = match window_protocol::read_message::<ToWindow>(&mut input) {
@@ -92,7 +94,7 @@ pub(crate) fn main() -> ExitCode {
     let pending = RefCell::new(Some((setup, out, inbox)));
     app.connect_activate(move |app| {
         if let Some((setup, out, inbox)) = pending.take() {
-            open(app, &setup, out, inbox);
+            open(app, &setup, out, inbox, fullscreen);
         }
     });
     app.run_with_args::<&str>(&[]);
@@ -366,6 +368,7 @@ fn open(
     setup: &WindowSetup,
     out: Outbox,
     inbox: Receiver<Option<ToWindow>>,
+    fullscreen: bool,
 ) {
     let bar = menu::build(app, setup, &out);
     app.set_menubar(Some(&bar));
@@ -391,6 +394,7 @@ fn open(
         filters: Filters::default(),
         scratch: Vec::new(),
         held_keys: HashSet::new(),
+        fullscreen_key: emu198x_ui::FullscreenKey::default(),
         chooser: None,
     }));
     connect_input(&window, &screen, &shared);
@@ -404,6 +408,9 @@ fn open(
         });
     }
     WINDOW.with_borrow_mut(|slot| *slot = Some(shared));
+    if fullscreen {
+        window.fullscreen();
+    }
     window.present();
     screen.grab_focus();
     out.send(&FromWindow::Ready);
@@ -419,15 +426,15 @@ fn connect_input(window: &gtk4::ApplicationWindow, screen: &Screen, shared: &Sha
     keys.set_propagation_phase(gtk4::PropagationPhase::Capture);
     {
         let shared = shared.clone();
-        keys.connect_key_pressed(move |_, keyval, keycode, _| {
-            key_event(&shared, keyval, keycode, true);
+        keys.connect_key_pressed(move |_, keyval, keycode, state| {
+            key_event(&shared, keyval, keycode, state, true);
             glib::Propagation::Stop
         });
     }
     {
         let shared = shared.clone();
-        keys.connect_key_released(move |_, keyval, keycode, _| {
-            key_event(&shared, keyval, keycode, false);
+        keys.connect_key_released(move |_, keyval, keycode, state| {
+            key_event(&shared, keyval, keycode, state, false);
         });
     }
     {
@@ -450,6 +457,7 @@ fn connect_input(window: &gtk4::ApplicationWindow, screen: &Screen, shared: &Sha
                 && let Ok(mut host) = shared.try_borrow_mut()
             {
                 host.held_keys.clear();
+                host.fullscreen_key = emu198x_ui::FullscreenKey::default();
                 host.out.send(&FromWindow::FocusLost);
             }
         });
@@ -503,7 +511,14 @@ fn connect_input(window: &gtk4::ApplicationWindow, screen: &Screen, shared: &Sha
     screen.add_controller(clicks);
 }
 
-fn key_event(shared: &Shared, keyval: gdk::Key, keycode: u32, pressed: bool) {
+fn key_event(
+    shared: &Shared,
+    keyval: gdk::Key,
+    keycode: u32,
+    state: gdk::ModifierType,
+    pressed: bool,
+) {
+    use emu198x_ui::FullscreenAction;
     let Some(code) = keys::key_code(keycode) else {
         return;
     };
@@ -516,12 +531,25 @@ fn key_event(shared: &Shared, keyval: gdk::Key, keycode: u32, pressed: bool) {
             window.held_keys.remove(&code);
             false
         };
-        window.out.send(&FromWindow::Key {
-            code,
-            logical,
-            pressed,
-            repeat,
-        });
+        match window
+            .fullscreen_key
+            .event(code, keys::modifiers(state), pressed, repeat)
+        {
+            FullscreenAction::Forward => window.out.send(&FromWindow::Key {
+                code,
+                logical,
+                pressed,
+                repeat,
+            }),
+            FullscreenAction::Consume => {}
+            FullscreenAction::Toggle => {
+                if window.window.is_fullscreen() {
+                    window.window.unfullscreen();
+                } else {
+                    window.window.fullscreen();
+                }
+            }
+        }
     }
 }
 

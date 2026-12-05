@@ -441,6 +441,7 @@ Usage: {bin} [OPTIONS]
 Options:
 {machine}
     --scale N       integer window scale
+    --fullscreen    open fullscreen (Alt+F toggles)
     --no-audio      run the window without sound output
     --phosphor-ms N CRT decay time in milliseconds; 0 disables [default: 6]
     --video MODE    raw | lcd | crt | signal | monitor | modern | modern-monitor | modern-weave | modern-monitor-weave [default: raw]
@@ -486,13 +487,19 @@ pub enum Parsed<A> {
 ///
 /// Returns a usage error for an unknown flag or a malformed value.
 pub fn parse<A: MachineApp>(args: &[String]) -> Result<Parsed<A>, LaunchError> {
+    parse_with_fullscreen(args).map(|(parsed, _)| parsed)
+}
+
+fn parse_with_fullscreen<A: MachineApp>(args: &[String]) -> Result<(Parsed<A>, bool), LaunchError> {
     let mode = detect_mode_with(args, A::SCRIPT_FLAGS);
     let mut app = A::default();
     let mut common = CommonCli::default();
     let mut cursor = Args::new(args.to_vec());
+    let mut fullscreen = false;
     while let Some(arg) = cursor.next_flag() {
         match arg.as_str() {
-            "--help" | "-h" => return Ok(Parsed::Help),
+            "--help" | "-h" => return Ok((Parsed::Help, false)),
+            "--fullscreen" => fullscreen = true,
             "--scale" => common.scale = Some(cursor.parse("--scale", "a positive integer")?),
             "--video" => common.video = Some(cursor.value("--video")?),
             "--no-audio" => common.no_audio = true,
@@ -509,7 +516,12 @@ pub fn parse<A: MachineApp>(args: &[String]) -> Result<Parsed<A>, LaunchError> {
             }
         }
     }
-    Ok(Parsed::Run { app, common, mode })
+    if fullscreen && mode != Mode::Ui {
+        return Err(LaunchError::Usage(
+            "--fullscreen requires a window".to_owned(),
+        ));
+    }
+    Ok((Parsed::Run { app, common, mode }, fullscreen))
 }
 
 /// The shared script loop: build the runtime, run the machine's
@@ -660,30 +672,42 @@ pub enum Outcome<A> {
 ///
 /// Returns the usage or run failure of whichever mode ran.
 pub fn run_headless<A: MachineApp>(args: Vec<String>) -> Result<Outcome<A>, LaunchError> {
-    let (app, common, mode) = match parse::<A>(&args)? {
+    run_headless_with_fullscreen(args).map(|(outcome, _)| outcome)
+}
+
+/// Like [`run_headless`], also returning whether a requested window starts fullscreen.
+///
+/// # Errors
+/// Returns the usage or run failure of whichever mode ran.
+pub fn run_headless_with_fullscreen<A: MachineApp>(
+    args: Vec<String>,
+) -> Result<(Outcome<A>, bool), LaunchError> {
+    let (parsed, fullscreen) = parse_with_fullscreen::<A>(&args)?;
+    let (app, common, mode) = match parsed {
         Parsed::Help => {
             print!("{}", usage::<A>());
-            return Ok(Outcome::Done);
+            return Ok((Outcome::Done, false));
         }
         Parsed::Run { app, common, mode } => (app, common, mode),
     };
-    match mode {
-        Mode::Ui => Ok(Outcome::WantsUi {
+    let outcome = match mode {
+        Mode::Ui => Outcome::WantsUi {
             app,
             scale: common.scale,
             video: common.video,
             audio: !common.no_audio,
             phosphor_ms: common.phosphor_ms,
-        }),
+        },
         Mode::Script => {
             app.run_script(&common, &args)?;
-            Ok(Outcome::Done)
+            Outcome::Done
         }
         Mode::Mcp => {
             app.run_mcp(&args)?;
-            Ok(Outcome::Done)
+            Outcome::Done
         }
-    }
+    };
+    Ok((outcome, fullscreen))
 }
 
 /// Print a launch failure and exit with its code: 2 for a usage error

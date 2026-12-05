@@ -445,6 +445,10 @@ impl<S: UiSystem> HostCore<S> {
     }
 
     /// The host's modifier keys changed.
+    pub(crate) fn modifiers(&self) -> ModifiersState {
+        self.modifiers
+    }
+
     pub(crate) fn modifiers_changed(&mut self, modifiers: ModifiersState) {
         self.modifiers = modifiers;
         if self.host_keyboard

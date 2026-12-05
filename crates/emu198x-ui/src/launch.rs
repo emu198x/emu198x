@@ -56,7 +56,7 @@ pub fn run_windowed<A: UiApp>(
     video: Option<String>,
     audio: bool,
 ) -> Result<(), LaunchError> {
-    run_windowed_with_phosphor(app, scale, video, None, audio)
+    run_windowed_with_phosphor(app, scale, video, None, audio, false)
 }
 
 fn run_windowed_with_phosphor<A: UiApp>(
@@ -65,6 +65,7 @@ fn run_windowed_with_phosphor<A: UiApp>(
     video: Option<String>,
     phosphor_ms: Option<String>,
     audio: bool,
+    fullscreen: bool,
 ) -> Result<(), LaunchError> {
     let phosphor_ms = match phosphor_ms {
         None => emu198x_native_video::DEFAULT_PHOSPHOR_TAU_MS,
@@ -90,23 +91,34 @@ fn run_windowed_with_phosphor<A: UiApp>(
     };
     let runtime = app.build_ui_runtime()?;
     println!("Controls:\n{}", A::CONTROLS);
-    crate::run_with_phosphor(system, runtime, scale, video, phosphor_ms, audio)
-        .map_err(|err| LaunchError::Run(err.to_string()))
+    crate::run_window(
+        system,
+        runtime,
+        scale,
+        video,
+        phosphor_ms,
+        audio,
+        fullscreen,
+    )
+    .map_err(|err| LaunchError::Run(err.to_string()))
 }
 
 /// `main` for a machine binary built with its `ui` feature: every mode,
 /// with the shell's exit codes.
 pub fn main<A: UiApp>() -> ! {
     let args: Vec<String> = env::args().skip(1).collect();
-    let result = match launch::run_headless::<A>(args) {
-        Ok(Outcome::Done) => Ok(()),
-        Ok(Outcome::WantsUi {
-            app,
-            scale,
-            video,
-            audio,
-            phosphor_ms,
-        }) => run_windowed_with_phosphor(app, scale, video, phosphor_ms, audio),
+    let result = match launch::run_headless_with_fullscreen::<A>(args) {
+        Ok((Outcome::Done, _)) => Ok(()),
+        Ok((
+            Outcome::WantsUi {
+                app,
+                scale,
+                video,
+                audio,
+                phosphor_ms,
+            },
+            fullscreen,
+        )) => run_windowed_with_phosphor(app, scale, video, phosphor_ms, audio, fullscreen),
         Err(err) => Err(err),
     };
     match result {
