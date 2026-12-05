@@ -602,12 +602,18 @@ fn acia_idle_does_not_signal_an_interrupt() {
         0x02,
         "idle ACIA reports TDRE (ready to send)"
     );
-    assert!(!sys.state.acia.irq(), "idle ACIA drives no CPU interrupt");
+    assert!(
+        !sys.state.acia.irq(sys.state.serial_output.ready()),
+        "idle ACIA drives no CPU interrupt"
+    );
 
     // Faithful detail: enabling the transmit interrupt (control bits 6-5 =
     // 01) does make TDRE assert the interrupt, matching b-em.
     sys.mem_write(0xFE08, 0x20);
-    assert!(sys.state.acia.irq(), "TX-interrupt mode + TDRE asserts IRQ");
+    assert!(
+        sys.state.acia.irq(sys.state.serial_output.ready()),
+        "TX-interrupt mode + TDRE asserts IRQ"
+    );
     assert_eq!(sys.mem_read(0xFE08) & 0x80, 0x80, "and shows in the status");
 }
 
@@ -1400,14 +1406,17 @@ fn cassette_byte_fills_the_acia_and_clears_on_read() {
     assert!(arrived, "the ACIA never received a byte");
     // RDRF + RX-int enable raises the ACIA interrupt and the status bit.
     assert!(
-        sys.state.acia.irq(),
+        sys.state.acia.irq(sys.state.serial_output.ready()),
         "received byte must assert the ACIA IRQ"
     );
     assert_eq!(sys.mem_read(0xFE08) & 0x01, 0x01, "status shows RDRF");
     // Reading the data register ($FE09) returns the byte and clears RDRF.
     assert_eq!(sys.mem_read(0xFE09), 0xA5);
     assert!(!sys.state.acia.rx_full, "reading $FE09 clears RDRF");
-    assert!(!sys.state.acia.irq(), "and drops the interrupt");
+    assert!(
+        !sys.state.acia.irq(sys.state.serial_output.ready()),
+        "and drops the interrupt"
+    );
 }
 
 #[test]
@@ -1432,7 +1441,10 @@ fn cassette_carrier_raises_dcd_and_clears_on_data_read() {
     // The MOS waits on Data Carrier Detect (status bit 2) before reading a
     // tape block; sustained carrier must raise it and the interrupt.
     assert!(dcd, "sustained carrier must raise DCD");
-    assert!(sys.state.acia.irq(), "DCD raises the ACIA interrupt");
+    assert!(
+        sys.state.acia.irq(sys.state.serial_output.ready()),
+        "DCD raises the ACIA interrupt"
+    );
     // Reading the data register clears the latched DCD.
     let _ = sys.mem_read(0xFE09);
     assert_eq!(sys.mem_read(0xFE08) & 0x04, 0, "reading data clears DCD");

@@ -114,6 +114,14 @@ impl BbcMachine {
         dispatch!(self,m=>m.run_native_frame())
     }
     /// Forward this operation to the active BBC board.
+    pub fn serial_output(&self) -> &common_acorn_bbc_micro::SerialOutput {
+        dispatch!(self,m=>m.serial_output())
+    }
+
+    pub fn set_serial_output(&mut self, output: common_acorn_bbc_micro::SerialOutput) {
+        dispatch!(self,m=>m.set_serial_output(output));
+    }
+
     pub fn monitor_scan(&self) -> common_acorn_bbc_micro::MonitorScan {
         dispatch!(self,m=>m.monitor_scan())
     }

@@ -74,6 +74,9 @@
 mod rtc;
 mod saa5050;
 
+mod serial_output;
+pub use serial_output::SerialOutput;
+
 use common_acorn_cassette::{CassetteEvent, CassetteReceiver, TapePulse};
 pub use emu198x_mos_6502::M6502;
 use emu198x_mos_via_6522::Via6522;
@@ -504,35 +507,30 @@ impl Mc6850 {
         self.dcd = true;
     }
 
-    /// Transmit interrupt: TDRE set (always, here) and TX-interrupt mode
-    /// selected (control bits 6-5 == 01).
-    fn tx_int(&self) -> bool {
-        (self.control & 0x60) == 0x20
+    fn irq(&self, tx_ready: bool) -> bool {
+        self.rx_int() || self.dcd_int() || (tx_ready && self.control & 0x60 == 0x20)
     }
 
-    fn irq(&self) -> bool {
-        self.rx_int() || self.dcd_int() || self.tx_int()
-    }
-
-    /// Status register: TDRE always set (transmitter idle/ready), RDRF if a byte
-    /// is waiting, DCD if carrier was detected, IRQ computed from the conditions.
-    fn status(&self) -> u8 {
-        let mut s = Self::TDRE;
+    fn status(&self, tx_ready: bool) -> u8 {
+        let mut status = 0;
+        if tx_ready {
+            status |= Self::TDRE;
+        }
         if self.rx_full {
-            s |= Self::RDRF;
+            status |= Self::RDRF;
         }
         if self.dcd {
-            s |= Self::DCD;
+            status |= Self::DCD;
         }
-        if self.irq() {
-            s |= Self::IRQ;
+        if self.irq(tx_ready) {
+            status |= Self::IRQ;
         }
-        s
+        status
     }
 
-    fn read(&mut self, addr: u16) -> u8 {
+    fn read(&mut self, addr: u16, tx_ready: bool) -> u8 {
         if addr & 1 == 0 {
-            self.status()
+            self.status(tx_ready)
         } else {
             // Read receive data — clears RDRF and the latched DCD (and the
             // interrupts they caused).
@@ -540,16 +538,6 @@ impl Mc6850 {
             self.dcd = false;
             self.rx_data
         }
-    }
-
-    fn write(&mut self, addr: u16, value: u8) {
-        if addr & 1 == 0 {
-            // Control register. Master reset (bits 0-1 = 11) just re-idles the
-            // chip; with no serial line there is nothing else to reset.
-            self.control = value;
-        }
-        // Transmit-data write (odd) completes instantly with nothing connected,
-        // so TDRE stays set — nothing to model.
     }
 }
 
@@ -798,6 +786,8 @@ pub struct BbcState {
     /// and bit 7 the cassette motor relay. Write-only on hardware; we keep the
     /// last value to gate the cassette on the motor bit.
     serial_ula: u8,
+    #[serde(skip)]
+    serial_output: SerialOutput,
     /// Cassette demodulator. Advances at the 2 MHz master clock while the motor
     /// relay (`$FE10` bit 7) is energised, delivering recovered bytes to the
     /// ACIA's receive register and raising its RX interrupt.
@@ -916,6 +906,7 @@ impl<B: Board> BbcCore<B> {
                 adc: Upd7002::new(),
                 acia: Mc6850::new(),
                 serial_ula: 0,
+                serial_output: SerialOutput::default(),
                 cassette: CassetteReceiver::new(),
                 deck_running: true,
             }),
@@ -1120,6 +1111,16 @@ impl<B: Board> BbcCore<B> {
         self.state.cassette.is_loaded()
     }
 
+    /// The serial transmitter and cassette recorder, saved alongside the board.
+    pub fn serial_output(&self) -> &SerialOutput {
+        &self.state.serial_output
+    }
+
+    /// Restore the serial transmitter and recorder from a runtime snapshot.
+    pub fn set_serial_output(&mut self, output: SerialOutput) {
+        self.state.serial_output = output;
+    }
+
     /// Whether the host has the deck running. See [`Self::set_deck_running`].
     #[must_use]
     pub const fn deck_running(&self) -> bool {
@@ -1314,6 +1315,11 @@ impl<B: Board> BbcCore<B> {
                     self.mem_write(self.state.cpu.addr, self.state.cpu.data);
                 }
             }
+            self.state.serial_output.tick(
+                self.state.acia.control,
+                self.state.serial_ula,
+                self.state.deck_running,
+            );
             let one_mhz_edge = Self::ends_one_mhz_cycle(self.state.master_ticks + tick);
             // The 6845 runs at 2 MHz in MODE 0-3 and 1 MHz in MODE 4-7:
             // Video ULA control bit 4 picks which (Advanced User Guide
@@ -1340,8 +1346,9 @@ impl<B: Board> BbcCore<B> {
             }
         }
         self.tick_cassette(cost);
-        self.state.cpu.irq =
-            self.state.system_via.irq || self.state.user_via.irq || self.state.acia.irq();
+        self.state.cpu.irq = self.state.system_via.irq
+            || self.state.user_via.irq
+            || self.state.acia.irq(self.state.serial_output.ready());
         if B::MODEL == BbcModel::Master128 {
             self.state.rtc.tick(cost);
         }
@@ -1597,7 +1604,7 @@ impl<B: Board> BbcCore<B> {
             0xFE40..=0xFE5F => self.state.system_via.read((addr & 0x0F) as u8),
             0xFE60..=0xFE7F => self.state.user_via.read((addr & 0x0F) as u8),
             0xFEC0..=0xFEDF => self.state.adc.read((addr & 0x03) as u8),
-            0xFE08..=0xFE0F => self.state.acia.read(addr),
+            0xFE08..=0xFE0F => self.state.acia.read(addr, self.state.serial_output.ready()),
             0xFC00..=0xFEFF => 0xFF,
             0xC000..=0xFFFF => self
                 .state
@@ -1642,7 +1649,13 @@ impl<B: Board> BbcCore<B> {
             // VIA's sixteen through 32 bytes.
             0xFE20..=0xFE2F if addr & 1 == 0 => self.state.video_ula.write_control(value),
             0xFE20..=0xFE2F => self.state.video_ula.write_palette(value),
-            0xFE08..=0xFE0F => self.state.acia.write(addr, value),
+            0xFE08..=0xFE0F if addr & 1 == 0 => {
+                self.state.acia.control = value;
+                if value & 3 == 3 {
+                    self.state.serial_output.reset_transmitter();
+                }
+            }
+            0xFE08..=0xFE0F => self.state.serial_output.write(value),
             // Serial ULA: RX/TX baud, RS423/cassette select, bit 7 motor relay.
             0xFE10..=0xFE1F => self.state.serial_ula = value,
             // ROMSEL at `&FE30`; on a B+, bit 7 pages RAM in at `&8000-&AFFF`,

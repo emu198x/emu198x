@@ -66,12 +66,12 @@ fn pre_split_v10_states_replay_identical_cpu_video_audio_and_inputs() {
         let initial = fixture(id, "state");
         let mut runtime = BbcMicroRuntime::blank(model);
         runtime.restore(&initial).expect("v10 restore");
-        // It saves again as version 11, with the monitor's scan, and that
+        // It saves again as the current version, and that
         // round-trips exactly.
-        let resaved = runtime.snapshot().expect("v11 encode");
-        runtime.restore(&resaved).expect("v11 restore");
+        let resaved = runtime.snapshot().expect("current encode");
+        runtime.restore(&resaved).expect("current restore");
         identical(
-            &runtime.snapshot().expect("v11 re-encode"),
+            &runtime.snapshot().expect("current re-encode"),
             &resaved,
             "resaved state",
         );
@@ -138,9 +138,18 @@ fn pre_split_v10_states_replay_identical_cpu_video_audio_and_inputs() {
         identical(&pixels, &observation(id, "pixels", &pixels), "video");
         identical(&audio.0, &observation(id, "audio", &audio.0), "audio");
         let continued = runtime.snapshot().expect("continued state");
+        // Compare the frozen v11 fields byte-for-byte. Version 12 only
+        // changes the tag and appends the cassette transmitter.
+        let serial = postcard::to_allocvec(&Some(machine.serial_output())).expect("serial state");
+        let mut shared = continued
+            .strip_suffix(serial.as_slice())
+            .expect("serial state at the end of v12")
+            .to_vec();
+        assert_eq!(shared[0], 12);
+        shared[0] = 11;
         identical(
-            &continued,
-            &observation(id, "after.state", &continued),
+            &shared,
+            &observation(id, "after.state", &shared),
             "continued state",
         );
     }
