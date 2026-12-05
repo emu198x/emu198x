@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Add the shared `--fullscreen` launch option for desktop machine binaries.
+
 - Add optional typed CPU, blitter and disk-DMA provenance to shared
   memory-write watch records while preserving CPU-only family JSON
 - Add optional source and inclusive CCK filters to memory-write watch logs so

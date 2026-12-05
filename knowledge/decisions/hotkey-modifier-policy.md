@@ -68,6 +68,7 @@ Other modifier and shortcut policy remains unchanged.
 |--------|--------|-------|
 | `Escape` | Emulated Escape | No host quit action; ignore if the machine has no Escape key |
 | `F5` | Tape-play | Pre-policy, kept for continuity |
+| `Alt+F` | Toggle desktop fullscreen | Shared winit and GTK windows |
 | `Alt+S` | Quick-save state | Phase 1.1 |
 | `Alt+L` | Quick-load state | Phase 1.1 |
 

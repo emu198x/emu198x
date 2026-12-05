@@ -16,6 +16,9 @@
 
 mod export;
 mod frame_stats;
+mod fullscreen;
+#[doc(hidden)]
+pub use fullscreen::{FullscreenAction, FullscreenKey};
 mod host_audio;
 mod host_core;
 mod icon;
@@ -47,7 +50,7 @@ use winit::error::{EventLoopError, OsError};
 use winit::event::{ElementState, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::PhysicalKey;
-use winit::window::{Window, WindowAttributes, WindowId};
+use winit::window::{Fullscreen, Window, WindowAttributes, WindowId};
 
 // Re-exported so a `UiSystem` impl can describe itself without depending on
 // winit / native-video / shell input types directly.
@@ -460,6 +463,8 @@ pub enum UiError {
 /// menu bar, and feeds a [`HostCore`] its events.
 struct App<S: UiSystem> {
     core: HostCore<S>,
+    start_fullscreen: bool,
+    fullscreen_key: FullscreenKey,
     window: Option<Arc<Window>>,
     video: Option<WgpuVideoPresenter>,
     frame_stats: Option<frame_stats::FrameStats>,
@@ -568,7 +573,7 @@ impl Shell for WinitShell<'_> {
 }
 
 impl<S: UiSystem> App<S> {
-    fn new(core: HostCore<S>, video: VideoFilter) -> Self {
+    fn new(core: HostCore<S>, video: VideoFilter, fullscreen: bool) -> Self {
         let system = &core.system;
         let runtime = &core.runner.runtime;
         let variants = system.variants();
@@ -591,6 +596,8 @@ impl<S: UiSystem> App<S> {
         let command_tx = core.command_sender();
         Self {
             core,
+            start_fullscreen: fullscreen,
+            fullscreen_key: FullscreenKey::default(),
             window: None,
             video: None,
             frame_stats: std::env::var_os("EMU198X_FRAME_STATS").map(|_| Default::default()),
@@ -634,6 +641,10 @@ impl<S: UiSystem> App<S> {
         let attributes = icon::with_icon(
             WindowAttributes::default()
                 .with_title(self.core.window_title())
+                .with_fullscreen(
+                    self.start_fullscreen
+                        .then_some(Fullscreen::Borderless(None)),
+                )
                 .with_inner_size(LogicalSize::new(width, height))
                 .with_min_inner_size(LogicalSize::new(display_width, display_height)),
         );
@@ -732,7 +743,7 @@ impl<S: UiSystem> ApplicationHandler for App<S> {
             // would shrink the picture below its whole-number scale. Ask for
             // the scaled size again now the bar is there.
             #[cfg(target_os = "windows")]
-            {
+            if !self.start_fullscreen {
                 let (core, mut shell) = self.split();
                 let scale = core.scale;
                 core.set_window_scale(&mut shell, scale);
@@ -792,7 +803,10 @@ impl<S: UiSystem> App<S> {
             WindowEvent::ModifiersChanged(modifiers) => {
                 self.core.modifiers_changed(modifiers.state());
             }
-            WindowEvent::Focused(false) => self.core.focus_lost(),
+            WindowEvent::Focused(false) => {
+                self.fullscreen_key = FullscreenKey::default();
+                self.core.focus_lost();
+            }
             WindowEvent::CursorLeft { .. } => self.core.cursor_left(),
             WindowEvent::CursorMoved { position, .. } => {
                 let size = self.window_size();
@@ -813,8 +827,26 @@ impl<S: UiSystem> App<S> {
                     return;
                 };
                 let pressed = event.state == ElementState::Pressed;
-                let (core, mut shell) = self.split();
-                core.key_event(&mut shell, code, &event.logical_key, pressed, event.repeat);
+                match self
+                    .fullscreen_key
+                    .event(code, self.core.modifiers(), pressed, event.repeat)
+                {
+                    FullscreenAction::Forward => {
+                        let (core, mut shell) = self.split();
+                        core.key_event(&mut shell, code, &event.logical_key, pressed, event.repeat);
+                    }
+                    FullscreenAction::Consume => {}
+                    FullscreenAction::Toggle => {
+                        if let Some(window) = &self.window {
+                            window.set_fullscreen(
+                                window
+                                    .fullscreen()
+                                    .is_none()
+                                    .then_some(Fullscreen::Borderless(None)),
+                            );
+                        }
+                    }
+                }
             }
             WindowEvent::RedrawRequested => {
                 if let Err(err) = self.render() {
@@ -870,6 +902,18 @@ pub fn run_with_phosphor<S: UiSystem + 'static>(
     phosphor_ms: f32,
     audio: bool,
 ) -> Result<(), UiError> {
+    run_window(system, runtime, scale, video, phosphor_ms, audio, false)
+}
+
+fn run_window<S: UiSystem + 'static>(
+    system: S,
+    runtime: S::Runtime,
+    scale: u32,
+    video: VideoFilter,
+    phosphor_ms: f32,
+    audio: bool,
+    fullscreen: bool,
+) -> Result<(), UiError> {
     if scale == 0 {
         return Err(UiError::InvalidScale { value: scale });
     }
@@ -884,7 +928,8 @@ pub fn run_with_phosphor<S: UiSystem + 'static>(
 
     let mut core = HostCore::new(system, runner, scale, video);
     core.presentation.phosphor_tau_ms = phosphor_ms;
-    let (mut core, error) = run_host(core, video)?;
+    println!("Window: Alt+F toggles fullscreen.");
+    let (mut core, error) = run_host(core, video, fullscreen)?;
 
     // Teardown (e.g. flush battery RAM) runs whether the session ended cleanly
     // or via a fatal error, so a crash still persists state. A fatal emulation
@@ -906,15 +951,16 @@ pub fn run_with_phosphor<S: UiSystem + 'static>(
 fn run_host<S: UiSystem + 'static>(
     core: HostCore<S>,
     video: VideoFilter,
+    fullscreen: bool,
 ) -> Result<(HostCore<S>, Option<UiError>), UiError> {
     // On Linux the window is the GTK window process when it is installed,
     // so this binary never links GTK; winit is the fallback.
     #[cfg(target_os = "linux")]
-    let core = match remote_window::run(core, video) {
+    let core = match remote_window::run(core, video, fullscreen) {
         remote_window::Outcome::Finished(core, error) => return Ok((core, error)),
         remote_window::Outcome::Unavailable(core) => core,
     };
-    let mut app = App::new(core, video);
+    let mut app = App::new(core, video, fullscreen);
     let event_loop = EventLoop::new()?;
     event_loop.run_app(&mut app)?;
     let error = app.take_error();

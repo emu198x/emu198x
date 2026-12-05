@@ -81,11 +81,19 @@ fn window_candidates(exe: &Path) -> Vec<PathBuf> {
 }
 
 /// Run `core` in the GTK window process until the window closes.
-pub(crate) fn run<S: UiSystem>(mut core: HostCore<S>, video: VideoFilter) -> Outcome<S> {
+pub(crate) fn run<S: UiSystem>(
+    mut core: HostCore<S>,
+    video: VideoFilter,
+    fullscreen: bool,
+) -> Outcome<S> {
     let Some(program) = window_program() else {
         return Outcome::Unavailable(core);
     };
-    let Ok(mut child) = Command::new(&program)
+    let mut command = Command::new(&program);
+    if fullscreen {
+        command.arg("--fullscreen");
+    }
+    let Ok(mut child) = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit())
