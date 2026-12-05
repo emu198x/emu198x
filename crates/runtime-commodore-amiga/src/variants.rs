@@ -83,6 +83,10 @@ pub trait AmigaMachine {
     /// Applied after the v66 step when reading either v66 or v67.
     fn migrate_v67_snapshot(_state: &mut Self::Snapshot, _config: AmigaConfig) {}
 
+    /// Fill the Paula IPL output stage a pre-v69 save did not hold. Applied
+    /// after the earlier steps when reading v66, v67 or v68.
+    fn migrate_v68_snapshot(state: &mut Self::Snapshot);
+
     // ---------- clock / lifecycle ----------
 
     /// Build a fresh chip stack from firmware and canonical construction
@@ -1345,6 +1349,10 @@ impl<C: OcsConfiguration> AmigaMachine for OcsCore<C> {
 
     type Snapshot = OcsSnapshot<C>;
 
+    fn migrate_v68_snapshot(state: &mut Self::Snapshot) {
+        state.settle_paula_ipl_stage();
+    }
+
     fn migrate_v67_snapshot(state: &mut Self::Snapshot, config: AmigaConfig) {
         if matches!(config.model(), Model::A2000OcsPal | Model::A2000OcsNtsc) {
             state.enable_onboard_rtc();
@@ -1588,6 +1596,10 @@ impl<C: EcsConfiguration> AmigaMachine for EcsCore<C> {
     const CHIPSET_FB_HEIGHT: u32 = FB_HEIGHT;
 
     type Snapshot = AmigaEcsSnapshot;
+
+    fn migrate_v68_snapshot(state: &mut Self::Snapshot) {
+        state.settle_paula_ipl_stage();
+    }
 
     fn migrate_v66_snapshot(state: &mut Self::Snapshot, config: AmigaConfig) {
         if matches!(
@@ -1848,6 +1860,10 @@ impl<C: A1200Configuration> AmigaMachine for A1200Core<C> {
 
     type Snapshot = AmigaA1200Snapshot;
 
+    fn migrate_v68_snapshot(state: &mut Self::Snapshot) {
+        state.settle_paula_ipl_stage();
+    }
+
     fn build(firmware: &[u8], config: AmigaConfig) -> Self {
         crate::runtime::build_amiga_a1200(config, firmware)
     }
@@ -2095,6 +2111,28 @@ pub enum AmigaRuntimeKind {
 }
 
 impl AmigaRuntimeKind {
+    /// This runtime's save in the version-68 layout; see
+    /// [`AmigaRuntime::snapshot_in_v68_layout`].
+    #[doc(hidden)]
+    pub fn snapshot_in_v68_layout(&self) -> Result<Vec<u8>, emu198x_shell::MachineError> {
+        match self {
+            Self::A1000Pal(rt) => rt.snapshot_in_v68_layout(),
+            Self::A1000Ntsc(rt) => rt.snapshot_in_v68_layout(),
+            Self::A500Rev5Pal(rt) => rt.snapshot_in_v68_layout(),
+            Self::A500Rev5Ntsc(rt) => rt.snapshot_in_v68_layout(),
+            Self::A500Rev6APal(rt) => rt.snapshot_in_v68_layout(),
+            Self::A500Rev6ANtsc(rt) => rt.snapshot_in_v68_layout(),
+            Self::A2000CrRev6Pal(rt) => rt.snapshot_in_v68_layout(),
+            Self::A2000CrRev6Ntsc(rt) => rt.snapshot_in_v68_layout(),
+            Self::A500PlusPal(rt) => rt.snapshot_in_v68_layout(),
+            Self::A500PlusNtsc(rt) => rt.snapshot_in_v68_layout(),
+            Self::A600Pal(rt) => rt.snapshot_in_v68_layout(),
+            Self::A600Ntsc(rt) => rt.snapshot_in_v68_layout(),
+            Self::AgaPal(rt) => rt.snapshot_in_v68_layout(),
+            Self::AgaNtsc(rt) => rt.snapshot_in_v68_layout(),
+        }
+    }
+
     /// Construct using the model's preset RAM layout. Picks the OCS, ECS or
     /// AGA runtime tier from the model.
     ///

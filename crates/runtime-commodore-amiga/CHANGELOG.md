@@ -112,6 +112,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Bump Amiga postcard snapshots to version 69 for the 68000's prefetch
+  interrupt latch and Paula's IPL output stage; versions 66 to 68 still load,
+  with no latched level and the stage settled at Paula's current level
 - [breaking] Bump Amiga postcard snapshots to version 37 to retain Lisa's
   serial scroll history, cursor and fetch-width selector; version 36 cannot
   represent this in-flight output state.

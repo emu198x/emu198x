@@ -445,6 +445,9 @@ pub trait AmigaDriver {
     /// routed through the Deref base (which would silently impose 68000
     /// timing on the 68020).
     fn tick_cpu_with_ipl(&mut self);
+    /// Record the level Paula encodes as a system tick ends, in the output
+    /// stage that delays it on its way to the CPU's IPL pins.
+    fn end_paula_ipl_tick(&mut self);
     /// The CPU bus-cycle chip-select chain. Per-variant: the A1200 adds a
     /// Gayle arm. Returns the response the addressed chip drove.
     fn dispatch_bus(&mut self, tx: &BusTransaction) -> BusResponse;
@@ -928,6 +931,7 @@ pub trait AmigaDriver {
             AgnusRegion::Ntsc => NTSC_SYSTEM_TICK_HZ,
         };
         self.rtc_mut().advance_system_ticks(1, ticks_per_second);
+        self.end_paula_ipl_tick();
         self.set_tick_count(self.tick_count() + 1);
         self.set_cck_phase(self.cck_phase() ^ 1);
     }

@@ -256,12 +256,17 @@ pub struct CpuBusDiagnosticSnapshot {
 /// Interrupt input, sampling, and acceptance state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct CpuInterruptDiagnosticSnapshot {
-    /// Most recent IPL value sampled by a CPU edge.
+    /// The input synchronizer: the IPL value sampled at the end of the last
+    /// CPU edge, valid internally on the next.
     pub sampled_ipl: u8,
     /// Interrupt level selected for an in-progress acknowledge.
     pub target_ipl: u8,
     /// Pending lower-to-level-7 transition.
     pub level7_transition_pending: bool,
+    /// The synchronized level latched when the most recent prefetch began,
+    /// which the next instruction boundary compares with the mask. `None`
+    /// until the first prefetch after reset.
+    pub prefetch_ipl: Option<u8>,
     /// Number of hardware interrupts entered since construction.
     pub interrupts_taken: u64,
 }
@@ -742,6 +747,7 @@ impl Cpu68000 {
             sampled_ipl: self.sampled_ipl,
             target_ipl: self.target_ipl,
             level7_transition_pending: self.level7_transition_pending,
+            prefetch_ipl: self.prefetch_ipl,
             interrupts_taken: self.interrupts_taken,
         };
         let exception = CpuExceptionDiagnosticSnapshot {
@@ -931,6 +937,7 @@ mod tests {
         cpu.regs.a[2] = 0x00AB_CDEF;
         cpu.sampled_ipl = 5;
         cpu.level7_transition_pending = true;
+        cpu.prefetch_ipl = Some(3);
         cpu.opcode_at_start = 0x4E71;
         cpu.ff_dp = 0x0123;
         cpu.fp_frame_done = 7;
@@ -944,6 +951,7 @@ mod tests {
         assert_eq!(snapshot.a[2], 0x00AB_CDEF);
         assert_eq!(snapshot.interrupts.sampled_ipl, 5);
         assert!(snapshot.interrupts.level7_transition_pending);
+        assert_eq!(snapshot.interrupts.prefetch_ipl, Some(3));
         assert_eq!(snapshot.prefetch.opcode_at_start, 0x4E71);
         assert_eq!(snapshot.pipelines.full_format_ea.extension_word, 0x0123);
         assert_eq!(snapshot.pipelines.fpu.frame_bytes_done, 7);

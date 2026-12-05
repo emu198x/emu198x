@@ -21,6 +21,7 @@ use common_commodore_amiga::driver::AmigaDriver;
 pub use common_commodore_amiga::{
     AMIGA_CPU_BOUNDARY_QUEUE_CAPACITY, AmigaInputDiagnosticSnapshot, AmigaMemoryWriteRecord,
     AmigaMemoryWriteSource, AmigaSchedulerDiagnosticSnapshot, AmigaTrackStreamDiagnosticSnapshot,
+    PaulaIplStage,
 };
 use common_commodore_amiga::{
     ActiveCpu, CpuBoundary, CpuClock, CpuDomainPhase, cia, copper, memory, rtc,
@@ -304,6 +305,8 @@ pub struct OcsCore<C: Configuration> {
     prev_cia_a_irq: bool,
     /// Last sampled CIA-B interrupt-input state.
     prev_cia_b_irq: bool,
+    /// Paula's IPL output stage: the levels on their way to the CPU.
+    paula_ipl: PaulaIplStage,
     e_clock_phase: u64,
     /// Diagnostic: count of unique custom-register read offsets seen
     /// since reset, indexed by offset / 2.
@@ -443,8 +446,19 @@ pub struct OcsSnapshot<C: Configuration> {
     prev_cia_a_irq: bool,
     prev_cia_b_irq: bool,
     e_clock_phase: u64,
+    #[serde(with = "common_commodore_amiga::paula_ipl::stage_field")]
+    paula_ipl: PaulaIplStage,
     #[serde(skip)]
     _configuration: PhantomData<C>,
+}
+
+impl<C: Configuration> OcsSnapshot<C> {
+    /// Fill the Paula IPL stage of a snapshot saved before the stage was:
+    /// that save drove the CPU's pins with Paula's level directly, so the
+    /// stage holds that level with no change in flight.
+    pub fn settle_paula_ipl_stage(&mut self) {
+        self.paula_ipl = PaulaIplStage::settled(self.paula.compute_ipl());
+    }
 }
 
 impl<C: Configuration> OcsSnapshot<C> {
@@ -664,6 +678,7 @@ impl<C: Configuration> OcsCore<C> {
             prev_vertb_level: true,
             prev_cia_a_irq: false,
             prev_cia_b_irq: false,
+            paula_ipl: PaulaIplStage::settled(0),
             e_clock_phase: 0,
             debug_reg_read_counts: std::collections::HashMap::new(),
             debug_peak_intena: 0,
@@ -2283,6 +2298,7 @@ impl<C: Configuration> OcsCore<C> {
             prev_cia_a_irq: self.prev_cia_a_irq,
             prev_cia_b_irq: self.prev_cia_b_irq,
             e_clock_phase: self.e_clock_phase,
+            paula_ipl: self.paula_ipl,
         }
     }
 
@@ -2350,6 +2366,7 @@ impl<C: Configuration> OcsCore<C> {
         self.prev_cia_a_irq = snap.prev_cia_a_irq;
         self.prev_cia_b_irq = snap.prev_cia_b_irq;
         self.e_clock_phase = snap.e_clock_phase;
+        self.paula_ipl = snap.paula_ipl;
         self.cpu_boundaries.clear();
         self.redrive_accelerator_inputs();
 
@@ -2702,8 +2719,13 @@ impl<C: Configuration> AmigaDriver for OcsCore<C> {
     }
 
     fn tick_cpu_with_ipl(&mut self) {
-        self.cpu.ipl = self.paula.compute_ipl();
+        self.cpu.ipl = self.paula_ipl.output(self.paula.compute_ipl());
         self.cpu.tick();
+    }
+
+    fn end_paula_ipl_tick(&mut self) {
+        let level = self.paula.compute_ipl();
+        self.paula_ipl.end_system_tick(level);
     }
 
     fn dispatch_bus(&mut self, tx: &BusTransaction) -> BusResponse {

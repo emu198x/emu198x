@@ -213,7 +213,10 @@ fn a_traced_trap_enters_its_handler_through_the_trace_handler() {
 fn trace_comes_before_a_pending_interrupt() {
     let mut machine = Machine::new(0xA000, &[NOP, NOP]);
     machine.cpu.ipl = 3;
-    assert_eq!(machine.starts(2), [CODE + 2, handler(27)]);
+    // The interrupt takes the place of the trace handler's first
+    // instruction once trace processing has made its final prefetch, as
+    // trace takes the place of CODE + 2: each is seen to start first.
+    assert_eq!(machine.starts(3), [CODE + 2, handler(9), handler(27)]);
     assert_eq!(machine.frame(0), (0x2000, handler(9)));
     assert_eq!(machine.frame(1), (0xA000, CODE + 2));
 }

@@ -119,6 +119,14 @@ pub struct AmigaRuntime<M: AmigaMachine> {
 // =====================================================================
 
 impl<M: AmigaMachine> AmigaRuntime<M> {
+    /// This runtime's save in the version-68 layout, without the 68000's
+    /// prefetch interrupt latch and Paula's IPL stage. Tests compare it with
+    /// the original bytes of a migrated save.
+    #[doc(hidden)]
+    pub fn snapshot_in_v68_layout(&self) -> Result<Vec<u8>, MachineError> {
+        snapshot::encode_in_v68_layout(self)
+    }
+
     // The host descriptor and emitted signal describe the same native samples.
     fn output_pixel_clock_hz(&self) -> f64 {
         self.tick_hz as f64 * 2.0 * f64::from(M::CHIPSET_FB_WIDTH) / f64::from(DISPLAY_WIDTH)

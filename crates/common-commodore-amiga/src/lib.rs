@@ -25,6 +25,7 @@ pub mod denise_counter;
 pub mod denise_window;
 pub mod driver;
 pub mod memory;
+pub mod paula_ipl;
 mod ram_config;
 pub mod rtc;
 
@@ -42,4 +43,5 @@ pub use driver::{
     AmigaTrackStreamDiagnosticSnapshot, CpuBoundary,
 };
 
+pub use paula_ipl::{PAULA_IPL_DELAY_TICKS, PaulaIplStage};
 pub use ram_config::RamConfig;

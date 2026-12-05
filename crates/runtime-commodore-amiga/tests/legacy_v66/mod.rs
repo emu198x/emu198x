@@ -1,7 +1,15 @@
 //! Exact comparisons for the approved version/RTC-presence migration.
+//!
+//! `current` is the migrated save encoded in the v68 layout
+//! (`snapshot_in_v68_layout`): v69 adds the 68000's prefetch latch and
+//! Paula's IPL stage, which a migrated save fills from the rest.
 pub fn assert_migrated_save(old: &[u8], current: &[u8], rtc_added: bool) {
     assert_eq!(old.first(), Some(&66), "immutable v66 envelope");
-    assert_eq!(current.first(), Some(&68), "new writer must emit v68");
+    assert_eq!(
+        current.first(),
+        Some(&68),
+        "v68-layout encoding of the new save"
+    );
     assert_eq!(old.len(), current.len(), "saved field layout is unchanged");
     let changes: Vec<_> = old
         .iter()
