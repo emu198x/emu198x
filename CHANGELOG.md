@@ -4,6 +4,26 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.52.0] - 2026-12-05
+
+
+### Added
+
+- *(mtx)* Launch RUN programs from the suite
+- *(mtx)* Mount cassette images from the suite
+- *(bbc)* Export stock MOS cassette saves as UEF
+- *(mtx)* Export BASIC cassette saves from the suite
+
+
+### Fixed
+
+- *(amiga)* Blank the ECS border when BPLCON3 BRDRBLNK is set
+- *(electron)* Align slow RAM accesses to the 1 MHz clock
+- *(amiga)* Fetch the bitplanes Agnus's decoder requests for BPU 5 to 7
+- *(einstein)* Ship the MOS software reset in Emu198x
+- *(amiga)* Decode HAM when dual playfield is also set
+- *(aquarius)* Enable the port FD mapper in the suite
+
 ## [0.51.1] - 2026-12-04
 
 
