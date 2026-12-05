@@ -1748,9 +1748,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-mattel-aquarius"
-version = "0.48.9"
+version = "0.48.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "29a41d23001bd5f4e581d771836731081fdf80c1a9ffc97465cbb14cc7b2f349"
+checksum = "fc88f62a678df0d415f663127f6dfc5edb3a1a3f88a862cd1bb7d3b19042b274"
 dependencies = [
  "emu198x-gi-ay-3-8910",
  "emu198x-z80-cadence",
@@ -2048,18 +2048,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-mattel-aquarius"
-version = "0.48.9"
+version = "0.48.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4ca0a94656ea7ada9c613c4e146ff7a41230fc42daaac76fee3df3f4668844e4"
+checksum = "26659ca9fad0cc27bf86dff83dd335612650b2ed1ea0598689743c6259c54a00"
 dependencies = [
  "emu198x-common-mattel-aquarius",
 ]
 
 [[package]]
 name = "emu198x-machine-mattel-aquarius-pal"
-version = "0.48.9"
+version = "0.48.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e3b52d2dfc1890980c5ce43a55dd9d70f104168f5daddd6e3de911d31a7abc94"
+checksum = "3031fb711e72a4cdab0da11800570a344f846db19967977103e5e4fe668bb107"
 dependencies = [
  "emu198x-common-mattel-aquarius",
 ]
@@ -2672,9 +2672,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-mattel-aquarius"
-version = "0.48.9"
+version = "0.48.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "52594856f9864e67d056f8fb6ee23edc813aabefffd899bebeea23e9bdfd9715"
+checksum = "46128c1323b72d6bc7d4c091e3d98250b624afff662ca6fb14aa4d5c4313f44c"
 dependencies = [
  "emu198x-common-mattel-aquarius",
  "emu198x-machine-mattel-aquarius",
