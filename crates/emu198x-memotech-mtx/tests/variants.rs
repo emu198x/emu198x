@@ -1,6 +1,5 @@
 //! Exercise the runtime catalogue through the real CLI and MCP server.
-//! A synthetic monitor is sufficient: these tests configure machines but
-//! execute no CPU instructions, so they need no external firmware.
+//! These tests use synthetic firmware so they need no external ROMs.
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -70,6 +69,43 @@ fn launch_and_script_select_every_existing_preset() {
         );
         assert_eq!(report["rom_loaded"], true);
         assert_eq!(report["observations"][0]["profile_id"], model.profile_id());
+    }
+}
+
+#[test]
+fn run_flag_starts_a_program_on_both_models() {
+    let fixture = Fixture::new();
+    let mut rom = vec![0; 24576];
+    rom[..3].copy_from_slice(&[0xc3, 0x27, 0x36]); // JP $3627.
+    rom[0x3627..0x3629].copy_from_slice(&[0xd3, 0x05]); // OUT ($05),A.
+    std::fs::write(fixture.0.join("monitor.rom"), rom).expect("BASIC entry stub");
+    let path = fixture.0.join("marker.RUN");
+    std::fs::write(
+        &path,
+        [
+            0x00, 0xe0, 0x07, 0x00, 0xf3, 0x3e, 0x5a, 0x32, 0x00, 0xe1, 0x76,
+        ],
+    )
+    .expect("RUN program that writes $5a to $e100 and halts");
+
+    for model in emu198x_runtime_memotech_mtx::Model::ALL {
+        let report = output(
+            fixture
+                .script(json!([
+                    {"action":"run_frames", "frames":1},
+                    {"action":"memory_read", "addr":0xe100, "len":1}
+                ]))
+                .args(["--model", model.variant_id(), "--run"])
+                .arg(&path),
+        );
+        let observations = report["observations"].as_array().expect("observations");
+        assert!(
+            observations
+                .iter()
+                .any(|observation| observation["bytes"] == json!([0x5a])),
+            "{} did not execute the RUN program: {report}",
+            model.variant_id()
+        );
     }
 }
 

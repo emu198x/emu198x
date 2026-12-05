@@ -72,7 +72,7 @@ runtime-commodore-vic-20 = { path = "../runtime-commodore-vic-20", version = "0.
 runtime-dragon = { path = "../runtime-dragon", version = "0.51.0", optional = true }
 emu198x-runtime-jupiter-ace = { version = "0.48.8", optional = true }
 emu198x-runtime-mattel-aquarius = { version = "0.48.10", optional = true }
-emu198x-runtime-memotech-mtx = { version = "0.48.8", optional = true }
+emu198x-runtime-memotech-mtx = { version = "0.48.9", optional = true }
 runtime-msx = { path = "../runtime-msx", version = "0.51.0", optional = true }
 runtime-nintendo-game-boy = { path = "../runtime-nintendo-game-boy", version = "0.51.0", optional = true }
 runtime-nintendo-nes = { path = "../runtime-nintendo-nes", version = "0.51.0", optional = true }

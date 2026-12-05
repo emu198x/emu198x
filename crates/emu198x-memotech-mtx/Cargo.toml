@@ -25,9 +25,9 @@ ui = ["dep:emu198x-ui"]
 emu198x-shell = { workspace = true }
 emu198x-ti-tms9918 = "0.1.0"
 emu198x-ui = { path = "../emu198x-ui", version = "0.46.0", optional = true }
-emu198x-machine-memotech-mtx = "0.48.8"
+emu198x-machine-memotech-mtx = "0.48.9"
 png = { workspace = true }
-emu198x-runtime-memotech-mtx = "0.48.8"
+emu198x-runtime-memotech-mtx = "0.48.9"
 serde_json = { workspace = true }
 
 # Embeds the application icon in the Windows .exe (no-op elsewhere).

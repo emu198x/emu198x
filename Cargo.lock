@@ -2066,9 +2066,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-memotech-mtx"
-version = "0.48.8"
+version = "0.48.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c499fdc50795e75faa25ff519c7ad226018339aeb5b69d7a2858c06af53486f8"
+checksum = "927c6d07bf0573893f64af02803df67358803b55438c3b48305f5d80fee41b24"
 dependencies = [
  "emu198x-ti-sn76489",
  "emu198x-ti-tms9918",
@@ -2688,14 +2688,15 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-memotech-mtx"
-version = "0.48.8"
+version = "0.48.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7bd28c1bcf42717106910ecbf78403b6d2200d862c72d1cfe64a37b6816e0aea"
+checksum = "2462a9edb3d73cbad441abcae5bada9aeeadbcf8e12e445f6a159ae435db2957"
 dependencies = [
  "emu198x-machine-memotech-mtx",
  "emu198x-shell",
  "emu198x-ti-tms9918",
  "emu198x-zilog-z80 0.9.1",
+ "format198x-memotech-mtx-mtx",
  "postcard",
  "serde",
  "serde_json",
@@ -3563,6 +3564,12 @@ name = "format198x-jupiter-ace-ace"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b50109e958fce3d6cd0bb65dacbfe03117f1cf98443bfa0017f77e3af3d7e38f"
+
+[[package]]
+name = "format198x-memotech-mtx-mtx"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3b45148a21f5f80b6fe30e9f1dff3f88a3b20dbdfb39e567504759735130756a"
 
 [[package]]
 name = "format198x-nintendo-famicom-fds"

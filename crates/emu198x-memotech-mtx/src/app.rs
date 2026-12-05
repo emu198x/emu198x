@@ -1,11 +1,10 @@
 //! The Memotech MTX as a [`MachineApp`]: its flags, runtime, and report fields.
 
-#[cfg(test)]
 use std::path::PathBuf;
 
 use emu198x_runtime_memotech_mtx::{Model, MtxRuntime, MtxSessionQueryProvider};
-use emu198x_shell::launch::{Args, LaunchError, MachineApp};
-use emu198x_shell::{FirmwareOverrides, build_variant, build_variant_or_blank};
+use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
+use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant, build_variant_or_blank};
 use serde_json::{Map, Value};
 
 // The frame-granular runtime always finishes the current frame, so a budget
@@ -26,6 +25,7 @@ pub const FRAME_TICKS_PAL: u64 = Model::Mtx500.frame_ticks();
 pub struct Mtx {
     pub firmware: FirmwareOverrides,
     pub model: Model,
+    pub run: Option<PathBuf>,
 }
 
 impl Default for Mtx {
@@ -33,6 +33,7 @@ impl Default for Mtx {
         Self {
             firmware: FirmwareOverrides::none(),
             model: Model::Mtx500,
+            run: None,
         }
     }
 }
@@ -48,7 +49,8 @@ impl MachineApp for Mtx {
                     ~/.emu198x/roms/memotech-mtx/mtx.rom (or set EMU198X_MTX_ROM)
     --rom-dir DIR   firmware directory (or set EMU198X_MTX_ROM_DIR)
                     firmware ID: memotech-mtx-rom
-    --model KIND    mtx500 | mtx512 [default: mtx500]";
+    --model KIND    mtx500 | mtx512 [default: mtx500]
+    --run PATH      quick-load an MTX .RUN program after BASIC starts";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
     Cmd/Ctrl+Shift+R  hard reset
     Cmd/Ctrl+P      pause / resume
@@ -67,6 +69,7 @@ impl MachineApp for Mtx {
                 )
                 .map_err(|err| LaunchError::Usage(err.to_string()))?,
             "--rom-dir" => self.firmware.dir = Some(args.path(flag)?),
+            "--run" => self.run = Some(args.path(flag)?),
             "--model" => {
                 let id = args.value(flag)?;
                 self.model = Model::from_variant_id(&id).ok_or_else(|| {
@@ -105,8 +108,16 @@ impl MachineApp for Mtx {
         &self,
         _slots: &[emu198x_shell::MediaSlot],
         _raw_args: &[String],
-    ) -> Result<Vec<(String, emu198x_shell::MediaKind, Vec<u8>)>, LaunchError> {
+    ) -> Result<Vec<(String, MediaKind, Vec<u8>)>, LaunchError> {
         self.startup_media()
+    }
+
+    fn startup_media(&self) -> Result<Vec<(String, MediaKind, Vec<u8>)>, LaunchError> {
+        let Some(path) = &self.run else {
+            return Ok(Vec::new());
+        };
+        let bytes = read_rom(path, "--run")?;
+        Ok(vec![("program-1".to_owned(), MediaKind::Program, bytes)])
     }
 
     fn report(&self, runtime: &MtxRuntime, report: &mut Map<String, Value>) {
@@ -133,12 +144,14 @@ mod tests {
         };
         assert_eq!(app.firmware, FirmwareOverrides::none());
         assert_eq!(app.model, Model::Mtx500);
+        assert_eq!(app.run, None);
     }
 
     #[test]
-    fn parse_cli_accepts_rom_model_scale_video() {
+    fn parse_cli_accepts_rom_model_run_scale_video() {
         let parsed = parse::<Mtx>(&args(&[
-            "--rom", "mtx.rom", "--model", "mtx512", "--scale", "4", "--video", "crt",
+            "--rom", "mtx.rom", "--model", "mtx512", "--run", "Demo.RUN", "--scale", "4",
+            "--video", "crt",
         ]))
         .expect("parses");
         let Parsed::Run { app, common, mode } = parsed else {
@@ -151,6 +164,7 @@ mod tests {
             Some(&PathBuf::from("mtx.rom"))
         );
         assert_eq!(app.model, Model::Mtx512);
+        assert_eq!(app.run.as_deref(), Some(std::path::Path::new("Demo.RUN")));
         assert_eq!(common.scale, Some(4));
         assert_eq!(common.video.as_deref(), Some("crt"));
         assert_eq!(mode, Mode::Ui);
