@@ -27,7 +27,7 @@
 //! of a displayed scanline) stops the CPU's clock until the fetch ends,
 //! per `electron_ula::waitforramsync` — modelled in `display_halt_ticks`.
 //! Outside the fetch halt, RAM accesses align to the next 1 MHz phase.
-//! Mode 3's spaced blank lines still need separate fetch-halt qualification.
+//! In mode 3 the two blank scanlines between character rows leave RAM available.
 //!
 //! - **CPU:** 6502A @ 2 MHz, 1 MHz under ULA RAM contention
 //! - **ULA:** custom — video / sound / keyboard / cassette /
@@ -129,9 +129,8 @@ const CYCLES_PER_FRAME: u64 = CYCLES_PER_SCANLINE * SCANLINES_PER_FRAME as u64;
 /// the fetch ends, the Electron's harshest contention. Outside it (hblank /
 /// vblank) RAM merely drops to 1 MHz like modes 4-6.
 const FETCH_CYCLES: u64 = 80;
-/// Displayed scanlines (those the video circuits fetch for). MAME gates the
-/// halt on `vpos` strictly inside the visible area; mode 3's spaced blank
-/// lines are not excluded yet (matches MAME's own `waitforramsync` TODO).
+/// Vertical window for the fetch halt, following MAME's strict `vpos` bounds.
+/// The mode 3 data-line check also applies within this window.
 const DISPLAYED_LINES: std::ops::Range<u64> = 1..256;
 
 const CPU_CLOCK_HZ: u32 = 2_000_000;
@@ -279,6 +278,10 @@ impl ElectronUla {
     fn char_pitch(&self) -> usize {
         const T: [usize; 8] = [8, 8, 8, 10, 8, 8, 10, 10];
         T[self.mode() as usize & 7]
+    }
+
+    fn fetches_display_line(&self, line: usize) -> bool {
+        line < self.display_lines() && line % self.char_pitch() < 8
     }
 
     /// Number of displayed scanlines for the current mode (MAME `mode_dispend`).
@@ -711,6 +714,13 @@ impl AcornElectron {
         if !DISPLAYED_LINES.contains(&line) || pos_in_line >= FETCH_CYCLES {
             return 0;
         }
+        // MODE 3 fetches eight data lines per ten-line row. RAM is free
+        // during the two blank lines and after the final row, as supported
+        // by the hardware BASIC-loop timings in dbhq's Electron ULA notes
+        // (sections 4c and 11d).
+        if self.ula.mode() == 3 && !self.ula.fetches_display_line(line as usize) {
+            return 0;
+        }
         // MAME computes the stall in CPU cycles as `(640 - hpos)/16`; with
         // 8 pixel-clocks per CPU cycle and pos_in_line already in 2 MHz ticks,
         // hpos = 8·pos so `(640 - 8·pos)/16 = (FETCH_CYCLES - pos)/2`. Round
@@ -889,9 +899,7 @@ impl AcornElectron {
 
         // Lines past the displayed area, and the two-line gap between text
         // rows, show the background colour rather than glyph data.
-        let pitch = self.ula.char_pitch();
-        let char_line = line % pitch;
-        if line >= self.ula.display_lines() || char_line >= 8 {
+        if !self.ula.fetches_display_line(line) {
             for x in 0..FB_WIDTH as usize {
                 self.framebuffer[offset + x] = background;
             }
@@ -902,6 +910,8 @@ impl AcornElectron {
         let cols = self.ula.bytes_per_line();
         let pixel_width = self.ula.pixel_width();
         let pixels_per_byte = 8 / bpp;
+        let pitch = self.ula.char_pitch();
+        let char_line = line % pitch;
         let char_row = line / pitch;
         let screen_base = self.ula.screen_start as usize;
         let screen_size = self.ula.screen_size();
@@ -1176,6 +1186,51 @@ mod tests {
                 sys.master_ticks - start,
                 expected_ticks,
                 "mode {mode}, master tick {line_tick} of scanline"
+            );
+        }
+    }
+
+    #[test]
+    fn mode_three_halts_ram_only_on_character_scanlines() {
+        let cases = [
+            (3, 7, 20, 62),
+            (3, 8, 20, 2),
+            (3, 8, 21, 3),
+            (3, 9, 20, 2),
+            (3, 10, 20, 62),
+            (3, 10, 100, 2),
+            (3, 247, 20, 62),
+            (3, 248, 20, 2),
+            (3, 249, 20, 2),
+            (3, 250, 20, 2),
+            (3, 255, 20, 2),
+            (0, 8, 20, 62),
+            (4, 7, 20, 2),
+        ];
+        for (mode, line, tick, expected_ticks) in cases {
+            let (mut os, basic) = trap_roms();
+            os[..2].copy_from_slice(&[0xa5, 0x20]); // LDA $20
+            let mut sys = AcornElectron::new(os, basic);
+            sys.poke(0x20, 0x5a);
+            sys.ula_write(0xfe07, mode << 3);
+            for _ in 0..16 {
+                sys.tick_cpu_cycle();
+                if sys.cpu.addr == 0xc001 {
+                    break;
+                }
+            }
+            assert_eq!(sys.cpu.addr, 0xc001, "LDA fetched its zero-page operand");
+
+            sys.scanline = line;
+            let start = u64::from(line) * CYCLES_PER_SCANLINE + tick;
+            sys.master_ticks = start;
+            sys.tick_cpu_cycle();
+            assert_eq!(sys.cpu.addr, 0x20);
+            assert_eq!(sys.cpu.data_in, 0x5a);
+            assert_eq!(
+                sys.master_ticks - start,
+                expected_ticks,
+                "mode {mode}, line {line}, master tick {tick}"
             );
         }
     }
