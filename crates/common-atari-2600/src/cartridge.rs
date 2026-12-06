@@ -153,9 +153,38 @@ const DPC_DISPLAY_SIZE: usize = 2048;
 /// fetchers advance at this rate relative to the CPU clock.
 const DPC_PITCH: f64 = 20_000.0;
 
+// These two TOSEC images of Chopper Command contain only repeated copies of
+// the original 4 KiB NTSC image (#412). Check both the image identity and
+// the repeated data so regular banked cartridges still take the usual path.
+fn known_chopper_command_overdump(data: &[u8]) -> Option<&[u8]> {
+    const CART_SIZE: usize = 4096;
+    let expected_crc = match data.len() {
+        8192 => 0x35D4_FB49,
+        16384 => 0xB46A_0257,
+        _ => return None,
+    };
+    let (first, rest) = data.split_at(CART_SIZE);
+    (rest.chunks(CART_SIZE).all(|copy| copy == first) && crc32(data) == expected_crc)
+        .then_some(first)
+}
+
+/// CRC-32/ISO-HDLC, as recorded in ROM catalogues.
+fn crc32(bytes: &[u8]) -> u32 {
+    let mut crc = 0xFFFF_FFFFu32;
+    for byte in bytes {
+        crc ^= u32::from(*byte);
+        for _ in 0..8 {
+            let mask = 0u32.wrapping_sub(crc & 1);
+            crc = (crc >> 1) ^ (0xEDB8_8320 & mask);
+        }
+    }
+    !crc
+}
+
 impl Cartridge {
-    /// Parse a ROM and detect the banking scheme from its size.
+    /// Parse a ROM and detect its cartridge layout.
     pub fn from_rom(data: &[u8]) -> Result<Self, String> {
+        let data = known_chopper_command_overdump(data).unwrap_or(data);
         // 3E and 3F are size-agnostic — detected by signature ahead of the
         // size-keyed schemes, and use 2 KB ROM segments. Priority is E0 → 3E →
         // 3F (3E's signature is a superset of 3F's), matching Stella; the E0
@@ -967,6 +996,11 @@ fn is_probably_e7(rom: &[u8]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn crc32_matches_the_standard_check_value() {
+        assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
+    }
 
     /// Build an 8 KB image whose eight 1 KB banks are filled with the bank
     /// index, optionally carrying an E0 signature so detection fires.
