@@ -8,7 +8,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-motorola-68000 = { path = "../motorola-68000", version = "0.52.0" }
+motorola-68000 = { path = "../motorola-68000", version = "0.53.0" }
 emu198x-atari-st-glue-mmu = "0.1.2"
 emu198x-atari-st-shifter = "0.1.1"
 emu198x-motorola-mfp-68901 = "0.1.0"

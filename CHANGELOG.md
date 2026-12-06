@@ -4,6 +4,24 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.53.0] - 2026-12-06
+
+
+### Added
+
+- *(desktop)* Launch and toggle fullscreen on every machine
+
+
+### Fixed
+
+- *(bbc)* Expose cassette export on the Model B
+- *(mtx)* Use the published sound strobe on desktop and web
+- *(desktop)* Handle a fresh fullscreen chord after transition
+- *(macos)* Preserve guest Escape in fullscreen
+- *(electron)* Release RAM during MODE 3 blank scanlines
+- *(atari-2600)* Load known Chopper Command overdumps as 4 KiB
+- *(amiga)* Keep OCS A500 raster output when bit 6 is set
+
 ## [0.52.0] - 2026-12-05
 
 
