@@ -228,12 +228,21 @@ public final class EmulatorLoop: Sendable {
 
     /// Starts the thread. `makeMachine` runs on it and returns a booted
     /// machine; if it throws, the loop finishes with that ``failure``.
-    public init(sampleRate: Int, makeMachine: @escaping @Sendable () throws -> Machine) {
+    public convenience init(sampleRate: Int, makeMachine: @escaping @Sendable () throws -> Machine) {
+        let clock = ContinuousClock()
+        self.init(sampleRate: sampleRate, now: { clock.now }, makeMachine: makeMachine)
+    }
+
+    init(
+        sampleRate: Int,
+        now: @escaping @Sendable () -> ContinuousClock.Instant,
+        makeMachine: @escaping @Sendable () throws -> Machine
+    ) {
         // Half a second of stereo, played once about 60 ms is queued: three
         // 50 Hz frames, so a late frame does not empty it.
         audio = AudioRing(capacity: sampleRate, prebuffer: sampleRate / 8)
         let thread = Thread { [self] in
-            run(sampleRate: sampleRate, makeMachine: makeMachine)
+            run(sampleRate: sampleRate, now: now, makeMachine: makeMachine)
         }
         thread.name = "Emu198x emulation"
         thread.qualityOfService = .userInteractive
@@ -258,9 +267,8 @@ public final class EmulatorLoop: Sendable {
 
     /// What the loop has run, read together: frames and audio values
     /// produced, the wall-clock time it measured while running, and the
-    /// part of that it chose not to catch up after stalls. The measured time
-    /// less the skipped time is what the machine was owed, so a test can
-    /// check the pacing even when the thread is sometimes starved.
+    /// part of that it chose not to catch up after stalls. These counters
+    /// describe the same completed pass even when read from another thread.
     struct Pacing: Sendable {
         var framesRun: Int
         var samplesWritten: Int
@@ -286,12 +294,15 @@ public final class EmulatorLoop: Sendable {
         }
     }
 
-    private func run(sampleRate: Int, makeMachine: () throws -> Machine) {
+    private func run(
+        sampleRate: Int,
+        now: () -> ContinuousClock.Instant,
+        makeMachine: () throws -> Machine
+    ) {
         do {
             let machine = try makeMachine()
             try machine.configureAudio(sampleRate: sampleRate)
-            let clock = ContinuousClock()
-            var last = clock.now
+            var last = now()
             var paused = false
             while true {
                 let (commands, stopping) = control.withLock { control in
@@ -302,9 +313,9 @@ public final class EmulatorLoop: Sendable {
                 for command in commands {
                     apply(command, to: machine, paused: &paused)
                 }
-                let now = clock.now
-                let elapsed = (now - last).milliseconds
-                last = now
+                let current = now()
+                let elapsed = (current - last).milliseconds
+                last = current
                 if !paused {
                     let owed = min(elapsed, Self.catchUpLimitMilliseconds)
                     let ran = try machine.advance(milliseconds: owed)
