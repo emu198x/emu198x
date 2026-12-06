@@ -13,54 +13,62 @@ func finish(_ loop: EmulatorLoop) async throws {
 }
 
 @Suite(.serialized) struct EmulatorLoopTests {
-    @Test(arguments: [1_000, 1_500])
-    func runsInRealTime(observationMilliseconds: Int) async throws {
-        let loop = EmulatorLoop(sampleRate: 48_000) { try spectrum() }
+    @Test func pacingCarriesPartialFramesAndCapsCatchUp() async throws {
+        let start = ContinuousClock().now
+        // Three partial advances carry into a frame. A one-second stall
+        // owes 250 ms, followed by another ordinary 20 ms advance.
+        let timeline = [0, 10, 19, 20, 1_020, 1_040].map {
+            start.advanced(by: .milliseconds($0))
+        }
+        let next = OSAllocatedUnfairLock(initialState: 0)
+        let loop = EmulatorLoop(sampleRate: 48_000, now: {
+            next.withLock { index in
+                defer { index = min(index + 1, timeline.count - 1) }
+                return timeline[index]
+            }
+        }) { try spectrum() }
         defer { loop.stop() }
-        // Machine creation runs on the loop thread, before its clock starts.
-        for _ in 0..<200 where loop.framesRun == 0 {
+
+        for _ in 0..<200 where loop.pacing.clockMilliseconds < 1_040 && !loop.isFinished {
             try await Task.sleep(for: .milliseconds(10))
         }
-        try #require(loop.framesRun > 0, "the machine started within the warm-up deadline")
-        // A busy host can starve the loop thread for longer than it will
-        // catch up, and the loop skips that time on purpose. So the rate is
-        // measured against the time the machine was owed: the time the loop
-        // measured, less what it skipped, read with the frame count. The
-        // observer runs until a full window has been owed, or a deadline.
-        let clock = ContinuousClock()
-        let started = clock.now
-        let initial = loop.pacing
-        let target = Double(observationMilliseconds)
-        let deadline = target * 5
-        func owed(_ pacing: EmulatorLoop.Pacing) -> Double {
-            (pacing.clockMilliseconds - initial.clockMilliseconds)
-                - (pacing.skippedMilliseconds - initial.skippedMilliseconds)
-        }
-        repeat {
-            try await Task.sleep(for: .milliseconds(50))
-        } while owed(loop.pacing) < target && (clock.now - started).milliseconds < deadline
-        let end = loop.pacing
-        let observed = (clock.now - started).milliseconds
         try await finish(loop)
 
-        let frames = end.framesRun - initial.framesRun
-        let written = end.samplesWritten - initial.samplesWritten
-        let measured = end.clockMilliseconds - initial.clockMilliseconds
-        let skipped = end.skippedMilliseconds - initial.skippedMilliseconds
-        let owedMilliseconds = measured - skipped
-        print("real-time observation: requested=\(observationMilliseconds)ms observed=\(observed)ms measured=\(measured)ms skipped=\(skipped)ms frames=\(frames) samples=\(written)")
+        let pacing = loop.pacing
+        try #require(loop.failure == nil)
+        try #require(pacing.clockMilliseconds == 1_040)
+        #expect(pacing.skippedMilliseconds == 750)
+        // Each 20 ms interval yields one Spectrum frame. The shared
+        // runtime pacer emits four frames after the stall and drops the
+        // remaining backlog. Compare with six explicitly stepped frames.
+        let expectedFrames = 6
+        #expect(pacing.framesRun == expectedFrames)
+        let reference = try spectrum()
+        var expectedSamples = 0
+        for _ in 0..<expectedFrames {
+            try reference.step()
+            expectedSamples += try reference.drainAudio().count
+        }
+        try #require(expectedSamples > 0)
+        #expect(pacing.samplesWritten == expectedSamples)
+        #expect(loop.audio.statistics.written == expectedSamples)
+        let expectedFrame = try reference.frame()
+        let actualFrame = try #require(loop.frames.frame(after: 0)?.frame)
+        #expect(fnv1a(actualFrame.pixels) == fnv1a(expectedFrame.pixels))
+    }
+
+    @Test func realClockStartsAndStopsTheLoop() async throws {
+        let loop = EmulatorLoop(sampleRate: 48_000) { try spectrum() }
+        defer { loop.stop() }
+        for _ in 0..<200 where loop.framesRun == 0 && !loop.isFinished {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try await finish(loop)
 
         #expect(loop.failure == nil)
-        // The loop's clock cannot run ahead of the observer's. Its first
-        // pass may include a stall from before the observer started, which
-        // the catch-up limit caps at 250 ms.
-        #expect(measured <= observed + 300, "the loop measured \(measured) ms in \(observed) ms")
-        try #require(owedMilliseconds >= target / 2, "the loop was owed only \(owedMilliseconds) ms by the \(deadline) ms deadline")
-        let framesPerSecond = Double(frames) / (owedMilliseconds / 1_000)
-        let samplesPerSecond = Double(written) / (owedMilliseconds / 1_000)
-        #expect((45.0...55.0).contains(framesPerSecond), "ran \(framesPerSecond) frames per owed second")
-        #expect((86_000.0...106_000.0).contains(samplesPerSecond), "produced \(samplesPerSecond) stereo samples per owed second")
+        #expect(loop.framesRun > 0)
         #expect(loop.frames.frame(after: 0) != nil)
+        #expect(loop.audio.statistics.written > 0)
     }
 
     @Test func pausingStopsTheMachine() async throws {
