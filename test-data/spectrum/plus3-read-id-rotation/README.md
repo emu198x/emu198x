@@ -73,6 +73,18 @@ Address Mark and No Data) and ST2 = 00h. The wait shortened by the full
 with termination at the second index pulse, as specified in the
 [NEC µPD765 datasheet, Read ID](https://www.bitsavers.org/components/nec/_dataSheets/uPD765_Data_Sheet_Dec78.pdf#page=13).
 
+To qualify the same timeout with an MFM command, generate a disk with a
+formatted track header and no recorded sectors.
+
+```sh
+python3 "$fixture/make_track.py" --empty "$scratch/empty.dsk"
+```
+
+Run the MAME loop with `READ_ID_EMPTY=1`, `READ_ID_FM=0`, and
+`-flop1 "$scratch/empty.dsk"`. MAME returned the same status bytes and
+the same waits at all three delays. The blank image checks the timeout
+even when the controller's media model does not retain recording density.
+
 ## Scope of the result
 
 Extended DSK supplies the IDs and their recorded order. MAME builds a track

@@ -6,6 +6,7 @@ local io_space = assert(cpu.spaces["io"])
 local memory = assert(cpu.spaces["program"])
 local delay = assert(tonumber(os.getenv("READ_ID_DELAY_MS"))) / 1000
 local fm = os.getenv("READ_ID_FM") == "1"
+local expect_missing = fm or os.getenv("READ_ID_EMPTY") == "1"
 
 local function ready(base)
     for _ = 1, 20000 do
@@ -42,9 +43,9 @@ local function replay()
     end
     assert(ready(0x80) == 0x80)
     assert(cpu.state["PC"].value == 0x8002, "the CPU must remain parked")
-    if fm then
+    if expect_missing then
         assert(result[1] == 0x40 and result[2] == 0x05 and result[3] == 0,
-            "the FM search must finish with Missing Address Mark and No Data")
+            "the search must finish with Missing Address Mark and No Data")
     else
         assert(result[1] == 0 and result[2] == 0 and result[3] == 0,
             "Read ID must succeed")
