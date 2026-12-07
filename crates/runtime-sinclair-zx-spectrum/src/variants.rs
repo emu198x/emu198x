@@ -1243,6 +1243,25 @@ impl<V: AmstradVariant> SpectrumMachine for SpectrumAmstradClassCore<V> {
         SpectrumAmstradClassCore::<V>::apply_snapshot(self, snap);
     }
 
+    fn plus3_read_id_timing(&self) -> Option<emu198x_nec_upd765a::ReadIdTiming> {
+        V::HAS_FDC.then(|| self.fdc.read_id_timing())
+    }
+
+    fn restore_plus3_read_id_timing(
+        &mut self,
+        timing: Option<emu198x_nec_upd765a::ReadIdTiming>,
+    ) -> bool {
+        if !V::HAS_FDC {
+            return false;
+        }
+        if let Some(timing) = timing {
+            self.fdc.restore_read_id_timing(timing)
+        } else {
+            self.restore_legacy_fdc_motor();
+            true
+        }
+    }
+
     fn supports_disk_slot(&self, slot: &str) -> bool {
         V::HAS_DISK_SLOT && slot == "disk-a"
     }

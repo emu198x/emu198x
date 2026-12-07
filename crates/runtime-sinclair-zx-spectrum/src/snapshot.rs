@@ -95,6 +95,9 @@ const TIMEX_SNAPSHOT_VERSION: u32 = 18;
 // Beta Disk snapshots append the spindle phase. The machine prefix is the
 // same as version 19, which decodes with an index phase of zero.
 const BETA_DISK_SNAPSHOT_VERSION: u32 = 21;
+// +3 v22 appends clocked Read ID timing. v20 decodes the same prefix and
+// starts the spindle at index using the saved motor latch.
+const PLUS3_SNAPSHOT_VERSION: u32 = 22;
 
 fn version_for_profile(profile: &str) -> u32 {
     match crate::Model::ALL
@@ -105,11 +108,10 @@ fn version_for_profile(profile: &str) -> u32 {
         Some(crate::Model::TimexTC2048 | crate::Model::TimexTC2068 | crate::Model::TimexTS2068) => {
             TIMEX_SNAPSHOT_VERSION
         }
-        Some(
-            crate::Model::SpectrumPlus2A
-            | crate::Model::SpectrumPlus2B
-            | crate::Model::SpectrumPlus3,
-        ) => AMSTRAD_SNAPSHOT_VERSION,
+        Some(crate::Model::SpectrumPlus2A | crate::Model::SpectrumPlus2B) => {
+            AMSTRAD_SNAPSHOT_VERSION
+        }
+        Some(crate::Model::SpectrumPlus3) => PLUS3_SNAPSHOT_VERSION,
         Some(crate::Model::Pentagon128 | crate::Model::ScorpionZS256) => BETA_DISK_SNAPSHOT_VERSION,
         _ => SNAPSHOT_VERSION,
     }
@@ -174,6 +176,18 @@ pub(crate) fn encode<M: SpectrumMachine>(
             }
         })?;
     }
+    if version == PLUS3_SNAPSHOT_VERSION {
+        let timing = runtime.machine().plus3_read_id_timing().ok_or_else(|| {
+            MachineError::InvalidSnapshot {
+                reason: "Read ID timing unavailable".to_owned(),
+            }
+        })?;
+        encoded = postcard::to_extend(&timing, encoded).map_err(|reason| {
+            MachineError::InvalidSnapshot {
+                reason: format!("encode Read ID timing failed: {reason}"),
+            }
+        })?;
+    }
     Ok(encoded)
 }
 
@@ -194,7 +208,9 @@ pub(crate) fn decode<M: SpectrumMachine>(
 
     let expected_version = version_for_profile(runtime.profile().profile_id.as_str());
     let legacy_beta = expected_version == BETA_DISK_SNAPSHOT_VERSION && version == SNAPSHOT_VERSION;
-    if version != expected_version && !legacy_beta {
+    let legacy_plus3 =
+        expected_version == PLUS3_SNAPSHOT_VERSION && version == AMSTRAD_SNAPSHOT_VERSION;
+    if version != expected_version && !legacy_beta && !legacy_plus3 {
         return Err(MachineError::InvalidSnapshot {
             reason: format!("unsupported snapshot version {version}; expected {expected_version}"),
         });
@@ -242,6 +258,24 @@ pub(crate) fn decode<M: SpectrumMachine>(
         {
             return Err(MachineError::InvalidSnapshot {
                 reason: "invalid Beta Disk snapshot state".to_owned(),
+            });
+        }
+    }
+
+    if expected_version == PLUS3_SNAPSHOT_VERSION {
+        let (timing, trailing) = if legacy_plus3 {
+            (None, remaining)
+        } else {
+            let (timing, trailing) = postcard::take_from_bytes(remaining).map_err(|reason| {
+                MachineError::InvalidSnapshot {
+                    reason: format!("decode Read ID timing failed: {reason}"),
+                }
+            })?;
+            (Some(timing), trailing)
+        };
+        if !trailing.is_empty() || !snapshot.machine.restore_plus3_read_id_timing(timing) {
+            return Err(MachineError::InvalidSnapshot {
+                reason: "invalid Read ID snapshot state".to_owned(),
             });
         }
     }
@@ -386,7 +420,7 @@ mod tests {
         assert!(
             error
                 .to_string()
-                .contains("unsupported snapshot version 5; expected 20")
+                .contains("unsupported snapshot version 5; expected 22")
         );
         assert_eq!(runtime.snapshot().expect("runtime unchanged"), before);
     }
@@ -2033,7 +2067,7 @@ mod tests {
             .restore(&old)
             .expect_err("v12 lacks the Kempston mouse");
         assert!(matches!(err, MachineError::InvalidSnapshot { reason }
-            if reason == "unsupported snapshot version 12; expected 20"));
+            if reason == "unsupported snapshot version 12; expected 22"));
         assert_eq!(runtime.snapshot().expect("unchanged"), before);
     }
 
@@ -2046,7 +2080,7 @@ mod tests {
             .restore(&old)
             .expect_err("v11 carries the FDC's removed enabled flag");
         assert!(matches!(err, MachineError::InvalidSnapshot { reason }
-            if reason == "unsupported snapshot version 11; expected 20"));
+            if reason == "unsupported snapshot version 11; expected 22"));
         assert_eq!(runtime.snapshot().expect("unchanged"), before);
     }
 
@@ -2059,7 +2093,7 @@ mod tests {
             .restore(&old)
             .expect_err("v9 lacks programmed ND state");
         assert!(matches!(err, MachineError::InvalidSnapshot { reason }
-            if reason == "unsupported snapshot version 9; expected 20"));
+            if reason == "unsupported snapshot version 9; expected 22"));
         assert_eq!(runtime.snapshot().expect("unchanged"), before);
     }
 
@@ -2070,7 +2104,7 @@ mod tests {
         let old = postcard::to_allocvec(&15_u32).expect("old version");
         let err = runtime.restore(&old).expect_err("v15 has no DivMMC");
         assert!(matches!(err, MachineError::InvalidSnapshot { reason }
-            if reason == "unsupported snapshot version 15; expected 20"));
+            if reason == "unsupported snapshot version 15; expected 22"));
         assert_eq!(runtime.snapshot().expect("unchanged"), before);
     }
 
@@ -2083,7 +2117,7 @@ mod tests {
             .restore(&old)
             .expect_err("v8 lacks independent SDS inputs");
         assert!(matches!(err, MachineError::InvalidSnapshot { reason }
-            if reason == "unsupported snapshot version 8; expected 20"));
+            if reason == "unsupported snapshot version 8; expected 22"));
         assert_eq!(runtime.snapshot().expect("unchanged"), before);
     }
 
@@ -2094,7 +2128,7 @@ mod tests {
         let old = postcard::to_allocvec(&7_u32).expect("old version");
         let err = runtime.restore(&old).expect_err("v7 has no TS inputs");
         assert!(matches!(err, MachineError::InvalidSnapshot { reason }
-            if reason == "unsupported snapshot version 7; expected 20"));
+            if reason == "unsupported snapshot version 7; expected 22"));
         assert_eq!(runtime.snapshot().expect("unchanged"), before);
     }
 
@@ -2107,7 +2141,7 @@ mod tests {
             .restore(&old)
             .expect_err("reject old version without payload");
         assert!(
-            matches!(err, MachineError::InvalidSnapshot { reason } if reason == "unsupported snapshot version 6; expected 20")
+            matches!(err, MachineError::InvalidSnapshot { reason } if reason == "unsupported snapshot version 6; expected 22")
         );
         assert_eq!(runtime.snapshot().expect("unchanged"), before);
     }
@@ -2259,7 +2293,7 @@ mod tests {
             .expect_err("version 5 cannot represent current read progress");
         match error {
             MachineError::InvalidSnapshot { reason } => {
-                assert_eq!(reason, "unsupported snapshot version 5; expected 20");
+                assert_eq!(reason, "unsupported snapshot version 5; expected 22");
             }
             other => panic!("expected InvalidSnapshot, got {other:?}"),
         }

@@ -363,7 +363,7 @@ impl<V: AmstradVariant> SpectrumAmstradClassCore<V> {
         self.multiface.reset();
         self.divmmc.reset();
         self.fdc.reset();
-        self.fdc_motor_on = false;
+        self.set_fdc_motor(false);
         self.update_fdc_inputs();
         self.hc = 0;
         self.speaker = SpeakerMixer::default();
@@ -378,7 +378,7 @@ impl<V: AmstradVariant> SpectrumAmstradClassCore<V> {
         apply_128k_bank_pages(snap, &mut self.memory);
         self.memory.write_7ffd(snap.port_7ffd);
         self.memory.write_1ffd(snap.port_1ffd);
-        self.fdc_motor_on = snap.port_1ffd & 8 != 0;
+        self.set_fdc_motor(snap.port_1ffd & 8 != 0);
         self.update_fdc_inputs();
         apply_ay_registers(snap, &mut self.ay);
     }
@@ -446,6 +446,21 @@ impl<V: AmstradVariant> SpectrumAmstradClassCore<V> {
             }
             None => {}
         }
+    }
+
+    fn set_fdc_motor(&mut self, running: bool) {
+        self.fdc_motor_on = running;
+        if V::HAS_FDC {
+            for drive in 0..2 {
+                self.fdc.set_read_id_motor(drive, running);
+            }
+        }
+    }
+
+    /// Start the two modeled spindles at index on native snapshots that
+    /// predate clocked Read ID. The serialized motor latch supplies the level.
+    pub fn restore_legacy_fdc_motor(&mut self) {
+        self.set_fdc_motor(self.fdc_motor_on);
     }
 
     /// Supply the sector-model drive levels independently of FDC media parsing.
@@ -581,7 +596,7 @@ impl<V: AmstradVariant> SpectrumAmstradClassCore<V> {
             self.memory.write_7ffd(data);
         }
         if port & 0xF002 == 0x1000 {
-            self.fdc_motor_on = data & 8 != 0;
+            self.set_fdc_motor(data & 8 != 0);
             self.memory.write_1ffd(data);
             self.update_fdc_inputs();
         }

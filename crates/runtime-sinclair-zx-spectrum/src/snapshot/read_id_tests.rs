@@ -232,3 +232,85 @@ fn read_id_native_boundaries_preserve_results_irq_and_next_id() {
         "case_count":cases.len(),"cases":cases
     })).expect("Read ID native evidence"));
 }
+
+fn clocked_read_id_fixture(kind: &str) -> SpectrumPlus3Runtime {
+    use common_sinclair_zx_spectrum::memory::MemoryBus;
+
+    let (mut runtime, _, _) = read_id_native_fixture(kind);
+    let machine = runtime.machine_mut();
+    // DI; LD BC,$1FFD; LD A,8; OUT (C),A; HALT
+    for (address, byte) in (0x8000..).zip([0xf3, 0x01, 0xfd, 0x1f, 0x3e, 0x08, 0xed, 0x79, 0x76]) {
+        machine.memory.write(address, byte);
+    }
+    machine.z80.regs.pc = 0x8000;
+    machine.advance_tstates(64);
+    assert!(machine.z80.halt);
+    runtime
+}
+
+fn finish_clocked_read_id(runtime: &mut SpectrumPlus3Runtime) -> (u32, [u8; 7]) {
+    let machine = runtime.machine_mut();
+    let mut ticks = 0;
+    while machine.fdc.read_status() == 0x10 {
+        assert!(ticks < 2_000_000, "bounded search");
+        assert!(!machine.fdc.interrupt);
+        machine.advance_tstates(1);
+        ticks += 1;
+    }
+    assert_eq!(machine.fdc.read_status(), 0xd0);
+    assert!(machine.fdc.interrupt);
+    let bytes = std::array::from_fn(|_| machine.fdc.read_data());
+    assert!(!machine.fdc.interrupt);
+    (ticks, bytes)
+}
+
+#[test]
+fn plus3_snapshot_resumes_head_load_and_search_on_the_same_tick() {
+    // Sample during programmed head load, during a search for a recorded ID,
+    // and after the first index in a search on an empty track.
+    for (kind, checkpoint) in [("clean", 4_000), ("clean", 85_000), ("missing-id", 780_000)] {
+        let mut live = clocked_read_id_fixture(kind);
+        send_fdc_command(&mut live, &[3, 0xdf, 8, 0x4a, 0]);
+        live.machine_mut().advance_tstates(checkpoint);
+        assert_eq!(live.machine().fdc.read_status(), 0x10);
+        let bytes = live.snapshot().expect("save active search");
+        assert_eq!(bytes[0], 22);
+        let mut restored = SpectrumPlus3Runtime::blank();
+        restored.restore(&bytes).expect("restore active search");
+        assert_eq!(restored.snapshot().expect("re-encode"), bytes);
+        let baseline = finish_clocked_read_id(&mut live);
+        assert_eq!(finish_clocked_read_id(&mut restored), baseline);
+        let expected = read_id_native_expected(kind, 0, 7);
+        assert_eq!(baseline.1, expected);
+    }
+}
+
+#[test]
+fn plus3_legacy_motor_on_snapshot_starts_at_index_and_keeps_pending_result() {
+    let mut legacy = clocked_read_id_fixture("clean");
+    send_fdc_command(&mut legacy, &[0x4a, 0]);
+    while legacy.machine().fdc.read_status() == 0x10 {
+        legacy.machine_mut().advance_tstates(1);
+    }
+    assert_eq!(legacy.machine_mut().fdc.read_data(), 0);
+    let expected = read_id_native_expected("clean", 0, 7);
+    let old = postcard::to_allocvec(&SpectrumRuntimeSnapshotRefV7 {
+        version: AMSTRAD_SNAPSHOT_VERSION,
+        profile_id: legacy.profile().profile_id.as_str(),
+        time: legacy.time_value(),
+        keyboard_rows: *legacy.keyboard_rows(),
+        machine: legacy.machine(),
+        disk_images: legacy.disk_images(),
+    })
+    .expect("legacy controller prefix");
+
+    let mut restored = SpectrumPlus3Runtime::blank();
+    restored.restore(&old).expect("read v20");
+    read_id_native_drain(&mut restored, &expected[1..]);
+    send_fdc_command(&mut restored, &[0x4a, 0]);
+    // With two IDs, the first event is one quarter of a revolution after index.
+    let first_id_tick = restored.machine().fdc.host_tick_hz().div_ceil(20) as u32;
+    assert_eq!(finish_clocked_read_id(&mut restored), (first_id_tick, expected));
+    assert_eq!(crate::SpectrumPlus2ARuntime::blank().snapshot().expect("+2A")[0], 20);
+    assert_eq!(crate::SpectrumPlus2BRuntime::blank().snapshot().expect("+2B")[0], 20);
+}
