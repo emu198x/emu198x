@@ -174,23 +174,13 @@ is new coverage over code that has never been exercised.
 
 ### The 128K interrupt anchor
 
-`CONFIG_128K.int_start_pixel` puts the `/INT` edge two T-states from
-`top_left_pixel`, where the 48K's lands exactly on it — all three configs
-share `int_scan` 248 and `int_start_pixel` 1, and only a 224-T-state line
-makes that come out right. The live floating bus is byte-exact at
-`top_left_pixel` and 18,432 wrong at the `/INT` anchor, so the raster is
-right and the interrupt is early.
-
-It cannot be moved alone: setting `int_start_pixel` to 5 takes `Float128K`
-from 14364 to 14362, measured. The probe tracks the interrupt one for one,
-and 14364 is a community-reference coordinate whose own note says primary
-hardware capture provenance is incomplete.
-
-**What would settle it:** `Float128K` run under FUSE itself, or a capture
-on real 128K hardware. Both are outside this repo. Until then the
-disagreement is asserted by
-`the_int_anchor_still_disagrees_with_the_bus`, so reconciling it fails a
-test rather than silently outdating the record.
+The old comparison treated FUSE's `top_left_pixel` as the origin of
+the physical bus trace. The integrated model now checks the 128K `/INT`
+pin in master ticks, compares the live bus with FUSE in pattern
+coordinates, and tests the interrupt-relative Float128K guest result.
+All three checks pass. Direct board capture would still be needed to
+qualify the pin-to-fetch timing across physical revisions.
+[128K IRQ and raster validation](../../test-data/spectrum-128k-irq-raster-validation.md).
 
 ### floatspy's remaining byte, and Float48K's 14337
 
