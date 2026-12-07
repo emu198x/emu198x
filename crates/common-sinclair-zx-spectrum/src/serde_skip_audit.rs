@@ -54,12 +54,13 @@ const EXPECTED_SERDE_SKIPS: &[SerdeSkipAudit] = &[
     },
     SerdeSkipAudit {
         path: "crates/emu198x-nec-upd765a/src/lib.rs",
-        expected: 0,
-        justification: "Spectrum snapshot v5 carries live mounted disks, \
-                        protection and in-flight writes in the FDC. Replaying \
-                        original cached source bytes would discard writes. \
-                        Keep this zero-count entry to reject any future skip; \
-                        see the +3 amendment in savestate-live-machine-serde.md.",
+        expected: 1,
+        justification: "The clocked Read ID state is stored in the +3 v22 \
+                        snapshot extension to preserve the v20 prefix. The \
+                        machine restores spindle phase and pending search \
+                        from that extension. With v20 it starts the spindle \
+                        at index using the saved motor latch. Disk contents, \
+                        protection and in-flight writes remain in the prefix.",
     },
     SerdeSkipAudit {
         path: "crates/emu198x-zilog-z80/src/walker.rs",
