@@ -232,7 +232,9 @@ impl<V: Class128kVariant> Spectrum128kClassCore<V> {
     /// Bus-level port read — see `SpectrumMachineCore::port_read` on
     /// the 48K-class core for the rationale.
     pub fn port_read(&mut self, port: u16) -> u8 {
-        self.io_read(port)
+        let value = self.io_read(port);
+        self.latch_paging(port, value);
+        value
     }
 
     /// Bus-level port write — see `SpectrumMachineCore::port_write`.
@@ -526,6 +528,14 @@ impl<V: Class128kVariant> Spectrum128kClassCore<V> {
         }
     }
 
+    // The 128/+2 PAL decodes both I/O read and write strobes for BANK.
+    // Sinclair ZX Spectrum 128 Service Manual §4.12.11–12.
+    fn latch_paging(&mut self, port: u16, data: u8) {
+        if port & 0x8002 == 0 {
+            self.memory.write_7ffd(data);
+        }
+    }
+
     pub(crate) fn io_write(&mut self, port: u16, data: u8) {
         let pc = self.z80.regs.pc;
         self.io_trace.record(pc, port, data, true);
@@ -555,10 +565,7 @@ impl<V: Class128kVariant> Spectrum128kClassCore<V> {
             self.recorder.set_mic_level(data & 0x08 != 0);
         }
 
-        // Memory paging: port $7FFD (active when bit 1 = 0 and bit 15 = 0).
-        if port & 0x8002 == 0x0000 {
-            self.memory.write_7ffd(data);
-        }
+        self.latch_paging(port, data);
 
         // AY register select ($FFFD) and data write ($BFFD).
         if port & 0xC002 == 0xC000 {
@@ -644,10 +651,8 @@ impl<V: Class128kVariant> SpectrumDriver for Spectrum128kClassCore<V> {
 
     #[inline(always)]
     fn tick_cpu_and_bus(&mut self) {
-        let floating_read = self.z80.iorq
-            && self.z80.rd
-            && !self.z80.m1
-            && self.is_floating_bus_port(self.z80.addr);
+        let io_read = self.z80.iorq && self.z80.rd && !self.z80.m1;
+        let floating_read = io_read && self.is_floating_bus_port(self.z80.addr);
         let read_pc = self.z80.regs.pc;
         let read_port = self.z80.addr;
         if floating_read {
@@ -657,8 +662,13 @@ impl<V: Class128kVariant> SpectrumDriver for Spectrum128kClassCore<V> {
         }
         let read_data = self.z80.data_in;
         self.z80.tick();
-        if floating_read && !self.z80.iorq {
-            self.io_trace.record(read_pc, read_port, read_data, false);
+        if io_read && !self.z80.iorq {
+            if floating_read {
+                self.io_trace.record(read_pc, read_port, read_data, false);
+            }
+            // BANK latches on the trailing edge. Use the same data pins
+            // the Z80 sampled, after the last possible ULA bus update.
+            self.latch_paging(read_port, read_data);
         }
         self.handle_bus();
     }
@@ -900,6 +910,91 @@ mod tests {
         m.io_write(0x7FFD, 0x03);
         assert_eq!(m.memory.current_bank(), 3);
         assert_eq!(m.memory.read(0xC000), 0xBB);
+    }
+
+    fn read_port_with_cpu<V: Class128kVariant>(m: &mut Spectrum128kClassCore<V>, port: u16) -> u8 {
+        let [lo, hi] = port.to_le_bytes();
+        // LD BC,port / IN A,(C) / HALT. Both ROMs carry the same program.
+        let program = [0x01, lo, hi, 0xED, 0x78, 0x76];
+        m.memory.load_roms(&program, &program);
+        m.z80 = Z80::new();
+        let mut read_started = false;
+        for _ in 0..(256 * TIMING_128K.cpu_divisor) {
+            m.advance_halfcycles(1);
+            if read_started && !m.z80.iorq {
+                return m.z80.regs.a();
+            }
+            read_started |= m.z80.iorq && m.z80.rd;
+        }
+        panic!("Z80 did not complete IN from {port:#06x}");
+    }
+
+    fn check_read_latches_idle_bus<V: Class128kVariant>(mut m: Spectrum128kClassCore<V>) {
+        m.advance_tstates(1_000);
+        assert_eq!(read_port_with_cpu(&mut m, 0x7FFD), 0xFF);
+        assert_eq!(m.memory.current_bank(), 7);
+        assert_eq!(m.memory.current_rom(), 1);
+        assert_eq!(m.memory.screen_bank(), 7);
+        assert!(m.memory.is_paging_locked());
+    }
+
+    #[test]
+    fn read_7ffd_latches_idle_bus_on_128k() {
+        check_read_latches_idle_bus(Spectrum128K::new());
+    }
+
+    #[test]
+    fn read_7ffd_latches_idle_bus_on_grey_plus2() {
+        check_read_latches_idle_bus(SpectrumPlus2::new());
+    }
+
+    #[test]
+    fn read_7ffd_latches_the_display_byte_at_the_end_of_the_cycle() {
+        let mut m = Spectrum128K::new();
+        m.memory.ram_bank_mut(5)[..6912].fill(5);
+        // The port read starts with the bus idle and ends on a display fetch.
+        m.advance_tstates(14_344);
+        assert_eq!(read_port_with_cpu(&mut m, 0x7FFD), 5);
+        assert_eq!(m.memory.current_bank(), 5);
+        assert!(!m.memory.is_paging_locked());
+    }
+
+    #[test]
+    fn read_7ffd_mirror_latches_value_driven_by_the_keyboard_port() {
+        let mut m = Spectrum128K::new();
+        m.keyboard[0] = 0xF4;
+        // A15, A1 and A0 are all low, so both BANK and the ULA respond.
+        let value = read_port_with_cpu(&mut m, 0x7EFC);
+        assert_eq!(value & 7, 4);
+        assert_eq!(m.memory.current_bank(), 4);
+    }
+
+    #[test]
+    fn read_7ffd_cannot_change_a_locked_latch() {
+        let mut m = Spectrum128K::new();
+        m.port_write(0x7FFD, 0x23);
+        assert_eq!(read_port_with_cpu(&mut m, 0x7FFD), 0xFF);
+        assert_eq!(m.memory.current_bank(), 3);
+        assert!(m.memory.is_paging_locked());
+    }
+
+    #[test]
+    fn reads_outside_the_paging_decode_leave_the_latch_alone() {
+        for port in [0xFFFD, 0x7FFF] {
+            let mut m = Spectrum128K::new();
+            m.port_write(0x7FFD, 0x03);
+            read_port_with_cpu(&mut m, port);
+            assert_eq!(m.memory.current_bank(), 3, "port {port:#06x}");
+            assert!(!m.memory.is_paging_locked(), "port {port:#06x}");
+        }
+    }
+
+    #[test]
+    fn direct_port_read_has_the_same_paging_side_effect() {
+        let mut m = Spectrum128K::new();
+        assert_eq!(m.port_read(0x7FFD), 0xFF);
+        assert_eq!(m.memory.current_bank(), 7);
+        assert!(m.memory.is_paging_locked());
     }
 
     #[test]
