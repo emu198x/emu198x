@@ -245,7 +245,7 @@ fn original_profiles_keep_frozen_native_output_and_exact_continuation() {
                     Model::SpectrumPlus2A | Model::SpectrumPlus2B | Model::SpectrumPlus3
                 );
                 let expected_amstrad_version = if model == Model::SpectrumPlus3 {
-                    22
+                    23
                 } else {
                     20
                 };
