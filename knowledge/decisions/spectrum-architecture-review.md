@@ -189,7 +189,7 @@ Smith Chapter 11 Table 11-1 documents that the early 5Cxxx ULA starts HSync at h
 
 ### 14335 "late timing" is a Z80-die-batch dependency, not a board-issue dependency (Chapter 21)
 
-Smith confirms that the 42 ns /INT-to-clock-rise lag responsible for the 14335 (late) vs 14336 (early) one-T-state discrepancy is measured on a 6C001E-7 (Issue 3+ ULA). The "intolerance" is on the Z80 side — specific Z80 die batches that have stricter setup-time requirements than the 80 ns Zilog datasheet figure. Implication: emulators should not key 14335 vs 14336 on board-issue; 14336 is the canonical value for every variant. 14335 would only be needed to reproduce a specific real-machine "warm Z80" corner case that does not affect any catalogue entry.
+Smith confirms that the 42 ns /INT-to-clock-rise lag responsible for the 14335 (late) vs 14336 (early) one-T-state discrepancy is measured on a 6C001E-7 (Issue 4 ULA, as identified in chapter 24). The "intolerance" is on the Z80 side — specific Z80 die batches that have stricter setup-time requirements than the 80 ns Zilog datasheet figure. Implication: emulators should not key 14335 vs 14336 on board-issue; 14336 is the canonical 48K reference value. 14335 would only be needed to reproduce a specific real-machine "warm Z80" corner case that does not affect any catalogue entry.
 
 ### TS2068 timing is not from Smith (Chapter 11)
 
