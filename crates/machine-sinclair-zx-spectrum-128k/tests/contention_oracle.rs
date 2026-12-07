@@ -17,11 +17,8 @@
 //!
 //! ## What it finds
 //!
-//! **Both constants are right, jointly and individually.** The sweep has a
-//! sharp isolated minimum of **17 of 375,408** at the origin below, and
-//! everything either side of it costs about 85,000. A window whose sum was
-//! right and whose parts were not would show a broad minimum or a displaced
-//! one; this shows neither.
+//! The sweep requires agreement on every sample at the pinned origin.
+//! Shifting that origin by one T-state produces tens of thousands of mismatches.
 //!
 //! ```sh
 //! cargo test --release -p machine-sinclair-zx-spectrum-128k \
@@ -237,13 +234,16 @@ fn prepare_at(case: &Case, roms: &(Vec<u8>, Vec<u8>), skew: u32) -> Spectrum128K
     }
 
     // Align to a frame boundary so the measured window is exactly one
-    // frame of contention, then aim the CPU at the filled region. The ROM
-    // never runs, so IFF1 stays clear and no interrupt perturbs the count.
+    // frame of contention. Any reset ROM execution during the skew happens
+    // before the fixture starts.
     while tstate_in_frame(&machine) != 0 {
         machine.advance_tstates(1);
     }
     machine.advance_tstates(skew);
     machine.z80.regs.pc = CODE_BASE;
+    // Skewing advances the CPU as well as the raster. Start the fixture
+    // with a fresh opcode fetch, even if reset ROM execution is mid-cycle.
+    machine.z80.restart_at_instruction_boundary();
     (case.setup)(&mut machine);
     machine
 }
@@ -263,15 +263,8 @@ fn step_one_instruction(machine: &mut Spectrum128K) -> u32 {
 }
 
 /// `(arrival T-state, measured cost)` for a frame's worth of one case.
-///
-/// The first two instructions of each pass are discarded: aiming `PC` at
-/// the stream lands mid-M-cycle whenever the skew does, so the first
-/// retirement is the tail of whatever the CPU was already doing.
 fn arrival_samples(case: &Case, roms: &(Vec<u8>, Vec<u8>), skew: u32) -> Vec<(u32, u32)> {
     let mut machine = prepare_at(case, roms, skew);
-    for _ in 0..2 {
-        step_one_instruction(&mut machine);
-    }
     let mut out = Vec::new();
     let mut spent = 0u32;
     while spent < FRAME_TSTATES {
@@ -285,6 +278,12 @@ fn arrival_samples(case: &Case, roms: &(Vec<u8>, Vec<u8>), skew: u32) -> Vec<(u3
             case.name
         );
         let cost = step_one_instruction(&mut machine);
+        assert_eq!(
+            machine.z80.regs.pc,
+            pc + case.bytes.len() as u16,
+            "{}: skew {skew}, arrival {arrival}, PC {pc:#06x} did not retire the fixture instruction",
+            case.name
+        );
         out.push((arrival, cost));
         spent += cost;
     }
@@ -526,35 +525,8 @@ fn memory_contention_matches_fuse_at_every_arrival_tstate() {
         );
     }
 
-    // The ratchet, and it goes last so a red run still prints everything
-    // above it. A ceiling, not a target: lower it in the commit that earns
-    // it, never raise it.
-    // 17 of 375,406, and the shape of the sweep is the result. The
-    // minimum is sharp and isolated: one T-state either side costs about
-    // 87,000, and the whole rest of the frame is worse still. So the
-    // `/Border` coordinate and the delay-table index offset are jointly
-    // right — the sum HALT2INT128 pinned is the sum FUSE wants, and
-    // neither constant is carrying an error the other hides.
-    //
-    // The seventeen are harness residue, not engine defects, and they say
-    // so in their own numbers: every one reports a cost far below the
-    // instruction's uncontended length — 8 T-states for a six-M-cycle
-    // `LD BC,(nn)` — which is the tail of an M-cycle already in flight
-    // when the pass started. Two discarded instructions is not always
-    // enough at every skew. The two single-M-cycle anchors are wrong at
-    // 0 of 202,568 samples between them, which is the check that this is
-    // residue rather than a shape the gate gets wrong. The 48K's
-    // differential carries eighteen of exactly the same kind.
-    //
-    // Left visible rather than tuned away: raising the discard to silence
-    // them would also silence a real short cost.
-    //
-    // A ceiling, not a target: lower it in the commit that earns it,
-    // never raise it.
-    const RATCHET: usize = 17;
-    assert!(
-        total <= RATCHET,
-        "128K memory contention regressed against FUSE: {total} of \
-         {samples_total} samples disagree, was {RATCHET}"
+    assert_eq!(
+        total, 0,
+        "128K memory contention: {total} of {samples_total} samples disagree with FUSE"
     );
 }
