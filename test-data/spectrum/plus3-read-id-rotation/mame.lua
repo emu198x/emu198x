@@ -5,6 +5,7 @@ local cpu = assert(machine.devices[":maincpu"])
 local io_space = assert(cpu.spaces["io"])
 local memory = assert(cpu.spaces["program"])
 local delay = assert(tonumber(os.getenv("READ_ID_DELAY_MS"))) / 1000
+local fm = os.getenv("READ_ID_FM") == "1"
 
 local function ready(base)
     for _ = 1, 20000 do
@@ -27,7 +28,7 @@ local function replay()
     local motor = emu.time()
     emu.wait(delay)
     ready(0x80)
-    io_space:write_u8(0x3ffd, 0x4a)
+    io_space:write_u8(0x3ffd, fm and 0x0a or 0x4a)
     ready(0x90)
     local start = emu.time()
     io_space:write_u8(0x3ffd, 0)
@@ -41,10 +42,15 @@ local function replay()
     end
     assert(ready(0x80) == 0x80)
     assert(cpu.state["PC"].value == 0x8002, "the CPU must remain parked")
-    assert(result[1] == 0 and result[2] == 0 and result[3] == 0,
-        "Read ID must succeed")
-    assert(result[4] == 0 and result[5] == 0 and result[6] >= 1 and result[6] <= 9 and result[7] == 2,
-        "Read ID must return a recorded ID from the authored track")
+    if fm then
+        assert(result[1] == 0x40 and result[2] == 0x05 and result[3] == 0,
+            "the FM search must finish with Missing Address Mark and No Data")
+    else
+        assert(result[1] == 0 and result[2] == 0 and result[3] == 0,
+            "Read ID must succeed")
+        assert(result[4] == 0 and result[5] == 0 and result[6] >= 1 and result[6] <= 9 and result[7] == 2,
+            "Read ID must return a recorded ID from the authored track")
+    end
     for i, byte in ipairs(result) do
         result[i] = string.format("%02x", byte)
     end
