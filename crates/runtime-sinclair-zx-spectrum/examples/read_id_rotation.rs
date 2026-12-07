@@ -24,7 +24,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         machine.advance_tstates(64);
         assert!(machine.z80.halt, "the motor-on program did not finish");
 
-        let cpu_hz = u64::from(machine.fdc.host_tick_hz());
+        let cpu_hz = machine.fdc.host_tick_hz();
         machine.advance_tstates(u32::try_from(delay_ms * cpu_hz / 1000)?);
         assert_eq!(machine.fdc.read_status(), 0x80);
         machine.fdc.write_data(0x4a);
