@@ -177,6 +177,8 @@ pub struct EcsCore<C: Configuration> {
     /// Unconsumed CPU edges when exact instruction stepping stops part-way
     /// through one Amiga system tick.
     cpu_domain_phase: CpuDomainPhase,
+    /// C1 bus-cycle state carried between system ticks.
+    c1_bus_sync: common_commodore_amiga::c1_sync::C1BusSync,
     memory: Memory,
     /// Floppy drives DF0 to DF3 — head / motor / MFM track encoder per
     /// drive. They respond to CIA-B PRB control pulses and feed CIA-A
@@ -357,6 +359,13 @@ pub struct AmigaEcsSnapshot {
     cpu: ActiveCpu,
     cpu_clock: CpuClock,
     cpu_domain_phase: CpuDomainPhase,
+    /// The runtime envelope carries this as its trailing field (version 69),
+    /// so saves from versions 66 to 68 keep their byte layout.
+    #[serde(
+        serialize_with = "common_commodore_amiga::c1_sync::serialize_in_machine",
+        deserialize_with = "common_commodore_amiga::c1_sync::deserialize_in_machine"
+    )]
+    c1_bus_sync: common_commodore_amiga::c1_sync::C1BusSync,
     memory: Memory,
     drives: AmigaFloppyChain,
     track_cache: Option<(usize, u32, u32, Vec<u8>)>,
@@ -387,6 +396,19 @@ pub struct AmigaEcsSnapshot {
     prev_cia_a_irq: bool,
     prev_cia_b_irq: bool,
     e_clock_phase: u64,
+}
+
+impl AmigaEcsSnapshot {
+    /// C1 bus-cycle state, which travels outside this struct's serde layout.
+    #[must_use]
+    pub fn c1_bus_sync(&self) -> common_commodore_amiga::c1_sync::C1BusSync {
+        self.c1_bus_sync
+    }
+
+    /// Install C1 bus-cycle state read from the runtime envelope.
+    pub fn set_c1_bus_sync(&mut self, sync: common_commodore_amiga::c1_sync::C1BusSync) {
+        self.c1_bus_sync = sync;
+    }
 }
 
 impl AmigaEcsSnapshot {
@@ -526,6 +548,7 @@ impl<C: Configuration> EcsCore<C> {
             cpu,
             cpu_clock: CpuClock::from_ratio(1, 1),
             cpu_domain_phase: CpuDomainPhase::default(),
+            c1_bus_sync: common_commodore_amiga::c1_sync::C1BusSync::default(),
             memory,
             drives,
             track_cache: None,
@@ -1479,6 +1502,7 @@ impl<C: Configuration> EcsCore<C> {
     pub fn cpu_domain_phase_is_coherent(&self) -> bool {
         self.cpu_domain_phase
             .snapshot_is_coherent(self.cpu_clock, self.tick_count)
+            && self.c1_bus_sync.coherent_with(self.cpu_base())
     }
 
     /// Drain instruction boundaries retained since the previous observation.
@@ -2016,6 +2040,7 @@ impl<C: Configuration> EcsCore<C> {
             cpu: self.cpu.clone(),
             cpu_clock: self.cpu_clock,
             cpu_domain_phase: self.cpu_domain_phase,
+            c1_bus_sync: self.c1_bus_sync,
             memory: self.memory.clone(),
             drives: self.drives.clone(),
             track_cache: self.track_cache.clone(),
@@ -2066,6 +2091,7 @@ impl<C: Configuration> EcsCore<C> {
         self.cpu = snap.cpu;
         self.cpu_clock = snap.cpu_clock;
         self.cpu_domain_phase = snap.cpu_domain_phase;
+        self.c1_bus_sync = snap.c1_bus_sync;
         self.memory = snap.memory;
         self.drives = snap.drives;
         self.track_cache = snap.track_cache;
@@ -2202,6 +2228,12 @@ impl<C: Configuration> AmigaDriver for EcsCore<C> {
     }
     fn cpu_domain_phase_mut(&mut self) -> &mut CpuDomainPhase {
         &mut self.cpu_domain_phase
+    }
+    fn c1_bus_sync(&self) -> &common_commodore_amiga::c1_sync::C1BusSync {
+        &self.c1_bus_sync
+    }
+    fn c1_bus_sync_mut(&mut self) -> &mut common_commodore_amiga::c1_sync::C1BusSync {
+        &mut self.c1_bus_sync
     }
 
     fn reset_external_devices_from_cpu(&mut self) {
@@ -2993,21 +3025,11 @@ mod bus_plan_dispatch_tests {
         let mut amiga = machine();
         configure_diwhigh_demoted_bitplane_slot(&mut amiga);
 
-        amiga.cpu.state = State::BusCycle {
-            op: MicroOp::WriteWord,
-            addr: 0x0000_1000,
-            fc: FunctionCode::SupervisorData,
-            is_read: false,
-            is_word: true,
-            data: Some(0xA55A),
-            cycle_count: 2,
-        };
-        amiga.cpu.bus_status = BusStatus::Wait;
-
-        <AmigaEcs as AmigaDriver>::service_cpu_bus(&mut amiga);
-
-        assert_eq!(amiga.cpu.bus_status, BusStatus::Ready(0));
-        assert_eq!(amiga.memory.read_chip_ram_word(0x1000), 0xA55A);
+        // A C1-synchronised CPU access in the next CCK uses this cell, so the
+        // release is the cell's occupancy (amiga-cpu-bus-cycles-sync-to-c1.md).
+        assert!(!<AmigaEcs as AmigaDriver>::chip_bus_cell_held_by_dma(
+            &amiga
+        ));
     }
 
     #[test]
@@ -3245,21 +3267,11 @@ mod bus_plan_dispatch_tests {
         assert_eq!(plan.sprite_dma_service_channel, None);
         assert!(plan.cpu_chip_bus_granted);
 
-        amiga.cpu.state = State::BusCycle {
-            op: MicroOp::WriteWord,
-            addr: 0x0000_1000,
-            fc: FunctionCode::SupervisorData,
-            is_read: false,
-            is_word: true,
-            data: Some(0xC33C),
-            cycle_count: 2,
-        };
-        amiga.cpu.bus_status = BusStatus::Wait;
-
-        <AmigaEcs as AmigaDriver>::service_cpu_bus(&mut amiga);
-
-        assert_eq!(amiga.cpu.bus_status, BusStatus::Ready(0));
-        assert_eq!(amiga.memory.read_chip_ram_word(0x1000), 0xC33C);
+        // A C1-synchronised CPU access in the next CCK uses this cell, so the
+        // release is the cell's occupancy (amiga-cpu-bus-cycles-sync-to-c1.md).
+        assert!(!<AmigaEcs as AmigaDriver>::chip_bus_cell_held_by_dma(
+            &amiga
+        ));
     }
 
     #[test]
@@ -3315,7 +3327,9 @@ mod bus_plan_dispatch_tests {
             is_read: false,
             is_word: true,
             data: Some(0x5AA5),
-            cycle_count: 2,
+            // Response point in CCK $1C, whose access uses the sprite's cell
+            // $1B (amiga-cpu-bus-cycles-sync-to-c1.md).
+            cycle_count: 0,
         };
         amiga.cpu.bus_status = BusStatus::Wait;
 
@@ -3335,7 +3349,15 @@ mod bus_plan_dispatch_tests {
         // The second master/4 phase is still part of the same CCK.
         amiga.tick();
         assert_eq!(amiga.cpu.bus_status, BusStatus::Wait);
+        amiga.tick();
+        amiga.tick(); // CCK $1C would use cell $1B
+        assert_eq!(amiga.agnus.hpos, 0x1C);
+        assert_eq!(amiga.cpu.bus_status, BusStatus::Wait);
         assert_eq!(amiga.memory.read_chip_ram_word(0x1000), 0);
+        amiga.tick();
+        amiga.tick(); // CCK $1D uses free cell $1C
+        assert_eq!(amiga.agnus.hpos, 0x1D);
+        assert_eq!(amiga.memory.read_chip_ram_word(0x1000), 0x5AA5);
     }
 
     #[test]

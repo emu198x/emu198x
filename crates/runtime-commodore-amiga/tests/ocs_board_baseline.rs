@@ -1,6 +1,6 @@
 //! Immutable original v67 continuations before the RTC correction and OCS split.
 mod legacy_v67;
-mod long_fields;
+mod refrozen;
 use legacy_v67::Originals;
 use std::path::{Path, PathBuf};
 
@@ -375,7 +375,7 @@ fn original_v67_native_and_boot_phase_continuations_remain_exact() {
         }
     }
     let mut cases = 0;
-    let mut refrozen = long_fields::Refrozen::open("ocs-v67");
+    let mut refrozen = refrozen::Refrozen::open("ocs-v67");
     for model in models() {
         let phases: &[bool] = if model.is_a1000() {
             &[true, false]
@@ -441,35 +441,44 @@ fn original_v67_native_and_boot_phase_continuations_remain_exact() {
                     assert_eq!(digest(&current_final), actual_hash);
                     let actual_fields_bytes =
                         postcard::to_allocvec(&actual_fields).expect("current fields");
-                    let original_fields_bytes =
-                        postcard::to_allocvec(&original_fields).expect("original fields");
 
                     // Restored path: the original rule, or a re-frozen output.
-                    let expected = refrozen.expected(&name, &original_output, &actual, || {
-                        actual_fields_bytes == original_fields_bytes
-                            && (cpu_progress_may_differ(model)
-                                || long_fields::passes(|| {
-                                    legacy_v67::assert_migrated_save(
-                                        &final_state,
-                                        &current_final,
-                                        rtc_added,
-                                    );
-                                }))
-                    });
+                    let expected = refrozen.expected(
+                        &name,
+                        &original_output,
+                        &actual,
+                        |expected, refrozen| {
+                            let (expected_fields, expected_hash): (Vec<Field>, [u8; 32]) =
+                                postcard::from_bytes(expected).expect("expected packets");
+                            actual_fields_bytes
+                                == postcard::to_allocvec(&expected_fields).expect("expected")
+                                && if refrozen {
+                                    actual_hash == expected_hash
+                                } else {
+                                    cpu_progress_may_differ(model)
+                                        || refrozen::passes(|| {
+                                            legacy_v67::assert_migrated_save(
+                                                &final_state,
+                                                &current_final,
+                                                rtc_added,
+                                            );
+                                        })
+                                }
+                        },
+                    );
                     let (expected_fields, expected_final_hash): (Vec<Field>, [u8; 32]) =
                         postcard::from_bytes(&expected).expect("expected packets");
                     let expected_fields_bytes =
                         postcard::to_allocvec(&expected_fields).expect("expected fields");
                     if refrozen.is_refrozen(&name) {
-                        // The longer fields move the guest's progress, so the
-                        // final save is compared whole against the re-frozen
-                        // hash.
-                        assert_eq!(current_final.first(), Some(&68), "{name}: v68 final save");
+                        // A re-freeze that moves the guest's progress has its
+                        // own final save, compared whole.
+                        assert_eq!(current_final.first(), Some(&69), "{name}: v69 final save");
                         assert_eq!(actual_hash, expected_final_hash, "{name}: final save");
                     } else if cpu_progress_may_differ(model) {
                         // Guest CPU state (registers, counters, bridge phase)
-                        // legitimately differs; the envelope must still be v68.
-                        assert_eq!(current_final.first(), Some(&68), "{name}: v68 final save");
+                        // legitimately differs; the envelope must still be v69.
+                        assert_eq!(current_final.first(), Some(&69), "{name}: v69 final save");
                     } else {
                         legacy_v67::assert_migrated_save(&final_state, &current_final, rtc_added);
                     }
@@ -493,16 +502,18 @@ fn original_v67_native_and_boot_phase_continuations_remain_exact() {
                         &fresh_key,
                         &original_comparable,
                         &live_comparable,
-                        || {
-                            long_fields::passes(|| {
-                                if cpu_progress_may_differ(model) {
+                        |expected, refrozen| {
+                            refrozen::passes(|| {
+                                if cpu_progress_may_differ(model) && !refrozen {
+                                    let (expected_fields, _): (Vec<Field>, [u8; 32]) =
+                                        postcard::from_bytes(expected).expect("expected fresh");
                                     assert_only_first_field_tick_differs(
                                         &name,
                                         &live_fields,
-                                        &original_fields,
+                                        &expected_fields,
                                     );
                                 } else {
-                                    assert!(live_comparable == original_comparable);
+                                    assert!(live_comparable == expected);
                                 }
                             })
                         },

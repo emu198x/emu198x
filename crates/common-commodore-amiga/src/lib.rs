@@ -15,6 +15,7 @@
 //! `knowledge/decisions/amiga-full-family-architecture-review.md`.
 
 pub mod board;
+pub mod c1_sync;
 pub mod cia;
 pub mod clock;
 pub mod copper;

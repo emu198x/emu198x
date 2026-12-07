@@ -1,8 +1,11 @@
 //! Exact comparisons for the approved version/RTC-presence migration.
 pub fn assert_migrated_save(old: &[u8], current: &[u8], rtc_added: bool) {
     assert_eq!(old.first(), Some(&66), "immutable v66 envelope");
-    assert_eq!(current.first(), Some(&68), "new writer must emit v68");
-    assert_eq!(old.len(), current.len(), "saved field layout is unchanged");
+    assert_eq!(current.first(), Some(&69), "new writer emits v69");
+    // Version 69 appends the C1 bus-cycle state after the unchanged envelope.
+    // A restored legacy save has no cycle in flight: two empty options.
+    let (current, c1_bus_sync) = current.split_at(old.len());
+    assert_eq!(c1_bus_sync, [0, 0], "no C1 cycle in flight");
     let changes: Vec<_> = old
         .iter()
         .zip(current)

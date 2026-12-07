@@ -6,14 +6,14 @@ use runtime_commodore_amiga::{AmigaLiveAccess, AmigaRuntimeKind, Model};
 fn already_valid_v66_payloads_restore_for_every_existing_profile() {
     for model in Model::VARIANTS {
         let source = AmigaRuntimeKind::blank(model);
-        let current = source.snapshot().expect("v68 state");
-        assert_eq!(current[0], 68);
+        let current = source.snapshot().expect("v69 state");
+        assert_eq!(current[0], 69);
         let mut old = current.clone();
         old[0] = 66;
         let mut restored = AmigaRuntimeKind::blank(model);
         restored.restore(&old).expect("explicit v66 reader");
         assert!(
-            restored.snapshot().expect("resaved v68") == current,
+            restored.snapshot().expect("resaved v69") == current,
             "{model:?}: every payload byte"
         );
     }

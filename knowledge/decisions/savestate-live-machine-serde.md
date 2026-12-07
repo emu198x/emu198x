@@ -214,6 +214,25 @@ The bridge's live state therefore includes the count, and the Amiga
 runtime envelope advances from version 65 to version 66 and rejects
 version 65 before decoding.
 
+## Amiga C1 bus-cycle amendment
+
+A stock 68000 cycle that the board synchronises to C1 makes its access on
+one half of the CCK and is answered on the next tick, and it competes for
+the DMA cell one CCK behind its access
+([amiga-cpu-bus-cycles-sync-to-c1.md](amiga-cpu-bus-cycles-sync-to-c1.md)).
+Between those ticks the answer is live state, and so is the previous CCK's
+DMA occupancy. A snapshot without them would drop an access already made, or
+admit the CPU into a cell DMA held.
+
+The machine snapshot carries both (`C1BusSync`). The Amiga runtime envelope
+advances from version 68 to version 69 by appending that state after the
+unchanged version-68 envelope. While the envelope encodes or decodes, a
+scoped guard makes the machine snapshot's own copy of the field take no
+bytes. So the frozen version-66 and version-67 board fixtures still decode
+byte for byte, and they start with no cycle in flight, which is what the
+older model they were saved from always had. A machine snapshot encoded on
+its own still carries the field.
+
 ## Atari (decided 2026-06-26): use serde, same as everyone else
 
 The Atari chips (TIA, RIOT/6532, ANTIC, GTIA, POKEY, MARIA) carry **hand-rolled
