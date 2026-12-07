@@ -59,6 +59,17 @@ As a negative control, omit `-flop1`. The Lua probe reports
 `Read ID must succeed` and emits no `READ_ID` row. Check the output row even
 when MAME exits successfully.
 
+## Missing ID on a spinning disk
+
+Repeat the MAME loop with `READ_ID_FM=1` exported. The probe now sends FM Read
+ID (0A 00) on the same MFM track. At 500, 575 and 700 ms after motor-on, MAME
+waited 300.025, 225.025 and 300.025 ms respectively. In all three runs the
+controller returned ST0 = 40h (abnormal termination), ST1 = 05h (Missing
+Address Mark and No Data) and ST2 = 00h. The wait shortened by the full
+75 ms shift in command timing and repeated after a full turn, consistent
+with termination at the second index pulse, as specified in the
+[NEC µPD765 datasheet, Read ID](https://www.bitsavers.org/components/nec/_dataSheets/uPD765_Data_Sheet_Dec78.pdf#page=13).
+
 ## Scope of the result
 
 Extended DSK supplies the IDs and their recorded order. MAME builds a track
