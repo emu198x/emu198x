@@ -85,6 +85,27 @@ Run the MAME loop with `READ_ID_EMPTY=1`, `READ_ID_FM=0`, and
 the same waits at all three delays. The blank image checks the timeout
 even when the controller's media model does not retain recording density.
 
+## Clocked Emu198x replay
+
+With the clocked controller, the three motor-on delays put Read ID into
+the busy state (`10h`). The recorded track returns IDs 6, 9 and 6
+after waits of 22.213, 13.880 and 22.213 ms. This reproduces the
+phase change and full-turn repeat while using evenly spaced ID events
+for sector-only media.
+
+Run the same Emu198x example against the empty track to check the
+two-index timeout.
+
+```sh
+cargo run --locked --release -p runtime-sinclair-zx-spectrum \
+  --example read_id_rotation -- "$scratch/empty.dsk" --empty
+```
+
+The empty track returns ST0/ST1/ST2 = 40h/05h/00h after 299.991,
+224.991 and 299.991 ms. The command in the Rust example follows the
+motor-on write by the remaining instructions in its 64 T-state setup.
+The Lua probe also samples the result only every 25 µs.
+
 ## Scope of the result
 
 Extended DSK supplies the IDs and their recorded order. MAME builds a track
@@ -92,10 +113,7 @@ from that data, so the observed starting sector and exact result latency
 describe MAME's track layout. Absolute angular placement, head-load timing
 and tolerance against a physical +3 still need independent evidence.
 
-A clocked search should first qualify the execution-to-result transition,
-the relative phase and full-turn controls above, and unsuccessful searches
-across index events. The model also needs READY and IRQ checks and a native
-snapshot replay that resumes an in-flight command. Coordinate those
-acceptance cases in
-[the Read ID clocking issue](https://github.com/emu198x/emu198x/issues/1922)
-and [the shared read-service timing issue](https://github.com/emu198x/emu198x/issues/1831).
+The controller tests exercise READY loss and the result IRQ. The native
++3 snapshot tests resume during head load, during ID search, and after
+the first index of a failed search. The broader read and write timing
+work is tracked separately. [Shared read-service timing](https://github.com/emu198x/emu198x/issues/1831)

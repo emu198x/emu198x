@@ -253,6 +253,19 @@ pub trait SpectrumMachine: Serialize + for<'de> Deserialize<'de> + SpectrumDrive
     /// `LoadPortableSnapshot` (when that lands).
     fn apply_snapshot(&mut self, snap: &Snapshot);
 
+    /// Timing extension for native +3 snapshots.
+    fn plus3_read_id_timing(&self) -> Option<emu198x_nec_upd765a::ReadIdTiming> {
+        None
+    }
+
+    /// Restore the +3 timing extension, or start a legacy spindle at index.
+    fn restore_plus3_read_id_timing(
+        &mut self,
+        _timing: Option<emu198x_nec_upd765a::ReadIdTiming>,
+    ) -> bool {
+        false
+    }
+
     /// The Beta Disk spindle phase is versioned by the runtime envelope.
     fn beta_disk_index_phase(&self) -> Option<u32> {
         None

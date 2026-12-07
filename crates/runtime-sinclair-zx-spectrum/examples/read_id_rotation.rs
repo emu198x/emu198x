@@ -7,9 +7,9 @@ use emu198x_nec_upd765a::dsk;
 use machine_sinclair_zx_spectrum_plus3::SpectrumPlus3;
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let path = std::env::args_os()
-        .nth(1)
-        .ok_or("expected path to the rotation DSK")?;
+    let mut args = std::env::args_os().skip(1);
+    let path = args.next().ok_or("expected path to the rotation DSK")?;
+    let empty = args.next().is_some_and(|flag| flag == "--empty");
     let disk = std::fs::read(path)?;
     for delay_ms in [500, 575, 700] {
         let mut machine = SpectrumPlus3::new();
@@ -42,9 +42,13 @@ fn main() -> Result<(), Box<dyn Error>> {
             machine.fdc.read_data()
         });
         assert_eq!(machine.fdc.read_status(), 0x80);
-        assert_eq!(result[..5], [0; 5], "Read ID must succeed on track 0");
-        assert!((1..=9).contains(&result[5]), "ID is outside this track");
-        assert_eq!(result[6], 2, "fixture sectors are 512 bytes");
+        if empty {
+            assert_eq!(result[..3], [0x40, 0x05, 0], "missing ID must fail");
+        } else {
+            assert_eq!(result[..5], [0; 5], "Read ID must succeed on track 0");
+            assert!((1..=9).contains(&result[5]), "ID is outside this track");
+            assert_eq!(result[6], 2, "fixture sectors are 512 bytes");
+        }
         println!(
             "READ_ID delay_ms={delay_ms} first_msr={immediate:02x} ready_ms={:.3} bytes={result:02x?}",
             elapsed as f64 * 1000.0 / cpu_hz as f64
