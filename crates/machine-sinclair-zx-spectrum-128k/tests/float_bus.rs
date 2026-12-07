@@ -68,76 +68,15 @@ const SCR_CT_ADDR: u16 = 0x5C8C;
 /// enough that the legacy 4-T-state granularity dropped ~50% of hits.
 const STEP_TSTATES: u32 = 1;
 
-/// First T-state at which the Float128K probe sees a non-`$FF` byte on
-/// our engine.
+/// First non-idle byte reported by the stock-ROM Float128K probe.
 ///
-/// Long-established Fuse/community reference coordinate. Primary hardware
-/// capture provenance remains incomplete; this is an implementation target,
-/// not a claim of a new direct hardware measurement.
-///
-/// **Reached by derivation, not by fitting — this is what closes #851.**
-/// The engine read 14363 when that issue was filed and 14362 once the
-/// Z80's bus pins were corrected to Zilog's waveforms, because the
-/// 128K-class core carried its own `SAMPLE_LEAD = 3` against an origin of
-/// 14363 and neither number came from anywhere.
-///
-/// Both are gone. The core now applies one shared, derived constant —
-/// `emu198x_zilog_z80::IO_READ_DATA_LATCH_LEAD_TSTATES`, the two T-states between
-/// the `/IORQ` edge and the CPU's data latch, re-derived from the recorded
-/// I/O-read waveform by `zilog-z80`'s `bus_pin_waveform` — onto an origin
-/// that is libspectrum's `top_left_pixel` for this ULA,
-/// `timings_frame_ferranti_7c` = 14362. The 48K-class core applies the
-/// same two constants against `timings_frame_ferranti_5c_6c` = 14336 and
-/// comes out unchanged, which is the check that this is a rule rather than
-/// a second fit.
-///
-/// So the number is load-bearing in both directions now: it is what the
-/// derivation predicts, and it was not available to be tuned to. If it
-/// moves, the sample instant or the origin moved — do not re-bless it.
+/// Mark Woodmass's published 128K table gives the same 14364 coordinate.
+/// The probe observes a CPU port read after synchronising on the interrupt.
+/// The frame-wide bus comparison uses a separate pattern coordinate and
+/// the pin test captures `/INT` in master ticks. See
+/// `test-data/spectrum-128k-irq-raster-validation.md`.
 const FLOAT128K_EXPECTED_TSTATE: u32 = 14364;
 
-/// Mark Woodmass's hardware-derived table independently gives the same 14364
-/// coordinate for the 128K. The core therefore carries a machine-specific
-/// read origin, just as the 48K does: this fixes when the CPU samples the live
-/// bus without moving the byte-exact raster model or the shared Z80 latch
-/// geometry.
-///
-/// ## Why nothing here is fitted
-///
-/// Each machine carries three independently-derived frame origins, and they
-/// no longer agree:
-///
-/// ```text
-///          bus (top_left_pixel)   contention   /INT edge
-///   48K            14336            14335        14336
-///   128K           14362            14363        14364
-/// ```
-///
-/// The 48K's `/INT` anchor equals its bus origin, which is required by
-/// construction: FUSE defines frame T-state 0 *as* the interrupt, and
-/// `top_left_pixel` is measured from that same zero. The 128K's three sit one
-/// apart in a row.
-///
-/// Both bus origins are libspectrum's own — 14336 for
-/// `timings_frame_ferranti_5c_6c`, 14362 for `timings_frame_ferranti_7c`,
-/// read out of the vendored `timings.c` rather than taken on trust — and the
-/// 128K's is exact frame-wide (`0 of 70908 disagree`). They are not ours to
-/// move.
-///
-/// Moving the `/INT` edge instead was tried: `int_start_pixel: 5` on
-/// `CONFIG_128K` puts the anchor on 14362 and the probe on 14363, reproducing
-/// the 48K's relationship exactly — and moves the physical `/INT` edge that
-/// `contention_oracle::the_interrupt_pin_is_pinned_in_master_ticks` pins. One constant cannot satisfy
-/// all three, and choosing one to make a probe read a particular number is
-/// the fit this file already paid for once (#851).
-///
-/// ## What would settle it
-///
-/// Evidence from outside these tests: a direct 128K measurement of the
-/// interrupt instant on hardware, or FUSE's own alignment between its
-/// interrupt event and its contention table read out of the vendored source
-/// rather than inferred. Until then this is recorded, not resolved.
-///
 fn home() -> PathBuf {
     PathBuf::from(std::env::var_os("HOME").expect("HOME must be set"))
 }

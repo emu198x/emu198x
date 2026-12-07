@@ -500,10 +500,8 @@ jobs:
           cargo test --release -p runtime-sinclair-zx-spectrum --test legacy_spectrum_48k_float_bus_oracle -- --include-ignored --nocapture
 
       - name: Live floating bus vs FUSE, frame-wide (128K)
-        # The 128K's second frame anchor. It also asserts that the `/INT`
-        # edge and the raster still *disagree* by two T-states — a known
-        # defect held open deliberately, so that reconciling it fails a
-        # test rather than silently outdating the record.
+        # Compare live bus bytes in FUSE pattern coordinates. The 128K
+        # master-clock interrupt edge is checked by contention_oracle.
         run: |
           cargo test --release -p machine-sinclair-zx-spectrum-128k \
             --test float_bus_oracle -- --include-ignored --nocapture
