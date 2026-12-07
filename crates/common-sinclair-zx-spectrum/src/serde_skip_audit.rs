@@ -55,7 +55,7 @@ const EXPECTED_SERDE_SKIPS: &[SerdeSkipAudit] = &[
     SerdeSkipAudit {
         path: "crates/emu198x-nec-upd765a/src/lib.rs",
         expected: 1,
-        justification: "The clocked Read ID state is stored in the +3 v22 \
+        justification: "The clocked ID-search state is stored in the +3 v22/v23 \
                         snapshot extension to preserve the v20 prefix. The \
                         machine restores spindle phase and pending search \
                         from that extension. With v20 it starts the spindle \
