@@ -283,13 +283,16 @@ fn prepare_at(case: &Case, rom: &[u8], skew: u32) -> SpectrumIssue3With48k {
     }
 
     // Align to a frame boundary so the measured window is exactly one
-    // frame of contention, then aim the CPU at the filled region. The ROM
-    // never runs, so IFF1 stays clear and no interrupt perturbs the count.
+    // frame of contention. Any reset ROM execution during the skew happens
+    // before the fixture starts.
     while machine.tstate_in_frame() != 0 {
         machine.advance_tstates(1);
     }
     machine.advance_tstates(skew);
     machine.z80_mut().regs.pc = CODE_BASE;
+    // Skewing advances the CPU as well as the raster. Start the fixture
+    // with a fresh opcode fetch, even if reset ROM execution is mid-cycle.
+    machine.z80_mut().restart_at_instruction_boundary();
     (case.setup)(&mut machine);
     machine
 }
@@ -636,15 +639,8 @@ fn fuse_cost(t: u32, mcycles: &[u32]) -> u32 {
 }
 
 /// `(arrival T-state, measured cost)` for a frame's worth of one case.
-///
-/// The first two instructions of each pass are discarded: aiming `PC` at
-/// the stream lands mid-M-cycle whenever the skew does, so the first
-/// retirement is the tail of whatever the CPU was already doing.
 fn arrival_samples(case: &Case, rom: &[u8], skew: u32) -> Vec<(u32, u32)> {
     let mut machine = prepare_at(case, rom, skew);
-    for _ in 0..2 {
-        step_one_instruction(&mut machine);
-    }
     let mut out = Vec::new();
     let mut spent = 0u32;
     while spent < FRAME_TSTATES {
@@ -658,6 +654,12 @@ fn arrival_samples(case: &Case, rom: &[u8], skew: u32) -> Vec<(u32, u32)> {
             case.name
         );
         let cost = step_one_instruction(&mut machine);
+        assert_eq!(
+            machine.z80().regs.pc,
+            pc + case.bytes.len() as u16,
+            "{}: skew {skew}, arrival {arrival}, PC {pc:#06x} did not retire the fixture instruction",
+            case.name
+        );
         out.push((arrival, cost));
         spent += cost;
     }
@@ -856,39 +858,10 @@ fn memory_contention_matches_fuse_at_every_arrival_tstate() {
         );
     }
 
-    // The ratchet, and it goes last so that a red run still prints
-    // everything above it. `io_contention_oracle` asserted before its
-    // diagnostics for a whole phase, which is how a sharp minimum one
-    // T-state off the pinned origin went unread.
-    //
-    // A ceiling, not a target. Lower it in the commit that earns it;
-    // never raise it.
-    //
-    // 18 of 370,024, from 88,871. The window's phase closed most of it
-    // and the window's *edge* closed the rest: every remaining
-    // disagreement at 9,858 was within a couple of T-states of a display
-    // line's boundary, because the engine gated contention on the fetch
-    // window rather than on the sixteen whole fetch cycles the HDL's
-    // `Border_n` spans.
-    //
-    // The eighteen that are left are harness residue rather than engine
-    // defects: each reports a cost far below the instruction's
-    // uncontended length — 8 T-states for a four-M-cycle `LD A,(nn)` —
-    // which is the tail of an M-cycle already in flight when the pass
-    // started. Two discarded instructions is not always enough at every
-    // skew. Left visible rather than tuned away, because raising the
-    // discard to silence them would also silence a real short cost.
-    const RATCHET: usize = 18;
-    assert!(
-        total <= RATCHET,
-        "memory contention regressed against FUSE: {total} of {samples_total} \
-         samples disagree, was {RATCHET}. If this change is right and the \
-         reference is wrong, say so explicitly and move the ratchet in the \
-         same commit — do not widen it silently."
+    assert_eq!(
+        total, 0,
+        "48K memory contention: {total} of {samples_total} samples disagree with FUSE"
     );
-    if total < RATCHET {
-        println!("\nRATCHET: {total} of {samples_total} — improved on {RATCHET}.");
-    }
 }
 
 /// Our canonical contention model must agree with FUSE's frame-wide.

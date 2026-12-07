@@ -621,19 +621,17 @@ jobs:
 
       # The three arrival-resolved memory differentials. Each scores real
       # instruction costs against FUSE's per-M-cycle walk at every arrival
-      # T-state in the frame, with the origin measured from the `/INT` edge
-      # rather than fitted. A frame *total* cannot see a phase error —
-      # the contended window is sixteen whole 8-T-state groups — which is
-      # how a one-T-state shift survived a whole phase of work with every
-      # gate green.
+      # T-state in the frame at the pinned origin. A whole-frame total can
+      # hide a phase error because the contended window repeats in groups
+      # of eight T-states.
       #
       # All three are sub-second once built, so the cost here is the build
       # this job already pays for.
-      - name: Memory contention differential vs FUSE, 48K (ratchet 18)
+      - name: Memory contention differential vs FUSE, 48K (zero mismatches)
         run: |
           cargo test --release -p runtime-sinclair-zx-spectrum --test legacy_spectrum_48k_contention_oracle -- --include-ignored --nocapture
 
-      - name: Memory contention differential vs FUSE, 128K (ratchet 17)
+      - name: Memory contention differential vs FUSE, 128K (zero mismatches)
         # The 128K's contention phase lives in two constants whose *sum*
         # was all HALT2INT128 could ever measure. This is what separates
         # them.
