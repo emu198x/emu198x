@@ -7,9 +7,12 @@ fn check<M: MachineCore>(mut r: M, expected: u32) -> String {
     assert_eq!(version, expected, "{}", r.profile().profile_id.as_str());
     r.restore(&original).expect("matching current snapshot");
     assert_eq!(r.snapshot().expect("round trip"), original);
-    for rejected in [17, 18, 19, 20, 21, 22, 23].into_iter().filter(|version| {
-        *version != expected && !matches!((expected, *version), (21, 19) | (23, 20 | 22))
-    }) {
+    for rejected in [17, 18, 19, 20, 21, 22, 23, 24]
+        .into_iter()
+        .filter(|version| {
+            *version != expected && !matches!((expected, *version), (21, 19) | (24, 20 | 22 | 23))
+        })
+    {
         // A version-only prefix must reject before any payload can be decoded.
         let prefix = postcard::to_allocvec(&rejected).expect("version prefix");
         assert!(
@@ -51,7 +54,7 @@ fn every_current_profile_keeps_its_selected_save_version() {
                 check(SpectrumPlus2Runtime::blank(), 19),
                 check(SpectrumPlus2ARuntime::blank(), 20),
                 check(SpectrumPlus2BRuntime::blank(), 20),
-                check(SpectrumPlus3Runtime::blank(), 23),
+                check(SpectrumPlus3Runtime::blank(), 24),
                 check(Pentagon128Runtime::blank(), 21),
                 check(ScorpionZS256Runtime::blank(), 21),
             ];

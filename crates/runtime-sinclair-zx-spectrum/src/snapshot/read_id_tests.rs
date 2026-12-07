@@ -8,7 +8,8 @@ fn read_id_native_fixture(kind: &str) -> (SpectrumPlus3Runtime, Vec<u8>, Vec<u8>
     image.tracks[0][0].sectors = if kind == "missing-id" {
         vec![]
     } else {
-        [7, 9]
+        let second = if kind == "later-read" { 8 } else { 9 };
+        [7, second]
             .into_iter()
             .map(|id| {
                 let mut next = sector.clone();
@@ -274,7 +275,7 @@ fn plus3_snapshot_resumes_head_load_and_search_on_the_same_tick() {
         live.machine_mut().advance_tstates(checkpoint);
         assert_eq!(live.machine().fdc.read_status(), 0x10);
         let bytes = live.snapshot().expect("save active search");
-        assert_eq!(bytes[0], 23);
+        assert_eq!(bytes[0], 24);
         let mut restored = SpectrumPlus3Runtime::blank();
         restored.restore(&bytes).expect("restore active search");
         assert_eq!(restored.snapshot().expect("re-encode"), bytes);
@@ -327,7 +328,7 @@ fn plus3_legacy_v22_snapshot_restores_clocked_read_id() {
     let mut restored = SpectrumPlus3Runtime::blank();
     restored.restore(&old).expect("read v22");
     assert_eq!(finish_clocked_read_id(&mut restored), finish_clocked_read_id(&mut live));
-    assert_eq!(restored.snapshot().expect("write v23")[0], 23);
+    assert_eq!(restored.snapshot().expect("write v24")[0], 24);
 }
 
 #[test]
@@ -354,10 +355,14 @@ fn plus3_snapshot_resumes_initial_read_data_search_and_preamble() {
         );
         assert!(!live.machine().fdc.interrupt);
         let bytes = live.snapshot().expect("save before first payload byte");
-        assert_eq!(bytes[0], 23);
+        assert_eq!(bytes[0], 24);
         let mut restored = SpectrumPlus3Runtime::blank();
         restored.restore(&bytes).expect("restore pre-data state");
         assert_eq!(restored.snapshot().expect("re-encode"), bytes);
+        let mut old = bytes.clone();
+        old[0] = 23;
+        let mut legacy = SpectrumPlus3Runtime::blank();
+        legacy.restore(&old).expect("read v23 initial Read Data");
         let finish = |runtime: &mut SpectrumPlus3Runtime| {
             let machine = runtime.machine_mut();
             let mut elapsed = 0;
@@ -376,6 +381,59 @@ fn plus3_snapshot_resumes_initial_read_data_search_and_preamble() {
         assert!(wait > 0);
         assert_eq!(byte, 9);
         assert_eq!(finish(&mut restored), (wait, byte));
+        assert_eq!(finish(&mut legacy), (wait, byte));
+        assert_eq!(restored.snapshot().expect("restored state"), live.snapshot().expect("live state"));
+    }
+}
+
+fn wait_for_clocked_read_status(runtime: &mut SpectrumPlus3Runtime, expected: u8) -> u32 {
+    let machine = runtime.machine_mut();
+    let mut elapsed = 0;
+    while machine.fdc.read_status() != expected {
+        assert!(elapsed < 1_500_000, "clocked Read Data timed out");
+        assert!(!machine.fdc.interrupt);
+        machine.advance_tstates(1);
+        elapsed += 1;
+    }
+    assert!(machine.fdc.interrupt);
+    elapsed
+}
+
+#[test]
+fn plus3_snapshot_restores_later_read_data_search_and_index_count() {
+    for (kind, checkpoint, status, result) in [
+        ("later-read", 20_000, 0xf0, [0x40, 0x80, 0, 7, 3, 8, 1]),
+        ("clean", 710_000, 0xd0, [0x40, 4, 0, 7, 3, 8, 1]),
+    ] {
+        let mut live = clocked_read_id_fixture(kind);
+        send_fdc_command(&mut live, &[3, 0xdf, 3, 0x46, 0, 7, 3, 7, 1, 8, 0x2a, 0xff]);
+        for _ in 0..256 {
+            wait_for_clocked_read_status(&mut live, 0xf0);
+            assert_eq!(live.machine_mut().fdc.read_data(), 7);
+        }
+        live.machine_mut().advance_tstates(checkpoint);
+        assert_eq!(live.machine().fdc.read_status(), 0x30);
+        assert!(!live.machine().fdc.interrupt);
+        let saved = live.snapshot().expect("save during later ID search");
+        assert_eq!(saved[0], 24);
+        let mut restored = SpectrumPlus3Runtime::blank();
+        restored.restore(&saved).expect("restore later ID search");
+        assert_eq!(restored.snapshot().expect("round trip"), saved);
+
+        let finish = |runtime: &mut SpectrumPlus3Runtime| {
+            let elapsed = wait_for_clocked_read_status(runtime, status);
+            if status == 0xf0 {
+                for _ in 0..256 {
+                    wait_for_clocked_read_status(runtime, 0xf0);
+                    assert_eq!(runtime.machine_mut().fdc.read_data(), 8);
+                }
+            }
+            read_id_native_drain(runtime, &result);
+            elapsed
+        };
+        let expected_wait = finish(&mut live);
+        assert!(expected_wait > 0);
+        assert_eq!(finish(&mut restored), expected_wait);
         assert_eq!(restored.snapshot().expect("restored state"), live.snapshot().expect("live state"));
     }
 }
