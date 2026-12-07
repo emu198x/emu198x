@@ -76,6 +76,16 @@ pub trait AmigaMachine {
     /// postcard inside the runtime's snapshot envelope.
     type Snapshot: Serialize + DeserializeOwned;
 
+    /// C1 bus-cycle state held in a snapshot. It travels as the envelope's
+    /// trailing field, outside the machine payload's serde layout.
+    fn snapshot_c1_bus_sync(state: &Self::Snapshot) -> common_commodore_amiga::c1_sync::C1BusSync;
+
+    /// Install C1 bus-cycle state read from the envelope.
+    fn set_snapshot_c1_bus_sync(
+        state: &mut Self::Snapshot,
+        sync: common_commodore_amiga::c1_sync::C1BusSync,
+    );
+
     /// Upgrade the one legacy v66 board flag while retaining all other fields.
     fn migrate_v66_snapshot(_state: &mut Self::Snapshot, _config: AmigaConfig) {}
 
@@ -1345,6 +1355,17 @@ impl<C: OcsConfiguration> AmigaMachine for OcsCore<C> {
 
     type Snapshot = OcsSnapshot<C>;
 
+    fn snapshot_c1_bus_sync(state: &Self::Snapshot) -> common_commodore_amiga::c1_sync::C1BusSync {
+        state.c1_bus_sync()
+    }
+
+    fn set_snapshot_c1_bus_sync(
+        state: &mut Self::Snapshot,
+        sync: common_commodore_amiga::c1_sync::C1BusSync,
+    ) {
+        state.set_c1_bus_sync(sync);
+    }
+
     fn migrate_v67_snapshot(state: &mut Self::Snapshot, config: AmigaConfig) {
         if matches!(config.model(), Model::A2000OcsPal | Model::A2000OcsNtsc) {
             state.enable_onboard_rtc();
@@ -1588,6 +1609,17 @@ impl<C: EcsConfiguration> AmigaMachine for EcsCore<C> {
     const CHIPSET_FB_HEIGHT: u32 = FB_HEIGHT;
 
     type Snapshot = AmigaEcsSnapshot;
+
+    fn snapshot_c1_bus_sync(state: &Self::Snapshot) -> common_commodore_amiga::c1_sync::C1BusSync {
+        state.c1_bus_sync()
+    }
+
+    fn set_snapshot_c1_bus_sync(
+        state: &mut Self::Snapshot,
+        sync: common_commodore_amiga::c1_sync::C1BusSync,
+    ) {
+        state.set_c1_bus_sync(sync);
+    }
 
     fn migrate_v66_snapshot(state: &mut Self::Snapshot, config: AmigaConfig) {
         if matches!(
@@ -1847,6 +1879,17 @@ impl<C: A1200Configuration> AmigaMachine for A1200Core<C> {
     const CHIPSET_FB_HEIGHT: u32 = FB_HEIGHT;
 
     type Snapshot = AmigaA1200Snapshot;
+
+    fn snapshot_c1_bus_sync(state: &Self::Snapshot) -> common_commodore_amiga::c1_sync::C1BusSync {
+        state.c1_bus_sync()
+    }
+
+    fn set_snapshot_c1_bus_sync(
+        state: &mut Self::Snapshot,
+        sync: common_commodore_amiga::c1_sync::C1BusSync,
+    ) {
+        state.set_c1_bus_sync(sync);
+    }
 
     fn build(firmware: &[u8], config: AmigaConfig) -> Self {
         crate::runtime::build_amiga_a1200(config, firmware)

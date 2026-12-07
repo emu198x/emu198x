@@ -108,7 +108,7 @@ its output, and is checked by the tests named:
 |---|---|---|
 | Blitter releases the bus after three refused cycles (`cpu_blitter_slowdown_asserted`) | The HRM's "three consecutive memory cycles" counted in cells. A request that matures in CCK m first competes for cell m − 1, so at the decision for cell c the refused cells number `(cycle_count - 2).div_ceil(2) + 2`. A cycle whose answer is pending no longer counts as waiting. | `non_nasty_blitter_releases_one_cell_after_three_refused_cpu_cycles` (fails with the old count: four refused cells); `CPU/Prefetch`, `Agnus/Blitter/race` |
 | Copper, disk, sprite and bitplane cells | Unchanged ownership; the CPU access that would use a held cell is one CCK later. The unit tests now state it that way. | the OCS and ECS "keeps the cell" tests, including across a half-CCK restore |
-| CIA E-clock wait (`cia_access_waits_for_e_clock`) | The MC68000 data sheet (1983, section 6.1) gives a VPA cycle of 10 to 19 clocks. The old minimum allowed 9; the answer now needs nine elapsed clocks. The end position in the E period stays fitted to WinUAE and vAmiga. | `cia_reads_wait_for_the_e_clock` measures every CIA bus cycle (fails with the old minimum: a 9-clock cycle) |
+| CIA E-clock wait (`cia_access_waits_for_e_clock`) | The MC68000 data sheet (1983, section 6.1) gives a VPA cycle of 10 to 19 clocks. The old minimum allowed 9; the answer now needs nine elapsed clocks. The minimum applies to every motherboard VPA cycle, including those the A530 bridge makes. The end position in the E period stays fitted to WinUAE and vAmiga. | `cia_reads_wait_for_the_e_clock` measures every CIA bus cycle (fails with the old minimum: a 9-clock cycle) |
 | A530 bridge slot counting | Unchanged: bridged and 68020 cycles keep their answer point. | bridge unit tests, A1200 board baseline |
 | Interrupt sample point | Open, #2557. | `CPU/IPL`, `CPU/IPL2` |
 
@@ -138,13 +138,17 @@ few `CPU/IPL` scripts (`PEA5`, `CMP2l`, `BSR2`). Handler entry is still 4 to
 - **Full vAmigaTS gate** against `baseline.csv`. Every lost pass and every
   family that moves further from the golden is explained, or the change stops.
 - **Board baselines** (`ocs_board_baseline`, `ecs_board_baseline`,
-  `a1200_board_baseline`) and `chip_bus_probe`. Fixtures are not regenerated.
-  On every stock 68000 board the guest CPU now makes different progress per
-  field, as the A530 already did, so those baselines check the final save's
-  version only. Every picture, every audio packet and every field's clocks
-  stay exact, except the first field of a debugger cut, which ends at the CPU
-  boundary the guest reaches; its audio packet ends at the cut and is checked
-  aligned there. The A1200 baseline is unchanged and still exact.
+  `a1200_board_baseline`) and `chip_bus_probe`. The guest's CPU on every
+  stock 68000 board makes different progress per field, so the final save of
+  every stock-board case changed. Steve approved re-freezing them on
+  2026-12-07, in their own layer, `test-data/commodore-amiga/c1-sync/`, on
+  top of the long-field layer. Each re-frozen output may differ from the one
+  beneath it only as that README states: on the restored path only the final
+  save; on the fresh path only the first field of a debugger cut, which ends
+  at the CPU boundary the guest reaches. Final saves are again compared
+  whole. Release and debug captures were byte-identical. Restoring the old
+  VPA minimum fails the OCS baseline, and moving the C1 access to the other
+  CCK half fails the ECS final saves. The A1200 baseline is unchanged.
 - **A1200 unchanged:** the 68020 path keeps its answer point and cell
   alignment. The AGA `invisible*` tests stay where they are on `main`.
 

@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 use crate::AmigaConfig;
 use crate::runtime::AmigaRuntime;
 use crate::variants::AmigaMachine;
+use common_commodore_amiga::c1_sync::{C1BusSync, EnvelopeCarriesC1Sync};
 use emu198x_peripheral_commodore_amiga_floppy::MAX_DRIVES;
 
 // Version 50 retains Copper's historical BFD-blocked reason and the complete
@@ -51,7 +52,10 @@ use emu198x_peripheral_commodore_amiga_floppy::MAX_DRIVES;
 // other fields; other models retain their version-66 payloads unchanged.
 // Version 68 also requires the A2000's fitted RTC. The explicit v66/v67
 // migration enables only its saved presence flag, retaining all clock history.
-const SNAPSHOT_VERSION: u32 = 68;
+// Version 69 appends the 68000's C1 bus-cycle state (a pending answer and the
+// previous CCK's DMA occupancy) after the unchanged version-68 envelope, so
+// versions 66 to 68 still decode and start with no cycle in flight.
+const SNAPSHOT_VERSION: u32 = 69;
 
 /// Persistable Amiga runtime envelope. Wraps the variant's chip-stack
 /// snapshot (`M::Snapshot`) with the surrounding runtime context
@@ -103,8 +107,12 @@ pub(crate) fn encode<M: AmigaMachine>(runtime: &AmigaRuntime<M>) -> Result<Vec<u
         audio_led_history: runtime.audio_led_history(),
         audio_filter_history: runtime.audio_filter_history(),
     };
-    postcard::to_allocvec(&envelope).map_err(|reason| MachineError::InvalidSnapshot {
-        reason: reason.to_string(),
+    let c1_bus_sync = M::snapshot_c1_bus_sync(&envelope.machine);
+    let _layout = EnvelopeCarriesC1Sync::enter();
+    postcard::to_allocvec(&(&envelope, c1_bus_sync)).map_err(|reason| {
+        MachineError::InvalidSnapshot {
+            reason: reason.to_string(),
+        }
     })
 }
 
@@ -125,18 +133,28 @@ pub(crate) fn decode<M: AmigaMachine>(
             reason: reason.to_string(),
         }
     })?;
-    if version != 66 && version != 67 && version != SNAPSHOT_VERSION {
+    if !(66..=SNAPSHOT_VERSION).contains(&version) {
         return Err(MachineError::InvalidSnapshot {
             reason: format!(
-                "unsupported snapshot version {version}; expected 66, 67 or {SNAPSHOT_VERSION}"
+                "unsupported snapshot version {version}; expected 66 to {SNAPSHOT_VERSION}"
             ),
         });
     }
 
-    let mut envelope: SnapshotEnvelopeV68<M> =
-        postcard::from_bytes(bytes).map_err(|reason| MachineError::InvalidSnapshot {
-            reason: reason.to_string(),
-        })?;
+    let invalid = |reason: postcard::Error| MachineError::InvalidSnapshot {
+        reason: reason.to_string(),
+    };
+    let layout = EnvelopeCarriesC1Sync::enter();
+    let (mut envelope, c1_bus_sync) = if version == SNAPSHOT_VERSION {
+        postcard::from_bytes::<(SnapshotEnvelopeV68<M>, C1BusSync)>(bytes).map_err(invalid)?
+    } else {
+        (
+            postcard::from_bytes::<SnapshotEnvelopeV68<M>>(bytes).map_err(invalid)?,
+            C1BusSync::default(),
+        )
+    };
+    drop(layout);
+    M::set_snapshot_c1_bus_sync(&mut envelope.machine, c1_bus_sync);
     debug_assert_eq!(envelope.version, version);
     if envelope.config.model() != runtime.model() {
         return Err(MachineError::InvalidSnapshot {
@@ -266,6 +284,18 @@ fn validate_framebuffer_pixels(actual: usize, expected: usize) -> Result<(), Mac
 #[cfg(test)]
 mod tests {
     use common_commodore_amiga::driver::AmigaDriver;
+
+    /// Decode an encoded runtime the way `decode` reads version 69.
+    fn open_envelope(bytes: &[u8]) -> (SnapshotEnvelopeV68<AmigaOcs>, C1BusSync) {
+        let _layout = EnvelopeCarriesC1Sync::enter();
+        postcard::from_bytes(bytes).expect("decode internal envelope")
+    }
+
+    /// Re-encode an envelope the way `encode` writes version 69.
+    fn seal_envelope(envelope: &SnapshotEnvelopeV68<AmigaOcs>, c1_bus_sync: C1BusSync) -> Vec<u8> {
+        let _layout = EnvelopeCarriesC1Sync::enter();
+        postcard::to_allocvec(&(envelope, c1_bus_sync)).expect("encode internal envelope")
+    }
     use emu198x_commodore_agnus_ocs::{DmaTransfer, DmaTransferTarget};
     use emu198x_peripheral_commodore_amiga_floppy::{Adf, DD};
     use machine_commodore_amiga_a500_rev5_pal::AmigaA500Rev5 as AmigaOcs;
@@ -392,6 +422,40 @@ mod tests {
     }
 
     #[test]
+    fn restore_between_a_c1_access_and_its_answer_matches_an_uninterrupted_run() {
+        // A C1-synchronised access is answered on the next tick, and the next
+        // access needs the previous cell's DMA occupancy
+        // (amiga-cpu-bus-cycles-sync-to-c1.md). Both travel in the envelope.
+        let config = Model::A500OcsPal.config();
+        let mut original = crate::AmigaA500Rev5PalRuntime::blank_with_config(config)
+            .expect("matching fixed owner");
+        let pending = (0..10_000).any(|_| {
+            original.tick_traced();
+            original.machine().c1_bus_sync().answer_pending()
+        });
+        assert!(pending, "the guest makes a C1-synchronised access");
+        let saved = encode(&original).expect("encode between access and answer");
+        let (_, c1_bus_sync) = open_envelope(&saved);
+        assert!(
+            c1_bus_sync.answer_pending(),
+            "the envelope carries the answer"
+        );
+
+        let mut restored = crate::AmigaA500Rev5PalRuntime::blank_with_config(config)
+            .expect("matching fixed owner");
+        decode(&mut restored, &saved).expect("restore between access and answer");
+        for _ in 0..2_000 {
+            original.tick_traced();
+            restored.tick_traced();
+        }
+        assert!(
+            encode(&restored).expect("encode restored")
+                == encode(&original).expect("encode original"),
+            "the restored machine diverged from the uninterrupted one"
+        );
+    }
+
+    #[test]
     fn framebuffer_validation_requires_the_exact_machine_shape() {
         assert!(validate_framebuffer_pixels(768 * 576, 768 * 576).is_ok());
         assert!(validate_framebuffer_pixels(768 * 576 - 1, 768 * 576).is_err());
@@ -403,10 +467,9 @@ mod tests {
         let source = crate::AmigaA500Rev5PalRuntime::blank_with_config(Model::A500OcsPal.config())
             .expect("matching fixed owner");
         let encoded = encode(&source).expect("encode source snapshot");
-        let mut envelope: SnapshotEnvelopeV68<AmigaOcs> =
-            postcard::from_bytes(&encoded).expect("decode internal envelope");
+        let (mut envelope, c1_bus_sync) = open_envelope(&encoded);
         envelope.audio_sample_accumulator = u64::MAX;
-        let forged = postcard::to_allocvec(&envelope).expect("encode forged audio phase");
+        let forged = seal_envelope(&envelope, c1_bus_sync);
 
         let mut target =
             crate::AmigaA500Rev5PalRuntime::blank_with_config(Model::A500OcsPal.config())
@@ -431,10 +494,9 @@ mod tests {
         let stock = crate::AmigaA500Rev5PalRuntime::blank_with_config(Model::A500OcsPal.config())
             .expect("matching fixed owner");
         let encoded = encode(&stock).expect("encode stock snapshot");
-        let mut envelope: SnapshotEnvelopeV68<AmigaOcs> =
-            postcard::from_bytes(&encoded).expect("decode internal envelope");
+        let (mut envelope, c1_bus_sync) = open_envelope(&encoded);
         envelope.config = Model::A500OcsPalGvpA530.config();
-        let forged = postcard::to_allocvec(&envelope).expect("encode forged envelope");
+        let forged = seal_envelope(&envelope, c1_bus_sync);
 
         let mut target =
             crate::AmigaA500Rev5PalRuntime::blank_with_config(Model::A500OcsPalGvpA530.config())
@@ -498,10 +560,9 @@ mod tests {
         let source = crate::AmigaA500Rev5PalRuntime::blank_with_config(Model::A500OcsPal.config())
             .expect("matching fixed owner");
         let encoded = encode(&source).expect("encode source snapshot");
-        let mut envelope: SnapshotEnvelopeV68<AmigaOcs> =
-            postcard::from_bytes(&encoded).expect("decode internal envelope");
+        let (mut envelope, c1_bus_sync) = open_envelope(&encoded);
         envelope.floppy_bytes[1] = Some(vec![0; DD.len()]);
-        let forged = postcard::to_allocvec(&envelope).expect("encode forged envelope");
+        let forged = seal_envelope(&envelope, c1_bus_sync);
 
         let mut target =
             crate::AmigaA500Rev5PalRuntime::blank_with_config(Model::A500OcsPal.config())
@@ -524,10 +585,9 @@ mod tests {
         let source = crate::AmigaA500Rev5PalRuntime::blank_with_config(Model::A500OcsPal.config())
             .expect("matching fixed owner");
         let encoded = encode(&source).expect("encode source snapshot");
-        let mut envelope: SnapshotEnvelopeV68<AmigaOcs> =
-            postcard::from_bytes(&encoded).expect("decode internal envelope");
+        let (mut envelope, c1_bus_sync) = open_envelope(&encoded);
         envelope.floppy_bytes[0] = Some(vec![0; 17]);
-        let forged = postcard::to_allocvec(&envelope).expect("encode forged envelope");
+        let forged = seal_envelope(&envelope, c1_bus_sync);
 
         let mut target =
             crate::AmigaA500Rev5PalRuntime::blank_with_config(Model::A500OcsPal.config())
@@ -611,8 +671,7 @@ mod tests {
             .expect("matching fixed owner");
         let encoded = encode(&source).expect("encode source");
         for damage in 0..14 {
-            let mut envelope: SnapshotEnvelopeV68<AmigaOcs> =
-                postcard::from_bytes(&encoded).expect("decode source envelope");
+            let (mut envelope, c1_bus_sync) = open_envelope(&encoded);
             match damage {
                 0 => envelope.audio_resampler.level[0] = f64::NAN,
                 1 => envelope.audio_resampler.pending[1][1] = f64::INFINITY,
@@ -630,7 +689,7 @@ mod tests {
                 13 => envelope.audio_resampler.pending[95][0] = f64::NAN,
                 _ => unreachable!(),
             }
-            let forged = postcard::to_allocvec(&envelope).expect("encode malformed state");
+            let forged = seal_envelope(&envelope, c1_bus_sync);
             let mut target =
                 crate::AmigaA500Rev5PalRuntime::blank_with_config(Model::A500OcsPal.config())
                     .expect("matching fixed owner");

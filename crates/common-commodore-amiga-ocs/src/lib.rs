@@ -230,6 +230,8 @@ pub struct OcsCore<C: Configuration> {
     /// Unconsumed CPU edges when exact instruction stepping stops part-way
     /// through one Amiga system tick.
     cpu_domain_phase: CpuDomainPhase,
+    /// C1 bus-cycle state carried between system ticks.
+    c1_bus_sync: common_commodore_amiga::c1_sync::C1BusSync,
     /// GVP A530 accelerator-local state. The processor itself remains the
     /// machine's active CPU so chipset and CPU choice stay orthogonal.
     gvp_a530: Option<GvpA530>,
@@ -412,6 +414,13 @@ pub struct OcsSnapshot<C: Configuration> {
     cpu: ActiveCpu,
     cpu_clock: CpuClock,
     cpu_domain_phase: CpuDomainPhase,
+    /// The runtime envelope carries this as its trailing field (version 69),
+    /// so saves from versions 66 to 68 keep their byte layout.
+    #[serde(
+        serialize_with = "common_commodore_amiga::c1_sync::serialize_in_machine",
+        deserialize_with = "common_commodore_amiga::c1_sync::deserialize_in_machine"
+    )]
+    c1_bus_sync: common_commodore_amiga::c1_sync::C1BusSync,
     gvp_a530: Option<GvpA530>,
     motherboard_bridge: Option<SynchronizedMotherboardBridge>,
     memory: Memory,
@@ -445,6 +454,19 @@ pub struct OcsSnapshot<C: Configuration> {
     e_clock_phase: u64,
     #[serde(skip)]
     _configuration: PhantomData<C>,
+}
+
+impl<C: Configuration> OcsSnapshot<C> {
+    /// C1 bus-cycle state, which travels outside this struct's serde layout.
+    #[must_use]
+    pub fn c1_bus_sync(&self) -> common_commodore_amiga::c1_sync::C1BusSync {
+        self.c1_bus_sync
+    }
+
+    /// Install C1 bus-cycle state read from the runtime envelope.
+    pub fn set_c1_bus_sync(&mut self, sync: common_commodore_amiga::c1_sync::C1BusSync) {
+        self.c1_bus_sync = sync;
+    }
 }
 
 impl<C: Configuration> OcsSnapshot<C> {
@@ -628,6 +650,7 @@ impl<C: Configuration> OcsCore<C> {
             cpu,
             cpu_clock: CpuClock::default(),
             cpu_domain_phase: CpuDomainPhase::default(),
+            c1_bus_sync: common_commodore_amiga::c1_sync::C1BusSync::default(),
             gvp_a530: None,
             motherboard_bridge: None,
             cpu_boundaries: VecDeque::new(),
@@ -1672,6 +1695,7 @@ impl<C: Configuration> OcsCore<C> {
     pub fn cpu_domain_phase_is_coherent(&self) -> bool {
         self.cpu_domain_phase
             .snapshot_is_coherent(self.cpu_clock, self.tick_count)
+            && self.c1_bus_sync.coherent_with(self.cpu_base())
     }
 
     /// Installed GVP A530 accelerator, if present.
@@ -2252,6 +2276,7 @@ impl<C: Configuration> OcsCore<C> {
             cpu: self.cpu.clone(),
             cpu_clock: self.cpu_clock,
             cpu_domain_phase: self.cpu_domain_phase,
+            c1_bus_sync: self.c1_bus_sync,
             gvp_a530: self.gvp_a530.clone(),
             motherboard_bridge: self.motherboard_bridge,
             memory: self.memory.clone(),
@@ -2319,6 +2344,7 @@ impl<C: Configuration> OcsCore<C> {
         self.cpu = snap.cpu;
         self.cpu_clock = snap.cpu_clock;
         self.cpu_domain_phase = snap.cpu_domain_phase;
+        self.c1_bus_sync = snap.c1_bus_sync;
         self.gvp_a530 = snap.gvp_a530;
         self.motherboard_bridge = snap.motherboard_bridge;
         self.memory = snap.memory;
@@ -2453,6 +2479,12 @@ impl<C: Configuration> AmigaDriver for OcsCore<C> {
     }
     fn cpu_domain_phase_mut(&mut self) -> &mut CpuDomainPhase {
         &mut self.cpu_domain_phase
+    }
+    fn c1_bus_sync(&self) -> &common_commodore_amiga::c1_sync::C1BusSync {
+        &self.c1_bus_sync
+    }
+    fn c1_bus_sync_mut(&mut self) -> &mut common_commodore_amiga::c1_sync::C1BusSync {
+        &mut self.c1_bus_sync
     }
 
     fn copper_tick_cck(
@@ -3074,7 +3106,9 @@ mod tests {
             is_read: false,
             is_word: true,
             data: Some(0x1234),
-            cycle_count: 2,
+            // Response point in CCK $44, whose access uses cell $43
+            // (amiga-cpu-bus-cycles-sync-to-c1.md).
+            cycle_count: 0,
         };
         amiga.cpu.bus_status = BusStatus::Wait;
         <AmigaOcs as AmigaDriver>::service_cpu_bus(&mut amiga);
@@ -3089,11 +3123,17 @@ mod tests {
             .expect("matching fixed board");
         for machine in [&mut amiga, &mut restored] {
             machine.tick(); // second half of the consumed CCK
+            machine.tick();
+            machine.tick(); // CCK $44 would use cell $43
+            assert_eq!(machine.agnus.hpos, 0x44);
             assert_eq!(machine.cpu.bus_status, BusStatus::Wait);
             assert_eq!(machine.memory.read_chip_ram_word(0x3000), 0);
-            machine.tick(); // next free CCK
-            assert!(matches!(machine.cpu.bus_status, BusStatus::Ready(0)));
+            machine.tick();
+            machine.tick(); // CCK $45 uses free cell $44
+            assert_eq!(machine.agnus.hpos, 0x45);
             assert_eq!(machine.memory.read_chip_ram_word(0x3000), 0x1234);
+            machine.tick();
+            assert!(matches!(machine.cpu.bus_status, BusStatus::Ready(0)));
         }
     }
 
@@ -3121,7 +3161,8 @@ mod tests {
             is_read: false,
             is_word: true,
             data: Some(0x1234),
-            cycle_count: 2,
+            // Response point in CCK $41, whose access uses cell $40.
+            cycle_count: 0,
         };
         original.cpu.bus_status = BusStatus::Wait;
         let bytes = postcard::to_allocvec(&original.snapshot_state()).expect("encode IR1 cell");
@@ -3131,14 +3172,18 @@ mod tests {
             .restore_snapshot_state(snapshot)
             .expect("matching fixed board");
         for machine in [&mut original, &mut restored] {
-            <AmigaOcs as AmigaDriver>::service_cpu_bus(machine);
+            machine.tick(); // second half of the Copper's cell
+            machine.tick();
+            machine.tick(); // CCK $41 would use cell $40
+            assert_eq!(machine.agnus.hpos, 0x41);
             assert_eq!(machine.cpu.bus_status, BusStatus::Wait);
             assert_eq!(machine.memory.read_chip_ram_word(0x3000), 0);
             machine.tick();
-            assert_eq!(machine.cpu.bus_status, BusStatus::Wait);
+            machine.tick(); // CCK $42 uses free cell $41
+            assert_eq!(machine.agnus.hpos, 0x42);
+            assert_eq!(machine.memory.read_chip_ram_word(0x3000), 0x1234);
             machine.tick();
             assert_eq!(machine.cpu.bus_status, BusStatus::Ready(0));
-            assert_eq!(machine.memory.read_chip_ram_word(0x3000), 0x1234);
         }
     }
 
@@ -3343,6 +3388,8 @@ mod tests {
             Some(emu198x_commodore_agnus_ocs::DmaAddressStage::Transfer(t))
             if matches!(t.target, emu198x_commodore_agnus_ocs::DmaTransferTarget::Disk { slot: 2, .. })));
         amiga.tick(); // finish the admission CCK before arming the CPU
+        // The CPU's response point falls in CCK $10, so its first access
+        // uses cell $0F, the disk's (amiga-cpu-bus-cycles-sync-to-c1.md).
         amiga.cpu.state = State::BusCycle {
             op: MicroOp::WriteWord,
             addr: 0x0000_1000,
@@ -3350,7 +3397,7 @@ mod tests {
             is_read: false,
             is_word: true,
             data: Some(0x5AA5),
-            cycle_count: 2,
+            cycle_count: 0,
         };
         amiga.cpu.bus_status = BusStatus::Wait;
 
@@ -3388,11 +3435,27 @@ mod tests {
             "phase-one restore must retain phase-zero disk ownership"
         );
 
-        // The second master/4 phase is still part of the same CCK.
-        amiga.tick();
-        assert!(amiga.agnus.disk_bus_used_this_cck());
-        assert_eq!(amiga.cpu.bus_status, BusStatus::Wait);
-        assert_eq!(amiga.memory.read_chip_ram_word(0x1000), 0);
+        for machine in [&mut amiga, &mut restored] {
+            // The second master/4 phase is still part of the same CCK.
+            machine.tick();
+            assert!(machine.agnus.disk_bus_used_this_cck());
+            assert_eq!(machine.cpu.bus_status, BusStatus::Wait);
+            // CCK $10: the CPU's access would use cell $0F, which the disk
+            // held through both phases.
+            machine.tick();
+            machine.tick();
+            assert_eq!(machine.agnus.hpos, 0x10);
+            assert_eq!(machine.cpu.bus_status, BusStatus::Wait);
+            assert_eq!(machine.memory.read_chip_ram_word(0x1000), 0);
+            // CCK $11 uses free cell $10, and the answer follows a tick later.
+            machine.tick();
+            machine.tick();
+            assert_eq!(machine.agnus.hpos, 0x11);
+            assert_eq!(machine.memory.read_chip_ram_word(0x1000), 0x5AA5);
+            assert_eq!(machine.cpu.bus_status, BusStatus::Wait);
+            machine.tick();
+            assert_eq!(machine.cpu.bus_status, BusStatus::Ready(0));
+        }
     }
 
     #[test]
@@ -3508,6 +3571,10 @@ mod tests {
         let tick_before = amiga.tick_count;
         let beam_before = (amiga.agnus.vpos, amiga.agnus.hpos);
 
+        // Access on the C1 phase; the answer follows on the next poll.
+        amiga.cck_phase = 1;
+        <AmigaOcs as AmigaDriver>::service_cpu_bus(&mut amiga);
+        assert_eq!(amiga.agnus.bltcon0, 0x1234);
         <AmigaOcs as AmigaDriver>::service_cpu_bus(&mut amiga);
 
         assert_eq!(amiga.cpu.bus_status, BusStatus::Ready(0));
@@ -4224,6 +4291,11 @@ mod tests {
             cycle_count: 2,
         };
 
+        // The acknowledge is a C1-synchronised ROM read: access on the C1
+        // phase, answer on the next tick (amiga-cpu-bus-cycles-sync-to-c1.md).
+        amiga.cck_phase = 1;
+        <AmigaOcs as AmigaDriver>::service_cpu_bus(&mut amiga);
+        assert_eq!(amiga.cpu.bus_status, BusStatus::Wait);
         <AmigaOcs as AmigaDriver>::service_cpu_bus(&mut amiga);
 
         assert_eq!(
@@ -4236,45 +4308,34 @@ mod tests {
     #[test]
     fn parked_copper_yields_its_free_cell_to_nasty_blitter_before_cpu() {
         let mut amiga = primed_d_only_blitter(true, true);
-        amiga.tick(); // finish $35 before presenting the contested request
-        arm_chip_ram_write(&mut amiga, 0x3000, 0x1234);
-        advance_to_cck(&mut amiga, 0x36);
-        assert_d_only_write_admitted(&amiga);
-        assert_eq!(
-            amiga.cpu.bus_status,
-            BusStatus::Ready(0),
-            "the outgoing internal cell is free even while future D wins admission"
-        );
-        // A new CPU transaction must wait for the D service on the next CCK.
-        amiga.tick();
-        arm_chip_ram_write(&mut amiga, 0x3002, 0x5678);
-        advance_to_cck(&mut amiga, 0x37);
+        let first_access = present_cpu_write_for_outgoing_internal_cell(&mut amiga);
+        // Cell $37: the parked Copper's free cell goes to D, not the CPU.
         assert!(!amiga.copper.bus_used_this_cck);
         assert!(amiga.agnus.blitter_bus_used_this_cck());
         assert_eq!(amiga.memory.read_chip_ram_word(0x2000), 0);
+        first_access(&mut amiga);
+        // A new CPU transaction in CCK $38 would use D's cell $37, so it waits
+        // for cell $38.
+        arm_chip_ram_write(&mut amiga, 0x3002, 0x5678);
+        amiga.tick();
+        assert_eq!(amiga.agnus.hpos, 0x38);
         assert_eq!(amiga.cpu.bus_status, BusStatus::Wait);
         assert_eq!(amiga.memory.read_chip_ram_word(0x3002), 0);
         amiga.tick();
-        assert_eq!(amiga.cpu.bus_status, BusStatus::Wait);
-        advance_to_cck(&mut amiga, 0x38);
-        assert_eq!(amiga.cpu.bus_status, BusStatus::Ready(0));
+        amiga.tick();
+        assert_eq!(amiga.agnus.hpos, 0x39);
         assert_eq!(amiga.memory.read_chip_ram_word(0x3002), 0x5678);
+        amiga.tick();
+        assert_eq!(amiga.cpu.bus_status, BusStatus::Ready(0));
     }
 
     #[test]
     fn parked_copper_cell_goes_to_non_nasty_blitter_before_unrefused_cpu() {
         let mut amiga = primed_d_only_blitter(true, false);
-        amiga.tick(); // finish $35 before presenting the contested request
-        arm_chip_ram_write(&mut amiga, 0x3000, 0x1234);
-        advance_to_cck(&mut amiga, 0x36);
+        let first_access = present_cpu_write_for_outgoing_internal_cell(&mut amiga);
         assert!(!amiga.copper.bus_used_this_cck);
-        assert_d_only_write_admitted(&amiga);
-        assert_eq!(
-            amiga.cpu.bus_status,
-            BusStatus::Ready(0),
-            "the outgoing internal cell is free even while future D wins admission"
-        );
-        assert_eq!(amiga.memory.read_chip_ram_word(0x3000), 0x1234);
+        assert!(amiga.agnus.blitter_bus_used_this_cck());
+        first_access(&mut amiga);
     }
 
     #[test]
@@ -4291,12 +4352,35 @@ mod tests {
     #[test]
     fn ordinary_cpu_cell_goes_to_non_nasty_blitter_before_unrefused_cpu() {
         let mut amiga = primed_d_only_blitter(false, false);
+        let first_access = present_cpu_write_for_outgoing_internal_cell(&mut amiga);
+        assert!(amiga.agnus.blitter_bus_used_this_cck());
+        first_access(&mut amiga);
+    }
+
+    /// Present a CPU write whose response point falls in CCK $37, so its first
+    /// access uses cell $36, the outgoing internal cell, while D wins
+    /// admission for $37 (amiga-cpu-bus-cycles-sync-to-c1.md). Returns at the
+    /// start of CCK $37 with a check that completes the access.
+    fn present_cpu_write_for_outgoing_internal_cell(amiga: &mut AmigaOcs) -> fn(&mut AmigaOcs) {
         amiga.tick(); // finish $35 before presenting the contested request
-        arm_chip_ram_write(&mut amiga, 0x3000, 0x1234);
-        advance_to_cck(&mut amiga, 0x36);
-        assert_d_only_write_admitted(&amiga);
-        assert_eq!(amiga.cpu.bus_status, BusStatus::Ready(0));
-        assert_eq!(amiga.memory.read_chip_ram_word(0x3000), 0x1234);
+        arm_chip_ram_write(amiga, 0x3000, 0x1234);
+        if let State::BusCycle { cycle_count, .. } = &mut amiga.cpu.state {
+            *cycle_count = 0;
+        }
+        advance_to_cck(amiga, 0x36);
+        assert_d_only_write_admitted(amiga);
+        advance_to_cck(amiga, 0x37);
+        assert_eq!(amiga.memory.read_chip_ram_word(0x3000), 0);
+        |amiga| {
+            amiga.tick();
+            assert_eq!(
+                amiga.memory.read_chip_ram_word(0x3000),
+                0x1234,
+                "the outgoing internal cell is free even while future D wins admission"
+            );
+            amiga.tick();
+            assert_eq!(amiga.cpu.bus_status, BusStatus::Ready(0));
+        }
     }
 
     /// An A-to-D blit with an active write in flight wants every cell.
@@ -4321,42 +4405,68 @@ mod tests {
     }
 
     /// Run a CPU chip-RAM write against an A-to-D blit, reaching its response
-    /// point in the given phase of a CCK. Returns the CCKs that began with
-    /// the CPU waiting and refused it, each with whether the blitter drove
-    /// the bus, and the CCK that served it, with whether the blitter drove
-    /// the bus and whether its main engine still ran.
+    /// point in the given phase of a CCK. Returns the cells the CPU competed
+    /// for and was refused, each with whether the blitter drove the bus, and
+    /// the cell that served it, with whether the blitter drove the bus and
+    /// whether its main engine still ran.
+    ///
+    /// A C1-synchronised access at hpos h uses cell h - 1, so a request that
+    /// matures in CCK m first competes for cell m - 1
+    /// (`knowledge/decisions/amiga-cpu-bus-cycles-sync-to-c1.md`).
     #[allow(clippy::type_complexity)]
     fn cpu_write_against_a_to_d_blit(
         nasty: bool,
         response_phase: u8,
     ) -> (Vec<(u16, bool)>, (u16, bool, bool)) {
         let mut amiga = primed_a_to_d_blitter(nasty);
-        if amiga.cck_phase != response_phase {
-            amiga.tick();
-        }
-        arm_chip_ram_write(&mut amiga, 0x3000, 0x1234);
-        let mut refused: Vec<(u16, bool)> = Vec::new();
-        for _ in 0..400 {
+        // Per cell: hpos, whether the blitter drove the bus, and whether its
+        // main engine still ran when the cell began.
+        let mut cells = vec![(
+            amiga.agnus.hpos,
+            amiga.agnus.blitter_bus_used_this_cck(),
+            true,
+        )];
+        let step = |amiga: &mut AmigaOcs, cells: &mut Vec<(u16, bool, bool)>| {
             let running = amiga.agnus.next_blitter_dma_request().is_some();
             let cck_start = amiga.cck_phase == 0;
             amiga.tick();
-            let (hpos, blitter) = (amiga.agnus.hpos, amiga.agnus.blitter_bus_used_this_cck());
-            if amiga.memory.read_chip_ram_word(0x3000) == 0x1234 {
-                return (refused, (hpos, blitter, running));
-            }
             if cck_start {
-                refused.push((hpos, blitter));
+                let blitter = amiga.agnus.blitter_bus_used_this_cck();
+                cells.push((amiga.agnus.hpos, blitter, running));
             }
+        };
+        step(&mut amiga, &mut cells);
+        if response_phase == 1 {
+            step(&mut amiga, &mut cells);
         }
-        panic!("the CPU write never completed: {refused:x?}");
+        arm_chip_ram_write(&mut amiga, 0x3000, 0x1234);
+        step(&mut amiga, &mut cells);
+        let first_cell = amiga.agnus.hpos - 1;
+        for _ in 0..400 {
+            if amiga.memory.read_chip_ram_word(0x3000) == 0x1234 {
+                assert_eq!(amiga.cck_phase, 0, "the access happened on the C1 phase");
+                let served = amiga.agnus.hpos - 1;
+                let refused = cells
+                    .iter()
+                    .filter(|(hpos, ..)| (first_cell..served).contains(hpos))
+                    .map(|&(hpos, blitter, _)| (hpos, blitter))
+                    .collect();
+                let &(_, blitter, running) = cells
+                    .iter()
+                    .find(|(hpos, ..)| *hpos == served)
+                    .expect("served cell recorded");
+                return (refused, (served, blitter, running));
+            }
+            step(&mut amiga, &mut cells);
+        }
+        panic!("the CPU write never completed: {cells:x?}");
     }
 
     #[test]
     fn non_nasty_blitter_releases_one_cell_after_three_refused_cpu_cycles() {
         // HRM, chapter 6: "If the 68000 is unsatisfied for three consecutive
         // memory cycles, the blitter will release the bus for one cycle."
-        // A request that matures mid-CCK misses that CCK's cell; it is
-        // refused from the next one.
+        // A request that matures anywhere in CCK m competes from cell m - 1.
         for response_phase in [0, 1] {
             let (refused, (served, blitter, running)) =
                 cpu_write_against_a_to_d_blit(false, response_phase);
@@ -4418,6 +4528,11 @@ mod tests {
         );
         amiga.tick();
         arm_chip_ram_write(&mut amiga, 0x3000, 0x1234);
+        // Response point in CCK $39, whose access uses the Copper's cell $38
+        // (amiga-cpu-bus-cycles-sync-to-c1.md).
+        if let State::BusCycle { cycle_count, .. } = &mut amiga.cpu.state {
+            *cycle_count = 0;
+        }
         advance_to_cck(&mut amiga, 0x38);
         assert_eq!(amiga.copper.cck_phase, 1);
         assert!(amiga.copper.bus_used_this_cck);
@@ -4428,7 +4543,9 @@ mod tests {
         assert_d_only_write_admitted(&amiga);
         advance_to_cck(&mut amiga, 0x39);
         assert_eq!(amiga.memory.read_chip_ram_word(0x2000), 0);
+        amiga.tick(); // $39, C1 phase: the access would use cell $38
         assert_eq!(amiga.cpu.bus_status, BusStatus::Wait);
+        assert_eq!(amiga.memory.read_chip_ram_word(0x3000), 0);
     }
 
     #[test]
@@ -4460,10 +4577,12 @@ mod tests {
             assert_eq!(amiga.agnus.next_blitter_dma_request(), Some(pending),);
             assert!(!amiga.agnus.blitter_nasty_active());
 
-            // Arrange the next phase-0 tick at a genuine CPU/free cell and place
-            // a mature CPU chip-RAM write on the bus. The line engine retires its
-            // would-be D in that CCK without driving the bus, so the CPU transfer
-            // must complete in the same cell even though BLTPRI remains set.
+            // Arrange the next phase-0 tick at a genuine CPU/free cell ($35) and
+            // place a CPU chip-RAM write whose response point falls in CCK $36,
+            // whose access uses cell $35 (amiga-cpu-bus-cycles-sync-to-c1.md).
+            // The line engine retires its would-be D in $35 without driving the
+            // bus, so the CPU transfer must get that cell even though BLTPRI
+            // remains set.
             amiga.cck_phase = 0;
             amiga.agnus.hpos = 0x34;
             amiga.cpu.state = State::BusCycle {
@@ -4473,7 +4592,7 @@ mod tests {
                 is_read: false,
                 is_word: true,
                 data: Some(0x1234),
-                cycle_count: 2,
+                cycle_count: 0,
             };
             amiga.cpu.bus_status = BusStatus::Wait;
 
@@ -4498,20 +4617,30 @@ mod tests {
             if t.target == emu198x_commodore_agnus_ocs::DmaTransferTarget::BlitterInternal {
                 operation: pending, allocated: false
             }));
-            amiga.tick();
-            arm_chip_ram_write(&mut amiga, 0x3002, 0x5678);
-            advance_to_cck(&mut amiga, 0x36);
+            amiga.tick(); // $35, second half: the cell is recorded free
+            amiga.tick(); // $36, first half
+            assert_eq!(amiga.agnus.hpos, 0x36);
             assert!(amiga.agnus.blitter_cck_bus_state_recorded());
             assert!(!amiga.agnus.blitter_bus_used_this_cck());
-            assert_eq!(amiga.memory.read_chip_ram_word(0x3002), 0x5678);
-            assert!(
-                matches!(amiga.cpu.bus_status, BusStatus::Ready(0)),
+            assert_eq!(amiga.memory.read_chip_ram_word(0x3000), 0);
+            amiga.tick(); // $36, C1 phase: the access uses cell $35
+            assert_eq!(amiga.read_chip_ram_byte(0x3000), 0x12);
+            assert_eq!(amiga.read_chip_ram_byte(0x3001), 0x34);
+            amiga.tick();
+            assert_eq!(amiga.cpu.bus_status, BusStatus::Ready(0));
+            // The operation above was admitted, not serviced; it retired
+            // through the real stage in $36. Another request takes that cell.
+            arm_chip_ram_write(&mut amiga, 0x3002, 0x5678);
+            amiga.tick(); // $37, C1 phase: the access uses cell $36
+            assert_eq!(
+                amiga.memory.read_chip_ram_word(0x3002),
+                0x5678,
                 "CPU bus status after the free cell was {:?}; plan is {:?}",
                 amiga.cpu.bus_status,
                 amiga.agnus.cck_bus_plan(),
             );
-            assert_eq!(amiga.read_chip_ram_byte(0x3000), 0x12);
-            assert_eq!(amiga.read_chip_ram_byte(0x3001), 0x34);
+            amiga.tick();
+            assert_eq!(amiga.cpu.bus_status, BusStatus::Ready(0));
         }
     }
 }

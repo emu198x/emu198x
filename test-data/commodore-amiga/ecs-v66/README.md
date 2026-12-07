@@ -29,6 +29,16 @@ unchanged and still restored and checked; the replacement outputs live in
 `knowledge/decisions/amiga-long-fields.md`. The never-regenerate rule still
 holds for every original here.
 
+## Exception: C1 bus cycles (2026-12-07)
+
+Synchronising stock 68000 bus cycles to C1 changed every stock-board case
+here. Steve approved re-freezing their expected continuations on 2026-12-07.
+The original files are unchanged and still restored and checked; the
+replacement outputs live in `../c1-sync/ecs-v66/`, on top of the
+long-field layer. See `../c1-sync/README.md` and
+`knowledge/decisions/amiga-cpu-bus-cycles-sync-to-c1.md`. The
+never-regenerate rule still holds for every original here.
+
 | File | Bytes | SHA-256 |
 |---|---:|---|
 | active-interlaced.rom | 524288 | `d83f832c29e8595123e9dab10bcdd6f12d61666004cdee7656e43eda5fe83810` |

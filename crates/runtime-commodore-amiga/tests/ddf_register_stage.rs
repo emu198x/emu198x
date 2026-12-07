@@ -72,6 +72,11 @@ fn check_cpu_delivery<M: AmigaMachine + AmigaLiveAccess + AmigaDriver>(
     };
     cpu.bus_status = BusStatus::Wait;
     original.machine_mut().service_cpu_bus();
+    if original.machine().cpu_base().bus_status == BusStatus::Wait {
+        // A stock 68000 cycle synchronised to C1 is answered on the next poll
+        // (amiga-cpu-bus-cycles-sync-to-c1.md); the write has already landed.
+        original.machine_mut().service_cpu_bus();
+    }
     assert_eq!(
         original.machine().cpu_base().bus_status,
         BusStatus::Ready(0)
@@ -138,26 +143,30 @@ fn cpu_ddf_writes_replay_at_both_phases_and_across_wrap() -> Result<(), Box<dyn 
     for reg in [0x92, 0x94] {
         for phase in 0..2 {
             for wrap in [false, true] {
-                check_cpu_delivery(
-                    runtime_commodore_amiga::AmigaA500Rev5PalRuntime::blank_with_config(
-                        Model::A500OcsPal.config(),
-                    )
-                    .expect("matching fixed owner"),
-                    runtime_commodore_amiga::AmigaA500Rev5PalRuntime::blank_with_config(
-                        Model::A500OcsPal.config(),
-                    )
-                    .expect("matching fixed owner"),
-                    reg,
-                    phase,
-                    wrap,
-                )?;
-                check_cpu_delivery(
-                    AmigaA500PlusPalRuntime::blank(),
-                    AmigaA500PlusPalRuntime::blank(),
-                    reg,
-                    phase,
-                    wrap,
-                )?;
+                // A stock 68000 writes only on the C1 phase; the A1200's
+                // 68020 can write on either.
+                if phase == 1 {
+                    check_cpu_delivery(
+                        runtime_commodore_amiga::AmigaA500Rev5PalRuntime::blank_with_config(
+                            Model::A500OcsPal.config(),
+                        )
+                        .expect("matching fixed owner"),
+                        runtime_commodore_amiga::AmigaA500Rev5PalRuntime::blank_with_config(
+                            Model::A500OcsPal.config(),
+                        )
+                        .expect("matching fixed owner"),
+                        reg,
+                        phase,
+                        wrap,
+                    )?;
+                    check_cpu_delivery(
+                        AmigaA500PlusPalRuntime::blank(),
+                        AmigaA500PlusPalRuntime::blank(),
+                        reg,
+                        phase,
+                        wrap,
+                    )?;
+                }
                 check_cpu_delivery(
                     AmigaA1200PalRuntime::blank(),
                     AmigaA1200PalRuntime::blank(),

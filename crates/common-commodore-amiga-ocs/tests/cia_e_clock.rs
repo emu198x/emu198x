@@ -6,9 +6,14 @@
 //! ending at the same point in the E period every time, where an ordinary
 //! cycle takes 4.
 //!
-//! A synthetic ROM runs `TST.B $BFE001` back to back. Its other accesses
-//! (two extension words and the prefetch, all ROM) take 12 clocks, so each
-//! instruction must take 22 to 31 clocks and end at one E-clock position.
+//! The MC68000 data sheet (1983, section 6.1) bounds that cycle: VPA is
+//! recognised at the falling edge of S4, three clocks before E rises at
+//! best and two at worst, and data latches as E falls four clocks later, so
+//! the cycle takes 10 to 19 clocks.
+//!
+//! A synthetic ROM runs `TST.B $BFE001` back to back. Every CIA bus cycle
+//! must take 10 to 19 clocks, and every instruction must end at one E-clock
+//! position.
 
 #[allow(dead_code)]
 mod support;
@@ -52,10 +57,34 @@ fn build_rom() -> Vec<u8> {
 
 #[test]
 fn cia_reads_wait_for_the_e_clock() {
+    use common_commodore_amiga::driver::AmigaDriver;
+    use motorola_68000::cpu::State;
     let mut amiga = AmigaOcs::new(build_rom());
+    let mut cia_cycles = Vec::new();
+    let mut cia_clocks = 0;
     for _ in 0..20_000 {
+        let on_cia = matches!(
+            amiga.cpu_base().state,
+            State::BusCycle {
+                addr: 0x00BF_E001,
+                ..
+            }
+        );
         amiga.tick();
+        if on_cia {
+            cia_clocks += 1;
+        } else if cia_clocks > 0 {
+            // The cycle's first clock is the tick that started it, before
+            // the processor's state showed the CIA address.
+            cia_cycles.push(cia_clocks + 1);
+            cia_clocks = 0;
+        }
     }
+    assert!(cia_cycles.len() > 50, "too few CIA cycles timed");
+    assert!(
+        cia_cycles.iter().all(|clocks| (10..=19).contains(clocks)),
+        "a CIA bus cycle should take 10 to 19 clocks: {cia_cycles:?}"
+    );
     let boundaries: Vec<_> = amiga.drain_cpu_boundaries().collect();
     let first_test = ROM_BASE + LOOP_START as u32;
     let last_test = first_test + 6 * (TESTS as u32 - 1);
@@ -74,10 +103,6 @@ fn cia_reads_wait_for_the_e_clock() {
         durations.len() > 50,
         "too few CIA reads timed: {}",
         durations.len()
-    );
-    assert!(
-        durations.iter().all(|d| (22..=31).contains(d)),
-        "TST.B of a CIA register should take 22 to 31 clocks: {durations:?}"
     );
     assert!(
         end_phases.windows(2).all(|w| w[0] == w[1]),

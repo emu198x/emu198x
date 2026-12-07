@@ -1,7 +1,7 @@
 //! Immutable v66 saves and native continuations from before board extraction.
 mod legacy_v66;
 #[allow(dead_code)]
-mod long_fields;
+mod refrozen;
 use std::path::{Path, PathBuf};
 
 use emu198x_shell::{
@@ -287,7 +287,7 @@ fn verify_original_continuations(debug_cut: bool) {
         );
     }
     let capture = capture_directory();
-    let mut refrozen = long_fields::Refrozen::open("a1200-v66");
+    let mut refrozen = refrozen::Refrozen::open("a1200-v66");
     for model in [Model::A1200AgaPal, Model::A1200AgaNtsc] {
         for interlace in [false, true] {
             let mut name = format!(
@@ -340,7 +340,8 @@ fn verify_original_continuations(debug_cut: bool) {
                 false,
             );
             let actual = continuation(&mut restored);
-            let expected = refrozen.expected(&name, &expected, &actual, || actual == expected);
+            let expected =
+                refrozen.expected(&name, &expected, &actual, |expected, _| actual == expected);
             if actual != expected {
                 diagnose(&name, &actual, &expected);
             }
@@ -366,7 +367,9 @@ fn original_v66_debug_cut_continuations_remain_exact() {
 }
 
 fn v66_comparison_bytes(mut current: Vec<u8>) -> Vec<u8> {
-    assert_eq!(current.first(), Some(&68), "v68 writer");
+    assert_eq!(current.first(), Some(&69), "v69 writer");
+    // The 68020 never synchronises to C1, so its appended state stays empty.
+    assert_eq!(current.split_off(current.len() - 2), [0, 0], "no C1 state");
     current[0] = 66;
     current
 }
