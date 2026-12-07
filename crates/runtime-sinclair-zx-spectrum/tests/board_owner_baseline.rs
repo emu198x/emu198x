@@ -244,19 +244,26 @@ fn original_profiles_keep_frozen_native_output_and_exact_continuation() {
                     model,
                     Model::SpectrumPlus2A | Model::SpectrumPlus2B | Model::SpectrumPlus3
                 );
+                let expected_amstrad_version = if model == Model::SpectrumPlus3 {
+                    22
+                } else {
+                    20
+                };
                 if amstrad_wait_boundary {
                     amstrad_boundaries += 1;
                     let (version, _) =
                         postcard::take_from_bytes::<u32>(&state).expect("Amstrad version prefix");
-                    assert_eq!(version, 20, "{}: physical WAIT state", case.id);
+                    assert_eq!(
+                        version, expected_amstrad_version,
+                        "{}: physical WAIT state",
+                        case.id
+                    );
                     let mut rejected = state.clone();
                     rejected[0] = 19;
                     let error = r.restore(&rejected).expect_err("v19 rejects before decode");
-                    assert!(
-                        error
-                            .to_string()
-                            .contains("unsupported snapshot version 19; expected 20")
-                    );
+                    assert!(error.to_string().contains(&format!(
+                        "unsupported snapshot version 19; expected {expected_amstrad_version}"
+                    )));
                     assert_eq!(r.snapshot().expect("atomic v19 rejection"), state);
                 } else if matching_old_population {
                     assert_hash(
@@ -289,7 +296,11 @@ fn original_profiles_keep_frozen_native_output_and_exact_continuation() {
                 if amstrad_wait_boundary {
                     let (version, _) = postcard::take_from_bytes::<u32>(&final_state)
                         .expect("continued Amstrad version");
-                    assert_eq!(version, 20, "{}: continued physical WAIT state", case.id);
+                    assert_eq!(
+                        version, expected_amstrad_version,
+                        "{}: continued physical WAIT state",
+                        case.id
+                    );
                 } else if matching_old_population {
                     assert_hash(
                         &legacy_metadata(&final_state, &r, model, &case.profile),

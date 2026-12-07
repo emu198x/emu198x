@@ -46,6 +46,11 @@ where
         sha,
         "immutable v19"
     );
+    let expected_version = if model == Model::SpectrumPlus3 {
+        22
+    } else {
+        20
+    };
     for offset in 0..8 {
         let mut machine = SpectrumAmstradClassCore::<V>::new();
         machine.memory.write_1ffd(5);
@@ -81,7 +86,7 @@ where
         }
         let mut live = SpectrumRuntime::new(model, machine);
         let saved = live.snapshot().expect("paused WAIT");
-        assert_eq!(saved[0], 20);
+        assert_eq!(saved[0], expected_version);
         let mut restored = SpectrumRuntime::new(model, SpectrumAmstradClassCore::<V>::new());
         restored.restore(&saved).expect("restore WAIT phase");
         assert_eq!(restored.snapshot().expect("exact round trip"), saved);
@@ -101,9 +106,9 @@ where
         for rejected in [original, &[19], forged.as_slice()] {
             let error = restored.restore(rejected).expect_err("v19 must reject");
             assert!(
-                error
-                    .to_string()
-                    .contains("unsupported snapshot version 19; expected 20"),
+                error.to_string().contains(&format!(
+                    "unsupported snapshot version 19; expected {expected_version}"
+                )),
                 "{error}"
             );
             assert_eq!(restored.snapshot().expect("atomic rejection"), before);
