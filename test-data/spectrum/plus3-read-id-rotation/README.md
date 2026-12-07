@@ -1,5 +1,8 @@
 # Spectrum +3 Read ID rotation replay
 
+The [Read Data replay](READ-DATA.md) uses the same image to measure time
+to the first payload byte.
+
 The fixture is a generated Extended DSK image with one MFM track (cylinder 0,
 head 0) and nine 512-byte sectors with IDs 1–9. Its SHA-256 is
 `37b5f56083dc955fc87b4f4fef40ff6a7953950e05120ce860a7b07480a1b4f3`.
