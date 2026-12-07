@@ -1911,9 +1911,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-gi-ay-3-8912"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "227e01a2eac9d3cba4ec82924900f4c1a23415ceac9ce377b2ad42c912270657"
+checksum = "2a88b0fa7c8efeb62374fc847da00ca3aba85ddb0b286e3d75b8ab375729755d"
 dependencies = [
  "emu198x-gi-ay-3-8910",
  "serde",
@@ -1932,9 +1932,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-intel-8255"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f56d58395310537009928bc5d4ece5201ba7d6c648eb4039fe57db22025ddb52"
+checksum = "9321da17ac98d4be859d5faa9479c7f0641b5c5289ea2d4cd34a27c8ba2e226e"
 dependencies = [
  "serde",
 ]
@@ -2173,54 +2173,54 @@ dependencies = [
 
 [[package]]
 name = "emu198x-mos-6502"
-version = "0.6.1"
+version = "0.6.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c611264b627b4afdd7b9a154b43fe9e6d100626973d09a3b35c91563d5490d8c"
+checksum = "af004e091888bf7044a002911a7c2dff317c64e0e65f6e164644ed7d2cb346a2"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "emu198x-mos-acia-6551"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b7e0c57f993a99e7bdf3d25ac37b252fa6ca6e68db84fc528df791dc8bf5072e"
+checksum = "3148b5b3de2a927ed6d6fd27c83ef58e3ba1f8db401c3562cc262ee238d6b6fa"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "emu198x-mos-cia-6526"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6752ff5bdd1b15d0223b35444a5d2b9605ddfac883e6d26c4feb4cddf76093e1"
+checksum = "3b0fc4c75c362874be70af6ccad0eeab23be2a6ed487d09b4d361a316ac3bf56"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "emu198x-mos-cia-8520"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4181afad5c0bd5bc0bf701bdbe69066ea1b592a4be99bed749ab7652d38350b0"
+checksum = "da28d1805c69739a3a5eff3587261a362f1ecb9fd93b3791bb132543d12688d7"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "emu198x-mos-pia-6520"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4297ed02de37244af5ae6f78f5cd3a26e17b716282a17a3e8c9b7b438dac6f0d"
+checksum = "5589507f97e8dac53d574e8db4f53fd91e5cc90dd86d1da7d815759ed96ad810"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "emu198x-mos-riot-6532"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "64919716d6ccae3ecd44e3f5bf224d61f73f3cd381b4b07b346bc148f2138219"
+checksum = "40b83e1b1ceeeb924d979ce19a90d440aa117123d71b49c3243a833bdee8328b"
 dependencies = [
  "serde",
  "serde-big-array",
@@ -2237,27 +2237,27 @@ dependencies = [
 
 [[package]]
 name = "emu198x-mos-via-6522"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "37466e3dea4f77f9357bf975c15fa494eba3db8a4af8278c7f23fe4c9df9a341"
+checksum = "804580dd22cdba0b157f13eba56999854883737067751dcdd169f9557a950e4b"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "emu198x-mos-vic-i"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "806fcc1516f47b4542de037da4d17d90180168b1e2203b62d4daee0483ae68e6"
+checksum = "6cdd3bd77b1b7c6c3f7d9f481ab9186554f5ff0a8856284c5e26928cd026b16f"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "emu198x-mos-vic-ii"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d8a10434c687368cc80b5f4ef555ae0dd171d48a662989b651a2f993db2445d5"
+checksum = "16055d667d44930e0194e21452c397c249afed8691c225e53f4d69615ab4df8b"
 dependencies = [
  "serde",
  "serde-big-array",
@@ -2265,63 +2265,63 @@ dependencies = [
 
 [[package]]
 name = "emu198x-motorola-6809"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cc6025928d287daac9745f9d9575facb05d3c22e9c3bf81b8155ff4dfde2be03"
+checksum = "4fe87166e386ceddf39dccb7b7ffd48fa6130787b429f163428aa7534d949492"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "emu198x-motorola-6845"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cd1d31e9ac689ec633f42edd335caba0df29262cb0f9fa492f0e9342e5077a1d"
+checksum = "213ccf1d280904d8840a7d6bda2a0ef5091e7dd87977e4997cadee5f2ee330d0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "emu198x-motorola-acia-6850"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a3b03c8ac5d8b1c1fdb575f6e3d6b411e24c7b5d4d857a8c1d33c4573a27cdcd"
+checksum = "6457497c8e134cd57e24a70ad92d7aafddce57a34fb893bfa0cbd8c7fb2777bc"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "emu198x-motorola-mfp-68901"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c88e3642d55e106b222a6e9e66ce115122c305ef11703d3ef5061fa67cc06c86"
+checksum = "b0477ae58d42739502be7cf1001a334303387545dfe7a14b0cfc38ccd573b8f0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "emu198x-motorola-pia-6821"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9a63236d85d9648088e620839e2ee277556f052e749322971debe5fab5f09905"
+checksum = "1e52af62a55829fea8a33975191a9ab5b0044314854a50f599180d199c142a9d"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "emu198x-motorola-sam-6883"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5f506cedad74617bd9f9658059edd2d30b37909a3bac470717cc9acfa22cb1a2"
+checksum = "1ba266263b7e122b818d21aa892b2d2a67ed462f900acbceb055404859837d3c"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "emu198x-motorola-vdg-6847"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ac5490ca96ac83e79bb240a34b532880449d7aa210c9c8b16ced5a5a2d2ee963"
+checksum = "2bf91f981e703856fc885158411def6ffce4004a0c9e4991fe7cd37a5caf81b4"
 dependencies = [
  "serde",
 ]
@@ -2493,9 +2493,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-peripheral-kempston-sinclair-zx-spectrum-joystick"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "db2619501674d2cf8ff15e32ad2c982cda1f700a673bea00ef52bcf7159251de"
+checksum = "2374d86442f4a59af9686874f0d2c54a3527b29cdd2b5287b63613c4bc6ab7ae"
 dependencies = [
  "emu198x-bus-sinclair-zx-spectrum",
  "serde",
@@ -2503,9 +2503,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-peripheral-kempston-sinclair-zx-spectrum-mouse"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "28504eea7acd399c22798f7ae16f1cf66bc189dcab4c0a355d5469e85782abec"
+checksum = "8a761bd8c240cb6f8fe43e89f3637dabdf18119e263ae2e8863c2f9fabfd1b32"
 dependencies = [
  "emu198x-bus-sinclair-zx-spectrum",
  "serde",
@@ -2513,9 +2513,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-peripheral-romantic-robot-sinclair-zx-spectrum-multiface"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9834af330af3a028ce88678b788c1a84fbcb7b3c0cd9b12a29fc88e82c0043d6"
+checksum = "d9581c999c01746ce7c052165c091d5b73045233cc10b7e52676e30928e33b70"
 dependencies = [
  "emu198x-bus-sinclair-zx-spectrum",
  "serde",
@@ -2533,9 +2533,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-peripheral-sinclair-zx-spectrum-divmmc"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9c07dfbabd918233ba44a185ceb4a8752b104b8b94a315fa91a5f05d4e4aaab3"
+checksum = "e0f2dc239b147c40a2a18eb77cc6fb8a7f1d842be27aef2dae8bedd7cc6fd8c9"
 dependencies = [
  "emu198x-bus-sinclair-zx-spectrum",
  "serde",
@@ -2543,9 +2543,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-peripheral-sinclair-zx-spectrum-interface1"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cca6a7414cd7ed6da3dc4f18084beb1436ebcadc7b1eb957a28150a6dea1c4df"
+checksum = "9febf92b5abe4d722865d02f393aab586b52ab2ec76e7420b9e5451489d810b8"
 dependencies = [
  "emu198x-bus-sinclair-zx-spectrum",
  "serde",
@@ -3089,18 +3089,18 @@ version = "0.1.0"
 
 [[package]]
 name = "emu198x-ti-sn76489"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bf469c97415d5b3c13f48e3b76e2964b2aecce82f7d5b11f51a537226ab7430e"
+checksum = "509fb0172b2aac9cee57a77e1f567228664ac9631e78f27f2da1b9f63aa6df34"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "emu198x-ti-tms9918"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1efcb631e636384ca6b766dd1c6e80cf43836ad72f525d1fb7bb8e47ee8c6610"
+checksum = "7d155af0261798c015b8fc55fb0c2b5f7de4f0fb4e9259dc7eeecbbcfa950374"
 dependencies = [
  "serde",
  "serde-big-array",
@@ -3139,9 +3139,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-wdc-65c816"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3b592bb0c4bd649a24c8fbecbe292e7582b98d14a962b1dfdce7cc3e28e2b341"
+checksum = "bd372e62cec4d0224b9dcdf25f55a277c69b831bac92d155978704f5734a00d9"
 dependencies = [
  "serde",
 ]
@@ -3213,9 +3213,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-z80-cadence"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ce4a110c9f0d0335dc2e26b7b2350e077d1d691da4a5c0af3c808fa258846d87"
+checksum = "331015876d429c12d644a99fd9c58b5505619ab7e8d58d1e8dc1037ac0629ec4"
 
 [[package]]
 name = "emu198x-zilog-z80"
@@ -3432,9 +3432,9 @@ checksum = "f180ab4cdcca7a724a8fbbd4dad9f8363bf16fb3dcbc67577aee7ed73cc0aa59"
 
 [[package]]
 name = "format198x-atari-8bit-xex"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "521bc83489669ef9fbb8e32846464b7c3b419204b42823323b2e17573b33b4c7"
+checksum = "1c1e025cd66eabc16c18c4c5ee605a63a113ca211733773c7ebfdeab3f8b363b"
 
 [[package]]
 name = "format198x-atari-st-msa"
@@ -4205,15 +4205,15 @@ dependencies = [
 
 [[package]]
 name = "isa198x"
-version = "0.1.11"
+version = "0.1.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "331e786259043ed1af59cc66ea1efd941879b8781fb8f0f90234dd8918224b6b"
+checksum = "a8342cbfe353d871ad73e17ae4b50b3eb543ee03395fadc5d9fdc6e9c38fd2f4"
 
 [[package]]
 name = "isa198x-disasm"
-version = "0.1.11"
+version = "0.1.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2d2a84ea6a5c6b77b041f07a6c40c22a9d849b6c3833e31bb82ec3cb7ae16381"
+checksum = "1104aab65504e68288fb84dfc78a982dece7db21c73fccce790901b8ac93c104"
 dependencies = [
  "isa198x",
 ]
@@ -5474,9 +5474,9 @@ dependencies = [
 
 [[package]]
 name = "muda"
-version = "0.22.0"
+version = "0.22.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a775675be5389020a44c56efbdf3bbea8b97f47dfdd325e6c5c5213797a7e0aa"
+checksum = "fe2b1ef95ccb2983c8459d869337c0d5a9e2a2c52b32a994f185111cb59f9b52"
 dependencies = [
  "crossbeam-channel",
  "dpi",
@@ -7047,9 +7047,9 @@ dependencies = [
 
 [[package]]
 name = "sha2"
-version = "0.11.2"
+version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5b0e5c7d67bc53f435386b2130fdc900488c5703770f6d8a4633060e34288a27"
+checksum = "820083d430c52864bf834423fc988cbcf61685d6f9d22a765a64e3f6cfe3521c"
 dependencies = [
  "cfg-if",
  "cpufeatures",
@@ -8273,9 +8273,9 @@ dependencies = [
 
 [[package]]
 name = "zip"
-version = "9.8.2"
+version = "9.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2d8dbe089cf6b0448b78f5fc50139ab5aaa40d08ac07cdc1baf2c13add35fcce"
+checksum = "07db37dec4a7c468df4723fba4cadb4822d1d0f10dbea367100b6a6881b2a9c9"
 dependencies = [
  "constant_time_eq",
  "crc32fast",
