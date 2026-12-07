@@ -4,6 +4,14 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.53.1] - 2026-12-07
+
+
+### Fixed
+
+- *(spectrum)* Latch paging on reads on the 128K and grey +2
+- *(amiga)* Synchronise 68000 bus cycles to C1 and the DMA cell they share
+
 ## [0.53.0] - 2026-12-06
 
 
