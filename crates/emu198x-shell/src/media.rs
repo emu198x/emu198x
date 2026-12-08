@@ -105,7 +105,7 @@ pub struct MediaImage<'a> {
     pub bytes: &'a [u8],
     /// Whether the machine may write back to this image. Defaults to `false`
     /// so archive media stays read-only; a learner's work disk opts in. See
-    /// `knowledge/decisions/disk-save-write-back.md`.
+    /// `decisions/disk-save-write-back.md`.
     pub writable: bool,
     /// The cartridge's banking scheme, by the name the machine lists in
     /// [`crate::MachineCore::cartridge_types`], for an image whose bytes do

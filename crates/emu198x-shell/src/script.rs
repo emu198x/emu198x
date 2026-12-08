@@ -145,7 +145,7 @@ pub enum ScriptStep {
         path: PathBuf,
         /// Whether the machine may write back to this image. Defaults to
         /// `false` (archive-safe); a work disk opts in. See
-        /// `knowledge/decisions/disk-save-write-back.md`.
+        /// `decisions/disk-save-write-back.md`.
         #[serde(default)]
         writable: bool,
         /// The cartridge's banking scheme, for a headerless image the
@@ -770,7 +770,7 @@ pub enum ScriptObservation {
     /// dead run from a live one. `None` means nothing ever painted; a
     /// value far short of `frames_seen` means the picture stopped
     /// changing and never came back. See
-    /// `knowledge/decisions/a-run-that-paints-nothing-says-so.md`.
+    /// `decisions/a-run-that-paints-nothing-says-so.md`.
     BlankFrame {
         /// The colour every pixel held, as `#RRGGBB`.
         colour: String,

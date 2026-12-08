@@ -1378,7 +1378,7 @@ CIA accesses wait for the E clock as they do on a real machine.
   more — the ZX80, ZX81, Interface 1 and 2, Timex, Pentagon and
   Scorpion ROMs sit outside it, so a browser build of those machines
   cannot bundle firmware the way this one does. Recorded in
-  `knowledge/decisions/test-rom-policy.md` with the conditions the
+  `decisions/test-rom-policy.md` with the conditions the
   permission carries, and with the caveat that a 26-year-old usenet
   post is the whole of it
 - *(video)* The wgpu presenter attaches to any surface target rather

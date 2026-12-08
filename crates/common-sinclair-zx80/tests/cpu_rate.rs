@@ -6,7 +6,7 @@
 //! should, and the machine executes half the work per frame its own budget
 //! allows. Nine of the workspace's Z80 machines did exactly that, this one
 //! among them; the sweep is in
-//! `knowledge/decisions/z80-validation-surface.md`.
+//! `decisions/z80-validation-surface.md`.
 //!
 //! Nothing else here catches it. A *uniform* halving is invisible to boot
 //! tests, which reach their screens either way, and to golden framebuffers,

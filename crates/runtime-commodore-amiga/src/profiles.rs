@@ -22,7 +22,7 @@ use crate::amiga_model::{Accelerator, AmigaConfig, CpuConfig, CpuKind};
 /// NTSC group covers the same configurations as sold in North America
 /// (263-line fields at 59.83 Hz, with the short/long line alternation
 /// modelled in the chip layer per HRM p. 785). See
-/// `knowledge/decisions/amiga-long-fields.md`. Custom layouts outside these presets are
+/// `decisions/amiga-long-fields.md`. Custom layouts outside these presets are
 /// available through the runtime variant's `with_ram_config` constructor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Model {
@@ -90,7 +90,7 @@ pub enum Model {
 ///
 /// LOF selects the long field with or without interlace and is set from
 /// reset, so a non-interlaced display repeats this field (49.92 Hz). See
-/// `knowledge/decisions/amiga-long-fields.md`.
+/// `decisions/amiga-long-fields.md`.
 pub const A500_PAL_FRAME_TICKS: u64 =
     (PAL_LINES_PER_FRAME as u64 + 1) * PAL_CCKS_PER_LINE as u64 * 2;
 
@@ -492,7 +492,7 @@ impl Model {
     /// kind enum discriminates on; everything else (CPU, memory
     /// layout, region, Kickstart) is configuration.
     ///
-    /// [`amiga-machine-catalogue.md`]: ../../../knowledge/decisions/amiga-machine-catalogue.md
+    /// [`amiga-machine-catalogue.md`]: ../../../decisions/amiga-machine-catalogue.md
     #[must_use]
     pub const fn chipset(self) -> crate::amiga_model::ChipsetKind {
         use crate::amiga_model::ChipsetKind;
@@ -518,7 +518,7 @@ impl Model {
 
     /// Active CPU type for this model configuration.
     ///
-    /// [`amiga-machine-catalogue.md`]: ../../../knowledge/decisions/amiga-machine-catalogue.md
+    /// [`amiga-machine-catalogue.md`]: ../../../decisions/amiga-machine-catalogue.md
     #[must_use]
     pub const fn cpu(self) -> crate::amiga_model::CpuKind {
         use crate::amiga_model::CpuKind;

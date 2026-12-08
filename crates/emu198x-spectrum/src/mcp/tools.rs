@@ -430,7 +430,7 @@ mod tests {
         // the `MachineCore` hooks; and `clear_audio_capture` / `query_ay`
         // from the common set. MCP
         // and `--script` run one implementation (RULES.md #30, #456,
-        // knowledge/decisions/tools-follow-the-machine-spec.md).
+        // decisions/tools-follow-the-machine-spec.md).
         let expected = ["load_snapshot", "save_tape"];
         for name in expected {
             assert!(names.contains(&name.to_owned()), "missing {name}");

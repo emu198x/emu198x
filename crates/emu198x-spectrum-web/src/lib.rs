@@ -29,7 +29,7 @@ pub use browser::Spectrum;
 /// Present only under the `bundled-rom` feature, which only the npm publish
 /// step and the shared web player's build enable. The image is read from
 /// `EMU198X_SPECTRUM_48K_ROM` at compile time, so it never enters this
-/// repository — see `knowledge/decisions/test-rom-policy.md`
+/// repository — see `decisions/test-rom-policy.md`
 /// § Firmware in a published browser build for why that distinction matters.
 ///
 /// Redistributed under Amstrad's permission for emulator authors (Cliff

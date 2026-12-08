@@ -54,7 +54,7 @@ is redistributed in this corpus.
   describes the registered vAmiga package and its evidence boundary.
 - [`../schema/capture-v1.schema.json`](../schema/capture-v1.schema.json)
   defines one capture record.
-- [`../../../../../knowledge/decisions/amiga-accuracy-closure-campaign.md`](../../../../../knowledge/decisions/amiga-accuracy-closure-campaign.md)
+- [`../../../../../decisions/amiga-accuracy-closure-campaign.md`](../../../../../decisions/amiga-accuracy-closure-campaign.md)
   defines the evidence required by the active accuracy campaign.
-- [`../../../../../knowledge/processes/amiga-paula-audio-conformance.md`](../../../../../knowledge/processes/amiga-paula-audio-conformance.md)
+- [`../../../../../processes/amiga-paula-audio-conformance.md`](../../../../../processes/amiga-paula-audio-conformance.md)
   defines how captures are admitted and interpreted.

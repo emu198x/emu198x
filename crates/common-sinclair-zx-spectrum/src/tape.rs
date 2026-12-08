@@ -40,7 +40,7 @@ pub const TSTATES_PER_MS: u32 = 3_500;
 // the same model for every machine with a cassette port, and the Amstrad CPC
 // needs them. Re-exported here so Spectrum-family code and its 12 consumers
 // carry on importing them from this crate. See
-// `knowledge/decisions/crate-naming.md`.
+// `decisions/crate-naming.md`.
 // The span builders moved to `emu198x-tape-playback` with the player: they are how
 // every pulse-encoded tape is written, not how the Spectrum writes one.
 // `append_pause_spans` gained an explicit T-states-per-millisecond argument

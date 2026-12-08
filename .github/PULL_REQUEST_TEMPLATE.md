@@ -4,7 +4,7 @@
 
 ## Decision records consulted
 
-(Link to any [`knowledge/decisions/`](../knowledge/decisions/) records relevant
+(Link to any [`decisions/`](../decisions/) records relevant
 to this change. If you're introducing a new architectural seam, did you check
 there isn't already a decision against it?)
 

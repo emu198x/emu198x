@@ -283,7 +283,7 @@ impl Drive1541 {
     /// This is the default for archive media: a SAVE to a disk mounted this way
     /// yields the authentic `?WRITE PROTECT ERROR`, and the host image is never
     /// altered. Mount writable with [`load_d64_bytes_writable`] for a work disk.
-    /// See `knowledge/decisions/disk-save-write-back.md`.
+    /// See `decisions/disk-save-write-back.md`.
     ///
     /// # Errors
     ///

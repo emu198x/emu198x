@@ -9,7 +9,7 @@ const INACTIVE: &[u8] =
 const EXPECTED_REGION: AgnusRegion = AgnusRegion::Ntsc;
 const EXPECTED_ID: &str = "commodore-amiga-a1000-ntsc";
 // The long field LOF selects without interlace. See
-// knowledge/decisions/amiga-long-fields.md.
+// decisions/amiga-long-fields.md.
 const FIELD_TICKS: u64 = common_commodore_amiga_ocs::NTSC_FRAME_TICKS;
 
 struct Field {

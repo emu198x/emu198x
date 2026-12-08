@@ -2,7 +2,7 @@
 
 This directory identifies the inputs of the VIC-I raster survey against VICE
 xvic (#362). The method, the fixture layout and how to re-run it are in
-[`knowledge/processes/vic20-vici-vice-survey.md`](../../../../knowledge/processes/vic20-vici-vice-survey.md).
+[`processes/vic20-vici-vice-survey.md`](../../../../processes/vic20-vici-vice-survey.md).
 
 [`cases-v1.json`](cases-v1.json) lists every case: its video standard, RAM
 expansion, program, the frame at which both emulators are compared and the

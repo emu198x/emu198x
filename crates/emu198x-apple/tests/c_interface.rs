@@ -147,7 +147,7 @@ fn pixel_aspect_comes_from_the_runtime() {
 }
 
 /// Port 0 is the primary joystick, which on a Spectrum is Kempston
-/// (`knowledge/decisions/joystick-port-numbering.md`). The test ROM copies
+/// (`decisions/joystick-port-numbering.md`). The test ROM copies
 /// Kempston port $1F into the first attribute cell, so the picture changes
 /// only when a press reaches that port.
 #[test]

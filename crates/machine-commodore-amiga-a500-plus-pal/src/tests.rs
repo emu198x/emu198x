@@ -9,7 +9,7 @@ const INACTIVE: &[u8] = include_bytes!("../../../test-data/commodore-amiga/ecs-v
 const EXPECTED_REGION: AgnusRegion = AgnusRegion::Pal;
 const EXPECTED_ID: &str = "commodore-amiga-a500-plus-pal";
 // The long field LOF selects without interlace. See
-// knowledge/decisions/amiga-long-fields.md.
+// decisions/amiga-long-fields.md.
 const FIELD_TICKS: u64 = common_commodore_amiga_ecs::PAL_FRAME_TICKS;
 
 struct Field {

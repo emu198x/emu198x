@@ -6,7 +6,7 @@
 //! the GTK4 window next) owns the window, the presenter and the menu bar,
 //! feeds the core its events, and implements [`Shell`] so the core can ask
 //! for the few things only a window can do. See
-//! `knowledge/decisions/host-ui-model.md` § 12.
+//! `decisions/host-ui-model.md` § 12.
 
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};

@@ -1,7 +1,7 @@
 # Sord M5 board identities and catalogue accuracy
 
 Lane: engineering-frontier. The per-board boundary is already adopted by
-RULES.md 34 and knowledge/decisions/each-machine-has-its-own-machine-crate.md.
+RULES.md 34 and decisions/each-machine-has-its-own-machine-crate.md.
 This plan proposes a bounded first split rather than starting every family.
 
 ## Independent data corrections

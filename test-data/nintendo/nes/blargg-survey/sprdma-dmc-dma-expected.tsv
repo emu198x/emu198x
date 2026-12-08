@@ -9,7 +9,7 @@
 # defect was a missing DMC transfer-start delay: a $4015 write that re-armed an
 # idle channel requested its sample fetch immediately, so the fetch rode the
 # write's 433-cycle cadence instead of the timer's 432 and the table came out
-# flat where hardware alternates. See knowledge/decisions/nes-accuracy-closure-campaign.md.
+# flat where hardware alternates. See decisions/nes-accuracy-closure-campaign.md.
 #
 # Kept as the regression oracle. Re-measure with:
 #   cargo test -p machine-nintendo-nes --test sprdma_dmc_probe \

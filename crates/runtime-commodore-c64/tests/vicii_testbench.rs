@@ -735,7 +735,7 @@ fn ntsc_greydot_matches_both_native_launch_phases() {
 
 /// The cycles at which test programs store to the VIC-II, as VICE x64sc 3.10
 /// reports them with `trace store` (2026-10-06, `colorsplit` 2026-10-07;
-/// method in Stage 3a of `knowledge/decisions/c64-accuracy-closure-campaign.md`).
+/// method in Stage 3a of `decisions/c64-accuracy-closure-campaign.md`).
 /// `greydot` and `colorsplit` are timed by the raster IRQ and
 /// `colorfetchbug` by a CIA timer read.
 /// `sequencer-bug` is not listed here: its main loop's phase depends on the

@@ -303,7 +303,7 @@ fn diagnose(name: &str, actual: &[u8], expected: &[u8]) {
 /// Profiles whose guest CPU reaches the motherboard through the GVP A530.
 ///
 /// The probe loop reads JOY1DAT on every pass. Since custom-register cycles
-/// wait for chip-bus DMA (`knowledge/decisions/amiga-chip-bus-register-wait.md`),
+/// wait for chip-bus DMA (`decisions/amiga-chip-bus-register-wait.md`),
 /// the 40 MHz guest makes less progress per field than the frozen v67
 /// capture recorded. Its video and audio do not depend on that progress.
 fn cpu_progress_may_differ(model: Model) -> bool {

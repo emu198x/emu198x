@@ -50,7 +50,7 @@ The 16K, Spectrum+, 128K, +2 and +3 models, and every other family, still
 use the visitor's own firmware. The ROM is only ever inside the wasm; the
 build fails if any distribution file is a `.rom` or has the ROM's bytes.
 `node web-player/check-bundled-firmware.mjs [dist]` checks the guard without
-the ROM. See `knowledge/decisions/test-rom-policy.md`
+the ROM. See `decisions/test-rom-policy.md`
 § Firmware in a published browser build.
 The GPL licence and public source/build link travel with the distribution.
 

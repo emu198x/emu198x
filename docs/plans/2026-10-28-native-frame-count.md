@@ -23,7 +23,7 @@ their present meaning. No serialized state or hardware timing changes.
 1. Retain fresh failures with the existing original SNES cartridge probe in
    `docs/plans/2026-10-27-small-issue-fixes/snes-probe.py`.
 2. Agree the additive contract and update
-   `knowledge/decisions/runtime-internal-shape.md` before implementation.
+   `decisions/runtime-internal-shape.md` before implementation.
 3. Add `StopReason::NoFrame` for bounded attempts without a completed field.
    Add the operation in `crates/emu198x-shell/src/machine.rs`; route normal,
    traced and recording frame requests in `src/session.rs` through it.

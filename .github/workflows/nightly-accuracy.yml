@@ -598,7 +598,7 @@ jobs:
         # one contiguous run of withheld half-cycles. On `$40FF` four
         # lookups can appear as two runs. The FUSE differential below
         # scores elapsed instruction time for every port class. See
-        # knowledge/decisions/io-contention-is-a-count-not-a-level.md.
+        # decisions/io-contention-is-a-count-not-a-level.md.
         run: |
           cargo test --release -p runtime-sinclair-zx-spectrum --test legacy_spectrum_48k_contention_arming -- --include-ignored --nocapture \
             --skip io_contention_matches_the_four_fuse_port_classes

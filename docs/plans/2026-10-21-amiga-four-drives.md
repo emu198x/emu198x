@@ -55,7 +55,7 @@ shift and status; DF0 alone is wired today, by
 4. `emu198x-amiga`: `--disk1`, `--disk2`, `--disk3` and `--drives N`;
    scripts already reach the slots through `load_media`.
 5. Snapshots: the chain is machine state, so advance the Amiga runtime
-   envelope and amend `knowledge/decisions/savestate-live-machine-serde.md`,
+   envelope and amend `decisions/savestate-live-machine-serde.md`,
    as earlier additions did.
 6. Verify:
    - The one-drive path is unchanged: the existing Amiga tests and boot

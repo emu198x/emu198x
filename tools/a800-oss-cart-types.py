@@ -14,7 +14,7 @@ no redistribution burden. This script distils the OSS titles into a sorted
 CRC32 table that `common-atari-800xl` uses as positive evidence: a
 headerless image whose CRC32 is in the table gets that board, and every other
 image keeps the plain layout its size implies. See
-`knowledge/decisions/cart-layout-needs-positive-evidence.md`.
+`decisions/cart-layout-needs-positive-evidence.md`.
 
 Run from the repo root:
 
@@ -120,7 +120,7 @@ def render(carts: list[tuple[int, str, str]], source: Path) -> str:
 //!
 //! A headerless image whose CRC32 appears here gets the listed board; every
 //! other headerless image keeps the plain layout its size implies. See
-//! `knowledge/decisions/cart-layout-needs-positive-evidence.md`.
+//! `decisions/cart-layout-needs-positive-evidence.md`.
 
 use crate::CartridgeKind;
 

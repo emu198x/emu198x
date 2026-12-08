@@ -95,7 +95,7 @@ def render(carts: list[tuple[int, str]], source: Path) -> str:
 //! software list (CC0-1.0). Do not edit by hand -- rerun the script.
 //!
 //! A 16 KB image whose CRC32 appears here is two-chip; every other image is
-//! linear. See `knowledge/decisions/cart-layout-needs-positive-evidence.md`.
+//! linear. See `decisions/cart-layout-needs-positive-evidence.md`.
 
 /// Sorted for `binary_search`.
 pub(crate) const TWO_CHIP_16K_CRC32: [u32; {len(carts)}] = [

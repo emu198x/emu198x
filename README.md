@@ -231,10 +231,10 @@ Coverage is an audit signal, not the primary correctness gate. The testing stand
 - [`crates/`](crates) — Rust workspace: chip cores, format parsers, machine models, and `emu198x-*` binaries.
 - [`docs/status/current-system-usability.md`](docs/status/current-system-usability.md) — authoritative current-state matrix.
 - [`docs/status/outstanding-work.md`](docs/status/outstanding-work.md) — cross-system remaining work.
-- [`knowledge/decisions/`](knowledge/decisions) — binding architectural decisions.
+- [`decisions/`](decisions) — binding architectural decisions.
 - [`emu198x/docs`](https://github.com/emu198x/docs) — project documentation: the [testing policy](https://github.com/emu198x/docs/blob/main/testing-policy.md), per-system status pages, plans, and the [archive](https://github.com/emu198x/docs/tree/main/archive) of superseded material.
 
-Source comments may reference local working-note paths such as `knowledge/chips/`, `knowledge/systems/`, or `knowledge/concepts/`. Only `knowledge/decisions/` is public project canon.
+Some source comments and older decision records still name `knowledge/chips/`, `knowledge/systems/` or `knowledge/concepts/`. Those were local working notes, never part of this repository, and are retired. `decisions/` is the public project canon.
 
 ## Documentation precedence
 
@@ -242,7 +242,7 @@ For current work, prefer these sources in order:
 
 1. `RULES.md` for binding engineering rules.
 2. `docs/status/` for current system state.
-3. `knowledge/decisions/` for architectural decisions.
+3. `decisions/` for architectural decisions.
 4. The [testing policy](https://github.com/emu198x/docs/blob/main/testing-policy.md) in `emu198x/docs` for verification expectations.
 5. [`plans/`](https://github.com/emu198x/docs/tree/main/plans) and [`archive/`](https://github.com/emu198x/docs/tree/main/archive) in `emu198x/docs` for planning and historical context.
 
@@ -250,4 +250,4 @@ If a status claim in an older plan or archive conflicts with `docs/status/`, tre
 
 ## Versioning
 
-The system binaries stay at `0.x` by design. Production readiness is signalled per system by passing the relevant catalogue/status gate, not by an umbrella `1.0` label. See [`knowledge/decisions/versioning-milestones.md`](knowledge/decisions/versioning-milestones.md) and [`knowledge/decisions/versioning-strategy.md`](knowledge/decisions/versioning-strategy.md).
+The system binaries stay at `0.x` by design. Production readiness is signalled per system by passing the relevant catalogue/status gate, not by an umbrella `1.0` label. See [`decisions/versioning-milestones.md`](decisions/versioning-milestones.md) and [`decisions/versioning-strategy.md`](decisions/versioning-strategy.md).

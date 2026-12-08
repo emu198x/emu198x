@@ -20,7 +20,7 @@
 //! Because the suite grades itself, a result here is a *disagreement
 //! with published real-hardware values*, not a disagreement with a
 //! second emulator. That places it at rank 2 of
-//! `knowledge/decisions/spectrum-test-oracle-priority.md`, above FUSE.
+//! `decisions/spectrum-test-oracle-priority.md`, above FUSE.
 //!
 //! Run:
 //!

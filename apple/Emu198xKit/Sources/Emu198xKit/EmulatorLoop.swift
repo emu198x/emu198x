@@ -4,7 +4,7 @@ import os
 /// A request from the host to the running machine. The loop applies
 /// commands between frames in the order they were sent, so a menu item, a
 /// shortcut and a controller all reach the machine by the same path, as
-/// `knowledge/decisions/native-menu-shell.md` requires of the desktop host.
+/// `decisions/native-menu-shell.md` requires of the desktop host.
 public enum HostCommand: Sendable {
     case key(String, pressed: Bool)
     case button(String, port: UInt8, pressed: Bool)

@@ -35,7 +35,7 @@
 //!
 //! The trait is deliberately scoped to the Spectrum family — it is
 //! *not* a cross-system abstraction. See
-//! `knowledge/decisions/system-specific-run-loops.md` for why each system
+//! `decisions/system-specific-run-loops.md` for why each system
 //! family writes its own loop, and why within-family sharing is
 //! explicitly allowed.
 

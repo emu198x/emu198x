@@ -1,6 +1,6 @@
 //! `Cpu68040`: wrapper around [`motorola_68030::Cpu68030`] via the
 //! family variant pattern (see
-//! [`knowledge/decisions/motorola-68k-variant-pattern.md`]).
+//! [`decisions/motorola-68k-variant-pattern.md`]).
 //!
 //! The 68040 is a strict ISA superset of the 68030 — every
 //! instruction the 68030 implements behaves identically on the

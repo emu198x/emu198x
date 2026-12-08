@@ -170,7 +170,7 @@ impl<R: FamilyRuntime + 'static, Q: SessionQueryProvider<R> + 'static> Host for 
             .ok_or_else(|| format!("unknown media slot: {slot}"))?;
         // A tape handed in is one to play, so it goes in write-protected: a
         // writable tape is a blank work tape to SAVE onto, and the C64 drops
-        // the bytes of one (knowledge/decisions/disk-save-write-back.md).
+        // the bytes of one (decisions/disk-save-write-back.md).
         // Disks stay writable in-memory copies, so a SAVE to them works.
         if kind == MediaKind::Tape {
             self.web.load_media_bytes(slot, kind, bytes)
@@ -536,7 +536,7 @@ impl Fleet {
     }
     /// Puts a blank tape in `slot` to SAVE onto; `export_media` then gives
     /// what was saved. A tape given to `load` is write-protected, for
-    /// playing (knowledge/decisions/disk-save-write-back.md). Before boot
+    /// playing (decisions/disk-save-write-back.md). Before boot
     /// it waits, as `load` does.
     ///
     /// # Errors
@@ -568,7 +568,7 @@ impl Fleet {
     }
     /// Queues a control on a numbered input port. Ports are the numbers
     /// printed on the machine, and 0 is its primary joystick (Kempston on a
-    /// Spectrum), per `knowledge/decisions/joystick-port-numbering.md`.
+    /// Spectrum), per `decisions/joystick-port-numbering.md`.
     ///
     /// # Errors
     /// requires a booted machine.

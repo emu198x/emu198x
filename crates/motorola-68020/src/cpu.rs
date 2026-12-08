@@ -2,7 +2,7 @@
 //! delta on top of the 68010's via the `variant_decode_hook` exposed
 //! by [`motorola_68000::Cpu68000`].
 //!
-//! Per [`knowledge/decisions/motorola-68020-implementation-plan.md`]:
+//! Per [`decisions/motorola-68020-implementation-plan.md`]:
 //! Phase 1 stood up the wrapper, Phase 1.5 layers the family
 //! properly — every variant wraps the previous variant rather than
 //! all wrapping the 68000 directly. So `Cpu68020` wraps `Cpu68010`,
@@ -288,7 +288,7 @@ pub fn decode_68020_opcode(cpu: &mut Cpu68000, opcode: u16) -> bool {
     // (which dropped these opcodes entirely). No oracle exists to
     // validate a faithful implementation against, no Amiga software uses
     // them, and Type-1 module calls need access-control hardware no Amiga
-    // has. See knowledge/decisions/callm-rtm-illegal.md. (These already
+    // has. See decisions/callm-rtm-illegal.md. (These already
     // fall through to the illegal path; this arm makes the choice
     // explicit and is pinned by tests/callm_rtm.rs.)
     if (opcode & 0xFFC0) == 0x06C0 {

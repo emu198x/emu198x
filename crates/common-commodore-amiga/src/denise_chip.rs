@@ -7,6 +7,6 @@
 //! They are re-exported here so board code keeps its existing paths.
 //!
 //! See Seam 1 of
-//! `knowledge/decisions/amiga-full-family-architecture-review.md`.
+//! `decisions/amiga-full-family-architecture-review.md`.
 
 pub use emu198x_commodore_denise_ocs::{DeniseChip, HorizontalDiwComparatorPhase};

@@ -1705,7 +1705,7 @@ fn aga_queries_expose_lisa_and_composed_hblank_state() {
     // tick and lands directly in Lisa's own one-hires-sample colour delay.
     // Only a Copper MOVE crosses Denise's pre-output RGA stage and shows up
     // as `pending_early_color_write` — see
-    // `knowledge/decisions/amiga-denise-color-output-phase.md`.
+    // `decisions/amiga-denise-color-output-phase.md`.
     assert_eq!(
         query_value(&runtime, "aga.delayed_color_write"),
         expected_delayed_color,

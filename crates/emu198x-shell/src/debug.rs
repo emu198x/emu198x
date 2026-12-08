@@ -51,7 +51,7 @@ pub struct IoEvent {
 /// Amiga family enum by hand) and a blanket impl turns that into `DebugTarget`.
 /// Every such machine gets `register_common_tools`' debug verbs for free and
 /// identically. Spectrum is the one remaining holdout on a hand-built MCP
-/// surface — see `knowledge/decisions/debug-surface-tiers.md` (whose Amiga
+/// surface — see `decisions/debug-surface-tiers.md` (whose Amiga
 /// deferral was overridden 2026-06-05 once the blanket-impl path proved out).
 pub trait DebugTarget {
     /// Current CPU program counter.

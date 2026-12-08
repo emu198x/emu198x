@@ -20,7 +20,7 @@ One image is included: the Sinclair ZX Spectrum 48K ROM, compiled into the Spect
 
 > Amstrad have kindly given their permission for the redistribution of their copyrighted material but retain that copyright.
 
-Every other model and system is bring-your-own firmware. The permission's scope is recorded in Emu198x's `knowledge/decisions/test-rom-policy.md`.
+Every other model and system is bring-your-own firmware. The permission's scope is recorded in Emu198x's `decisions/test-rom-policy.md`.
 
 ## Licence
 

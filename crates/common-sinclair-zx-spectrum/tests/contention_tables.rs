@@ -73,7 +73,7 @@ fn the_48k_pattern_falls_out_of_its_mask() {
 /// that says so rather than a comment claiming otherwise. Ignored, not
 /// deleted or weakened, until #856 establishes which of the two constants
 /// is right — measured against FUSE, per
-/// `knowledge/decisions/fuse-governs-the-contended-window.md`, rather than
+/// `decisions/fuse-governs-the-contended-window.md`, rather than
 /// against our own documentation.
 #[test]
 #[ignore = "KNOWN DIVERGENCE (#856): the +2A mask yields at most 1 T-state, \

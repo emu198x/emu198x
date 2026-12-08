@@ -4,7 +4,7 @@
 //! OCS-shaped, ECS or AGA wiring. RAM,
 //! firmware and add-ons remain configurations of their selected board.
 //! The generic runtime keeps the rich debug and query surfaces shared.
-//! See `knowledge/decisions/amiga-remaining-board-owners.md`.
+//! See `decisions/amiga-remaining-board-owners.md`.
 
 use common_commodore_amiga_aga::{
     A1200Core, AmigaA1200Snapshot, Configuration as A1200Configuration,
@@ -2251,7 +2251,7 @@ pub type AmigaA1200NtscRuntime = AmigaRuntime<AmigaA1200Ntsc>;
 // `MachineCore` forwarding path.
 //
 // Each regional motherboard has its own fixed type and dispatch arm.
-// See `knowledge/decisions/amiga-remaining-board-owners.md` for the override
+// See `decisions/amiga-remaining-board-owners.md` for the override
 // of the historical chipset-only grouping.
 #[allow(clippy::large_enum_variant)]
 pub enum AmigaRuntimeKind {

@@ -111,4 +111,4 @@ authors.
 ## Related files
 
 - [Programmable-HBLANK corpus](../../test-data/commodore/amiga/programmable-hblank/README.md)
-- [Conformance process](../../knowledge/processes/amiga-programmable-hblank-conformance.md)
+- [Conformance process](../../processes/amiga-programmable-hblank-conformance.md)

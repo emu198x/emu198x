@@ -5,32 +5,9 @@ docs/Reference/
 .claude/settings.local.json
 .claude/scheduled_tasks.lock
 
-# Local-only working knowledge base. knowledge/decisions/ and explicitly
-# unignored process records ship publicly — the rest is LLM-curated working
-# notes (chips/systems/concepts/amiga/log.md) that stay out of the public repo.
-knowledge/log.md
-knowledge/SCHEMA.md
-knowledge/index.md
-knowledge/amiga/
-knowledge/chips/
-knowledge/concepts/
-knowledge/processes/
-!knowledge/processes/
-knowledge/processes/*
-!knowledge/processes/amiga-test-kit-verification.md
-!knowledge/processes/amiga-test-kit-video-conformance.md
-!knowledge/processes/amiga-programmable-hblank-conformance.md
-!knowledge/processes/amiga-programmable-hblank-write-timing.md
-!knowledge/processes/amiga-paula-audio-conformance.md
-!knowledge/processes/amiga-accuracy-closure-verification.md
-!knowledge/processes/golden-image-capture.md
-!knowledge/processes/nes-dmc-stage2-resume.md
-!knowledge/processes/c64-vicii-vice-survey.md
-!knowledge/processes/nes-blargg-survey.md
-!knowledge/processes/vic20-vici-vice-survey.md
-knowledge/references/
-knowledge/systems/
-knowledge/tests/
+# Retired local working notes. They were never part of this repository; the
+# folder stays ignored so an old local copy is never committed.
+/knowledge/
 
 # Accuracy corpora, provisioned from the `accuracy-corpora` release store
 # (see .github/workflows/nightly-accuracy.yml, "Provision corpora from

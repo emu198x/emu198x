@@ -38,7 +38,7 @@ serde_json = { workspace = true }
 # `allow`, so this crate carries its own copy of the workspace lints with
 # `unsafe_code` lowered to `deny`. `src/lib.rs` allows it for the `ffi`
 # module alone. tests/lint_exception.rs fails if this table drifts from the
-# workspace's. See knowledge/decisions/apple-bridge-unsafe-exception.md.
+# workspace's. See decisions/apple-bridge-unsafe-exception.md.
 [lints.rust]
 unsafe_code = "deny"
 unsafe_op_in_unsafe_fn = "deny"

@@ -20,7 +20,7 @@
 //! `docs/status/systems.toml`, so every shipping system is probed here,
 //! including suite-only runtimes that have no browser binding yet.
 //!
-//! See emu198x/emu198x#1369 and `knowledge/decisions/tools-follow-the-machine-spec.md`.
+//! See emu198x/emu198x#1369 and `decisions/tools-follow-the-machine-spec.md`.
 
 use std::collections::{BTreeMap, BTreeSet};
 

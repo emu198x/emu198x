@@ -74,7 +74,7 @@ jobs:
       # Doc comments cite decision records by relative path, and those paths
       # were written at four incompatible depths — mostly from the crate root
       # instead of the repo root. Thirteen of nineteen resolved nowhere.
-      # Nothing noticed: rustdoc does not render knowledge/, so no build ever
+      # Nothing noticed: rustdoc does not render decisions/, so no build ever
       # followed one.
       - name: Check doc references resolve
         run: python3 scripts/check-doc-links.py --self-test
@@ -182,7 +182,7 @@ jobs:
         run: python3 scripts/check-published-crates.py --self-test
 
   # emu198x-shell is the interface every machine family builds on, and the
-  # family repositories take it from crates.io (knowledge/decisions/
+  # family repositories take it from crates.io (decisions/
   # workspace-shape.md, § Amendment 2026-11-02). This compares a pull
   # request's shell with its base branch. A breaking change fails unless the
   # same PR raises the shell's minor version, so a family repository never
@@ -820,7 +820,7 @@ jobs:
 
   # The GTK4 Linux window is a program of its own, emu198x-gtk-window, whose
   # GTK code sits behind its `gtk` feature
-  # (knowledge/decisions/gtk-window-process.md), so no other job builds it.
+  # (decisions/gtk-window-process.md), so no other job builds it.
   # This one lints and tests it against the runner's GTK.
   gtk:
     name: GTK host

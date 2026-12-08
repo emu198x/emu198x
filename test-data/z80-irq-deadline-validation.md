@@ -61,7 +61,7 @@ pulse; SpecIde's different pulse end and distinct +2 start remain outside this
 correction. Frame routing version advances to 5 for changed raster timing.
 
 This supersedes the former
-[boundary-sampling decision](../knowledge/decisions/zilog-z80-samples-int-at-the-instruction-boundary.md).
+[boundary-sampling decision](../decisions/zilog-z80-samples-int-at-the-instruction-boundary.md).
 The CPC wording "at T4" did not establish arrival after its rising edge;
 instruction-level reference event loops do not resolve that distinction.
 

@@ -12,7 +12,7 @@
 //!
 //! Mirrors the Spectrum's `common-sinclair-zx-spectrum` substrate
 //! pattern. See Seam 1 of
-//! `knowledge/decisions/amiga-full-family-architecture-review.md`.
+//! `decisions/amiga-full-family-architecture-review.md`.
 
 pub mod board;
 pub mod c1_sync;

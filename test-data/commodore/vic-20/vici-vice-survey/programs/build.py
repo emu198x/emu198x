@@ -3,7 +3,7 @@
 
 The `raster-*.a` programs are this project's own work, so their images
 sit in the repository beside their source. They are inputs to the VIC-I
-survey against VICE (`knowledge/processes/vic20-vici-vice-survey.md`), which
+survey against VICE (`processes/vic20-vici-vice-survey.md`), which
 pins each image's SHA-256 in `../cases-v1.json`; what each program draws and
 why is explained at the top of its source. Each has a PAL build and an
 NTSC one, `raster-*-ntsc.a`, which sets the line length and includes it.

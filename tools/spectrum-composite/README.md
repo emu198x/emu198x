@@ -90,7 +90,7 @@ synthetic. Timings exclude CRT and window presentation. The original offline
 comparison below still provides the additional Spectrum sampling and phase
 controls.
 
-See [the decision and implemented limits](../../knowledge/decisions/electrical-video-receiver.md)
+See [the decision and implemented limits](../../decisions/electrical-video-receiver.md)
 for the boundary and provenance. Source amplitudes, receiver calibration,
 full-raster sync/blanking capture, RF, recovered interlace sync and measured
 phosphor calibration remain accuracy work. Electrical sidecars do not change raw screenshot bytes or snapshots.

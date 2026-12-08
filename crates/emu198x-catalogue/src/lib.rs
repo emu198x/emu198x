@@ -1,4 +1,4 @@
-//! Cross-system curated catalogue. See `knowledge/decisions/october-catalogue.md`.
+//! Cross-system curated catalogue. See `decisions/october-catalogue.md`.
 //!
 //! This crate is the October-launch regression bench: 10 titles per system
 //! across the four launch targets (Spectrum, C64, NES, Amiga). Each entry
@@ -99,7 +99,7 @@ pub struct SystemMeta {
     /// against. Compared per-system at run time against the system's
     /// `AUDIO_ROUTING_VERSION` constant. `None` skips the check (legacy
     /// manifests). Mismatch fails loud with a re-capture instruction.
-    /// See `knowledge/decisions/spectrum-architecture-review.md` Seam 4.
+    /// See `decisions/spectrum-architecture-review.md` Seam 4.
     #[serde(default)]
     pub audio_routing_version: Option<u32>,
     /// Routing version the frame hashes in this manifest were captured
@@ -482,7 +482,7 @@ pub enum CatalogueError {
     #[error(
         "{kind} routing version mismatch for system '{system}': manifest declares {found}, runtime is at {expected}. \
          The captured {kind} hashes encode pre-bump behaviour and must be re-captured before this manifest can pass. \
-         See knowledge/decisions/spectrum-architecture-review.md Seam 4."
+         See decisions/spectrum-architecture-review.md Seam 4."
     )]
     RoutingVersionMismatch {
         kind: &'static str,

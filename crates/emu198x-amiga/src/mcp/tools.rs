@@ -1913,7 +1913,7 @@ fn sidecar_path(source: &str) -> PathBuf {
 /// writes that image out. **Sidecar by default** (`Game.adf` →
 /// `Game.save.adf`) so the source archive is never touched; pass
 /// `overwrite:true` to write `path` in place (a writable work disk).
-/// See `knowledge/decisions/disk-save-write-back.md`.
+/// See `decisions/disk-save-write-back.md`.
 fn tool_save_disk(args: Value, s: &mut impl AmigaCtx) -> Result<Value, ToolError> {
     let path = args
         .get("path")

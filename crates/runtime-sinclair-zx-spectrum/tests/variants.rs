@@ -288,7 +288,7 @@ fn spectrum_128k_runtime_round_trips_through_snapshot() {
 /// scanlines early. Asserts INT fires at the Pentagon scanline *after a
 /// restore* — would fail with the old `after_restore` that only
 /// rehydrated the Z80 walker. See
-/// `knowledge/decisions/spectrum-architecture-review.md` Seam 3.
+/// `decisions/spectrum-architecture-review.md` Seam 3.
 #[test]
 fn pentagon_restore_keeps_pentagon_ula_timing() {
     use common_sinclair_zx_spectrum::ula_engine::CONFIG_PENTAGON;

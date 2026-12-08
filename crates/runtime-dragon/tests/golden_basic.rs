@@ -723,7 +723,7 @@ fn compare_or_update_golden(name: &str, png: &[u8]) {
         // `machine-timex-tc2048`, `machine-timex-ts2068` and
         // `runtime-sinclair-zx-spectrum` all use exactly this wording —
         // and the Dragon was the one left behind. See
-        // `knowledge/decisions/a-gate-nobody-runs-is-a-silent-gate.md`.
+        // `decisions/a-gate-nobody-runs-is-a-silent-gate.md`.
         std::fs::write(&golden_path, png)
             .unwrap_or_else(|err| panic!("write golden {}: {err}", golden_path.display()));
         panic!(

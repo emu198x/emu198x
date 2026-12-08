@@ -998,7 +998,7 @@ pub trait AmigaDriver {
     /// is the consecutive-refusal count: no separate counter is kept.
     ///
     /// A stock 68000 cycle synchronised to C1 uses the cell one CCK behind
-    /// its access tick (`knowledge/decisions/amiga-cpu-bus-cycles-sync-to-c1.md`),
+    /// its access tick (`decisions/amiga-cpu-bus-cycles-sync-to-c1.md`),
     /// so a request that reaches cycle 2 anywhere in CCK m first competes for
     /// cell m - 1. This runs at the first tick of CCK c - 1, deciding cell c;
     /// the refused cells are m - 1 to c - 1. Counted in ticks from cycle 2,
@@ -1084,7 +1084,7 @@ pub trait AmigaDriver {
     /// interrupt acknowledge) is gated by C1 and C3. CIA cycles are VPA
     /// cycles on the E clock instead. Accelerated and 68020 processors keep
     /// their own answer point. See
-    /// `knowledge/decisions/amiga-cpu-bus-cycles-sync-to-c1.md`.
+    /// `decisions/amiga-cpu-bus-cycles-sync-to-c1.md`.
     fn cpu_cycle_synchronises_to_c1(
         &mut self,
         addr24: u32,

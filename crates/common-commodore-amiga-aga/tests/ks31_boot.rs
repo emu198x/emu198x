@@ -1,5 +1,5 @@
 //! Stage C of the A1200 rollout (see
-//! `knowledge/decisions/amiga-machine-rollout-plan.md`).
+//! `decisions/amiga-machine-rollout-plan.md`).
 //!
 //! Loads the real Kickstart 3.1 ROM (Cloanto / Hyperion-licensed, user-
 //! supplied) into the A1200 machine with `Cpu68020` swapped in, runs N

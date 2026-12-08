@@ -4,7 +4,7 @@
 //! `~/.emu198x/roms/commodore-c64/`. Proves the full write path end to end: the
 //! KERNAL's SAVE routine lays GCR onto the live 1541 surface, and the flush
 //! decodes that surface back into a valid D64 the directory parser can read.
-//! See `knowledge/decisions/disk-save-write-back.md`.
+//! See `decisions/disk-save-write-back.md`.
 
 mod common;
 
@@ -65,7 +65,7 @@ fn save_writes_a_readable_file_to_a_writable_disk() {
     // the drive's read-after-write verify), and an empty drive reads the
     // write-protect line as "not protected" so mounting a writable disk after
     // boot is not a phantom disk-change that force-closes the SAVE channel.
-    // See `knowledge/decisions/disk-save-write-back.md`.
+    // See `decisions/disk-save-write-back.md`.
     let saved = session
         .machine()
         .flush_drive8_image()

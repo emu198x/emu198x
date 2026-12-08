@@ -10,7 +10,7 @@
 //! WinUAE C-diff (`crates/motorola-68k-common/validation/run_fpsp.sh`); this
 //! corpus validates the rest of the instruction path (decode, operand fetch,
 //! FPSR CC, integer state) with the known created-value differences
-//! normalised in `compare_final`. See `knowledge/decisions/
+//! normalised in `compare_final`. See `decisions/
 //! fpu-softfloat-port.md`.
 //!
 //! Each fixture covers one register-to-register FPgen instruction

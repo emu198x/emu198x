@@ -19,7 +19,7 @@ name: Maintain release
 # the suite needs: tag the suite version, then work out the next one from the
 # commits and put it in a PR. Independently versioned crates publish through
 # the separate, positively discovered `publish-crates.yml`; it does not infer
-# releases or alter this suite workflow. See knowledge/decisions/ for why.
+# releases or alter this suite workflow. See decisions/ for why.
 
 on:
   push:

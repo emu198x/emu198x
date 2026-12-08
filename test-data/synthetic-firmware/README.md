@@ -223,7 +223,7 @@ transparent. A machine that never ran the firmware cannot show white.
 Each machine's test also asserts that firmware which **programs nothing**
 fails the same check. An assertion nobody has watched fail is not evidence
 of anything — see
-[a gate nobody runs is a silent gate](../../knowledge/decisions/a-gate-nobody-runs-is-a-silent-gate.md).
+[a gate nobody runs is a silent gate](../../decisions/a-gate-nobody-runs-is-a-silent-gate.md).
 
 ## Regenerating
 

@@ -550,7 +550,7 @@ fn report_io(port: u16, label: &str) -> Vec<IoCycle> {
 /// merging, because it compares two classes rather than a class against a
 /// number.
 #[test]
-#[ignore = "KNOWN LIMITATION (knowledge/decisions/io-contention-is-a-count-not-a-level.md): \
+#[ignore = "KNOWN LIMITATION (decisions/io-contention-is-a-count-not-a-level.md): \
             a withheld *run* merges charges landing one \
             T-state apart, so this reports 1 where the gate charges 2 and 2 \
             where it charges 4. Score I/O contention with \
@@ -639,7 +639,7 @@ fn io_contention_matches_the_four_fuse_port_classes() {
 /// The gate can only express a *count* of lookups if it can name the
 /// half-cycle each one lands on, and `UlaEngine::mcycle_fall` is the counter
 /// that names them. Getting its origin wrong shifts every entry of the table
-/// in `knowledge/decisions/io-contention-is-a-count-not-a-level.md` by one
+/// in `decisions/io-contention-is-a-count-not-a-level.md` by one
 /// and looks exactly like a phase error, so it is pinned here before any gate
 /// reads it.
 ///

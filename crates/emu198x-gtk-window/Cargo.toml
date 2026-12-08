@@ -9,7 +9,7 @@ repository.workspace = true
 
 # Not a release of its own: it ships inside every Linux machine archive, as
 # libexec/emu198x-gtk-window, built there by scripts/build-gtk-window.sh
-# before dist runs (knowledge/decisions/gtk-window-process.md).
+# before dist runs (decisions/gtk-window-process.md).
 [package.metadata.dist]
 dist = false
 

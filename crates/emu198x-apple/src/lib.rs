@@ -6,7 +6,7 @@
 //!
 //! The workspace forbids unsafe code. This crate is one of two exceptions, and
 //! only its `ffi` module may use it. See
-//! `knowledge/decisions/apple-bridge-unsafe-exception.md`.
+//! `decisions/apple-bridge-unsafe-exception.md`.
 
 use std::collections::VecDeque;
 

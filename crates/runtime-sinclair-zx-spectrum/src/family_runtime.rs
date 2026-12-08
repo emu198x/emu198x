@@ -594,7 +594,7 @@ impl FamilyRuntime for SpectrumRuntimeKind {
 ///   fleet's largest, so "the variant set is closed" is a hope, not a
 ///   guarantee; one arm keeps that bet free.
 /// - *`Box<dyn>` to erase the enum*: rejected in
-///   `knowledge/decisions/runtime-internal-shape.md` — it would route
+///   `decisions/runtime-internal-shape.md` — it would route
 ///   the hot per-tick `run_until` through a vtable and the query surface
 ///   (`variant_query_paths`, a static method) isn't object-safe.
 ///

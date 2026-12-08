@@ -17,7 +17,7 @@ crate waits until the spike succeeds.
   at the C boundary works.
 - The C interface needs `unsafe`, which the workspace forbids. Steve
   approved a contained exception for this crate alone:
-  `knowledge/decisions/apple-bridge-unsafe-exception.md`.
+  `decisions/apple-bridge-unsafe-exception.md`.
 - The static library's objects embed bitcode from Rust's LLVM, which
   Xcode's `nm` and `llvm-nm` cannot parse, so checking for symbols with
   `nm` proves nothing either way. Linking a C program against the library

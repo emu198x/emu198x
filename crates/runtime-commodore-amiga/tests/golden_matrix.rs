@@ -37,7 +37,7 @@
 //!
 //! The current committed PNGs are Emu198x-produced regression baselines,
 //! not independent FS-UAE accuracy references. See
-//! `knowledge/processes/golden-image-capture.md` for the provenance rule.
+//! `processes/golden-image-capture.md` for the provenance rule.
 //! `EMU198X_UPDATE_GOLDENS=1` is available only for a reviewed baseline
 //! change: establish the cause, compare the changed region with independent
 //! evidence, and inspect the complete image before retaining it.
@@ -671,7 +671,7 @@ fn run_row(row: &GoldenRow) {
         // be invented silently.
         panic!(
             "{}: golden missing at {}. \
-             See knowledge/processes/golden-image-capture.md.",
+             See processes/golden-image-capture.md.",
             row.name,
             golden_path.display()
         );

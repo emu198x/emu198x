@@ -9,10 +9,10 @@
 //! the matching submodule below without touching the flat enum's
 //! call-site shape.
 //!
-//! See [`knowledge/decisions/amiga-machine-catalogue.md`] for the
+//! See [`decisions/amiga-machine-catalogue.md`] for the
 //! binding decision behind this layout.
 //!
-//! [`knowledge/decisions/amiga-machine-catalogue.md`]: ../../../knowledge/decisions/amiga-machine-catalogue.md
+//! [`decisions/amiga-machine-catalogue.md`]: ../../../decisions/amiga-machine-catalogue.md
 
 pub use crate::profiles::Model;
 use common_commodore_amiga_ocs::RamConfig;

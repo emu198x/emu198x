@@ -341,7 +341,7 @@ impl Atari2600State {
     /// Height of the visible window: the scan lines a set displays.
     ///
     /// 240 on NTSC and 288 on PAL, per
-    /// `knowledge/decisions/the-framebuffer-is-the-sets-window.md`. These used
+    /// `decisions/the-framebuffer-is-the-sets-window.md`. These used
     /// to be Stella's TIA base heights, 228 and 274 — that emulator's display
     /// convention rather than a field, and 228 of 240 is the 95% the #1054
     /// audit read.

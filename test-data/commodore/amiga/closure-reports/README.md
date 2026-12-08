@@ -19,6 +19,6 @@ revision and a new closure run.
 
 ## Related Documents
 
-- [Amiga accuracy-closure verification](../../../../knowledge/processes/amiga-accuracy-closure-verification.md)
-- [Amiga accuracy closure campaign](../../../../knowledge/decisions/amiga-accuracy-closure-campaign.md)
+- [Amiga accuracy-closure verification](../../../../processes/amiga-accuracy-closure-verification.md)
+- [Amiga accuracy closure campaign](../../../../decisions/amiga-accuracy-closure-campaign.md)
 - [Accuracy corpora](../../../accuracy-corpora.md)

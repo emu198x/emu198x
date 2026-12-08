@@ -621,7 +621,7 @@ pub struct Cpu68000 {
     // writes the result to the input pins before the next tick.
     //
     // This replaces the archive's `M68kBus` trait. See
-    // knowledge/decisions/cpu-bus-interface.md and amiga-port-plan.md.
+    // decisions/cpu-bus-interface.md and amiga-port-plan.md.
     /// **Input:** Bus cycle result, written by the machine layer
     /// after performing the memory operation indicated by the
     /// output pins. Read by the tick function when in `BusCycle`

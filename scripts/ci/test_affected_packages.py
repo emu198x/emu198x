@@ -50,7 +50,7 @@ class AffectedTest(unittest.TestCase):
         self.assertEqual(self.check(["crates/lonely/tests/t.rs"])["packages"], ["lonely"])
 
     def test_prose_runs_nothing(self) -> None:
-        for file in ("knowledge/decisions/x.md", "docs/plans/p.md", "plans/q.md", "README.md"):
+        for file in ("decisions/x.md", "docs/plans/p.md", "plans/q.md", "README.md"):
             with self.subTest(file=file):
                 self.assertEqual(self.check([file])["mode"], "none")
 

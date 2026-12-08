@@ -3,7 +3,7 @@
 These are the expected continuation outputs for the frozen Amiga cases that
 the interrupt sample-point change moved. Steve approved re-freezing them on
 2026-12-07. The rules are in
-`knowledge/decisions/motorola-68000-interrupt-sample-point.md`.
+`decisions/motorola-68000-interrupt-sample-point.md`.
 
 This layer sits on top of `../c1-sync/`, which sits on `../long-fields/`. A
 case's expected continuation is the newest layer that holds it, or the

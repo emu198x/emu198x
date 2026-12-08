@@ -43,7 +43,7 @@
 /// (#1633), which takes the speaker's 0.2 EAR contribution out of the idle
 /// windows of tapes that ended high.
 ///
-/// See `knowledge/decisions/spectrum-architecture-review.md` Seam 4 for
+/// See `decisions/spectrum-architecture-review.md` Seam 4 for
 /// the re-capture discipline this constant enforces.
 pub const AUDIO_ROUTING_VERSION: u32 = 4;
 

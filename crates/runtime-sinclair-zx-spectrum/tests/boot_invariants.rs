@@ -111,7 +111,7 @@ fn snapshot_round_trip_is_fixed_point_after_warmup() -> Result<(), Box<dyn Error
 // construction. Each waypoint targets one specific load-bearing
 // timing or routing fact; together they form a second line of
 // defence behind the catalogue's end-state hashes. See
-// `knowledge/decisions/spectrum-architecture-review.md` Seam 5.
+// `decisions/spectrum-architecture-review.md` Seam 5.
 
 /// **Seam 5 waypoint #1:** Interrupt asserts at the canonical T-state.
 ///
@@ -676,7 +676,7 @@ fn contention_table_matches_canonical_for_known_window() {
         DELAY_TABLE_48K, expected_48k,
         "DELAY_TABLE_48K must match the canonical 16-entry mask — \
          see knowledge/systems/spectrum/contention.md and \
-         knowledge/decisions/spectrum-architecture-review.md Seam 5"
+         decisions/spectrum-architecture-review.md Seam 5"
     );
 
     // +2A/+3: eleven contiguous asserted half-cycles from pixel 4,
@@ -701,7 +701,7 @@ fn contention_table_matches_canonical_for_known_window() {
 /// IF2 routing is universal across the family — it's a keyboard-matrix
 /// translation, not a peripheral. The +3 has *no* Kempston field (per
 /// the 1987 rear-connector pinout change documented in
-/// `knowledge/decisions/spectrum-joystick-architecture.md`) so an
+/// `decisions/spectrum-joystick-architecture.md`) so an
 /// `InputEvent::Button { port: 0, … }` is silently dropped — see
 /// waypoint #10. An `InputEvent::Button { port: 1, … }` is the IF2
 /// path, which routes through the keyboard matrix instead and is
@@ -834,7 +834,7 @@ fn amstrad_class_declines_kempston_events_plus3() -> Result<(), Box<dyn Error>> 
     assert!(
         !accepted,
         "+3 must decline Kempston events — \
-         see knowledge/decisions/spectrum-architecture-review.md Seam 2"
+         see decisions/spectrum-architecture-review.md Seam 2"
     );
     Ok(())
 }

@@ -76,5 +76,5 @@ remaining channel combinations require focused cases.
 - [Corpus overview](../../README.md)
 - [Capture schema](../../schema/capture-v1.schema.json)
 - [Reference policy](../README.md)
-- [Paula-audio conformance process](../../../../../../knowledge/processes/amiga-paula-audio-conformance.md)
-- [Paula stereo-routing decision](../../../../../../knowledge/decisions/amiga-paula-stereo-routing.md)
+- [Paula-audio conformance process](../../../../../../processes/amiga-paula-audio-conformance.md)
+- [Paula stereo-routing decision](../../../../../../decisions/amiga-paula-stereo-routing.md)

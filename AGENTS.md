@@ -10,12 +10,13 @@ Read **[RULES.md](RULES.md)** before writing any code. It holds the binding cons
 
 ## Hardware reference layering
 
-Per [`../../decisions/shared-hardware-reference-canon.md`](../../decisions/shared-hardware-reference-canon.md), hardware reference is layered. The primary library at [`../../reference/`](../../reference/) is the source of truth — datasheets, manuals, magazines with sidecar metadata. This project's [`knowledge/`](knowledge/) is a codebase-tied distillation (chips in [`knowledge/chips/`](knowledge/chips/), systems in [`knowledge/systems/`](knowledge/systems/), architectural decisions in [`knowledge/decisions/`](knowledge/decisions/)) — schema-bound and pressure-tested by working code. The distillation cites the library, not the other way round.
+Per [`../../decisions/shared-hardware-reference-canon.md`](../../decisions/shared-hardware-reference-canon.md), hardware reference is layered. The primary library at [`../../reference/`](../../reference/) is the source of truth — datasheets, manuals, magazines with sidecar metadata. Multi-source explanations live in [`../../syntheses/`](../../syntheses/). This project keeps no hardware notes of its own; its architectural decisions are in [`decisions/`](decisions/) and cite the library.
 
 ## Where things live
 
 - [`RULES.md`](RULES.md) — binding constraints
-- [`knowledge/`](knowledge/) — LLM-curated knowledge base; see [`knowledge/SCHEMA.md`](knowledge/SCHEMA.md) for the schema
+- [`decisions/`](decisions/) — binding architectural decisions
+- [`processes/`](processes/) — verification and survey procedures
 - [`docs/`](docs/) — the status pages CI renders and checks
 - [`emu198x/docs`](https://github.com/emu198x/docs) — project documentation: testing policy, architecture,
   plans, handoffs, and the archive. A separate repository.

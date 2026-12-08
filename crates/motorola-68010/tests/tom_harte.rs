@@ -2,7 +2,7 @@
 //!
 //! Same shape as `motorola-68020/tests/tom_harte.rs`, pointed at the
 //! `m68010/v1/` corpus that `m68k-test-gen` produces from Musashi.
-//! See `knowledge/decisions/motorola-68020-implementation-plan.md`
+//! See `decisions/motorola-68020-implementation-plan.md`
 //! Phase 1.5 for the architectural context: the 68010 owns its own
 //! ISA delta, the 68020 wraps the 68010, and each variant gets its
 //! own generated-corpus sweep so regressions stay isolated to the right

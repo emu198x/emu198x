@@ -30,7 +30,7 @@ pub const PAL_LINE_TICKS: u16 = PAL_CCKS_PER_LINE * 2;
 ///
 /// LOF selects the long field with or without interlace and is set from
 /// reset, so a non-interlaced display repeats this field (49.92 Hz). See
-/// `knowledge/decisions/amiga-long-fields.md`.
+/// `decisions/amiga-long-fields.md`.
 pub const PAL_FRAME_TICKS: u64 = (PAL_LINE_TICKS as u64) * (PAL_FRAME_LINES as u64 + 1);
 
 /// NTSC frame length in master/4 ticks, averaged over two long fields:

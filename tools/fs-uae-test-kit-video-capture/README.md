@@ -128,4 +128,4 @@ are not redistributed here.
 - [Amiga Test Kit reference collection](../../test-data/amiga-test-kit-v1.21/README.md)
 - [A1200 AGA PAL reference](../../test-data/amiga-test-kit-v1.21/a1200-aga-pal/README.md)
 - [Fixture identity](../../test-data/amiga-test-kit-v1.21.md)
-- [Video-conformance process](../../knowledge/processes/amiga-test-kit-video-conformance.md)
+- [Video-conformance process](../../processes/amiga-test-kit-video-conformance.md)

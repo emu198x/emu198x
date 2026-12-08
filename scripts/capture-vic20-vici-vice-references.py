@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Capture the VICE xvic reference frames for the VIC-20 VIC-I survey.
 
-The survey (`knowledge/processes/vic20-vici-vice-survey.md`) compares
+The survey (`processes/vic20-vici-vice-survey.md`) compares
 Emu198x's VIC-I output with VICE's, frame for frame. This script produces
 VICE's half: one full-raster screenshot per case in
 `test-data/commodore/vic-20/vici-vice-survey/cases-v1.json`, plus sixteen

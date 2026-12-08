@@ -1,7 +1,7 @@
 //! Commodore Amiga (OCS chipset) machine — incremental restart.
 //!
 //! Built milestone-by-milestone per
-//! `knowledge/decisions/amiga-restart-plan.md`. Each milestone adds the
+//! `decisions/amiga-restart-plan.md`. Each milestone adds the
 //! minimum hardware behaviour the running ROM demands; nothing more.
 //!
 //! Current milestone: **M6 — beam counter + VBL interrupt.**
@@ -4478,7 +4478,7 @@ mod tests {
     ///
     /// A C1-synchronised access at hpos h uses cell h - 1, so a request that
     /// matures in CCK m first competes for cell m - 1
-    /// (`knowledge/decisions/amiga-cpu-bus-cycles-sync-to-c1.md`).
+    /// (`decisions/amiga-cpu-bus-cycles-sync-to-c1.md`).
     #[allow(clippy::type_complexity)]
     fn cpu_write_against_a_to_d_blit(
         nasty: bool,

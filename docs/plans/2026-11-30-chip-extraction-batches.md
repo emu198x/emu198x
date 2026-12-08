@@ -1,6 +1,6 @@
 # Chip extraction: pilot and batches
 
-Finishes layer 2 of [`workspace-shape.md`](../../knowledge/decisions/workspace-shape.md)
+Finishes layer 2 of [`workspace-shape.md`](../../decisions/workspace-shape.md)
 § Amendment (#1998): the 39 repositories still queued in
 [`scripts/extract-repos.toml`](../../scripts/extract-repos.toml). Every crate in
 the queue is already on crates.io, published from this workspace, so no move

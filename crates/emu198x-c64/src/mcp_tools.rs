@@ -83,7 +83,7 @@ fn required_str<'a>(arguments: &'a Value, key: &str) -> Result<&'a str, ToolErro
 /// A SAVE in BASIC lands GCR on the drive's live surface; this decodes the
 /// whole surface back to a D64 image and writes it to `path`. The mounted disk
 /// must have been loaded with `writable: true`; archive media is never written.
-/// See `knowledge/decisions/disk-save-write-back.md`.
+/// See `decisions/disk-save-write-back.md`.
 struct SaveDiskTool;
 
 impl Tool<C64Session> for SaveDiskTool {

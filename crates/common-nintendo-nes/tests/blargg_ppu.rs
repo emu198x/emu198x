@@ -225,7 +225,7 @@ fn oam_stress() {
 //  until `$f8` settles into its report/forever loop and asserts the
 //  value is 1. All 11 sprite_hit and all 5 sprite_overflow ROMs pass.
 //
-//  See `knowledge/decisions/nes-architecture-review.md` Seam 1 for
+//  See `decisions/nes-architecture-review.md` Seam 1 for
 //  the broader plan.
 // ────────────────────────────────────────────────────────────────
 

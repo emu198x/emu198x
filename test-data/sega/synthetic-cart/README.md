@@ -39,7 +39,7 @@ fetches, or ignores its ports paints black instead.
 `crates/machine-sega-master-system/tests/synthetic_cart_boot.rs` also
 asserts that an **empty** cartridge fails that check, because an assertion
 nobody has watched fail is not evidence of anything — see
-[a gate nobody runs is a silent gate](../../../knowledge/decisions/a-gate-nobody-runs-is-a-silent-gate.md).
+[a gate nobody runs is a silent gate](../../../decisions/a-gate-nobody-runs-is-a-silent-gate.md).
 
 The steps above describe the Master System and Game Gear paths. The SG-1000
 image has no CRAM write or mode 4: it writes fixed-palette backdrop index 15
@@ -62,7 +62,7 @@ The images also confirm the display geometry the machines do not share:
 dot clock across an active line — 5.369318 MHz over 52.148 µs — not the
 active area plus a border picked to be round. A PAL machine shows 277×288 on
 the same reasoning. See
-[`the-framebuffer-is-the-sets-window.md`](../../../knowledge/decisions/the-framebuffer-is-the-sets-window.md).
+[`the-framebuffer-is-the-sets-window.md`](../../../decisions/the-framebuffer-is-the-sets-window.md).
 
 ## Regenerating
 

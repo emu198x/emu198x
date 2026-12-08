@@ -8,7 +8,7 @@
 //! The crate is not therefore redundant. It is where the Spectrum's reading of
 //! the format would go if it ever needed one, and it keeps machines depending
 //! on a system-named crate rather than reaching past it into the shared
-//! parser, which `knowledge/decisions/crate-naming.md` names as the drift to
+//! parser, which `decisions/crate-naming.md` names as the drift to
 //! watch for. The Amstrad's `emu198x-common-amstrad-cpc::cdt` is the same shape with a
 //! 40/35 scale where this one has nothing.
 

@@ -1,4 +1,4 @@
-# NES catalogue. See knowledge/decisions/october-catalogue.md.
+# NES catalogue. See decisions/october-catalogue.md.
 #
 # Coverage target: 10 entries spanning NROM, UxROM, MMC1, MMC3, MMC5,
 # AxROM, and PAL NES. NES has no BIOS so the [system.firmware] section
@@ -13,7 +13,7 @@ id = "nes"
 # against AUDIO_ROUTING_VERSION (emu198x-ricoh-apu-2a03) and
 # FRAME_ROUTING_VERSION (emu198x-ricoh-ppu-2c02). Mismatch fails loud with a
 # re-capture instruction. See
-# knowledge/decisions/nes-architecture-review.md Seam 4.
+# decisions/nes-architecture-review.md Seam 4.
 #
 # Audio re-blessed for version 3 (#1568, the downsampler emits a true
 # 48 kHz). Every audio hash changes because each 2 s window now holds

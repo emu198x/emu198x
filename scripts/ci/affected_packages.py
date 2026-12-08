@@ -11,7 +11,7 @@ The rule is deliberately cautious:
 - A file under a crate's directory changes that crate, and so every crate
   that depends on it by any kind of dependency: normal, dev or build. A test
   binary is built from its crate's dev-dependencies too.
-- Prose that no test reads (`knowledge/`, `plans/`, Markdown at the root,
+- Prose that no test reads (`decisions/`, `processes/`, `plans/`, Markdown at the root,
   and `docs/` apart from the registry) changes nothing.
 - A `Cargo.lock` change reaches every package that depends, by any path in
   the lock file, on an entry that changed. The lock file lists dev and
@@ -41,7 +41,7 @@ from pathlib import Path, PurePosixPath
 REPO = Path(__file__).resolve().parents[2]
 
 # Read by no test; checked by the docs and registry jobs instead.
-PROSE_DIRS = ("knowledge/", "plans/", "docs/")
+PROSE_DIRS = ("decisions/", "processes/", "plans/", "docs/")
 # Files outside any crate that named crates' tests read by path. The
 # collector reads the registry too, but only to attribute results.
 READ_BY_TESTS = {"docs/status/systems.toml": {"emu198x-fleet-web"}}

@@ -12,7 +12,7 @@ public enum Control: String, CaseIterable, Codable, CodingKeyRepresentable, Send
 /// What a control drives on the machine.
 public enum ControlTarget: Hashable, Codable, Sendable {
     /// A joystick input (`up`, `fire`) on a numbered input port, per
-    /// `knowledge/decisions/joystick-port-numbering.md`.
+    /// `decisions/joystick-port-numbering.md`.
     case joystick(String, port: UInt8)
     /// A host key by browser key code (`KeyQ`, `Space`), which reaches the
     /// machine through the runtime's keymap like a typed key.

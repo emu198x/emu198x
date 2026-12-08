@@ -310,7 +310,7 @@ impl Sg1000 {
                 // The TMS9918A drives IRQ directly, with no acknowledge
                 // device; Ares and MAME both leave the external bus at $FF.
                 // IM 1 then selects RST 38h independently of that byte. See
-                // knowledge/decisions/sg-1000-interrupt-acknowledge.md.
+                // decisions/sg-1000-interrupt-acknowledge.md.
                 self.cpu.data_in = 0xFF;
             }
             None => {}
@@ -492,7 +492,7 @@ impl Z80Machine for Sg1000 {
         //    at an instruction boundary during its own tick, so
         //    feeding the line afterwards hands it the VDP's state
         //    from the previous half-cycle. See
-        //    `knowledge/decisions/zilog-z80-samples-int-at-the-instruction-boundary.md`.
+        //    `decisions/zilog-z80-samples-int-at-the-instruction-boundary.md`.
         self.cpu.irq = self.vdp.interrupt;
         // 2. Pause line → Z80 NMI (level-driven; the host releases).
         self.cpu.nmi = self.pause_pressed;

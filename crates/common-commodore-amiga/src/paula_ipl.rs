@@ -7,7 +7,7 @@
 //! the hardware itself, such as Agnus's vertical blank, reaches them at once.
 //! No source in the reference library documents either behaviour; both are
 //! fitted to vAmigaTS tests that Dirk Hoffmann's A500 photographs confirm
-//! (see `knowledge/decisions/motorola-68000-interrupt-sample-point.md`).
+//! (see `decisions/motorola-68000-interrupt-sample-point.md`).
 
 use std::cell::Cell;
 

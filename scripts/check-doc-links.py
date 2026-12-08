@@ -34,10 +34,10 @@ in sibling repos. Git answers identically in both places, and answers about
 paths that are not present, so every question here goes to git:
 
 - **Tracked** — in `git ls-files`. Resolves.
-- **Deliberately untracked** — matched by `.gitignore`. Most of `knowledge/`
-  is a local working notebook; `knowledge/chips/`, `knowledge/systems/` and
-  friends are ignored on purpose, and a link into one is correct for the
-  person reading the source, who has it. Resolves.
+- **Deliberately untracked** — matched by `.gitignore`. `knowledge/` held
+  local working notes that were never part of this repository and are now
+  retired; the folder stays ignored, so the references older comments and
+  decision records still make into it are counted here, not failed. Resolves.
 - **In the repo and neither** — nothing can produce this file. Fails, naming
   the `../` depth that would have worked.
 - **Outside the repo** — the sibling docs repo and the 198x umbrella, reached
@@ -58,7 +58,7 @@ text, so it is caught as text.
   `[Z80](../chips/zilog-z80.md)` — correct from a page one level down, and
   wrong if "fixed" to resolve from SCHEMA.md itself.
 - Repo-relative paths written in prose rather than linked. `RULES.md` cites
-  globs and placeholder paths that way — `knowledge/decisions/*.md`,
+  globs and placeholder paths that way — `decisions/*.md`,
   `docs/systems/<manufacturer>/<system>.md` — and neither names a real file.
 - Anything a link target names other than a path here: a URL, any other
   scheme, a protocol-relative host, a bare anchor, an absolute path.
@@ -271,26 +271,25 @@ def self_test() -> int:
     """
     shape = [
         # The real shape: a Markdown link inside a `//!` comment.
-        ("//! [x](../../knowledge/decisions/nes-clock-topology.md)", 1),
+        ("//! [x](../../decisions/nes-clock-topology.md)", 1),
         # With an anchor — the fragment must not defeat the check.
-        ("/// [x](../../knowledge/decisions/nes-clock-topology.md#pin-contracts)", 1),
+        ("/// [x](../../decisions/nes-clock-topology.md#pin-contracts)", 1),
         # Code, not a comment: a path in a string literal is not a doc link.
-        ('let p = "../../knowledge/decisions/nes-clock-topology.md";', 0),
+        ('let p = "../../decisions/nes-clock-topology.md";', 0),
         # No `../` prefix at all — not the shape this checks.
-        ("//! see knowledge/decisions/nes-clock-topology.md", 0),
+        ("//! see decisions/nes-clock-topology.md", 0),
     ]
 
     # (file, reference, expected verdict) — all four taken from the tree.
     verdicts = [
-        # Tracked: `knowledge/processes/` is ignored except by name, and this
-        # page is one of the named exceptions.
+        # Tracked: one decision record linking a process record beside it.
         (
-            "knowledge/decisions/amiga-accuracy-closure-campaign.md",
+            "decisions/amiga-accuracy-closure-campaign.md",
             "../processes/amiga-test-kit-video-conformance.md",
             "resolves",
         ),
-        # Ignored on purpose: `knowledge/systems/` is a local notebook, so
-        # this target is correct for whoever is reading the source.
+        # Ignored on purpose: `knowledge/` held retired local notes, and
+        # older comments still point into it.
         (
             "crates/common-nintendo-game-boy/src/timing.rs",
             "../../../knowledge/systems/nintendo-game-boy/timing.md",
@@ -298,13 +297,13 @@ def self_test() -> int:
         ),
         # Another repo: climbs out of the root into the 198x umbrella.
         (
-            "knowledge/decisions/continuity-and-succession.md",
-            "../../../../decisions/emu198x-best-in-class.md",
+            "decisions/continuity-and-succession.md",
+            "../../../decisions/emu198x-best-in-class.md",
             "outside",
         ),
         # A tree that exists nowhere, caught by name rather than by looking.
         (
-            "knowledge/decisions/spectrum-test-oracle-priority.md",
+            "decisions/spectrum-test-oracle-priority.md",
             "../../../Emu198x-Reference/_organised/known-unknowns.md",
             "retired",
         ),
@@ -328,7 +327,7 @@ def self_test() -> int:
         # A bare anchor into the same page.
         ("see [Building](#building)", 0),
         # `../` targets are REF's half of the surface, not this one.
-        ("[x](../../knowledge/decisions/nes-clock-topology.md)", 0),
+        ("[x](../../decisions/nes-clock-topology.md)", 0),
         # A path named in prose rather than linked. `RULES.md` cites globs and
         # placeholder paths this way, and neither is a link.
         ("The standard is `docs/testing-policy.md`, see `knowledge/*.md`", 0),
@@ -339,7 +338,7 @@ def self_test() -> int:
         ("README.md", "docs/status/current-system-usability.md", "resolves"),
         # A directory resolves when the tree has anything in it.
         ("README.md", "crates", "resolves"),
-        # `knowledge/chips/` is a local notebook, ignored on purpose.
+        # `knowledge/` is the retired local notebook, ignored on purpose.
         ("knowledge/index.md", "chips/zilog-z80.md", "ignored"),
         # The same notebook linked as a directory. Its `.gitignore` pattern
         # ends in a slash, so this resolves only when git is asked in the

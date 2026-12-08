@@ -1,6 +1,6 @@
 //! M6: beam counter + VBL interrupt.
 //!
-//! Per `knowledge/decisions/amiga-restart-plan.md`. Adds Agnus beam
+//! Per `decisions/amiga-restart-plan.md`. Adds Agnus beam
 //! counter (vpos / hpos) and VBL interrupt delivery: every PAL frame
 //! (a 313-line long field, 227 × 313 = 71,051 CCKs) the VERTB bit gets
 //! latched into INTREQ;

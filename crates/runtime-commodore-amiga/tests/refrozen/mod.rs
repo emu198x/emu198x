@@ -8,16 +8,16 @@
 //! the one beneath it only in the shape its correction documents.
 //!
 //! - `long-fields/`: LOF selects a long field with or without interlace.
-//!   Approved 2026-12-02; see `knowledge/decisions/amiga-long-fields.md`.
+//!   Approved 2026-12-02; see `decisions/amiga-long-fields.md`.
 //! - `c1-sync/`: stock 68000 bus cycles synchronise to C1 and meet DMA one
 //!   CCK behind. Approved 2026-12-07; see
-//!   `knowledge/decisions/amiga-cpu-bus-cycles-sync-to-c1.md`.
+//!   `decisions/amiga-cpu-bus-cycles-sync-to-c1.md`.
 //! - `ipl-sample-point/`: the 68000 takes an interrupt on the level its final
 //!   prefetch latched, through the input synchronizer, and a change an
 //!   INTENA or INTREQ write makes to Paula's level reaches the pins four
 //!   system ticks late. Approved
 //!   2026-12-07; see
-//!   `knowledge/decisions/motorola-68000-interrupt-sample-point.md`.
+//!   `decisions/motorola-68000-interrupt-sample-point.md`.
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 

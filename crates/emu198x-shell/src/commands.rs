@@ -4,7 +4,7 @@
 //! list, so a command means the same thing on every host. The catalogue is
 //! data only. Each host's own command type still does the work: `AppCommand`
 //! in `emu198x-ui`, `HostCommand` in the Apple hosts. See
-//! `knowledge/decisions/host-ui-model.md` § 3.
+//! `decisions/host-ui-model.md` § 3.
 
 use serde::Serialize;
 
@@ -86,7 +86,7 @@ pub enum ShortcutKey {
 /// `host` is the host modifier: Command on macOS, Control elsewhere. A
 /// shortcut without it would be a key the guest also uses, so every shortcut
 /// in the catalogue holds it. The Mac app's keys set the catalogue's
-/// (`knowledge/decisions/host-ui-model.md` § 3).
+/// (`decisions/host-ui-model.md` § 3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
 pub struct Shortcut {
     /// The key.

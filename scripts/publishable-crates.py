@@ -57,7 +57,7 @@ def publish_order(data: dict) -> list[dict[str, str]]:
 
 
 # crates.io rejects a crate name longer than this; see
-# knowledge/decisions/crate-naming.md.
+# decisions/crate-naming.md.
 CRATES_IO_NAME_LIMIT = 64
 
 

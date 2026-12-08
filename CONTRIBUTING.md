@@ -10,7 +10,7 @@ Read [`RULES.md`](RULES.md). It holds the binding constraints — clock model,
 CPU timing and bus behaviour, ULA pattern — that any new chip or
 machine work has to honour.
 
-Skim [`knowledge/decisions/`](knowledge/decisions/). The 44 records explain
+Skim [`decisions/`](decisions/). The 44 records explain
 why specific architectural choices were made. Most "shouldn't we just…"
 questions are answered there. If you find yourself wanting to relitigate one,
 open an issue rather than a PR.
@@ -66,7 +66,7 @@ enough per machine that the issue is where the plan gets made. The
 - One commit's worth of work per commit — atomic, self-contained, passes tests
 - Explain the why in the body, not just the what
 - PRs that touch architectural seams should reference the relevant decision
-  record in `knowledge/decisions/`
+  record in `decisions/`
 
 Commit subjects use [Conventional Commits](https://www.conventionalcommits.org)
 prefixes, because [git-cliff](https://git-cliff.org) computes the version bump

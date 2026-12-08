@@ -19,7 +19,7 @@ a day, mostly waiting on CI.
    runners (the `macos-14` brownout, fixed in #2227). That makes two of the
    last three releases.
    - A retry of only the failed job is rejected, by design
-     (`knowledge/decisions/producer-source-locks.md`, "Release retries"), so
+     (`decisions/producer-source-locks.md`, "Release retries"), so
      every retry rebuilds all five platforms.
    - Unknown: what cancels a job that has queued for 15 minutes. Nothing in
      our workflows does: the job's `timeout-minutes: 10` counts running time,
@@ -67,7 +67,7 @@ now recovers from them without rebuilding every platform.
   keep `linux-install`. `release.yml` is unchanged.
 - `scripts/test_source_lock.py`: fail if a verifier returns to the qualify
   workflow.
-- `knowledge/decisions/producer-source-locks.md`: "Producers verify
+- `decisions/producer-source-locks.md`: "Producers verify
   themselves".
 - **Verified by:** `python scripts/test_source_lock.py` passes, and fails
   against the old workflow; `actionlint` is clean; the PR's own release
@@ -117,6 +117,6 @@ Measured on #2235: the required `Test` job took 27 minutes, 5 compiling and
 
 - The release PR going stale (problem 3). It recovers on its own, and fixing
   it means changing how releases are cut
-  (`knowledge/decisions/releases-are-cut-from-commits-not-packages.md`).
+  (`decisions/releases-are-cut-from-commits-not-packages.md`).
   Revisit in the family-wide review.
 - A family-wide CI review, which comes after these fixes.

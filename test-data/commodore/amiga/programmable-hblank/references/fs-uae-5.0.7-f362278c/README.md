@@ -118,4 +118,4 @@ phase represented by this producer.
 - [Capture schema](../../schema/capture-v1.schema.json)
 - [Comparator capabilities](../comparator-capabilities.md)
 - [Copperline capture package](../copperline-0.13.0-eec5806/README.md)
-- [Conformance process](../../../../../../knowledge/processes/amiga-programmable-hblank-conformance.md)
+- [Conformance process](../../../../../../processes/amiga-programmable-hblank-conformance.md)

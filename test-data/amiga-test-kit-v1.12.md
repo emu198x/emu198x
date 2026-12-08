@@ -57,6 +57,6 @@ is a failure rather than a skipped test.
 
 ## Related documents
 
-- [Amiga Test Kit verification](../knowledge/processes/amiga-test-kit-verification.md)
+- [Amiga Test Kit verification](../processes/amiga-test-kit-verification.md)
 - [Accuracy corpora](accuracy-corpora.md)
-- [Test ROM bundling policy](../knowledge/decisions/test-rom-policy.md)
+- [Test ROM bundling policy](../decisions/test-rom-policy.md)

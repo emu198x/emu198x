@@ -159,7 +159,7 @@ pub trait UiSystem {
     /// monitor from a chipset that also feeds a set. `None` means unstated,
     /// and gives square pixels.
     ///
-    /// See `knowledge/decisions/pixel-aspect-comes-from-the-raster.md`.
+    /// See `decisions/pixel-aspect-comes-from-the-raster.md`.
     /// Defaults to the runtime's own answer, which is where this belongs: a
     /// display is a fact about the machine, and stating it there puts it on
     /// the query surface for headless and MCP as well as the window. Override

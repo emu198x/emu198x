@@ -23,7 +23,7 @@ to this table only; they do not describe every binary or profile now registered.
 
 The shared native menu is attached on **macOS and Windows**. On Windows the
 one unsafe call it needs lives in `emu198x-win-menu`
-([decision](../../knowledge/decisions/windows-menu-unsafe-exception.md)).
+([decision](../../decisions/windows-menu-unsafe-exception.md)).
 Linux uses a stub in the winit window; the GTK4 frontend, the separate
 `emu198x-gtk-window` program, has its own menu bar. Therefore the selector counts
 below describe the macOS and Windows menu surface, not equivalent controls on
@@ -81,7 +81,7 @@ The Amiga menu groups by base machine and labels each entry with its region and
 configuration. Legacy PAL ids remain stable; NTSC adds `-ntsc`. Host pacing uses
 the live runtime's frame budget and clock, including after a region switch.
 The enum's serialization order and the emulated hardware implementation are
-unchanged. See [Amiga catalogue policy](../../knowledge/decisions/amiga-machine-catalogue.md).
+unchanged. See [Amiga catalogue policy](../../decisions/amiga-machine-catalogue.md).
 
 RAM alone is not a universal way to classify variants. A RAM pack is an add-on,
 whereas MTX500/512 and Dragon 32/64 are named machine models. Likewise region,
@@ -817,6 +817,6 @@ regressions also pass with external firmware; their ROMs remain private.
 
 The retained HD6845S and generic Gate Array baseline does not qualify every
 CRTC/Gate Array revision, regional board or manufacturer-link configuration.
-See the [CPC ownership decision](../../knowledge/decisions/cpc-fixed-board-owners.md).
+See the [CPC ownership decision](../../decisions/cpc-fixed-board-owners.md).
 Native menu click-through and host audio-device output have not been tested
 in this slice.

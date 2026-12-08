@@ -38,7 +38,7 @@ DEFAULT_WOS = Path("/Volumes/Data/WOS-Archive")
 DEFAULT_ROMS = Path.home() / ".emu198x/roms"
 
 # The ROMs each machine needs, as MachineModel.swift accepts them: the 48K
-# by knowledge/decisions/test-rom-policy.md, the 128K and C64 as MAME's
+# by decisions/test-rom-policy.md, the 128K and C64 as MAME's
 # spec128 and c64 drivers list them, Kickstart 1.3 as MAME's amiga driver
 # and 3.1 (A1200) as WinUAE's ROM list. The consoles need none.
 FIRMWARE = {

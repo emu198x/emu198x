@@ -15,7 +15,7 @@
 # automatically: each tarball can be traced to this workflow and its commit.
 #
 # Both packages embed the Spectrum 48K ROM, under the permission recorded in
-# knowledge/decisions/test-rom-policy.md § Firmware in a published browser
+# decisions/test-rom-policy.md § Firmware in a published browser
 # build. It arrives as the encrypted EMU198X_SPECTRUM_48K_ROM_B64 secret and the
 # builds refuse any image but the genuine one. Without the secret nothing is
 # published, rather than a package with no machine in it.

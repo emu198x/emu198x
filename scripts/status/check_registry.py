@@ -11,7 +11,7 @@ is worth exactly as much as its accuracy. This is what keeps it honest:
 
 The tracker check needs the GitHub API and is skipped without it; the local
 checks still run offline. A skipped check says so rather than passing quietly —
-see knowledge/decisions/a-gate-nobody-runs-is-a-silent-gate.md.
+see decisions/a-gate-nobody-runs-is-a-silent-gate.md.
 """
 
 import json
@@ -68,7 +68,7 @@ def category(name: str) -> str:
     """A crate's name without the `emu198x-` a published crate carries.
 
     Publishing adds the prefix and keeps the category word
-    (knowledge/decisions/crate-naming.md), so `emu198x-machine-…` is still a
+    (decisions/crate-naming.md), so `emu198x-machine-…` is still a
     machine crate.
     """
     return name.removeprefix("emu198x-")
