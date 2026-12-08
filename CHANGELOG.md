@@ -4,6 +4,18 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.53.2] - 2026-12-08
+
+
+### Fixed
+
+- *(spectrum)* Time +3 Read ID and restore active searches
+- *(spectrum)* Resume the +3 rotational Read Data search
+- *(spectrum)* Resume later-sector Read Data searches
+- *(spectrum)* Clock the first +3 Write Data search
+- *(68000)* Take interrupts when an A500 does, at the final prefetch
+- *(spectrum)* Update the ULA and Timex chip together
+
 ## [0.53.1] - 2026-12-07
 
 
