@@ -111,6 +111,12 @@ pub trait AmigaMachine {
         stage: common_commodore_amiga::paula_ipl::PaulaIplStage,
     );
 
+    /// The beam readback held by ERSY, stored in the runtime envelope.
+    fn snapshot_ersy_beam_readback(state: &Self::Snapshot) -> Option<[u16; 2]>;
+
+    /// Restore held readback or seed an older save from its beam position.
+    fn restore_snapshot_ersy_beam_readback(state: &mut Self::Snapshot, readback: Option<[u16; 2]>);
+
     /// Upgrade the one legacy v66 board flag while retaining all other fields.
     fn migrate_v66_snapshot(_state: &mut Self::Snapshot, _config: AmigaConfig) {}
 
@@ -1419,6 +1425,14 @@ impl<C: OcsConfiguration> AmigaMachine for OcsCore<C> {
         state.set_paula_ipl_stage(stage);
     }
 
+    fn snapshot_ersy_beam_readback(state: &Self::Snapshot) -> Option<[u16; 2]> {
+        state.ersy_beam_readback()
+    }
+
+    fn restore_snapshot_ersy_beam_readback(state: &mut Self::Snapshot, readback: Option<[u16; 2]>) {
+        state.restore_ersy_beam_readback(readback);
+    }
+
     fn migrate_v69_snapshot(state: &mut Self::Snapshot) {
         state.settle_paula_ipl_stage();
     }
@@ -1700,6 +1714,14 @@ impl<C: EcsConfiguration> AmigaMachine for EcsCore<C> {
         stage: common_commodore_amiga::paula_ipl::PaulaIplStage,
     ) {
         state.set_paula_ipl_stage(stage);
+    }
+
+    fn snapshot_ersy_beam_readback(state: &Self::Snapshot) -> Option<[u16; 2]> {
+        state.ersy_beam_readback()
+    }
+
+    fn restore_snapshot_ersy_beam_readback(state: &mut Self::Snapshot, readback: Option<[u16; 2]>) {
+        state.restore_ersy_beam_readback(readback);
     }
 
     fn migrate_v69_snapshot(state: &mut Self::Snapshot) {
@@ -1998,6 +2020,14 @@ impl<C: A1200Configuration> AmigaMachine for A1200Core<C> {
         stage: common_commodore_amiga::paula_ipl::PaulaIplStage,
     ) {
         state.set_paula_ipl_stage(stage);
+    }
+
+    fn snapshot_ersy_beam_readback(state: &Self::Snapshot) -> Option<[u16; 2]> {
+        state.ersy_beam_readback()
+    }
+
+    fn restore_snapshot_ersy_beam_readback(state: &mut Self::Snapshot, readback: Option<[u16; 2]>) {
+        state.restore_ersy_beam_readback(readback);
     }
 
     fn migrate_v69_snapshot(state: &mut Self::Snapshot) {

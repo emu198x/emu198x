@@ -502,6 +502,17 @@ impl<C: Configuration> OcsSnapshot<C> {
         self.paula_ipl = stage;
     }
 
+    /// The beam readback held by ERSY, stored in the runtime envelope.
+    #[must_use]
+    pub fn ersy_beam_readback(&self) -> Option<[u16; 2]> {
+        self.agnus.ersy_beam_readback()
+    }
+
+    /// Restore held readback or seed an older save from its beam position.
+    pub fn restore_ersy_beam_readback(&mut self, readback: Option<[u16; 2]>) {
+        self.agnus.restore_ersy_beam_readback(readback);
+    }
+
     /// Fill the Paula IPL stage of a snapshot saved before the stage was:
     /// that save drove the CPU's pins with Paula's level directly, so the
     /// stage holds that level with no change in flight.

@@ -1,11 +1,11 @@
 //! Exact comparisons for the approved version/RTC-presence migration.
 pub fn assert_migrated_save(old: &[u8], current: &[u8], rtc_added: bool) {
     assert_eq!(old.first(), Some(&66), "immutable v66 envelope");
-    assert_eq!(current.first(), Some(&70), "new writer emits v70");
-    // Versions 69 and 70 append state after the unchanged envelope body: the
-    // C1 bus-cycle state, then the 68000's prefetch interrupt latch and
-    // Paula's IPL stage. A restored legacy save has no C1 cycle in flight
-    // (two empty options); the latch and stage are live and not compared.
+    assert_eq!(current.first(), Some(&71), "new writer emits v71");
+    // Versions 69–71 append C1 bus-cycle state, the CPU's prefetch interrupt
+    // latch, Paula's IPL stage and the ERSY latch after the envelope body.
+    // A restored legacy save has no C1 cycle in flight (two empty options).
+    // The remaining tail fields are checked by their own runtime tests.
     let (current, tail) = current.split_at(old.len());
     assert_eq!(tail[..2], [0, 0], "no C1 cycle in flight");
     let changes: Vec<_> = old
