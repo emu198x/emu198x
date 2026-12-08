@@ -1,7 +1,8 @@
 # Spectrum +3 Read ID rotation replay
 
 The [Read Data replay](READ-DATA.md) uses the same image to measure time
-to the first payload byte.
+to the first payload byte. The [Write Data replay](WRITE-DATA.md) measures
+when the controller first requests a byte to write.
 
 The fixture is a generated Extended DSK image with one MFM track (cylinder 0,
 head 0) and nine 512-byte sectors with IDs 1–9. Its SHA-256 is
