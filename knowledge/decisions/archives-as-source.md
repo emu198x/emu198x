@@ -1,6 +1,7 @@
 # Decision: Archives are a first-class source
 
 **Date:** 2026-04-09
+**Status:** Retired 2026-12-08. The archives named below no longer exist, and `RULES.md` rules 25 to 29, which applied this decision, are retired. The frozen `Emu198x-Older/` and `Emu198x-Oldest/` trees are reference only. Kept as the record of why earlier ports were made.
 
 ## The decision
 
