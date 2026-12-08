@@ -829,7 +829,7 @@ version = "0.53.1"
 dependencies = [
  "emu198x-bus-sinclair-zx-spectrum",
  "emu198x-gi-ay-3-8912",
- "emu198x-sinclair-zx-spectrum-ula 0.2.1",
+ "emu198x-sinclair-zx-spectrum-ula 0.3.0",
  "emu198x-tape-playback",
  "emu198x-zilog-z80 0.9.1",
  "format-sinclair-zx-spectrum-snapshot",
@@ -3108,12 +3108,12 @@ dependencies = [
 
 [[package]]
 name = "emu198x-timex-scld"
-version = "0.2.1"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c33c9bc577d42f08d556d2699c932c73100c8b66eb73b4c9ceaf50633d4e2f7f"
+checksum = "bae13d7e8697dfbcfe99f4d60eef17088d63cba5839ca111f1197c50e4bbf6f8"
 dependencies = [
  "emu198x-bus-sinclair-zx-spectrum",
- "emu198x-sinclair-zx-spectrum-ula 0.2.1",
+ "emu198x-sinclair-zx-spectrum-ula 0.3.0",
  "serde",
 ]
 

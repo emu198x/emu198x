@@ -75,3 +75,22 @@ fn every_current_profile_keeps_its_selected_save_version() {
         .join()
         .expect("version matrix");
 }
+
+#[test]
+fn timex_reads_the_original_scld_snapshot_payload() {
+    // Captured with the published Timex SCLD 0.2.1 from a TC2048 in
+    // mode 6, 263 master half-cycles into the frame.
+    let legacy = [
+        132, 1, 0, 7, 0, 0, 0, 0, 1, 1, 0, 255, 1, 0, 255, 0, 255, 0, 255, 16, 144, 48, 1, 0, 7, 0,
+        1, 0, 1, 0, 0, 0, 0, 192, 5, 6, 5, 0, 0, 0, 46,
+    ];
+    let mut runtime = TimexTC2048Runtime::blank();
+    let chip = &mut runtime.machine_mut().ula;
+    *chip = postcard::from_bytes(&legacy).expect("load the original SCLD payload");
+    assert_eq!(chip.read_ff(), 0x2e);
+    assert_eq!(chip.video_mode(), 6);
+    assert_eq!(
+        postcard::to_allocvec(chip).expect("save a compatible SCLD payload"),
+        legacy
+    );
+}
