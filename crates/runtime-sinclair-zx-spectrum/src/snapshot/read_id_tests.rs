@@ -275,7 +275,7 @@ fn plus3_snapshot_resumes_head_load_and_search_on_the_same_tick() {
         live.machine_mut().advance_tstates(checkpoint);
         assert_eq!(live.machine().fdc.read_status(), 0x10);
         let bytes = live.snapshot().expect("save active search");
-        assert_eq!(bytes[0], 24);
+        assert_eq!(bytes[0], 25);
         let mut restored = SpectrumPlus3Runtime::blank();
         restored.restore(&bytes).expect("restore active search");
         assert_eq!(restored.snapshot().expect("re-encode"), bytes);
@@ -328,7 +328,7 @@ fn plus3_legacy_v22_snapshot_restores_clocked_read_id() {
     let mut restored = SpectrumPlus3Runtime::blank();
     restored.restore(&old).expect("read v22");
     assert_eq!(finish_clocked_read_id(&mut restored), finish_clocked_read_id(&mut live));
-    assert_eq!(restored.snapshot().expect("write v24")[0], 24);
+    assert_eq!(restored.snapshot().expect("write v25")[0], 25);
 }
 
 #[test]
@@ -355,7 +355,7 @@ fn plus3_snapshot_resumes_initial_read_data_search_and_preamble() {
         );
         assert!(!live.machine().fdc.interrupt);
         let bytes = live.snapshot().expect("save before first payload byte");
-        assert_eq!(bytes[0], 24);
+        assert_eq!(bytes[0], 25);
         let mut restored = SpectrumPlus3Runtime::blank();
         restored.restore(&bytes).expect("restore pre-data state");
         assert_eq!(restored.snapshot().expect("re-encode"), bytes);
@@ -415,10 +415,14 @@ fn plus3_snapshot_restores_later_read_data_search_and_index_count() {
         assert_eq!(live.machine().fdc.read_status(), 0x30);
         assert!(!live.machine().fdc.interrupt);
         let saved = live.snapshot().expect("save during later ID search");
-        assert_eq!(saved[0], 24);
+        assert_eq!(saved[0], 25);
         let mut restored = SpectrumPlus3Runtime::blank();
         restored.restore(&saved).expect("restore later ID search");
         assert_eq!(restored.snapshot().expect("round trip"), saved);
+        let mut old = saved.clone();
+        old[0] = 24;
+        let mut legacy = SpectrumPlus3Runtime::blank();
+        legacy.restore(&old).expect("restore v24 later ID search");
 
         let finish = |runtime: &mut SpectrumPlus3Runtime| {
             let elapsed = wait_for_clocked_read_status(runtime, status);
@@ -434,6 +438,7 @@ fn plus3_snapshot_restores_later_read_data_search_and_index_count() {
         let expected_wait = finish(&mut live);
         assert!(expected_wait > 0);
         assert_eq!(finish(&mut restored), expected_wait);
+        assert_eq!(finish(&mut legacy), expected_wait);
         assert_eq!(restored.snapshot().expect("restored state"), live.snapshot().expect("live state"));
     }
 }
