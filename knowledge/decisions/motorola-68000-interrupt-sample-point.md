@@ -184,18 +184,24 @@ a sharper test pins the value.
 point, under every delay and both models above, so the sample point causes
 them, not the delay. A500 photos match their goldens.
 
-A trace of `stop1` shows why. Its level-4 handler, raised by a Copper write
-to INTREQ while the CPU loops on `bra.b`, writes COLOR00 one colour clock
-earlier than on main and on hardware. The loop repeats every 5 colour clocks,
-and its phase against the beam is set by when the previous VERTB handler
-returned. The sample point makes the CPU take VERTB one loop later, so the
-loop runs out of step with main; the CPU then reaches the interrupt boundary 2
-colour clocks later, but its autovector acknowledge meets the E clock at a
-different point and finishes 3 colour clocks sooner. Main lands on the
-hardware's phase while its VERTB entry is known to be early: `vhpos2` (#2546)
-puts the hardware's VERTB handler about 13 colour clocks after main's, and
-the sample point moves it 5 of those. `dropcpu66` and `colorlag` have not been
-traced one by one.
+A trace of `stop1` on the A2000 stand-in shows how. Its level-4 handler,
+raised by a Copper write to INTREQ while the CPU loops on `bra.b`, writes
+COLOR00 one colour clock earlier than on main and on hardware. The loop
+repeats every 5 colour clocks, and its phase against the beam is set by when
+the previous VERTB handler returned. With the sample point the CPU enters
+that VERTB handler 5 colour clocks later, and the loop then runs 2 colour
+clocks out of step with main. Paula's write delay brings level 4 to the CPU 2
+colour clocks later than on main. From the new phase, though, the CPU
+recognises it 1 colour clock sooner, at the first boundary whose final
+prefetch latched it. The exception then takes 17 colour clocks to reach the
+handler's first instruction on both builds. The acknowledge is a ROM read
+synchronised to C1, not an E-clock cycle
+(`reference/by-system/commodore-amiga/amiga-a500-hardware-reference.md`,
+"Interrupt acknowledge — a ROM read, not a VPA cycle"). Main lands on the
+hardware's phase although its VERTB entry is known to be early. In `vhpos2`
+(#2546) an A500's VERTB handler reads VHPOSR 13 colour clocks after main's
+did before the sample point, and 11 after it does now. `dropcpu66` and
+`colorlag` have not been traced one by one.
 
 The three are accepted as losses until VERTB entry is settled (#2546), then
 re-run under #2601.
