@@ -38,6 +38,12 @@ A pass means Emu198x matches vAmiga's golden screenshot, which is vAmiga's
 output, not the hardware's. Issues found with the suite are confirmed against
 Dirk's photos of real machines before they are filed (#2475).
 
+The same goes for a gain. A change that makes a script match vAmiga can move it
+away from the photo: on `A500_ECS_1MB`, the `oldDMACON/bplen0` photo matches
+Emu198x and not vAmiga's golden, so a change that "gains" it breaks it. Before
+citing a gain, or a smaller difference, as evidence, open the script's
+`*_A500_*.JPG` and check that it shows what the new output shows.
+
 - **Models:** `A500_OCS_1MB` runs as `a500-a501`, an exact match.
   `A500_ECS_1MB` runs as `a2000`: the same 8372A Agnus and OCS Denise, but
   1 MB of chip RAM instead of 512K chip plus 512K slow. `A500_PLUS_1MB` runs as
