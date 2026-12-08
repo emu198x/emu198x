@@ -5,7 +5,7 @@
 //! handle. The workspace forbids unsafe code, so that one call lives here
 //! rather than in `emu198x-ui`, which keeps the workspace's `forbid`. Only
 //! the `attach` module may use unsafe code. See
-//! `decisions/windows-menu-unsafe-exception.md`.
+//! `knowledge/decisions/windows-menu-unsafe-exception.md`.
 //!
 //! On every other platform this crate is empty.
 

@@ -1,5 +1,5 @@
 //! This crate is an exception to the workspace's `unsafe_code = "forbid"`
-//! (decisions/windows-menu-unsafe-exception.md). These checks keep
+//! (knowledge/decisions/windows-menu-unsafe-exception.md). These checks keep
 //! the exception as narrow as the decision allows: the crate's lint table is
 //! the workspace's with `unsafe_code` lowered to `deny` and nothing else
 //! weakened, and only the `attach` module is allowed unsafe code.
