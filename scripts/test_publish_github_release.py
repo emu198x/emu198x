@@ -36,9 +36,11 @@ class ReleaseHost:
         self.deleted = []
         self.published = 0
 
+    def find_release(self, tag):
+        assert tag == TAG
+        return self.release
+
     def listing(self, path):
-        if path == "releases":
-            return [self.release] if self.release else []
         if path == "releases/12/assets":
             return list(self.assets.values())
         raise AssertionError(path)
@@ -81,7 +83,7 @@ class ReleaseHost:
         if (
             method == "PATCH"
             and url == f"{self.api}/releases/12"
-            and fields == {"draft": False}
+            and fields == {"draft": False, "make_latest": "legacy"}
         ):
             self.published += 1
             self.release["draft"] = False
@@ -191,6 +193,20 @@ class RateLimitTests(unittest.TestCase):
                 )
         self.assertEqual(open_url.call_count, 2)
         pause.assert_any_call(107.0)
+
+    def test_exact_release_lookup_resolves_a_pending_draft(self):
+        response = BytesIO(
+            b'{"data":{"repository":{"release":{"databaseId":123,"isDraft":true,"url":"draft-url"}}}}'
+        )
+        response.status = 200
+        github = publisher.GitHub("emu198x/emu198x", "unused")
+        with patch.object(publisher, "urlopen", return_value=response) as open_url:
+            self.assertEqual(
+                github.find_release(TAG),
+                {"id": 123, "draft": True, "html_url": "draft-url"},
+            )
+        request = open_url.call_args.args[0]
+        self.assertEqual(json.loads(request.data)["variables"]["tag"], TAG)
 
     def test_secondary_limit_backs_off_and_permission_errors_fail_immediately(self):
         forbidden = self.error(403)
