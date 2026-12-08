@@ -55,6 +55,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Deliver a change to Paula's interrupt level made by an INTENA or INTREQ
+  write to the CPU's IPL pins a fixed number of system ticks late
+  (`PAULA_IPL_DELAY_TICKS`, fitted to vAmigaTS tests confirmed by A500
+  photos), while requests the hardware raises arrive at once, and save the
+  levels in flight
 - Apply ECS Copper colours on their early RGA output tick, removing an extra board-stage delay without changing snapshot 53.
 
 - Retain timed Denise window registers and sample-level Lisa window history; decode horizontal DIWHIGH without sampling Agnus mirrors early.

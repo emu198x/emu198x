@@ -208,7 +208,9 @@ fn continuation(runtime: &mut AmigaRuntimeKind) -> Vec<u8> {
     postcard::to_allocvec(&(
         fields,
         digest(&v66_comparison_bytes(
-            runtime.snapshot().expect("final v68 save"),
+            runtime
+                .snapshot_in_v68_layout()
+                .expect("final save, v68 layout"),
         )),
     ))
     .expect("native observations")
@@ -367,9 +369,11 @@ fn original_v66_debug_cut_continuations_remain_exact() {
 }
 
 fn v66_comparison_bytes(mut current: Vec<u8>) -> Vec<u8> {
-    assert_eq!(current.first(), Some(&69), "v69 writer");
-    // The 68020 never synchronises to C1, so its appended state stays empty.
-    assert_eq!(current.split_off(current.len() - 2), [0, 0], "no C1 state");
+    assert_eq!(
+        current.first(),
+        Some(&68),
+        "envelope body in the v68 layout"
+    );
     current[0] = 66;
     current
 }

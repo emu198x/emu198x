@@ -70,9 +70,9 @@ fn v68_cannot_remove_the_fitted_a2000_clock_and_failure_is_atomic() {
 fn already_fitted_v67_states_restore_for_every_existing_profile() {
     for model in Model::VARIANTS {
         let source = AmigaRuntimeKind::blank(model);
-        let current = source.snapshot().expect("v69 save");
-        assert_eq!(current[0], 69);
-        let mut legacy = current.clone();
+        let current = source.snapshot().expect("v70 save");
+        assert_eq!(current[0], 70);
+        let mut legacy = source.snapshot_in_v68_layout().expect("v68 layout");
         legacy[0] = 67;
         let mut restored = AmigaRuntimeKind::blank(model);
         restored.restore(&legacy).expect("v67 reader");

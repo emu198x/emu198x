@@ -133,8 +133,20 @@ fn output(r: &mut MegaDriveRuntime) -> Vec<u8> {
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test-data/sega-mega-drive/board-split-v2")
 }
+/// One field: elapsed and absolute clocks, frame size, pixels and samples.
+type Field = (u64, u64, u32, u32, Vec<u32>, Vec<u32>);
+
+/// A save in the version-2 layout, without the 68000's prefetch latch.
+fn in_v2_layout(save: impl FnOnce() -> Vec<u8>) -> Vec<u8> {
+    let mut bytes = motorola_68000::snapshot_layout::with_layout_before_prefetch_latch(save);
+    assert_eq!(bytes[0], 3, "current writer");
+    bytes[0] = 2;
+    bytes
+}
+
 #[test]
 fn original_market_boards_keep_v2_bytes_pixels_clocks_and_stereo_samples() {
+    let mut recaptured = Recaptured::open(&root());
     if let Some(dir) = std::env::var_os("EMU198X_MEGA_DRIVE_CAPTURE") {
         let dir = PathBuf::from(dir);
         std::fs::create_dir_all(&dir).expect("directory");
@@ -162,7 +174,9 @@ fn original_market_boards_keep_v2_bytes_pixels_clocks_and_stereo_samples() {
             );
             let mut r = specimen(model, pbc);
             let state = r.snapshot().expect("snapshot");
+            let state_v2 = in_v2_layout(|| r.snapshot().expect("snapshot, v2 layout"));
             let out = output(&mut r);
+            let final_v2 = in_v2_layout(|| r.snapshot().expect("final, v2 layout"));
             if let Some(dir) = std::env::var_os("EMU198X_MEGA_DRIVE_CAPTURE") {
                 let dir = PathBuf::from(dir);
                 std::fs::create_dir_all(&dir).expect("directory");
@@ -180,23 +194,127 @@ fn original_market_boards_keep_v2_bytes_pixels_clocks_and_stereo_samples() {
             }
             let saved =
                 std::fs::read(root().join(format!("{name}.state"))).expect("original state");
-            assert!(state == saved, "{name}: full original v2 envelope");
             let expected =
                 std::fs::read(root().join(format!("{name}.output"))).expect("original output");
+            let (expected_fields, expected_final): (Vec<Field>, Vec<u8>) =
+                postcard::from_bytes(&expected).expect("original fields");
+
+            // Direct path: the specimen was built on this engine.
+            let (fields, final_save): (Vec<Field>, Vec<u8>) =
+                postcard::from_bytes(&out).expect("direct fields");
             assert!(
-                out == expected,
-                "{name}: pixels, clocks, stereo samples and final state"
+                fields == expected_fields,
+                "{name}: pixels, clocks and stereo samples"
             );
+            recaptured.check(&format!("{name}.state"), &state, &state_v2, &saved);
+            recaptured.check(
+                &format!("{name}.final"),
+                &final_save,
+                &final_v2,
+                &expected_final,
+            );
+
+            // Restored path: the original v2 envelope migrates byte-exactly.
             let mut restored = MegaDriveRuntime::blank(model);
             restored.restore(&saved).expect("original save");
+            assert_eq!(restored.snapshot().expect("current save")[0], 3);
             assert!(
-                restored.snapshot().expect("reencoded") == saved,
+                in_v2_layout(|| restored.snapshot().expect("reencoded")) == saved,
                 "{name}: reencoded save"
             );
+            let out = output(&mut restored);
+            let (fields, final_save): (Vec<Field>, Vec<u8>) =
+                postcard::from_bytes(&out).expect("restored fields");
             assert!(
-                output(&mut restored) == expected,
-                "{name}: restored continued output"
+                fields == expected_fields,
+                "{name}: restored pixels, clocks and stereo samples"
+            );
+            let final_v2 = in_v2_layout(|| restored.snapshot().expect("final, v2 layout"));
+            recaptured.check(
+                &format!("{name}.restored-final"),
+                &final_save,
+                &final_v2,
+                &expected_final,
             );
         }
+    }
+    recaptured.finish();
+}
+
+/// Saves re-captured for the 68000 interrupt sample point.
+///
+/// Taking interrupts at the final prefetch, through the input synchronizer,
+/// changes the guest CPU's registers and counters in some cases while every
+/// picture, sample and clock stays exact (the tests check those first). A
+/// save that differs from its original in the older layout must be listed in
+/// `interrupt-sample-point.txt` beside the originals, as `<case> <length>
+/// <FNV-1a 64>` of its complete current bytes. A save that still matches must
+/// not be listed. See
+/// `knowledge/decisions/motorola-68000-interrupt-sample-point.md`.
+struct Recaptured {
+    expected: std::collections::BTreeMap<String, (usize, u64)>,
+    used: std::collections::BTreeSet<String>,
+    capture: bool,
+}
+
+/// FNV-1a, 64 bits: a fixed, dependency-free fingerprint for fixture bytes.
+fn fnv1a64(bytes: &[u8]) -> u64 {
+    bytes.iter().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
+        (hash ^ u64::from(*byte)).wrapping_mul(0x0000_0100_0000_01b3)
+    })
+}
+
+impl Recaptured {
+    fn open(root: &Path) -> Self {
+        let text =
+            std::fs::read_to_string(root.join("interrupt-sample-point.txt")).unwrap_or_default();
+        let mut expected = std::collections::BTreeMap::new();
+        for line in text.lines().filter(|line| !line.trim().is_empty()) {
+            let mut words = line.split_whitespace();
+            let case = words.next().expect("case").to_owned();
+            let length = words.next().expect("length").parse().expect("length");
+            let hash = u64::from_str_radix(words.next().expect("hash"), 16).expect("hash");
+            assert!(
+                expected.insert(case, (length, hash)).is_none(),
+                "{line}: listed twice"
+            );
+        }
+        Self {
+            expected,
+            used: std::collections::BTreeSet::new(),
+            capture: std::env::var_os("EMU198X_SAMPLE_POINT_CAPTURE").is_some(),
+        }
+    }
+
+    /// `current` is the save as written now, `older_layout` the same save in
+    /// the original's layout and `original` the frozen bytes.
+    fn check(&mut self, case: &str, current: &[u8], older_layout: &[u8], original: &[u8]) {
+        let found = (current.len(), fnv1a64(current));
+        if let Some(listed) = self.expected.get(case) {
+            self.used.insert(case.to_owned());
+            assert!(
+                older_layout != original,
+                "{case}: listed, but the original still matches"
+            );
+            assert_eq!(&found, listed, "{case}: re-captured save");
+        } else if older_layout != original {
+            assert!(
+                self.capture,
+                "{case}: save differs from the original and is not re-captured"
+            );
+            eprintln!("SAMPLE-POINT-CAPTURE {case} {} {:016x}", found.0, found.1);
+        }
+    }
+
+    fn finish(&self) {
+        let unused: Vec<_> = self
+            .expected
+            .keys()
+            .filter(|case| !self.used.contains(*case))
+            .collect();
+        assert!(
+            unused.is_empty(),
+            "re-captured saves without a case: {unused:?}"
+        );
     }
 }

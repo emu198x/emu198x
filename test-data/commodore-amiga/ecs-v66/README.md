@@ -92,3 +92,13 @@ never-regenerate rule still holds for every original here.
 | commodore-amiga-a600-ecs-pal-progressive.output | 17418 | `ef40d7cd79c3f6f6ed7722fb66dfbde62f72e26eed705e3376bbe6e1322ded34` |
 | commodore-amiga-a600-ecs-pal-progressive.state | 10356920 | `c4d0f69706b17ab7a5a31d3b9837cf0a4a9baaa5088a5c49a7d3e73cf1b5b5e8` |
 | inactive.rom | 524288 | `43442ff508acb00ca6f5834930114b3030751e6066e8072179ce5063807577d8` |
+
+## Exception: interrupt sample point (2026-12-07)
+
+The interrupt sample-point change moved the final save of every case that
+`../c1-sync/ecs-v66/` holds on the restored path, because the save format
+moved to version 70. Steve approved re-freezing them on 2026-12-07. The
+original files are unchanged and still restored and checked; the replacement
+outputs live in `../ipl-sample-point/ecs-v66/`, on top of the C1 layer. See
+`../ipl-sample-point/README.md`. The never-regenerate rule still holds for
+every original here.

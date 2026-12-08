@@ -183,6 +183,15 @@ impl Cpu68000 {
             self.begin_group1_exception(9, self.instr_start_pc);
             return;
         }
+        // This is the instruction boundary: the previous instruction, or
+        // exception processing, has completed with its final prefetch. An
+        // interrupt latched at that prefetch takes this instruction's place,
+        // which executes when the handler returns (MC68000 User's Manual
+        // 6.3.2: pending interrupts are detected between instructions).
+        if let Some(level) = self.take_interrupt_at_boundary() {
+            self.initiate_interrupt_exception(level, self.instr_start_pc);
+            return;
+        }
         // T1 as an instruction begins decides whether it is traced, so the
         // instruction that sets T1 is not traced and the one that clears it is.
         if self.regs.sr & 0x8000 != 0 {

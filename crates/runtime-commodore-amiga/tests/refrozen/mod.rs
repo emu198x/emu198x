@@ -12,6 +12,12 @@
 //! - `c1-sync/`: stock 68000 bus cycles synchronise to C1 and meet DMA one
 //!   CCK behind. Approved 2026-12-07; see
 //!   `knowledge/decisions/amiga-cpu-bus-cycles-sync-to-c1.md`.
+//! - `ipl-sample-point/`: the 68000 takes an interrupt on the level its final
+//!   prefetch latched, through the input synchronizer, and a change an
+//!   INTENA or INTREQ write makes to Paula's level reaches the pins four
+//!   system ticks late. Approved
+//!   2026-12-07; see
+//!   `knowledge/decisions/motorola-68000-interrupt-sample-point.md`.
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
@@ -36,14 +42,18 @@ struct Layer {
 }
 
 /// Oldest first. A new correction appends its layer.
-const LAYERS: [Layer; 2] = [
+const LAYERS: [Layer; 3] = [
     Layer {
         directory: "long-fields",
         shape: assert_long_field_shape,
     },
     Layer {
         directory: "c1-sync",
-        shape: assert_c1_sync_shape,
+        shape: assert_guest_progress_shape,
+    },
+    Layer {
+        directory: "ipl-sample-point",
+        shape: assert_guest_progress_shape,
     },
 ];
 
@@ -213,7 +223,8 @@ pub fn assert_long_field_shape(suite: &str, key: &str, original: &[u8], current:
     }
 }
 
-/// The only differences C1 synchronisation may make to a continuation.
+/// The only differences a change to the guest CPU's progress may make to a
+/// continuation: C1 synchronisation, and the interrupt sample point.
 ///
 /// The guest's 68000 makes different progress per field, and nothing in the
 /// probe's picture, audio or field timing depends on that progress. On the
@@ -224,7 +235,7 @@ pub fn assert_long_field_shape(suite: &str, key: &str, original: &[u8], current:
 /// fewer clocks may hold fewer output frames, and the shorter stream is the
 /// longer one without its extra leading samples. Every later field is
 /// identical.
-pub fn assert_c1_sync_shape(suite: &str, key: &str, previous: &[u8], current: &[u8]) {
+pub fn assert_guest_progress_shape(suite: &str, key: &str, previous: &[u8], current: &[u8]) {
     let (previous, previous_final) = decode(previous);
     let (current, current_final) = decode(current);
     assert_eq!(previous.len(), current.len(), "{suite}/{key}: field count");

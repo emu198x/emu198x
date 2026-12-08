@@ -394,7 +394,9 @@ fn interrupt_from_tight_branch_loop() {
 /// and Moira's execInterrupt: six idle clocks, the PC's low word, the
 /// four-clock acknowledge, four idle clocks, SR and the PC's high word, the
 /// vector, then the handler's two prefetches with two clocks between. That
-/// is 44 clocks from the boundary to the handler's first instruction.
+/// is 44 clocks from the boundary to the handler's first instruction. The
+/// boundary follows the interrupted instruction's predecessor's final
+/// prefetch, which latched the request.
 #[test]
 fn autovectored_interrupt_takes_44_clocks_in_the_manuals_order() {
     use motorola_68000::bus::FunctionCode;
@@ -403,13 +405,16 @@ fn autovectored_interrupt_takes_44_clocks_in_the_manuals_order() {
     let mut mem = TestMem::new(0x2000);
     mem.write_long(27 * 4, 0x0000_0120);
     mem.write_word(0x0100, 0x4E71);
+    mem.write_word(0x0102, 0x4E71);
     mem.write_word(0x0120, 0x4E71);
     let mut cpu = setup_cpu(&mut mem, 0x0800, 0x0100);
     cpu.regs.sr = 0x2000;
 
-    // One entry per clock: the access in progress as the clock began.
+    // One entry per clock from the boundary: the access in progress as the
+    // clock began.
     let mut clocks: Vec<Option<(char, u32)>> = Vec::new();
     let start = cpu.instruction_starts;
+    let taken = cpu.interrupts_taken;
     for _ in 0..200 {
         cpu.ipl = 3;
         let access = match &cpu.state {
@@ -429,6 +434,9 @@ fn autovectored_interrupt_takes_44_clocks_in_the_manuals_order() {
         };
         service_bus(&mut cpu, &mut mem);
         cpu.tick();
+        if cpu.interrupts_taken == taken {
+            continue;
+        }
         clocks.push(access);
         if cpu.instruction_starts > start
             && cpu.instr_start_pc == 0x0120
@@ -465,7 +473,7 @@ fn autovectored_interrupt_takes_44_clocks_in_the_manuals_order() {
     // The frame: SR as it was, then the interrupted instruction's address.
     assert_eq!(mem.read_word(0x07FA), 0x2000);
     assert_eq!(mem.read_word(0x07FC), 0x0000);
-    assert_eq!(mem.read_word(0x07FE), 0x0100);
+    assert_eq!(mem.read_word(0x07FE), 0x0102);
     assert_eq!(cpu.regs.interrupt_mask(), 3);
 }
 
@@ -1318,4 +1326,121 @@ fn lea_and_pea() {
         cpu.regs.d[0], 0x2000,
         "D0 should be $2000 popped from PEA result"
     );
+}
+
+// ─── Interrupt sample point ────────────────────────────────────────
+
+/// Run `MOVE.W #$8004,<dst>` then `MOVEQ #1,D0`, `MOVEQ #2,D0`,
+/// `MOVEQ #3,D0`, with D0 cleared, and raise level 1 on the IPL pins
+/// `delay` clocks after the MOVE's write begins, as a device that sees the
+/// write raises its request. The level-1 handler leaves D0 alone, so D0
+/// counts the instructions that ran after the MOVE before the interrupt.
+fn instructions_after_write(predecrement: bool, delay: u32) -> u32 {
+    use motorola_68000::cpu::State;
+
+    let mut mem = TestMem::new(0x2000);
+    mem.write_long(25 * 4, 0x0000_0400);
+    mem.write_word(0x0400, 0x60FE); // BRA.S *
+    let mut program = if predecrement {
+        vec![0x373C, 0x8004] // MOVE.W #$8004,-(A3)
+    } else {
+        vec![0x3D7C, 0x8004, 0x0010] // MOVE.W #$8004,$10(A6)
+    };
+    program.extend([0x7001, 0x7002, 0x7003, 0x60FE]);
+    for (i, word) in program.iter().enumerate() {
+        mem.write_word(0x0100 + 2 * i as u32, *word);
+    }
+    let mut cpu = setup_cpu(&mut mem, 0x0800, 0x0100);
+    cpu.regs.sr = 0x2000;
+    cpu.regs.a[6] = 0x1000;
+    cpu.regs.a[3] = 0x1012;
+
+    let mut write_began = None;
+    for clock in 0..200 {
+        if write_began.is_none()
+            && let State::BusCycle {
+                addr: 0x1010,
+                is_read: false,
+                ..
+            } = cpu.state
+        {
+            write_began = Some(clock);
+        }
+        cpu.ipl = match write_began {
+            Some(began) if clock >= began + delay => 1,
+            _ => 0,
+        };
+        service_bus(&mut cpu, &mut mem);
+        cpu.tick();
+    }
+    assert_eq!(cpu.interrupts_taken, 1, "level 1 must be taken once");
+    cpu.regs.d[0]
+}
+
+/// An instruction takes an interrupt on the level synchronized when its
+/// final prefetch began. `MOVE.W #imm,(d16,An)` makes that prefetch after
+/// its write; `MOVE.W #imm,-(An)` makes it before (SingleStepTests), so a
+/// request raised by the write is seen one instruction later after `-(An)`.
+/// On an A500 the INTREQ write costs one further instruction after
+/// `(d16,An)` and two after `-(An)` (vAmigaTS `inttim1`, A500 photos).
+///
+/// The table is indexed by the clocks from the write's first clock to the
+/// level reaching the pins. The (d16,An) MOVE's final prefetch begins four
+/// clocks after its write, and a level must reach the pins a clock before a
+/// prefetch to be synchronized when it begins; each MOVEQ is one prefetch.
+#[test]
+fn interrupt_is_sampled_at_the_final_prefetch() {
+    let d16: Vec<u32> = (0..=10)
+        .map(|delay| instructions_after_write(false, delay))
+        .collect();
+    let predecrement: Vec<u32> = (0..=10)
+        .map(|delay| instructions_after_write(true, delay))
+        .collect();
+    assert_eq!(d16, [0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2], "(d16,An)");
+    assert_eq!(predecrement, [1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3], "-(An)");
+    // The A500 case: one and two further instructions, from the same delay.
+    assert_eq!((d16[3], predecrement[3]), (1, 2));
+}
+
+/// STOP makes no prefetch, so it compares the synchronized level on every
+/// clock. A level reaching the pins at one clock is valid internally at
+/// the next (MC68000 User's Manual 5.3), where exception processing begins
+/// with its six idle clocks (Table 8-14) before the first stack write.
+#[test]
+fn stop_recognises_a_request_one_clock_after_it_reaches_the_pins() {
+    use motorola_68000::cpu::State;
+
+    let mut mem = TestMem::new(0x10000);
+    mem.write_long(27 * 4, 0x0000_0200);
+    mem.write_word(0x1000, 0x4E72); // STOP
+    mem.write_word(0x1002, 0x2000); // #$2000
+    mem.write_word(0x0200, 0x60FE); // BRA.S *
+    let mut cpu = setup_cpu(&mut mem, 0x8000, 0x1000);
+    for _ in 0..100 {
+        cpu.ipl = 0;
+        service_bus(&mut cpu, &mut mem);
+        cpu.tick();
+    }
+    assert!(matches!(cpu.state, State::Stopped));
+
+    let mut first_write = None;
+    for clock in 0..40 {
+        cpu.ipl = 3;
+        if let State::BusCycle { is_read: false, .. } = cpu.state {
+            first_write = Some(clock);
+            break;
+        }
+        service_bus(&mut cpu, &mut mem);
+        cpu.tick();
+        if clock == 0 {
+            assert!(
+                matches!(cpu.state, State::Stopped),
+                "the level is not yet valid internally on the clock it arrives"
+            );
+        }
+    }
+    // Clock 0: the level reaches the pins. Clock 1: recognised; the six
+    // idle clocks follow, then the write is dispatched and its bus cycle
+    // is under way as clock 9 begins.
+    assert_eq!(first_write, Some(9));
 }

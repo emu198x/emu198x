@@ -33,6 +33,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Pass the IPL input through a one-clock synchronizer, and take an interrupt
+  on the level synchronized when the instruction's final prefetch began,
+  recognising it after that prefetch at the next instruction's start; STOP
+  compares the synchronized level every clock. The CPU's serde layout gains
+  the latched level; `snapshot_layout::with_layout_before_prefetch_latch`
+  reads the earlier layout, restoring with no latched level
 - Clear a previously asserted external RESET output when `reset_to` starts a
   new processor reset sequence
 - Serialize installed MC68020-family instruction-cache contents so a warm

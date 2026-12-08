@@ -38,3 +38,23 @@ result from RAM. It is separate from the original capture recipe.
 - `mega-drive-japan-pbc.state`: `0a16ddc19582fb6f0b716d35b9fc659018d374830f96437d87cf23839c52c49a`
 - `native.bin`: `cad3be7c729b2c4d875c89d51d04ab33b4821545b720070f2ff9f453c0c2f26b`
 - `power-base.sms`: `0724901b738b4419cf3327e6ff1af9eff695a5e4b417ded47760753250932efb`
+
+## Re-captured for the 68000 interrupt sample point
+
+The 68000 now takes interrupts at the final prefetch, through its input
+synchronizer (`knowledge/decisions/motorola-68000-interrupt-sample-point.md`).
+That changes the guest CPU's registers and counters in the three native-cartridge cases (the Power Base Converter cases are unchanged), so those saves
+differ from the originals. Every picture, audio sample bit and clock in every
+field is still byte-identical to the original output, on the direct and the
+restored path, and the original states still restore and re-encode
+byte-exactly in the v2 layout.
+
+The originals here are not regenerated. `interrupt-sample-point.txt` lists each
+changed save as `<case> <length> <FNV-1a 64>` of its complete current bytes:
+`.state` is the freshly built specimen's save, `.final` the save after the
+direct continuation and `.restored-final` the save after the restored one. A
+save not listed must still match its original in the v2 layout, and a
+listed save must not. Run the board baseline test with
+`EMU198X_SAMPLE_POINT_CAPTURE` set to print the line for a changed save.
+
+Re-captured: `genesis-native` (final, restored-final, state); `mega-drive-europe-native` (final, restored-final, state); `mega-drive-japan-native` (final, restored-final, state).
