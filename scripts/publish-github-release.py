@@ -5,6 +5,7 @@ import argparse
 import json
 import os
 import sys
+from collections.abc import Iterator
 from contextlib import nullcontext
 from hashlib import file_digest
 from http import HTTPStatus
@@ -22,6 +23,7 @@ class PublishError(Exception):
 
 class GitHub:
     def __init__(self, repository: str, token: str) -> None:
+        self.owner, self.repository = repository.split("/")
         self.api = f"https://api.github.com/repos/{repository}"
         self.uploads = f"https://uploads.github.com/repos/{repository}"
         self.token = token
@@ -68,18 +70,54 @@ class GitHub:
                 with error:
                     detail = error.read().decode(errors="replace")
                 delay = rate_limit_delay(error, detail, attempt)
+                if method == "GET" and error.code in (502, 503, 504):
+                    delay = float(2**attempt)
                 if delay is None or attempt == 3:
                     raise PublishError(
                         f"{method} {url}: HTTP {error.code}: {detail}"
                     ) from error
-                print(f"GitHub rate limit. Waiting {delay:.0f} seconds.", flush=True)
+                print(
+                    f"GitHub HTTP {error.code}. Waiting {delay:.0f} seconds.",
+                    flush=True,
+                )
                 sleep(delay)
             finally:
                 if method != "GET":
                     self.next_mutation = monotonic() + 1
         raise AssertionError("request loop must return or raise")
 
-    def listing(self, path: str):
+    def find_release(self, tag: str) -> dict[str, Any] | None:
+        # GraphQL resolves both pending draft tags and published tags without
+        # fetching the embedded assets from every release in the repository.
+        result = self.request(
+            "POST",
+            "https://api.github.com/graphql",
+            fields={
+                "query": """
+                    query($owner: String!, $repo: String!, $tag: String!) {
+                      repository(owner: $owner, name: $repo) {
+                        release(tagName: $tag) { databaseId isDraft url }
+                      }
+                    }
+                """,
+                "variables": {"owner": self.owner, "repo": self.repository, "tag": tag},
+            },
+        )
+        if result.get("errors"):
+            raise PublishError(f"GitHub release lookup failed: {result['errors']}")
+        repository = result["data"]["repository"]
+        if repository is None:
+            raise PublishError("GitHub repository is unavailable.")
+        release = repository["release"]
+        if release is None:
+            return None
+        return {
+            "id": release["databaseId"],
+            "draft": release["isDraft"],
+            "html_url": release["url"],
+        }
+
+    def listing(self, path: str) -> Iterator[dict[str, Any]]:
         page = 1
         while True:
             items = self.request("GET", f"{self.api}/{path}?per_page=100&page={page}")
@@ -144,8 +182,7 @@ def publish(github: GitHub, tag: str, directory: Path) -> str:
         )
     files = expected_files(directory, manifest)
 
-    releases = github.listing("releases")
-    release = next((item for item in releases if item["tag_name"] == tag), None)
+    release = github.find_release(tag)
     if release is None:
         # Creating a release must not create a tag on the default branch.
         github.request("GET", f"{github.api}/git/ref/tags/{quote(tag, safe='')}")
@@ -196,7 +233,9 @@ def publish(github: GitHub, tag: str, directory: Path) -> str:
         for name, path in files.items():
             verify_asset(final_assets[name], path, digests[name])
         release = github.request(
-            "PATCH", f"{github.api}/releases/{release_id}", fields={"draft": False}
+            "PATCH",
+            f"{github.api}/releases/{release_id}",
+            fields={"draft": False, "make_latest": "legacy"},
         )
         if release["draft"] or release["tag_name"] != tag:
             raise PublishError(f"GitHub did not publish {tag}.")
