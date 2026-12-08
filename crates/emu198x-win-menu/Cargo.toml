@@ -4,7 +4,7 @@ description = "Attaches the shared native menu bar to a window on Windows"
 edition.workspace = true
 # Versioned on its own since 2026-11-02, when the platform crates were
 # first published for the family repositories
-# (decisions/workspace-shape.md, § Amendment 2026-11-02).
+# (knowledge/decisions/workspace-shape.md, § Amendment 2026-11-02).
 version = "0.46.3"
 license.workspace = true
 repository.workspace = true
@@ -19,7 +19,7 @@ winit = { workspace = true }
 # `allow`, so this crate carries its own copy of the workspace lints with
 # `unsafe_code` lowered to `deny`. `src/lib.rs` allows it for the `attach`
 # module alone. tests/lint_exception.rs fails if this table drifts from the
-# workspace's. See decisions/windows-menu-unsafe-exception.md.
+# workspace's. See knowledge/decisions/windows-menu-unsafe-exception.md.
 [lints.rust]
 unsafe_code = "deny"
 unsafe_op_in_unsafe_fn = "deny"
