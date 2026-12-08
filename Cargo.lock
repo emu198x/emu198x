@@ -1566,9 +1566,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-commodore-agnus-aga"
-version = "0.1.5"
+version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e36d8d21862a581b9ba245b57d9d951532f5fd63ac4dc0c5b0404e692a5adfd1"
+checksum = "2d293d676ea283700d2f06ed1c742ff7ec159e6813a1164759d1ee819a43cf38"
 dependencies = [
  "emu198x-commodore-agnus-ecs",
  "emu198x-commodore-agnus-ocs",
@@ -1577,9 +1577,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-commodore-agnus-ecs"
-version = "0.1.5"
+version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "88cb0448ab75eb1941b84f4d4ccc1479c19464e486ac4e665f0f40dde89fb41b"
+checksum = "bf8537e706d7f42057d1b7faeee3ddafb917a8b3d5c40d45611268607f975e53"
 dependencies = [
  "emu198x-commodore-agnus-ocs",
  "serde",
@@ -1587,9 +1587,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-commodore-agnus-ocs"
-version = "0.1.7"
+version = "0.1.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "41275209f9437442c32b9a0cb5fb4cf581e8aacc8a7fded7cacc8dd4854bbe0d"
+checksum = "906ed2e1e6980fda170ac428acb3e7fe19e29272f2c923e4637d0501d3b35726"
 dependencies = [
  "serde",
 ]

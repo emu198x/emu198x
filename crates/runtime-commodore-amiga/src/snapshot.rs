@@ -60,7 +60,11 @@ use emu198x_peripheral_commodore_amiga_floppy::MAX_DRIVES;
 // output stage after that, so versions 66 to 69 still decode: their CPU
 // restores with no latched level, as after reset, and the stage settles at
 // Paula's current level, which those saves drove the pins with directly.
-const SNAPSHOT_VERSION: u32 = 70;
+// Version 71 appends the beam readback latch. Older saves with ERSY set
+// initialize the latch from their saved internal beam position.
+const SNAPSHOT_VERSION: u32 = 71;
+/// The version that first appended the prefetch latch and Paula IPL stage.
+const IPL_TAIL: u32 = 70;
 /// The version that first appended the C1 bus-cycle state.
 const C1_TAIL: u32 = 69;
 
@@ -141,11 +145,12 @@ pub(crate) fn encode<M: AmigaMachine>(runtime: &AmigaRuntime<M>) -> Result<Vec<u
         prefetch_interrupt_level: M::snapshot_prefetch_interrupt_level(&envelope.machine),
         paula_ipl_stage: M::snapshot_paula_ipl_stage(&envelope.machine),
     };
-    in_body_layout(|| postcard::to_allocvec(&(&envelope, tail))).map_err(|reason| {
-        MachineError::InvalidSnapshot {
+    let ersy_beam_readback = M::snapshot_ersy_beam_readback(&envelope.machine);
+    in_body_layout(|| postcard::to_allocvec(&(&envelope, tail, ersy_beam_readback))).map_err(
+        |reason| MachineError::InvalidSnapshot {
             reason: reason.to_string(),
-        }
-    })
+        },
+    )
 }
 
 /// Encode a runtime's envelope body alone, as version 68 wrote it. Only
@@ -198,8 +203,12 @@ pub(crate) fn decode<M: AmigaMachine>(
     let invalid = |reason: postcard::Error| MachineError::InvalidSnapshot {
         reason: reason.to_string(),
     };
-    let (mut envelope, tail) = in_body_layout(|| match version {
-        SNAPSHOT_VERSION => postcard::from_bytes::<(SnapshotEnvelopeV68<M>, EnvelopeTail)>(bytes),
+    let (mut envelope, tail, ersy_beam_readback) = in_body_layout(|| match version {
+        SNAPSHOT_VERSION => {
+            postcard::from_bytes::<(SnapshotEnvelopeV68<M>, EnvelopeTail, Option<[u16; 2]>)>(bytes)
+        }
+        IPL_TAIL => postcard::from_bytes::<(SnapshotEnvelopeV68<M>, EnvelopeTail)>(bytes)
+            .map(|(envelope, tail)| (envelope, tail, None)),
         C1_TAIL => postcard::from_bytes::<(SnapshotEnvelopeV68<M>, C1BusSync)>(bytes).map(
             |(envelope, c1_bus_sync)| {
                 (
@@ -208,11 +217,12 @@ pub(crate) fn decode<M: AmigaMachine>(
                         c1_bus_sync,
                         ..EnvelopeTail::default()
                     },
+                    None,
                 )
             },
         ),
         _ => postcard::from_bytes::<SnapshotEnvelopeV68<M>>(bytes)
-            .map(|envelope| (envelope, EnvelopeTail::default())),
+            .map(|envelope| (envelope, EnvelopeTail::default(), None)),
     })
     .map_err(invalid)?;
     M::set_snapshot_c1_bus_sync(&mut envelope.machine, tail.c1_bus_sync);
@@ -221,7 +231,7 @@ pub(crate) fn decode<M: AmigaMachine>(
         tail.prefetch_interrupt_level,
     )
     .map_err(|reason| MachineError::InvalidSnapshot { reason })?;
-    if version == SNAPSHOT_VERSION {
+    if version >= IPL_TAIL {
         M::set_snapshot_paula_ipl_stage(&mut envelope.machine, tail.paula_ipl_stage);
     }
     debug_assert_eq!(envelope.version, version);
@@ -267,9 +277,10 @@ pub(crate) fn decode<M: AmigaMachine>(
     if version <= 67 {
         M::migrate_v67_snapshot(&mut envelope.machine, envelope.config);
     }
-    if version < SNAPSHOT_VERSION {
+    if version < IPL_TAIL {
         M::migrate_v69_snapshot(&mut envelope.machine);
     }
+    M::restore_snapshot_ersy_beam_readback(&mut envelope.machine, ersy_beam_readback);
     let mut candidate_machine = M::build(runtime.firmware_rom(), envelope.config);
     candidate_machine
         .restore_snapshot_state(envelope.machine)
@@ -357,14 +368,14 @@ fn validate_framebuffer_pixels(actual: usize, expected: usize) -> Result<(), Mac
 mod tests {
     use common_commodore_amiga::driver::AmigaDriver;
 
-    /// Decode an encoded runtime the way `decode` reads version 69.
+    /// Decode the body and version-70 prefix of an encoded runtime.
     fn open_envelope(bytes: &[u8]) -> (SnapshotEnvelopeV68<AmigaOcs>, EnvelopeTail) {
         in_body_layout(|| postcard::from_bytes(bytes)).expect("decode internal envelope")
     }
 
     /// Re-encode an envelope the way `encode` writes the current version.
     fn seal_envelope(envelope: &SnapshotEnvelopeV68<AmigaOcs>, tail: EnvelopeTail) -> Vec<u8> {
-        in_body_layout(|| postcard::to_allocvec(&(envelope, tail)))
+        in_body_layout(|| postcard::to_allocvec(&(envelope, tail, Option::<[u16; 2]>::None)))
             .expect("encode internal envelope")
     }
     use emu198x_commodore_agnus_ocs::{DmaTransfer, DmaTransferTarget};
@@ -558,6 +569,48 @@ mod tests {
             ),
             "a latched level must fit in three bits"
         );
+    }
+
+    #[test]
+    fn ersy_readback_survives_v71_and_seeds_from_the_saved_beam_in_v70() {
+        let config = Model::A500OcsPal.config();
+        let blank = || {
+            crate::AmigaA500Rev5PalRuntime::blank_with_config(config).expect("matching fixed owner")
+        };
+        let readback = |runtime: &crate::AmigaA500Rev5PalRuntime| {
+            let agnus = runtime.machine().agnus();
+            [agnus.vposr(), agnus.vhposr()]
+        };
+        let mut source = blank();
+        let held = readback(&source);
+        source.machine_mut().poke_word(0x00df_f100, 0x0102);
+        for _ in 0..1_000 {
+            source.tick_traced();
+        }
+        assert_eq!(readback(&source), held);
+        let saved = encode(&source).expect("encode with ERSY set");
+
+        source.machine_mut().poke_word(0x00df_f100, 0x0100);
+        let live = readback(&source);
+        assert_ne!(live, held);
+
+        let mut restored = blank();
+        decode(&mut restored, &saved).expect("restore v71");
+        assert_eq!(readback(&restored), held);
+        restored.machine_mut().poke_word(0x00df_f100, 0x0100);
+        assert_eq!(readback(&restored), live);
+
+        let (mut envelope, tail) = open_envelope(&saved);
+        envelope.version = IPL_TAIL;
+        let legacy = in_body_layout(|| postcard::to_allocvec(&(&envelope, tail)))
+            .expect("encode v70 without an ERSY latch");
+        decode(&mut restored, &legacy).expect("restore v70");
+        for _ in 0..200 {
+            restored.tick_traced();
+        }
+        assert_eq!(readback(&restored), live);
+        restored.machine_mut().poke_word(0x00df_f100, 0x0100);
+        assert_ne!(readback(&restored), live);
     }
 
     #[test]
