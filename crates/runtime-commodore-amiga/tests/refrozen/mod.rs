@@ -34,6 +34,29 @@ pub fn decode(output: &[u8]) -> (Vec<Field>, [u8; 32]) {
     postcard::from_bytes(output).expect("observation stream")
 }
 
+/// Compare the full final save with a frozen hash. Version 71 appends a
+/// single zero byte when ERSY holds no latch. Recreate the version-70 bytes
+/// for older hashes so the original expectations still check every field.
+pub fn matches_final_save(current: &[u8], actual: [u8; 32], expected: [u8; 32]) -> bool {
+    use sha2::{Digest, Sha256};
+
+    if actual == expected {
+        return true;
+    }
+    let Some((&0, body)) = current.split_last() else {
+        return false;
+    };
+    if body.first() != Some(&71) {
+        return false;
+    }
+    let v70: [u8; 32] = Sha256::new()
+        .chain_update([70])
+        .chain_update(&body[1..])
+        .finalize()
+        .into();
+    v70 == expected
+}
+
 /// One approved re-freeze: its directory and the only differences it may
 /// make to the continuation beneath it.
 struct Layer {

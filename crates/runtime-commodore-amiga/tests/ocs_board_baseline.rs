@@ -453,7 +453,11 @@ fn original_v67_native_and_boot_phase_continuations_remain_exact() {
                             actual_fields_bytes
                                 == postcard::to_allocvec(&expected_fields).expect("expected")
                                 && if refrozen {
-                                    actual_hash == expected_hash
+                                    refrozen::matches_final_save(
+                                        &current_final,
+                                        actual_hash,
+                                        expected_hash,
+                                    )
                                 } else {
                                     cpu_progress_may_differ(model)
                                         || refrozen::passes(|| {
@@ -474,7 +478,14 @@ fn original_v67_native_and_boot_phase_continuations_remain_exact() {
                         // A re-freeze that moves the guest's progress has its
                         // own final save, compared whole.
                         assert_eq!(current_final.first(), Some(&71), "{name}: v71 final save");
-                        assert_eq!(actual_hash, expected_final_hash, "{name}: final save");
+                        assert!(
+                            refrozen::matches_final_save(
+                                &current_final,
+                                actual_hash,
+                                expected_final_hash
+                            ),
+                            "{name}: final save"
+                        );
                     } else if cpu_progress_may_differ(model) {
                         // Guest CPU state (registers, counters, bridge phase)
                         // legitimately differs; the envelope must still be v71.
