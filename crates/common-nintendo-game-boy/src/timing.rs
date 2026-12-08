@@ -4,7 +4,7 @@
 //! [`knowledge/systems/nintendo-game-boy/timing.md`](../../../knowledge/systems/nintendo-game-boy/timing.md).
 //! Everything derives from the 4.194304 MHz master clock; m-cycles
 //! are master/4 (the `emu198x-sharp-lr35902` tick rate per
-//! [`sm83-abstraction-level.md`](../../../knowledge/decisions/sm83-abstraction-level.md)).
+//! [`sm83-abstraction-level.md`](../../../decisions/sm83-abstraction-level.md)).
 //!
 //! CGB double-speed mode is not modelled here — it's a CPU-domain
 //! knob that lives on the per-machine struct.

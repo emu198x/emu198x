@@ -36,8 +36,8 @@
 //!
 //! Port mapping source: Grussu, *Spectrumpedia Volume 1* p. 140
 //! ("Sinclair system" port table, quoted verbatim in
-//! `knowledge/decisions/spectrum-architecture-review.md` and
-//! `knowledge/decisions/spectrum-joystick-architecture.md`).
+//! `decisions/spectrum-architecture-review.md` and
+//! `decisions/spectrum-joystick-architecture.md`).
 //!
 //! The `<M: SpectrumMachine>` bound threads through so the function
 //! works for every `SpectrumRuntime<M>` instantiation.

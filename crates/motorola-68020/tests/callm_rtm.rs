@@ -3,7 +3,7 @@
 //! These are deliberately unimplemented: they take the illegal-
 //! instruction exception (vector 4), matching WinUAE, Musashi, and the
 //! 68030+ (which dropped the opcodes). See
-//! knowledge/decisions/callm-rtm-illegal.md for the rationale. These
+//! decisions/callm-rtm-illegal.md for the rationale. These
 //! tests pin that behaviour so it can't silently change.
 
 #![allow(clippy::unwrap_used)]

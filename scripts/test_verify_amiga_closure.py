@@ -328,7 +328,7 @@ class VerifyAmigaClosureTests(unittest.TestCase):
             closure.validate_registry(repo_root, missing_row)
 
         missing_document = json.loads(json.dumps(closure.DISAGREEMENT_REGISTRY))
-        missing_document[0]["documents"] = ["knowledge/decisions/not-present.md"]
+        missing_document[0]["documents"] = ["decisions/not-present.md"]
         with self.assertRaisesRegex(RuntimeError, "document is missing"):
             closure.validate_registry(repo_root, missing_document)
 

@@ -6,7 +6,7 @@
 //! [`emu198x_ui::window_protocol`]. Keeping GTK in its own process means the
 //! machine binaries never link it, so their headless, script and MCP modes
 //! run where GTK is not installed. See
-//! `knowledge/decisions/gtk-window-process.md`.
+//! `decisions/gtk-window-process.md`.
 //!
 //! Standard output carries the protocol, so nothing here prints to it;
 //! diagnostics go to standard error.

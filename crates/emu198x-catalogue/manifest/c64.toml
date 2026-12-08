@@ -1,4 +1,4 @@
-# C64 catalogue. See knowledge/decisions/october-catalogue.md.
+# C64 catalogue. See decisions/october-catalogue.md.
 #
 # Coverage: 13 entries spanning firmware-only boot, D64/D81/G64 disk,
 # TAP datasette, cartridges, 1541/1571/1581 routes and SID showcases.
@@ -13,7 +13,7 @@ id = "c64"
 # against AUDIO_ROUTING_VERSION (emu198x-mos-sid-6581) and
 # FRAME_ROUTING_VERSION (emu198x-mos-vic-ii). Mismatch fails loud with a
 # re-capture instruction. See
-# knowledge/decisions/c64-architecture-review.md Seam 4.
+# decisions/c64-architecture-review.md Seam 4.
 # Version 5 is the #777 waveform-generator series (pulse comparator and
 # ring-mod polarity, grounded triangle LSB, TEST-bit noise drift, floating
 # DAC input). Re-captured with `catalogue capture`: the eight music entries'

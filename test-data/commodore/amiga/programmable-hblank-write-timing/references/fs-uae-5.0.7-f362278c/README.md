@@ -161,5 +161,5 @@ run provenance needed to audit those records.
 - [Comparator capabilities](../comparator-capabilities.md)
 - [UAE event-model source audit](../uae-event-model-source-audit.md)
 - [Steady-state FS-UAE package](../../../programmable-hblank/references/fs-uae-5.0.7-f362278c/README.md)
-- [Conformance process](../../../../../../knowledge/processes/amiga-programmable-hblank-write-timing.md)
+- [Conformance process](../../../../../../processes/amiga-programmable-hblank-write-timing.md)
 - [Independent retained-package verifier](../../tools/verify_fs_uae_package.py)

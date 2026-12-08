@@ -1017,7 +1017,7 @@ impl Z80Machine for SmsState {
         // an instruction boundary during its own tick, so feeding the
         // line afterwards hands it the VDP's state from the previous
         // half-cycle. Same contract as the Spectrum driver; see
-        // `knowledge/decisions/zilog-z80-samples-int-at-the-instruction-boundary.md`.
+        // `decisions/zilog-z80-samples-int-at-the-instruction-boundary.md`.
         self.cpu.irq = self.vdp.interrupt;
         // Pause → NMI (level-driven; the host releases).
         self.cpu.nmi = self.pause_pressed;

@@ -25,7 +25,7 @@ silently breaks another test.
 
 ## 2. Interrupt latency (#2476)
 
-Design first, for review: `knowledge/decisions/amiga-interrupt-latency.md`
+Design first, for review: `decisions/amiga-interrupt-latency.md`
 (draft in the PR, not adopted until approved). Targets come straight from the
 suite: one instruction after a CPU INTREQ write (two after `-(An)`), 4 colour
 clocks in `cpucol`, `vhpos2`'s VERTB handler reading hpos $71.

@@ -6,7 +6,7 @@
 //! [`HostCore`](crate::host_core) and talks to the window over the child's
 //! standard input and output: frames and window requests go one way, input
 //! and menu commands come back. See
-//! `knowledge/decisions/gtk-window-process.md`.
+//! `decisions/gtk-window-process.md`.
 //!
 //! Each message is a little-endian `u32` length followed by that many bytes
 //! of postcard. Both ends are built from this one module, and the first

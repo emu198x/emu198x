@@ -3,7 +3,7 @@ import Foundation
 /// The command catalogue every host builds its menus, shortcuts and pause
 /// menu from: `emu198x_shell::commands`, read through `emu198x_commands`.
 /// A command means the same thing on every host, per
-/// `knowledge/decisions/host-ui-model.md` § 3.
+/// `decisions/host-ui-model.md` § 3.
 public enum CommandCatalogue {
     /// Every command, in menu order.
     public static func load() throws -> [Command] {

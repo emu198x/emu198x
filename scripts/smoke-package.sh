@@ -9,7 +9,7 @@ case "$package" in
   *) echo "Unexpected package: $package" >&2; exit 1 ;;
 esac
 # On Linux every formula carries the GTK window, which Homebrew installs
-# under share/, not bin/ (knowledge/decisions/gtk-window-process.md). It must
+# under share/, not bin/ (decisions/gtk-window-process.md). It must
 # be the GTK build, so the machine opens it rather than falling back.
 if [ "$(uname -s)" = Linux ]; then
   window="$package_bin/../share/$package/libexec/emu198x-gtk-window"

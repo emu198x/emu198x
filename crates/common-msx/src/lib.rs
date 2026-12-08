@@ -1373,7 +1373,7 @@ impl Z80Machine for MsxState {
     // tick, so setting the line afterwards hands it the VDP's
     // state from the previous half-cycle. MSX has no separate NMI
     // source. See
-    // `knowledge/decisions/zilog-z80-samples-int-at-the-instruction-boundary.md`.
+    // `decisions/zilog-z80-samples-int-at-the-instruction-boundary.md`.
     fn feed_interrupt_pins(&mut self) {
         self.cpu.irq = self.video.interrupt();
     }

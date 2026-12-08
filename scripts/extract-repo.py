@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Extract crates from this workspace into their own repository, with history.
 
-Layers 1 and 2 of `knowledge/decisions/workspace-shape.md` § Amendment move
+Layers 1 and 2 of `decisions/workspace-shape.md` § Amendment move
 each CPU core and each chip (since the 2026-10-25 amendment, however many
 families use it) to an `emu198x/<repo>` repository of its own (#1997, #1998). Every move is the same steps, so they live here rather than in
 someone's shell history. `scripts/extract-repos.toml` names each repository and
@@ -398,7 +398,7 @@ def skeleton(entry: dict, repo_dir: pathlib.Path, crates: list[str], deps: set[s
 # {name}: {entry["summary"]}
 #
 # Moved out of emu198x/emu198x with its history on {datetime.date.today().isoformat()},
-# under knowledge/decisions/workspace-shape.md there: one repository per CPU,
+# under decisions/workspace-shape.md there: one repository per CPU,
 # chip and system family, published, so the rest of the family and its
 # siblings take it from crates.io.
 [workspace]
@@ -457,7 +457,7 @@ Licensed GPL-2.0-or-later.
 
 {entry["summary"]} It moved out of
 [emu198x/emu198x]({url.rsplit("/", 1)[0]}/emu198x) with its history under that
-repository's [workspace-shape decision](https://github.com/emu198x/emu198x/blob/main/knowledge/decisions/workspace-shape.md),
+repository's [workspace-shape decision](https://github.com/emu198x/emu198x/blob/main/decisions/workspace-shape.md),
 and is published so machines and siblings take it from crates.io.
 
 ## Binding rules
@@ -470,7 +470,7 @@ DMA, interrupt ordering, held signal values and access side effects.
 Bus traits, callbacks, read/write methods and public pin fields are permitted
 when they preserve that behaviour. The blanket interface-shape ban was retired
 on 2026-10-28; see the
-[current bus-interface decision](https://github.com/emu198x/emu198x/blob/main/knowledge/decisions/cpu-bus-interface.md).
+[current bus-interface decision](https://github.com/emu198x/emu198x/blob/main/decisions/cpu-bus-interface.md).
 An interface shape alone neither proves accuracy nor justifies a rewrite.
 
 ## Working here

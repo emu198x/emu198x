@@ -7,7 +7,7 @@
 //! the inner core.
 //!
 //! Booting a real Kickstart 3.1 ROM is Stage C, tracked separately
-//! in `knowledge/decisions/amiga-machine-rollout-plan.md`.
+//! in `decisions/amiga-machine-rollout-plan.md`.
 
 mod support;
 use common_commodore_amiga_aga::{DEFAULT_CHIP_RAM_SIZE, RamConfig};

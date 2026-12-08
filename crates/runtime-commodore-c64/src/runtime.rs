@@ -492,7 +492,7 @@ impl<M: C64FamilyMachine> C64FamilyRuntime<M> {
 
     /// Decodes the device-8 drive's live surface back into an image so the host
     /// can persist a SAVE. Returns `None` when no drive or disk is present.
-    /// See `knowledge/decisions/disk-save-write-back.md`.
+    /// See `decisions/disk-save-write-back.md`.
     #[must_use]
     pub fn flush_drive8_image(&self) -> Option<Vec<u8>> {
         self.drives[0].as_ref()?.flush_image()

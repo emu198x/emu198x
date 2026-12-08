@@ -38,7 +38,7 @@ mod tests {
     /// which is how they stayed broken: a `--ignored` sweep on a machine
     /// without the ROMs reported two passes and ran no assertions. Panicking
     /// makes an absent ROM look like what it is — see
-    /// `knowledge/decisions/a-gate-nobody-runs-is-a-silent-gate.md`.
+    /// `decisions/a-gate-nobody-runs-is-a-silent-gate.md`.
     fn roms() -> (Option<Vec<u8>>, Option<Vec<u8>>) {
         (rom("atarixl.rom"), rom("ataribas.rom"))
     }

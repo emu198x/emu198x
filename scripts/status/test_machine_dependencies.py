@@ -43,7 +43,7 @@ class MachineDependenciesTest(unittest.TestCase):
 
     def test_published_names_keep_their_category(self) -> None:
         # Publishing adds `emu198x-` and keeps the category word
-        # (knowledge/decisions/crate-naming.md), on either side of the edge.
+        # (decisions/crate-naming.md), on either side of the edge.
         failures = self.check(
             '[dependencies]\nemu198x-machine-other = { path = "../other" }\n'
         )

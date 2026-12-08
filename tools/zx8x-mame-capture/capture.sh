@@ -4,7 +4,7 @@
 #
 # MAME is used the way FS-UAE is used for the Amiga boot goldens: an external
 # emulator whose output is compared against ours. It is not hardware, and this
-# script does not pretend otherwise -- see knowledge/processes/golden-image-capture.md.
+# script does not pretend otherwise -- see processes/golden-image-capture.md.
 #
 # Everything MAME writes goes to a temporary directory. Run from a git
 # worktree without this and it leaves cfg/ behind in the working tree.

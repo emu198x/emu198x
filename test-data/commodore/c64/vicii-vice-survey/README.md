@@ -12,7 +12,7 @@ SHA-256 identities are pinned by [`assets-v1.json`](assets-v1.json).
 
 The directory supplies fixture identity to the C64 verification process.
 Implementation details remain in the C64 runtime tests, while interpretation
-and evidence limits belong in the corresponding `knowledge/processes/`
+and evidence limits belong in the corresponding `processes/`
 document. Other C64 test-data directories cover independent fixtures.
 
 Expected contents are versioned asset manifests and revisions of this README

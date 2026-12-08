@@ -46,7 +46,7 @@ pub const FB_WIDTH: u32 = 384;
 /// **It follows the board.** This was a plain `const` at 288 for every ZX81,
 /// so a 60 Hz machine painted into a PAL-sized buffer while its runtime
 /// declared a 240-line one — the shape
-/// `knowledge/decisions/the-framebuffer-is-the-sets-window.md` names as a
+/// `decisions/the-framebuffer-is-the-sets-window.md` names as a
 /// drift trigger in as many words. That was #1119.
 ///
 /// The geometry lives here rather than beside the enum because everything it

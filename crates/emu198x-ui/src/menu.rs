@@ -2,7 +2,7 @@
 //! menu bar on Windows, both via `muda`.
 //!
 //! Generalises the Spectrum runner's menu (see
-//! `knowledge/decisions/native-menu-shell.md`) into the harness so every system
+//! `decisions/native-menu-shell.md`) into the harness so every system
 //! gets the same native bar. This first cut carries the menus that need no
 //! per-system knowledge: an **App** menu (About / Quit), **Machine → Reset**,
 //! **State → Save / Load** (the quick-slot save-states), and **View** (window

@@ -250,7 +250,7 @@ fn original_market_boards_keep_v2_bytes_pixels_clocks_and_stereo_samples() {
 /// `interrupt-sample-point.txt` beside the originals, as `<case> <length>
 /// <FNV-1a 64>` of its complete current bytes. A save that still matches must
 /// not be listed. See
-/// `knowledge/decisions/motorola-68000-interrupt-sample-point.md`.
+/// `decisions/motorola-68000-interrupt-sample-point.md`.
 struct Recaptured {
     expected: std::collections::BTreeMap<String, (usize, u64)>,
     used: std::collections::BTreeSet<String>,

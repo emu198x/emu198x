@@ -1,6 +1,6 @@
 # Format adapters move into the crates they feed
 
-Carries out [`workspace-shape.md`](../../knowledge/decisions/workspace-shape.md)
+Carries out [`workspace-shape.md`](../../decisions/workspace-shape.md)
 § Amendment 2026-12-01. Two unpublished crates here bind a published
 Format198x layout to emulator types, and both the Spectrum and CPC families
 use them, so neither family can move (#1999) while they stay:

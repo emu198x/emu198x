@@ -11,7 +11,7 @@
 //! The CPU implementation lives in the per-variant crates. This
 //! crate intentionally carries **no** decode tables, **no** execute
 //! logic, and **no** `Cpu*` struct. The split mirrors the family
-//! layering rule from `knowledge/decisions/within-family-layering.md` —
+//! layering rule from `decisions/within-family-layering.md` —
 //! a `common-{family}` crate plus per-silicon-part variant crates.
 //!
 //! # Per-variant generic vs. concrete shape

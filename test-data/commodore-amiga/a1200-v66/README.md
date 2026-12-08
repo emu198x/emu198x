@@ -42,7 +42,7 @@ The long-field correction changed every progressive case here. Steve approved
 re-freezing their expected continuations on 2026-12-02. The original files are
 unchanged and still restored and checked; the replacement outputs live in
 `../long-fields/a1200-v66/`. See `../long-fields/README.md` and
-`knowledge/decisions/amiga-long-fields.md`. The never-regenerate rule still
+`decisions/amiga-long-fields.md`. The never-regenerate rule still
 holds for every original here.
 
 | File | Bytes | SHA-256 |

@@ -3,7 +3,7 @@
 These are the expected continuation outputs for the frozen Amiga cases that
 the C1 bus-cycle correction changed. Steve approved re-freezing them on
 2026-12-07. The hardware rules and the reasons are in
-`knowledge/decisions/amiga-cpu-bus-cycles-sync-to-c1.md`.
+`decisions/amiga-cpu-bus-cycles-sync-to-c1.md`.
 
 This layer sits on top of `../long-fields/`. A case's expected continuation
 is the newest layer that holds it, or the original. The originals in
@@ -36,7 +36,7 @@ final saves moved to version 69. Their debugger cuts moved because the same
 change corrects the minimum length of a VPA cycle, which the A530's
 motherboard cycles to the CIAs obey too. With that correction reverted,
 their fresh outputs do not move. The interlaced A530 cases still use the
-rule from `knowledge/decisions/amiga-chip-bus-register-wait.md`.
+rule from `decisions/amiga-chip-bus-register-wait.md`.
 
 ## Capture
 

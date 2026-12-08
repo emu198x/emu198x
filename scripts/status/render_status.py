@@ -149,7 +149,7 @@ def _usability(rows) -> str:
             "CI run, where being a snapshot is the point; a pull request's run "
             "covers only the crates its change can reach, and a push to main's "
             "covers the workspace. See "
-            "[the evidence decision](../../knowledge/decisions/"
+            "[the evidence decision](../../decisions/"
             "evidence-is-what-ran-not-what-was-claimed.md)."
         ),
         "",

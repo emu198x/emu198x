@@ -26,7 +26,7 @@
 //! FME-7 / 5B)** and **Mapper 85 (VRC7)**.
 //!
 //! The remaining mappers are archive-provenance (see
-//! [archives-as-source.md](../../../knowledge/decisions/archives-as-source.md))
+//! [archives-as-source.md](../../../decisions/archives-as-source.md))
 //! and will be lifted one at a time *once the PPU crate is back
 //! online*, because there is no point porting address-translation
 //! logic with no bus for the translated addresses to serve.

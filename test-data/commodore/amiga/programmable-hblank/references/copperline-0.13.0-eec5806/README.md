@@ -97,4 +97,4 @@ capture boundaries.
 - [Corpus overview](../../README.md)
 - [Capture schema](../../schema/capture-v1.schema.json)
 - [Comparator capabilities](../comparator-capabilities.md)
-- [Conformance process](../../../../../../knowledge/processes/amiga-programmable-hblank-conformance.md)
+- [Conformance process](../../../../../../processes/amiga-programmable-hblank-conformance.md)

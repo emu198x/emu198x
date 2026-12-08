@@ -1,6 +1,6 @@
 # Host UI model: build it in the Mac app, then bring the other hosts level
 
-**Decision:** `knowledge/decisions/host-ui-model.md` (approved by Steve
+**Decision:** `decisions/host-ui-model.md` (approved by Steve
 2026-10-25, with the GTK4 Linux frontend brought forward).
 **Builds on:** `docs/plans/2026-10-20-apple-native-host-spike.md`. Its
 steps 4–6 should close before step 2 here starts.
@@ -203,7 +203,7 @@ Approved 2026-10-25 (decision § 12). It can start in parallel with steps
 - The GTK window is a program of its own, `emu198x-gtk-window`
   (`crates/emu198x-gtk-window`), so the machine binaries never link GTK and
   their headless, script and MCP modes run where GTK is not installed
-  (`knowledge/decisions/gtk-window-process.md`). The machine binary keeps
+  (`decisions/gtk-window-process.md`). The machine binary keeps
   `HostCore`, starts the window beside its executable, and talks to it over
   its standard input and output (`emu198x-ui/src/window_protocol.rs`). With
   no window to start, or one that fails, it opens the winit window;
@@ -244,7 +244,7 @@ Approved 2026-10-25 (decision § 12). It can start in parallel with steps
   `share/` directory. It uses the system's GTK; the formulae declare no GTK
   dependency, because dist cannot limit one to Linux and a prebuilt binary
   would not find Homebrew's GTK anyway
-  (`knowledge/decisions/gtk-window-process.md`, "How it ships").
+  (`decisions/gtk-window-process.md`, "How it ships").
 
 Verification:
 - The catalogue test from step 1 passes for the GTK host.

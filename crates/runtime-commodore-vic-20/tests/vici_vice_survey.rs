@@ -4,7 +4,7 @@
 //! execution of `$E5EA` exactly as the capture script makes VICE do, runs to
 //! an exact cycle count and compares the whole framebuffer with VICE's
 //! full-raster screenshot of the same cycle, pixel for pixel, by VIC-I colour
-//! number. `knowledge/processes/vic20-vici-vice-survey.md` explains the
+//! number. `processes/vic20-vici-vice-survey.md` explains the
 //! method, the fixtures and how to re-run it; the cases and the SHA-256 of
 //! every input are pinned in
 //! `test-data/commodore/vic-20/vici-vice-survey/cases-v1.json`.

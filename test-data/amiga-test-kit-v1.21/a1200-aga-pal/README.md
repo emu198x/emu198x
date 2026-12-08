@@ -114,5 +114,5 @@ diagnostic output are not included.
 
 - [Reference collection](../README.md)
 - [Amiga Test Kit v1.21 fixture identity](../../amiga-test-kit-v1.21.md)
-- [Amiga Test Kit v1.21 video conformance](../../../knowledge/processes/amiga-test-kit-video-conformance.md)
+- [Amiga Test Kit v1.21 video conformance](../../../processes/amiga-test-kit-video-conformance.md)
 - [FS-UAE capture adapter](../../../tools/fs-uae-test-kit-video-capture/README.md)

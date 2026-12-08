@@ -60,7 +60,7 @@ impl UiSystem for PetSystem {
     // shows the whole framebuffer, so "stretch this buffer to fill 4:3" is not
     // a legacy approximation here but the correct model. The PET's profile says
     // `Region::Other` for the same reason, and the derivation would decline to
-    // answer. See `knowledge/decisions/pixel-aspect-comes-from-the-raster.md`.
+    // answer. See `decisions/pixel-aspect-comes-from-the-raster.md`.
 
     // The display is CPU-generated; advance whole frames so a slice never
     // captures a half-drawn picture.

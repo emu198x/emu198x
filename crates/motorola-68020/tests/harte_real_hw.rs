@@ -6,7 +6,7 @@
 //! 68000; this harness verifies the variant wrapper hasn't
 //! accidentally broken compatibility with that suite.
 //!
-//! See [`knowledge/decisions/m68k-test-oracle-strategy.md`] for the
+//! See [`decisions/m68k-test-oracle-strategy.md`] for the
 //! cross-validation rationale: the m68k-test-gen 68020 corpus is
 //! Musashi-driven, so it can't expose Musashi-vs-SingleStepTests
 //! divergences. This harness performs that suite comparison.

@@ -42,7 +42,7 @@ use crate::memory::Memory;
 /// figure the Amiga world uses, and the tooling around this core — including
 /// the catalogue's committed frame hashes — is built on it. The #1054 audit
 /// reads it as 104%; see
-/// `knowledge/decisions/the-framebuffer-is-the-sets-window.md`.
+/// `decisions/the-framebuffer-is-the-sets-window.md`.
 pub const FB_WIDTH: u32 = 768;
 /// Same retained raster window at Lisa's 35 ns sample clock.
 pub const SUPERHIRES_FB_WIDTH: u32 = FB_WIDTH * 2;

@@ -1,7 +1,7 @@
 //! The machines the C64 family runtime can host, and what each must offer.
 //!
 //! [`C64FamilyRuntime`] is generic over a [`C64FamilyMachine`], per
-//! `knowledge/decisions/runtime-internal-shape.md`: the frame loop, the
+//! `decisions/runtime-internal-shape.md`: the frame loop, the
 //! snapshot envelope, the shared query paths, keyboard input and the debug
 //! target are written once, and each machine answers the trait. The C64 and
 //! the C128 share the 6502-family CPU, the VIC-II, both CIAs, the SID and the

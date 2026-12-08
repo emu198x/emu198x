@@ -1,6 +1,6 @@
 # Amiga CPU bus model: C1 sync, two-clock end, DMA one cell behind
 
-Implements `knowledge/decisions/amiga-cpu-bus-cycles-sync-to-c1.md`. One
+Implements `decisions/amiga-cpu-bus-cycles-sync-to-c1.md`. One
 branch, `fix/amiga-cpu-bus-c1-sync`, from current `origin/main`. The PR merges
 only when every lost vAmigaTS pass and every family that moves further from
 its golden is explained.
@@ -17,7 +17,7 @@ its golden is explained.
 ## 1. Decision record
 
 - Add the approved record at
-  `knowledge/decisions/amiga-cpu-bus-cycles-sync-to-c1.md` and link it from
+  `decisions/amiga-cpu-bus-cycles-sync-to-c1.md` and link it from
   `amiga-chip-bus-register-wait.md` and `cpu-bus-interface.md`.
 - **Verify:** `scripts/check-doc-links.py` passes. The link to
   `motorola-68000-interrupt-sample-point.md` points at #2557's draft, so it

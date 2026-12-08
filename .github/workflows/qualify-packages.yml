@@ -15,7 +15,7 @@ permissions:
 # host, before uploading (release.yml, "Recheck packaged bytes after
 # notarization"). A second check here needed a second runner per platform, and
 # GitHub's Apple Silicon runners are scarce enough to fail releases; see
-# knowledge/decisions/producer-source-locks.md.
+# decisions/producer-source-locks.md.
 jobs:
   linux-install:
     uses: ./.github/workflows/test-linux-packages.yml

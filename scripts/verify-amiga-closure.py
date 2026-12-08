@@ -88,8 +88,8 @@ DISAGREEMENT_REGISTRY = [
             "vAmiga disagreement."
         ),
         "documents": [
-            "knowledge/decisions/amiga-paula-stereo-routing.md",
-            "knowledge/processes/amiga-paula-audio-conformance.md",
+            "decisions/amiga-paula-stereo-routing.md",
+            "processes/amiga-paula-audio-conformance.md",
         ],
     },
     {
@@ -103,8 +103,8 @@ DISAGREEMENT_REGISTRY = [
             "pointer disagreement."
         ),
         "documents": [
-            "knowledge/decisions/amiga-lisa-color-output-delay.md",
-            "knowledge/processes/amiga-test-kit-video-conformance.md",
+            "decisions/amiga-lisa-color-output-delay.md",
+            "processes/amiga-test-kit-video-conformance.md",
         ],
     },
     {
@@ -116,8 +116,8 @@ DISAGREEMENT_REGISTRY = [
         ),
         "documents": [
             "test-data/amiga-test-kit-v1.21/a500-a501-ocs-pal/assertions.json",
-            "knowledge/decisions/amiga-denise-color-output-phase.md",
-            "knowledge/processes/amiga-test-kit-video-conformance.md",
+            "decisions/amiga-denise-color-output-phase.md",
+            "processes/amiga-test-kit-video-conformance.md",
         ],
     },
     {
@@ -129,8 +129,8 @@ DISAGREEMENT_REGISTRY = [
         ),
         "documents": [
             "test-data/amiga-test-kit-v1.21/a1200-aga-pal/assertions.json",
-            "knowledge/decisions/amiga-sprite-horizontal-output-phase.md",
-            "knowledge/processes/amiga-test-kit-video-conformance.md",
+            "decisions/amiga-sprite-horizontal-output-phase.md",
+            "processes/amiga-test-kit-video-conformance.md",
         ],
     },
     {
@@ -144,8 +144,8 @@ DISAGREEMENT_REGISTRY = [
         ),
         "documents": [
             "crates/runtime-commodore-amiga/tests/golden_matrix.rs",
-            "knowledge/decisions/amiga-denise-bpl1dat-sprite-visibility.md",
-            "knowledge/processes/golden-image-capture.md",
+            "decisions/amiga-denise-bpl1dat-sprite-visibility.md",
+            "processes/golden-image-capture.md",
         ],
     },
     {
@@ -161,8 +161,8 @@ DISAGREEMENT_REGISTRY = [
         ),
         "documents": [
             "crates/runtime-commodore-amiga/tests/golden_matrix.rs",
-            "knowledge/decisions/amiga-denise-bpl1dat-sprite-visibility.md",
-            "knowledge/processes/golden-image-capture.md",
+            "decisions/amiga-denise-bpl1dat-sprite-visibility.md",
+            "processes/golden-image-capture.md",
         ],
     },
     {
@@ -175,8 +175,8 @@ DISAGREEMENT_REGISTRY = [
             "selection still needs stronger evidence."
         ),
         "documents": [
-            "knowledge/decisions/amiga-disk-dma-fifo-arbitration.md",
-            "knowledge/decisions/amiga-accuracy-closure-campaign.md",
+            "decisions/amiga-disk-dma-fifo-arbitration.md",
+            "decisions/amiga-accuracy-closure-campaign.md",
         ],
     },
     {
@@ -188,7 +188,7 @@ DISAGREEMENT_REGISTRY = [
             "gate observation; the case remains measurement-only."
         ),
         "documents": [
-            "knowledge/processes/amiga-programmable-hblank-conformance.md",
+            "processes/amiga-programmable-hblank-conformance.md",
         ],
     },
     {
@@ -200,7 +200,7 @@ DISAGREEMENT_REGISTRY = [
             "gate observation; the case remains measurement-only."
         ),
         "documents": [
-            "knowledge/processes/amiga-programmable-hblank-conformance.md",
+            "processes/amiga-programmable-hblank-conformance.md",
         ],
     },
     {
@@ -212,7 +212,7 @@ DISAGREEMENT_REGISTRY = [
             "only the ECS BLANKEN-clear observation is asserted."
         ),
         "documents": [
-            "knowledge/processes/amiga-programmable-hblank-conformance.md",
+            "processes/amiga-programmable-hblank-conformance.md",
         ],
     },
     {
@@ -224,7 +224,7 @@ DISAGREEMENT_REGISTRY = [
             "pairs and does not claim the final AGA 35 ns phase bit."
         ),
         "documents": [
-            "knowledge/processes/amiga-programmable-hblank-conformance.md",
+            "processes/amiga-programmable-hblank-conformance.md",
         ],
     },
     {
@@ -238,7 +238,7 @@ DISAGREEMENT_REGISTRY = [
             "hardware capture."
         ),
         "documents": [
-            "knowledge/processes/amiga-programmable-hblank-write-timing.md",
+            "processes/amiga-programmable-hblank-write-timing.md",
         ],
     },
     {
@@ -251,7 +251,7 @@ DISAGREEMENT_REGISTRY = [
             "is routing, cadence, and within-producer volume ratio."
         ),
         "documents": [
-            "knowledge/processes/amiga-paula-audio-conformance.md",
+            "processes/amiga-paula-audio-conformance.md",
         ],
     },
 ]

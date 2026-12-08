@@ -3,7 +3,7 @@
 These are the expected continuation outputs for the frozen Amiga cases that
 the long-field correction changed. Steve approved re-freezing them on
 2026-12-02. The reasons, the hardware rule and the full list of differences
-are in `knowledge/decisions/amiga-long-fields.md`.
+are in `decisions/amiga-long-fields.md`.
 
 The original fixtures in `../ocs-v67/`, `../ecs-v66/` and `../a1200-v66/`
 are untouched. Every case still restores its original input state, still

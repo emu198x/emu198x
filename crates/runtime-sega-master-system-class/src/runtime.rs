@@ -426,7 +426,7 @@ impl<M: SmsModel> MachineCore for SmsRuntime<M> {
     /// The Game Gear's profile still reports `Region::Ntsc`, which is true of
     /// its timing and says nothing about the panel — so this branches on the
     /// variant, not the region. See
-    /// `knowledge/decisions/pixel-aspect-comes-from-the-raster.md`.
+    /// `decisions/pixel-aspect-comes-from-the-raster.md`.
     fn display(&self) -> Option<Display> {
         match self.variant() {
             SmsVariant::GameGear => Some(Display::Lcd),

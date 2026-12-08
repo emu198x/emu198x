@@ -5,7 +5,7 @@
 //! restore hook reconstructs it from serialised state. The electrical colour
 //! cache is the sole reviewed exception: `Vic::rebuild_signal_codes` recovers
 //! it from the saved RGB framebuffer at `C64::restore_snapshot_state`, before
-//! any output is exposed. See `knowledge/decisions/electrical-video-receiver.md`
+//! any output is exposed. See `decisions/electrical-video-receiver.md`
 //! for this exception.
 //!
 //! The 6502's `variant` is the second: it names the part fitted, NMOS or the
@@ -21,7 +21,7 @@
 //! so adding a skip anywhere fails until the exception and its reconstruction
 //! mechanism are made explicit here.
 //!
-//! See `knowledge/decisions/c64-architecture-review.md` for the snapshot
+//! See `decisions/c64-architecture-review.md` for the snapshot
 //! boundary and the accuracy consequences of arbitrary-phase restore.
 
 #[cfg(test)]

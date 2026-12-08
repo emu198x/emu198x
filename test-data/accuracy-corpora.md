@@ -418,7 +418,7 @@ pins every program, every reference capture, the sixteen palette-calibration
 captures per standard and the four ROMs by SHA-256; `scripts/capture-vic20-vici-vice-references.py`
 regenerates the captures from a local VICE and checks them against it. The
 results are exact matched-pixel counts against VICE, not a hardware
-conformance claim; `knowledge/processes/vic20-vici-vice-survey.md` says what
+conformance claim; `processes/vic20-vici-vice-survey.md` says what
 each shortfall is.
 
 The nightly `vic20-survey` job runs it from the store's
@@ -494,9 +494,9 @@ and
 respectively.
 None of these gates is part of the CPU-corpus matrix or the current
 private-mirror contract below. Their assertion boundaries are documented in
-[`Amiga Test Kit verification`](../knowledge/processes/amiga-test-kit-verification.md)
+[`Amiga Test Kit verification`](../processes/amiga-test-kit-verification.md)
 and
-[`Amiga Test Kit v1.21 video conformance`](../knowledge/processes/amiga-test-kit-video-conformance.md).
+[`Amiga Test Kit v1.21 video conformance`](../processes/amiga-test-kit-video-conformance.md).
 
 Directory layout each env var points at: the extracted corpus directory. The
 6502 and Z80 SingleStepTests corpora and the SM83 corpus use per-opcode JSON
@@ -703,17 +703,17 @@ with the canonical disk explicitly selected through
 
 - [Amiga Test Kit v1.12 fixture identity](amiga-test-kit-v1.12.md)
 - [Amiga Test Kit v1.21 fixture identity](amiga-test-kit-v1.21.md)
-- [Amiga Test Kit verification](../knowledge/processes/amiga-test-kit-verification.md)
-- [Amiga Test Kit v1.21 video conformance](../knowledge/processes/amiga-test-kit-video-conformance.md)
+- [Amiga Test Kit verification](../processes/amiga-test-kit-verification.md)
+- [Amiga Test Kit v1.21 video conformance](../processes/amiga-test-kit-video-conformance.md)
 - [Portable programmable-HBLANK corpus](commodore/amiga/programmable-hblank/README.md)
-- [Amiga programmable-HBLANK conformance](../knowledge/processes/amiga-programmable-hblank-conformance.md)
+- [Amiga programmable-HBLANK conformance](../processes/amiga-programmable-hblank-conformance.md)
 - [Portable programmable-HBLANK write-timing corpus](commodore/amiga/programmable-hblank-write-timing/README.md)
-- [Amiga programmable-HBLANK write timing](../knowledge/processes/amiga-programmable-hblank-write-timing.md)
+- [Amiga programmable-HBLANK write timing](../processes/amiga-programmable-hblank-write-timing.md)
 - [Portable Paula-audio corpus](commodore/amiga/paula-audio/README.md)
 - [Registered vAmiga Paula-audio package](commodore/amiga/paula-audio/references/vamiga-4.4b12-60fd1e6b/README.md)
-- [Amiga Paula-audio conformance](../knowledge/processes/amiga-paula-audio-conformance.md)
-- [Amiga Paula stereo routing](../knowledge/decisions/amiga-paula-stereo-routing.md)
-- [Test ROM bundling policy](../knowledge/decisions/test-rom-policy.md)
+- [Amiga Paula-audio conformance](../processes/amiga-paula-audio-conformance.md)
+- [Amiga Paula stereo routing](../decisions/amiga-paula-stereo-routing.md)
+- [Test ROM bundling policy](../decisions/test-rom-policy.md)
 
 ## C64 sprite pattern CI
 

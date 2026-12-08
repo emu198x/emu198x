@@ -8,7 +8,7 @@
 //! `Indexed8` framebuffers (`Rgba8888` on the Game Boy Color) + 48 kHz
 //! stereo audio packets.
 //!
-//! Per [within-family-layering](../../../knowledge/decisions/within-family-layering.md)
+//! Per [within-family-layering](../../../decisions/within-family-layering.md)
 //! this crate adds nothing chip-specific — it is the family's seat
 //! at the host boundary.
 

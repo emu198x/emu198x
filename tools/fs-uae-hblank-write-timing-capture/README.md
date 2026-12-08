@@ -65,4 +65,4 @@ Each run directory contains:
 
 - [Write-timing corpus](../../test-data/commodore/amiga/programmable-hblank-write-timing/README.md)
 - [Shared capture patch](../fs-uae-hblank-capture/README.md)
-- [Write-timing verification process](../../knowledge/processes/amiga-programmable-hblank-write-timing.md)
+- [Write-timing verification process](../../processes/amiga-programmable-hblank-write-timing.md)

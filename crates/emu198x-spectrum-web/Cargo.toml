@@ -17,7 +17,7 @@ crate-type = ["cdylib", "rlib"]
 # `scripts/build-npm.sh` and `scripts/build-browser-player.mjs` turn it on and
 # supply the image from EMU198X_SPECTRUM_48K_ROM.
 #
-# See knowledge/decisions/test-rom-policy.md
+# See decisions/test-rom-policy.md
 # § Firmware in a published browser build.
 bundled-rom = []
 

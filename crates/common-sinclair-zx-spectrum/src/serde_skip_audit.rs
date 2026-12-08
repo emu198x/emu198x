@@ -18,7 +18,7 @@
 //! `EXPECTED_SERDE_SKIPS` table — at which point the author is
 //! looking at this comment and choosing 1 or 2 deliberately.
 //!
-//! See Seam 3 of `knowledge/decisions/spectrum-architecture-review.md`
+//! See Seam 3 of `decisions/spectrum-architecture-review.md`
 //! for the rationale and full per-field justification trail.
 
 /// One audit entry. `expected` is the count of `#[serde(skip)]`
@@ -241,7 +241,7 @@ mod tests {
              a typed `after_restore` rehydrates the field. Update the entry in\n\
              crates/common-sinclair-zx-spectrum/src/serde_skip_audit.rs and\n\
              document the chosen mechanism in its `justification`. See Seam 3\n\
-             of knowledge/decisions/spectrum-architecture-review.md.",
+             of decisions/spectrum-architecture-review.md.",
             mismatches.join("\n")
         );
     }

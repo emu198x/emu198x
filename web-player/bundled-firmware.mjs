@@ -4,7 +4,7 @@
 // genuine image is accepted, because the permission requires the copyright
 // messages to be unaltered. A patched 48K ROM compiles and boots perfectly
 // well, so size is not enough: the bytes must be the published ones.
-// See knowledge/decisions/test-rom-policy.md
+// See decisions/test-rom-policy.md
 // § Firmware in a published browser build.
 import {createHash} from 'node:crypto';
 import {existsSync,readFileSync} from 'node:fs';

@@ -12,7 +12,7 @@ Source: [retrio/gb-test-roms](https://github.com/retrio/gb-test-roms/tree/c240dd
 revision `c240dd7d700e5c0b00a7bbba52b53e4ee67b5f15`. Each local ROM was
 compared byte-for-byte with the pinned upstream file on 2026-10-11.
 No ROM or third-party source is bundled. Use external storage under the
-[test-ROM policy](../knowledge/decisions/test-rom-policy.md).
+[test-ROM policy](../decisions/test-rom-policy.md).
 
 | Relative path | Bytes | SHA-256 |
 | --- | ---: | --- |

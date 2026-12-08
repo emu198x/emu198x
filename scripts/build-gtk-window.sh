@@ -8,7 +8,7 @@
 # Linux this builds emu198x-gtk-window into it; on other targets the
 # directory stays empty. A machine binary finds the window in libexec/ beside
 # it, or in share/<binary>/libexec/ once Homebrew has installed it
-# (knowledge/decisions/gtk-window-process.md).
+# (decisions/gtk-window-process.md).
 set -euo pipefail
 
 target=${1:?usage: build-gtk-window.sh TARGET}

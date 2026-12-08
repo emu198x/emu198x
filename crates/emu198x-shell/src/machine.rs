@@ -355,7 +355,7 @@ pub trait MachineCore {
     /// machine with a display card drives a monitor from a chipset that also
     /// feeds a set. `None` means unstated.
     ///
-    /// See `knowledge/decisions/pixel-aspect-comes-from-the-raster.md`.
+    /// See `decisions/pixel-aspect-comes-from-the-raster.md`.
     fn display(&self) -> Option<crate::display::Display> {
         None
     }

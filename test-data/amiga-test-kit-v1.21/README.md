@@ -23,7 +23,7 @@ must not be added here as an expected image.
 
 [`../amiga-test-kit-v1.21.md`](../amiga-test-kit-v1.21.md) registers the
 shared external ADF and profile-specific firmware identities. The
-[video-conformance process](../../knowledge/processes/amiga-test-kit-video-conformance.md)
+[video-conformance process](../../processes/amiga-test-kit-video-conformance.md)
 defines how the explicit gates consume these references and how a result may
 be interpreted.
 
@@ -48,6 +48,6 @@ The current collection contains:
 ## Related documents
 
 - [Amiga Test Kit v1.21 fixture identity](../amiga-test-kit-v1.21.md)
-- [Amiga Test Kit v1.21 video conformance](../../knowledge/processes/amiga-test-kit-video-conformance.md)
+- [Amiga Test Kit v1.21 video conformance](../../processes/amiga-test-kit-video-conformance.md)
 - [Amiga Test Kit v1.12 fixture identity](../amiga-test-kit-v1.12.md)
 - [Accuracy corpora](../accuracy-corpora.md)

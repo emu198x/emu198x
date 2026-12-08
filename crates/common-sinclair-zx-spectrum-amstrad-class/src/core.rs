@@ -15,7 +15,7 @@
 //! connector pinout, so a Kempston Interface doesn't physically fit
 //! these machines — there is intentionally no `KempstonJoystick`
 //! peripheral on this core. See
-//! `knowledge/decisions/spectrum-joystick-architecture.md`.
+//! `decisions/spectrum-joystick-architecture.md`.
 
 use common_sinclair_zx_spectrum::SpectrumTapePlayer;
 use common_sinclair_zx_spectrum::io_trace::{IoEvent, IoTrace};

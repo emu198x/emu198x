@@ -5,7 +5,7 @@
 #
 # 1. Embeds the 48K ROM. The crate builds without it by default so this
 #    repository carries no firmware; only the published package does. See
-#    knowledge/decisions/test-rom-policy.md
+#    decisions/test-rom-policy.md
 #    § Firmware in a published browser build.
 #
 # 2. Renames the package. wasm-pack derives the name from the crate, so

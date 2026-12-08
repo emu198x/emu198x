@@ -108,7 +108,7 @@ const MOTOR_BIT: u8 = 0x80;
 ///
 /// The #1054 audit reads this as 77% of a set's window. That is the hardware,
 /// not a crop — the distinction
-/// `knowledge/decisions/the-framebuffer-is-the-sets-window.md` exists to make.
+/// `decisions/the-framebuffer-is-the-sets-window.md` exists to make.
 /// Register values from `reference/by-system/bbc-micro/bbc-micro-reference.md`
 /// §6845.
 pub const FB_WIDTH: u32 = 640;

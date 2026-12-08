@@ -138,4 +138,4 @@ cases must not be promoted.
 - [Copperline capture package](copperline-0.13.0-eec5806/README.md)
 - [FS-UAE capture package](fs-uae-5.0.7-f362278c/README.md)
 - [Capture schema](../schema/capture-v1.schema.json)
-- [Conformance process](../../../../../knowledge/processes/amiga-programmable-hblank-conformance.md)
+- [Conformance process](../../../../../processes/amiga-programmable-hblank-conformance.md)

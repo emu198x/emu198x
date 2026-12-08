@@ -1,7 +1,7 @@
 //! Cross-check the ZX80 boot screen against MAME.
 //!
 //! This is what turns the golden next door from a regression baseline into an
-//! accuracy reference. `knowledge/processes/golden-image-capture.md` requires
+//! accuracy reference. `processes/golden-image-capture.md` requires
 //! provenance recording an **external** capture, and the Amiga boot goldens
 //! set the precedent by comparing against FS-UAE. MAME 0.289 plays the same
 //! part here.

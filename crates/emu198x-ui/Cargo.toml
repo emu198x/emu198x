@@ -3,7 +3,7 @@ name = "emu198x-ui"
 description = "Shared native UI harness (winit + wgpu video + audio + input) for Emu198x runners"
 # Versioned on its own since 2026-11-02, when the platform crates were
 # first published for the family repositories
-# (knowledge/decisions/workspace-shape.md, § Amendment 2026-11-02).
+# (decisions/workspace-shape.md, § Amendment 2026-11-02).
 version = "0.46.3"
 edition.workspace = true
 license.workspace = true
@@ -35,7 +35,7 @@ muda = { workspace = true }
 
 # Attaching the menu bar to a Win32 window takes one unsafe call, which lives
 # in its own crate so this one keeps the workspace's `forbid`
-# (knowledge/decisions/windows-menu-unsafe-exception.md).
+# (decisions/windows-menu-unsafe-exception.md).
 [target.'cfg(target_os = "windows")'.dependencies]
 emu198x-win-menu = { path = "../emu198x-win-menu", version = "0.46.0" }
 

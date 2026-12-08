@@ -30,7 +30,7 @@
 //! two-chip cart, distilled from MAME's CC0-licensed software list;
 //! anything not in it is linear, which is the same default MAME applies
 //! to a headerless dump. See
-//! `knowledge/decisions/cart-layout-needs-positive-evidence.md`.
+//! `decisions/cart-layout-needs-positive-evidence.md`.
 //!
 //! Adapted from `Emu198x-Oldest/crates/machine-atari-5200/src/cartridge.rs`
 //! (port 2026-06-01); 16 KB two-chip decode added 2026-06-04, then made
@@ -81,7 +81,7 @@ impl Cartridge {
     /// A `.a52`/`.car` header states the layout outright, so it wins. A
     /// headerless dump falls back to the known-cartridge table, and an
     /// image in neither is linear. See
-    /// `knowledge/decisions/cart-layout-needs-positive-evidence.md`.
+    /// `decisions/cart-layout-needs-positive-evidence.md`.
     pub fn from_rom(data: &[u8]) -> Result<Self, String> {
         if let Some((cart_type, body)) = split_header(data) {
             let layout = layout_for_cart_type(cart_type)?;

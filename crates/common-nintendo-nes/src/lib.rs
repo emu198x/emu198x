@@ -7,7 +7,7 @@
 //!
 //! # Tick loop
 //!
-//! Per the [NES clock topology](https://github.com/emu198x/emu198x/blob/main/knowledge/decisions/nes-clock-topology.md):
+//! Per the [NES clock topology](https://github.com/emu198x/emu198x/blob/main/decisions/nes-clock-topology.md):
 //!
 //! - The master clock drives the loop.
 //! - The PPU ticks every master clock division (1 dot per call).
@@ -32,14 +32,14 @@
 //! address, so the arbitration is in scope and correct. Both ROMs now pass; the
 //! remaining defect was in the DMC's `$4015` transfer-start delay, not the
 //! arbitration. See
-//! [nes-accuracy-closure-campaign.md](../../../knowledge/decisions/nes-accuracy-closure-campaign.md).
+//! [nes-accuracy-closure-campaign.md](../../../decisions/nes-accuracy-closure-campaign.md).
 //!
 //! # Porting provenance
 //!
 //! The archive crate at
 //! `~/Projects/Emu198x-archive/crates/common-nintendo-nes/` is
 //! **not directly portable** per
-//! [archives-as-source.md](../../../knowledge/decisions/archives-as-source.md)
+//! [archives-as-source.md](../../../decisions/archives-as-source.md)
 //! — it used a CPU-driven loop where the PPU was stepped in
 //! batches. This crate is written from scratch against the
 //! nes-clock-topology decision doc, using the C64 machine
@@ -70,7 +70,7 @@ pub use ports::{InputDevices, zapper_bits};
 /// ⚠ The master oscillator drives the loop in both regions — only the
 /// dividers change. NTSC runs 1 CPU cycle per 3 dots; PAL runs 1 per
 /// **3.2** (dot = 5 master units, CPU = 16), giving a 3, 3, 3, 3, 4
-/// pattern. See `knowledge/decisions/nes-clock-topology.md`.
+/// pattern. See `decisions/nes-clock-topology.md`.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Region {
     /// 21.477 272 MHz master, 262 scanlines, 1 CPU cycle per 3 dots.
@@ -207,7 +207,7 @@ pub struct Nes {
     /// ⚠ Replaces a `% 3` counter because the CPU:PPU ratio is 1:3 on
     /// NTSC but **1:3.2** on PAL — 3, 3, 3, 3, 4 dots repeating. Both
     /// regions keep the master oscillator driving the loop; only the
-    /// divider changes. See `knowledge/decisions/nes-clock-topology.md`.
+    /// divider changes. See `decisions/nes-clock-topology.md`.
     ///
     /// NTSC is bit-identical to the old counter: 4 units per dot, 12
     /// per CPU cycle, so the CPU still ticks on every third dot.
@@ -1148,7 +1148,7 @@ impl Nes {
     ///
     /// Calls `after_restore` on chips that hold `&'static` references
     /// (currently the APU's region-dependent timing tables) — see
-    /// Seam 3 of `knowledge/decisions/nes-architecture-review.md`.
+    /// Seam 3 of `decisions/nes-architecture-review.md`.
     pub fn restore_snapshot(&mut self, snapshot: NesSnapshot) {
         self.cpu = snapshot.cpu;
         self.ppu = snapshot.ppu;

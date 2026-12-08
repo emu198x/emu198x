@@ -3,7 +3,7 @@
 //! The enum holds a [`C64Runtime`] or a [`C128Runtime`] and forwards the
 //! shell's traits to whichever it holds, so a session can start on either and
 //! `set_machine` can swap between them, per the dispatcher shape in
-//! `knowledge/decisions/runtime-internal-shape.md`. Two variants read fine as
+//! `decisions/runtime-internal-shape.md`. Two variants read fine as
 //! explicit matches, as the Amiga's three do.
 //!
 //! The C64's own features (drives, tape, cartridges, expansions, the user

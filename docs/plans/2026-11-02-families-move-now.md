@@ -2,7 +2,7 @@
 
 Agreed with Steve on 2 November 2026: drop the shell gate and move system
 families to their own repositories now, ColecoVision first
-(`knowledge/decisions/workspace-shape.md`, § Amendment 2026-11-02).
+(`decisions/workspace-shape.md`, § Amendment 2026-11-02).
 
 ## What the dependency graph says
 

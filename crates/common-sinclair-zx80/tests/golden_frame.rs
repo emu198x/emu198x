@@ -6,7 +6,7 @@
 //! # What this is, and is not
 //!
 //! The committed image is **Emu198x output**, so per
-//! `knowledge/processes/golden-image-capture.md` it is a regression baseline
+//! `processes/golden-image-capture.md` it is a regression baseline
 //! and not an independent accuracy reference. It cannot tell you the picture
 //! is *right*; it tells you the picture *changed*, which is the thing nothing
 //! previously did.
@@ -20,7 +20,7 @@
 //! text area against a MAME 0.289 capture and finds it pixel-identical, with
 //! the two rasters aligned by the field line the text starts on. That makes
 //! this an accuracy reference in the sense
-//! `knowledge/processes/golden-image-capture.md` means — provenance recording
+//! `processes/golden-image-capture.md` means — provenance recording
 //! an external capture — on the same footing as the Amiga boot goldens, which
 //! are checked against FS-UAE.
 //!

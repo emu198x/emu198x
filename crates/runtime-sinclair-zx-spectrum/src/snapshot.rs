@@ -513,7 +513,7 @@ mod tests {
         assert!(
             restored.machine().fdc.has_disk(0),
             "disk must survive snapshot restore — Seam 3 of \
-             knowledge/decisions/spectrum-architecture-review.md"
+             decisions/spectrum-architecture-review.md"
         );
     }
 

@@ -1,4 +1,4 @@
-# Spectrum catalogue. See knowledge/decisions/october-catalogue.md.
+# Spectrum catalogue. See decisions/october-catalogue.md.
 #
 # Coverage target: 10 entries spanning 48K, 128K, +3 (DSK), Pentagon
 # (TR-DOS), and Timex (DOCK). This file lands narrow with one entry —
@@ -15,7 +15,7 @@ id = "spectrum"
 # FRAME_ROUTING_VERSION (emu198x-sinclair-zx-spectrum-ula, re-exported as
 # common-sinclair-zx-spectrum::ula_engine).
 # Mismatch fails loud with a re-capture instruction. See
-# knowledge/decisions/spectrum-architecture-review.md Seam 4.
+# decisions/spectrum-architecture-review.md Seam 4.
 #
 # Audio version 4 (2026-10-06) is two fixes. The beeper mixer now divides
 # each sample by the T-states its own bin holds, not the mean bin width
@@ -54,7 +54,7 @@ audio_routing_version = 4
 #   128K music entries and Star Wars drift further in phase. No +2A,
 #   +2B or +3 hash moved, as expected: Amstrad timing kept its ordering.
 # - Most of the change predates routing 5. CPU timing bumps no routing
-#   version (knowledge/decisions/routing-versions-do-not-cover-cpu-timing.md),
+#   version (decisions/routing-versions-do-not-cover-cpu-timing.md),
 #   and the Z80 bus-pin and contention corrections of 2026-08-10 to
 #   2026-09-24 moved every music entry's audio and 21 frame hashes. Each
 #   of those frames is a game drawing against a frame counter, captured
@@ -506,7 +506,7 @@ hash = "xxh64:2f99db11eda56a85"
 # Speedlock-tape (Hit Squad re-releases of Ocean's 1988 titles)
 # remains unsupported — pulse-timing precision in our edge polling
 # isn't yet tight enough for Speedlock 7's cycle-counted byte read.
-# Documented at knowledge/decisions/speedlock-tape-incomplete.md.
+# Documented at decisions/speedlock-tape-incomplete.md.
 
 
 [[entry]]
@@ -609,7 +609,7 @@ hash = "xxh64:6e9f8c9625bc69e8"
 
 # ─── Speedlock-tape cluster ─────────────────────────────────────
 # Unlocked 2026-05-13 by the TZX partial-last-byte parser fix (see
-# `knowledge/decisions/speedlock-tape-incomplete.md`). Speedlock-5 and
+# `decisions/speedlock-tape-incomplete.md`). Speedlock-5 and
 # Speedlock-7 protections both fail without the fix because their
 # anti-tamper signature byte is delivered via a 0x14 block with
 # `bits_in_last_byte = 6` — the parser was reading the lower six
@@ -1278,7 +1278,7 @@ path = "Sinclair/ZX Spectrum/Games/[TZX]/RoboCop (1988)(Ocean)(48K-128K).zip"
 # Formerly a known-failure anchor: until 2026-08-31 this combo TZX
 # wedged on the SpeedLock "SORRY LOAD ERROR" anti-tamper screen. The
 # TZX end-of-file terminating pulse (19e43599, see
-# knowledge/decisions/speedlock-tape-incomplete.md) lets the loader's
+# decisions/speedlock-tape-incomplete.md) lets the loader's
 # final edge wait return, and the game now loads. At this waypoint the
 # 128K and +2 show the post-load handover (black paper, red border,
 # one yellow block); by frame 600 they reach the high-score table that
@@ -2189,7 +2189,7 @@ hash = "xxh64:7d335937455497a1"
 # `autoload_plus3_loader` presses ENTER (Loader option), the FDC
 # streams sectors from the parsed disk image, and the protected
 # loader unpacks the game into RAM. See
-# `knowledge/decisions/spectrum-plus3-disk-loading-incomplete.md` for the
+# `decisions/spectrum-plus3-disk-loading-incomplete.md` for the
 # five-bug fix history that made this path work.
 #
 # Each title was picked to exercise a different copy-protection
@@ -2608,7 +2608,7 @@ hash = "xxh64:453ad3f649dfab72"
 # learned to model marginal-encoding physics on sectors with
 # recorded ST1.DE / ST2.DD set — at which point all four progress
 # past the protection and reach loaded game code. See
-# `knowledge/decisions/marginal-encoding-model.md`.
+# `decisions/marginal-encoding-model.md`.
 
 [[entry]]
 id = "operation-wolf-plus3"
@@ -2957,7 +2957,7 @@ hash = "xxh64:2f99db11eda56a85"
 # joystick state byte. This entry closes the loop — it proves the
 # *catalogue's* `ScriptStep::Button` reaches a real game's input
 # polling code and changes observable behaviour. See
-# `knowledge/decisions/spectrum-architecture-review.md` Seam 2.
+# `decisions/spectrum-architecture-review.md` Seam 2.
 
 [[entry]]
 id = "sabre-wulf-kempston-start"

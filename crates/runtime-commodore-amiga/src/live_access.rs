@@ -8,7 +8,7 @@
 //! one body — the implementations forward to each machine's existing
 //! inherent methods.
 //!
-//! Per [`knowledge/decisions/amiga-machine-catalogue.md`], this is the
+//! Per [`decisions/amiga-machine-catalogue.md`], this is the
 //! Step 3b plumbing for the AGA / ECS / OCS multi-variant MCP surface.
 //!
 //! Shape choices:
@@ -30,7 +30,7 @@
 //!   palette / bplcon0 / chipset-read inspectors degrade gracefully
 //!   on OCS / ECS sessions.
 //!
-//! [`knowledge/decisions/amiga-machine-catalogue.md`]: ../../../knowledge/decisions/amiga-machine-catalogue.md
+//! [`decisions/amiga-machine-catalogue.md`]: ../../../decisions/amiga-machine-catalogue.md
 
 use common_commodore_amiga::ActiveCpuDiagnosticSnapshot;
 use common_commodore_amiga::board::MotherboardBridgeDiagnosticSnapshot;
@@ -614,7 +614,7 @@ pub trait AmigaLiveAccess {
 
     /// Canonical DF0 mount. `writable = false` mounts read-only — an
     /// archive that reports `/DSKPROT` and authentically rejects a SAVE
-    /// (#97); see `knowledge/decisions/disk-save-write-back.md`.
+    /// (#97); see `decisions/disk-save-write-back.md`.
     fn insert_floppy0_writable(&mut self, adf: Adf, change_pending: bool, writable: bool);
 
     /// Insert DF0 writable (the common case) — delegates to
@@ -627,7 +627,7 @@ pub trait AmigaLiveAccess {
     /// Decode DF0's current in-memory image back to ADF bytes so the
     /// host can persist a SAVE. `None` when DF0 is empty. The host
     /// chooses where the bytes land (sidecar by default — see
-    /// `knowledge/decisions/disk-save-write-back.md`).
+    /// `decisions/disk-save-write-back.md`).
     fn save_floppy0_image(&self) -> Option<Vec<u8>> {
         self.drive().save_adf()
     }

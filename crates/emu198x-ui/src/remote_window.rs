@@ -5,7 +5,7 @@
 //! child, only draws and reports input, so this binary never links GTK. If
 //! the window process is missing, cannot start, or speaks another protocol
 //! version, [`run`] hands the core back and the caller opens the winit
-//! window instead. See `knowledge/decisions/gtk-window-process.md`.
+//! window instead. See `decisions/gtk-window-process.md`.
 
 use std::io::{BufReader, BufWriter};
 use std::path::{Path, PathBuf};

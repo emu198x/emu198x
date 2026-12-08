@@ -71,7 +71,7 @@ copied into local builds of the tvOS target.
   game says otherwise.
 
 Builds that contain these files are for your own devices. Do not commit
-them or distribute such a build: `knowledge/decisions/test-rom-policy.md`
+them or distribute such a build: `decisions/test-rom-policy.md`
 allows the 48K ROM only in the published browser builds, and game
 software stays its authors' property.
 

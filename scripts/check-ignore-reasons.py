@@ -17,7 +17,7 @@ variable without opening every test, so a real failure sitting in a crowd of
 expected ones goes unread.
 
 The two KNOWN forms must also carry an anchor — a `#NNN` issue or a
-`knowledge/decisions/*.md` path — because their whole purpose is that
+`decisions/*.md` path — because their whole purpose is that
 somebody comes back to them. Closing the issue should surface the test.
 
 ## The backlog
@@ -44,7 +44,7 @@ BACKLOG = Path(__file__).parent / "ignore-reasons-backlog.txt"
 
 PREFIXES = ("FIXTURE", "DIAGNOSTIC", "SLOW", "KNOWN DIVERGENCE", "KNOWN LIMITATION")
 NEEDS_ANCHOR = ("KNOWN DIVERGENCE", "KNOWN LIMITATION")
-ANCHOR = re.compile(r"#\d+|knowledge/decisions/[\w-]+\.md")
+ANCHOR = re.compile(r"#\d+|decisions/[\w-]+\.md")
 
 # The attribute, its optional reason, and enough trailing text to name the
 # test it guards. Matching the attribute rather than scanning line by line
@@ -188,7 +188,7 @@ def self_test() -> int:
         ),
         (
             '#[ignore = "KNOWN LIMITATION: see \\\n'
-            '            knowledge/decisions/io-contention-is-a-count-not-a-level.md"]\n'
+            '            decisions/io-contention-is-a-count-not-a-level.md"]\n'
             "fn f() {}",
             [],
         ),
@@ -257,7 +257,7 @@ def main() -> int:
             elif kind == "no-anchor":
                 problems.append(
                     f"{ident}\n    deliberately-red without an anchor: {detail!r}\n"
-                    "    add a #NNN issue or a knowledge/decisions/*.md path"
+                    "    add a #NNN issue or a decisions/*.md path"
                 )
 
     stale = sorted(backlog - seen_bare)

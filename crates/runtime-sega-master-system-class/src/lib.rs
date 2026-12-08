@@ -13,7 +13,7 @@
 //!
 //! This is the sixth piece of the within-family layering, and it exists
 //! only for families shipping more than one machine. See
-//! `knowledge/decisions/within-family-layering.md`.
+//! `decisions/within-family-layering.md`.
 
 mod input;
 mod machine;

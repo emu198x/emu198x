@@ -315,7 +315,7 @@ def main() -> int:
         "\nlibtest reports an early return as `ok`, so each of these claims a pass "
         "for a test that did not run.\n"
         "Replace with `emu198x_test_skip::skip!(...)`, or `record(...)` where the "
-        "caller needs a value. See knowledge/decisions/"
+        "caller needs a value. See decisions/"
         "a-gate-nobody-runs-is-a-silent-gate.md."
     )
     return 1

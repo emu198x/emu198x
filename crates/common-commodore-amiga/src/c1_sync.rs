@@ -1,6 +1,6 @@
 //! Motherboard bus-cycle state for a stock 68000 synchronised to C1.
 //!
-//! See `knowledge/decisions/amiga-cpu-bus-cycles-sync-to-c1.md`. A cycle that
+//! See `decisions/amiga-cpu-bus-cycles-sync-to-c1.md`. A cycle that
 //! the board synchronises to C1 makes its access on one half of the CCK and is
 //! answered on the next system tick, so the response spans two ticks. DMA cells
 //! are numbered one CCK behind CPU ticks, so an access needs the DMA occupancy

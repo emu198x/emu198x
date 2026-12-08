@@ -16,7 +16,7 @@
 //! port address lands in. FUSE contends in three of the four classes, with
 //! a different shape in each; that gate had one shape and one test.
 //!
-//! See `knowledge/decisions/spectrum-contention-vs-floating-bus.md`.
+//! See `decisions/spectrum-contention-vs-floating-bus.md`.
 //!
 //! ## What it found
 //!
@@ -35,7 +35,7 @@
 //! Zero of 297,222, all five classes, at the pattern-coordinate origin. The
 //! gate charges a *count* of lookups at FUSE's offsets rather than holding
 //! a level; see
-//! `knowledge/decisions/io-contention-is-a-count-not-a-level.md`.
+//! `decisions/io-contention-is-a-count-not-a-level.md`.
 //!
 //! The second bullet above drew a conclusion that has since been
 //! falsified, and it is left standing as a warning. `$00FF` is uncontended
@@ -735,7 +735,7 @@ fn io_contention_matches_fuse_across_the_whole_frame() {
     // regression. What it does *not* mean is that Spectrum I/O timing is
     // finished — this scores `IN A,(C)` against FUSE's port model, and the
     // one T-state still unaccounted for in the floating-bus path moved when
-    // this landed. See `knowledge/decisions/spectrum-contention-vs-floating-bus.md`.
+    // this landed. See `decisions/spectrum-contention-vs-floating-bus.md`.
     //
     // At zero the ratchet stops being an inequality: `<=` would be an
     // absurd comparison and clippy says so. It is an equality now, which is

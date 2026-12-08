@@ -4,7 +4,7 @@
 # deliberately rather than silently absorbed.
 #
 # Both sprdma_and_dmc_dma ROMs moved fail -> pass when the DMC gained its
-# $4015 transfer-start delay; see knowledge/decisions/nes-accuracy-closure-campaign.md.
+# $4015 transfer-start delay; see decisions/nes-accuracy-closure-campaign.md.
 #
 # cpu_timing_test moved fail -> pass with NO emulator change. Its #98 was a
 # grading defect: a scratch byte in $F0 outranked the ROM's own on-screen

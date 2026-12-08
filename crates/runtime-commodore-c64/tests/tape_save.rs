@@ -4,7 +4,7 @@
 //! Proves the tape write path end to end: the KERNAL's SAVE routine toggles the
 //! cassette write line, the datasette records the pulse train, and the flush
 //! encodes it into a valid `.tap` that parses back. Rides the same write-back
-//! model as the disk SAVE. See `knowledge/decisions/disk-save-write-back.md`.
+//! model as the disk SAVE. See `decisions/disk-save-write-back.md`.
 
 mod common;
 

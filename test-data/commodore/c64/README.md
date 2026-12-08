@@ -9,7 +9,7 @@ claims inferred from the fixtures.
 
 Neighbouring Commodore directories contain equivalent machine-family
 evidence. C64 implementation and process documentation remains under
-`knowledge/`; this directory supplies or identifies the bytes those documents
+`decisions/` and `processes/`; this directory supplies or identifies the bytes those documents
 refer to.
 
 Expected contents include redistributable synthetic fixtures, identity

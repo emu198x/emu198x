@@ -21,7 +21,7 @@
 //!    releases and the common headerless dump.
 //!
 //! Step 4 picks the plain layout for an unidentified 8 or 16 KB image, per
-//! `knowledge/decisions/cart-layout-needs-positive-evidence.md`. An
+//! `decisions/cart-layout-needs-positive-evidence.md`. An
 //! unidentified OSS or MegaCart dump therefore needs step 1.
 //!
 //! XEGS and MegaCart details follow atari800's `DOC/cart.txt` and

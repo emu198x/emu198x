@@ -1,7 +1,7 @@
 # Repositories scripts/extract-repo.py can stand up, one entry each.
 #
 # Layers 1 (CPUs, #1997) and 2 (chips, buses and peripherals, #1998) of
-# knowledge/decisions/workspace-shape.md § Amendment. Since the 2026-10-25
+# decisions/workspace-shape.md § Amendment. Since the 2026-10-25
 # amendments every chip, bus, board protocol and peripheral gets a repository,
 # however many families use it. A crate is listed once it can move:
 # publishable, `emu198x-` prefixed and independently versioned. One not listed

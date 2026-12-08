@@ -33,7 +33,7 @@ The long-field correction changed every progressive case here. Steve approved
 re-freezing their expected continuations on 2026-12-02. The original files are
 unchanged and still restored and checked; the replacement outputs live in
 `../long-fields/ocs-v67/`. See `../long-fields/README.md` and
-`knowledge/decisions/amiga-long-fields.md`. The never-regenerate rule still
+`decisions/amiga-long-fields.md`. The never-regenerate rule still
 holds for every original here.
 
 ## Exception: C1 bus cycles (2026-12-07)
@@ -43,7 +43,7 @@ here. Steve approved re-freezing their expected continuations on 2026-12-07.
 The original files are unchanged and still restored and checked; the
 replacement outputs live in `../c1-sync/ocs-v67/`, on top of the
 long-field layer. See `../c1-sync/README.md` and
-`knowledge/decisions/amiga-cpu-bus-cycles-sync-to-c1.md`. The
+`decisions/amiga-cpu-bus-cycles-sync-to-c1.md`. The
 never-regenerate rule still holds for every original here.
 
 ## Exception: interrupt sample point (2026-12-07)

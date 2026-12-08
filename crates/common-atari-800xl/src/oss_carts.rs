@@ -5,7 +5,7 @@
 //!
 //! A headerless image whose CRC32 appears here gets the listed board; every
 //! other headerless image keeps the plain layout its size implies. See
-//! `knowledge/decisions/cart-layout-needs-positive-evidence.md`.
+//! `decisions/cart-layout-needs-positive-evidence.md`.
 
 use crate::CartridgeKind;
 

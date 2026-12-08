@@ -9,7 +9,7 @@
 # decisions/browser-bundles-ship-as-npm-packages.md). The Spectrum 48K ROM must
 # be supplied through EMU198X_SPECTRUM_48K_ROM, as for @emu198x/zx-spectrum; a
 # package without it would have the sites ask readers for firmware, so this
-# refuses to build one (knowledge/decisions/test-rom-policy.md).
+# refuses to build one (decisions/test-rom-policy.md).
 set -euo pipefail
 
 version=${1:?usage: web-player/build-npm.sh VERSION [--publish]}

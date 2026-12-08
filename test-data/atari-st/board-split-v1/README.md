@@ -20,7 +20,7 @@ also check disc contents, write protection and the supplied TOS.
 ## Re-captured for the 68000 interrupt sample point
 
 The 68000 now takes interrupts at the final prefetch, through its input
-synchronizer (`knowledge/decisions/motorola-68000-interrupt-sample-point.md`).
+synchronizer (`decisions/motorola-68000-interrupt-sample-point.md`).
 That changes the guest CPU's registers and counters in all eight cases, so those saves
 differ from the originals. Every picture, audio sample bit and clock in every
 field is still byte-identical to the original output, on the direct and the
