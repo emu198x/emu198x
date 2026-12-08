@@ -86,12 +86,41 @@ pub trait AmigaMachine {
         sync: common_commodore_amiga::c1_sync::C1BusSync,
     );
 
+    /// The 68000's prefetch interrupt latch held in a snapshot. It travels in
+    /// the envelope's tail, outside the machine payload's serde layout.
+    fn snapshot_prefetch_interrupt_level(state: &Self::Snapshot) -> Option<u8>;
+
+    /// Install the prefetch interrupt latch read from the envelope.
+    ///
+    /// # Errors
+    /// A level above 7 does not fit the three IPL lines.
+    fn restore_snapshot_prefetch_interrupt_level(
+        state: &mut Self::Snapshot,
+        level: Option<u8>,
+    ) -> Result<(), String>;
+
+    /// Paula's IPL output stage held in a snapshot. It travels in the
+    /// envelope's tail, outside the machine payload's serde layout.
+    fn snapshot_paula_ipl_stage(
+        state: &Self::Snapshot,
+    ) -> common_commodore_amiga::paula_ipl::PaulaIplStage;
+
+    /// Install Paula's IPL output stage read from the envelope.
+    fn set_snapshot_paula_ipl_stage(
+        state: &mut Self::Snapshot,
+        stage: common_commodore_amiga::paula_ipl::PaulaIplStage,
+    );
+
     /// Upgrade the one legacy v66 board flag while retaining all other fields.
     fn migrate_v66_snapshot(_state: &mut Self::Snapshot, _config: AmigaConfig) {}
 
     /// Upgrade the pre-v68 A2000 clock fitting without changing its history.
     /// Applied after the v66 step when reading either v66 or v67.
     fn migrate_v67_snapshot(_state: &mut Self::Snapshot, _config: AmigaConfig) {}
+
+    /// Fill the Paula IPL output stage a save before version 70 did not
+    /// hold. Applied after the earlier steps when reading versions 66 to 69.
+    fn migrate_v69_snapshot(state: &mut Self::Snapshot);
 
     // ---------- clock / lifecycle ----------
 
@@ -1366,6 +1395,34 @@ impl<C: OcsConfiguration> AmigaMachine for OcsCore<C> {
         state.set_c1_bus_sync(sync);
     }
 
+    fn snapshot_prefetch_interrupt_level(state: &Self::Snapshot) -> Option<u8> {
+        state.prefetch_interrupt_level()
+    }
+
+    fn restore_snapshot_prefetch_interrupt_level(
+        state: &mut Self::Snapshot,
+        level: Option<u8>,
+    ) -> Result<(), String> {
+        state.restore_prefetch_interrupt_level(level)
+    }
+
+    fn snapshot_paula_ipl_stage(
+        state: &Self::Snapshot,
+    ) -> common_commodore_amiga::paula_ipl::PaulaIplStage {
+        state.paula_ipl_stage()
+    }
+
+    fn set_snapshot_paula_ipl_stage(
+        state: &mut Self::Snapshot,
+        stage: common_commodore_amiga::paula_ipl::PaulaIplStage,
+    ) {
+        state.set_paula_ipl_stage(stage);
+    }
+
+    fn migrate_v69_snapshot(state: &mut Self::Snapshot) {
+        state.settle_paula_ipl_stage();
+    }
+
     fn migrate_v67_snapshot(state: &mut Self::Snapshot, config: AmigaConfig) {
         if matches!(config.model(), Model::A2000OcsPal | Model::A2000OcsNtsc) {
             state.enable_onboard_rtc();
@@ -1619,6 +1676,34 @@ impl<C: EcsConfiguration> AmigaMachine for EcsCore<C> {
         sync: common_commodore_amiga::c1_sync::C1BusSync,
     ) {
         state.set_c1_bus_sync(sync);
+    }
+
+    fn snapshot_prefetch_interrupt_level(state: &Self::Snapshot) -> Option<u8> {
+        state.prefetch_interrupt_level()
+    }
+
+    fn restore_snapshot_prefetch_interrupt_level(
+        state: &mut Self::Snapshot,
+        level: Option<u8>,
+    ) -> Result<(), String> {
+        state.restore_prefetch_interrupt_level(level)
+    }
+
+    fn snapshot_paula_ipl_stage(
+        state: &Self::Snapshot,
+    ) -> common_commodore_amiga::paula_ipl::PaulaIplStage {
+        state.paula_ipl_stage()
+    }
+
+    fn set_snapshot_paula_ipl_stage(
+        state: &mut Self::Snapshot,
+        stage: common_commodore_amiga::paula_ipl::PaulaIplStage,
+    ) {
+        state.set_paula_ipl_stage(stage);
+    }
+
+    fn migrate_v69_snapshot(state: &mut Self::Snapshot) {
+        state.settle_paula_ipl_stage();
     }
 
     fn migrate_v66_snapshot(state: &mut Self::Snapshot, config: AmigaConfig) {
@@ -1891,6 +1976,34 @@ impl<C: A1200Configuration> AmigaMachine for A1200Core<C> {
         state.set_c1_bus_sync(sync);
     }
 
+    fn snapshot_prefetch_interrupt_level(state: &Self::Snapshot) -> Option<u8> {
+        state.prefetch_interrupt_level()
+    }
+
+    fn restore_snapshot_prefetch_interrupt_level(
+        state: &mut Self::Snapshot,
+        level: Option<u8>,
+    ) -> Result<(), String> {
+        state.restore_prefetch_interrupt_level(level)
+    }
+
+    fn snapshot_paula_ipl_stage(
+        state: &Self::Snapshot,
+    ) -> common_commodore_amiga::paula_ipl::PaulaIplStage {
+        state.paula_ipl_stage()
+    }
+
+    fn set_snapshot_paula_ipl_stage(
+        state: &mut Self::Snapshot,
+        stage: common_commodore_amiga::paula_ipl::PaulaIplStage,
+    ) {
+        state.set_paula_ipl_stage(stage);
+    }
+
+    fn migrate_v69_snapshot(state: &mut Self::Snapshot) {
+        state.settle_paula_ipl_stage();
+    }
+
     fn build(firmware: &[u8], config: AmigaConfig) -> Self {
         crate::runtime::build_amiga_a1200(config, firmware)
     }
@@ -2138,6 +2251,28 @@ pub enum AmigaRuntimeKind {
 }
 
 impl AmigaRuntimeKind {
+    /// This runtime's save in the version-68 layout; see
+    /// [`AmigaRuntime::snapshot_in_v68_layout`].
+    #[doc(hidden)]
+    pub fn snapshot_in_v68_layout(&self) -> Result<Vec<u8>, emu198x_shell::MachineError> {
+        match self {
+            Self::A1000Pal(rt) => rt.snapshot_in_v68_layout(),
+            Self::A1000Ntsc(rt) => rt.snapshot_in_v68_layout(),
+            Self::A500Rev5Pal(rt) => rt.snapshot_in_v68_layout(),
+            Self::A500Rev5Ntsc(rt) => rt.snapshot_in_v68_layout(),
+            Self::A500Rev6APal(rt) => rt.snapshot_in_v68_layout(),
+            Self::A500Rev6ANtsc(rt) => rt.snapshot_in_v68_layout(),
+            Self::A2000CrRev6Pal(rt) => rt.snapshot_in_v68_layout(),
+            Self::A2000CrRev6Ntsc(rt) => rt.snapshot_in_v68_layout(),
+            Self::A500PlusPal(rt) => rt.snapshot_in_v68_layout(),
+            Self::A500PlusNtsc(rt) => rt.snapshot_in_v68_layout(),
+            Self::A600Pal(rt) => rt.snapshot_in_v68_layout(),
+            Self::A600Ntsc(rt) => rt.snapshot_in_v68_layout(),
+            Self::AgaPal(rt) => rt.snapshot_in_v68_layout(),
+            Self::AgaNtsc(rt) => rt.snapshot_in_v68_layout(),
+        }
+    }
+
     /// Construct using the model's preset RAM layout. Picks the OCS, ECS or
     /// AGA runtime tier from the model.
     ///

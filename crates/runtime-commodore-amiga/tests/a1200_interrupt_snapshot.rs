@@ -23,7 +23,8 @@ fn interrupt_kickstart() -> Vec<u8> {
     kickstart[4..8].copy_from_slice(&0x00F8_0008u32.to_be_bytes());
     kickstart[8..10].copy_from_slice(&0x46FCu16.to_be_bytes()); // MOVE.W #$2000,SR
     kickstart[10..12].copy_from_slice(&0x2000u16.to_be_bytes());
-    kickstart[12..14].copy_from_slice(&0x60FEu16.to_be_bytes()); // BRA.S *
+    kickstart[12..14].copy_from_slice(&0x4E71u16.to_be_bytes()); // NOP
+    kickstart[14..16].copy_from_slice(&0x60FCu16.to_be_bytes()); // BRA.S to the NOP
     kickstart[0x20..0x22].copy_from_slice(&0x60FEu16.to_be_bytes()); // handler: BRA.S *
 
     let vector_offset = usize::from(LEVEL_3_AUTOVECTOR) * 4;
@@ -57,14 +58,23 @@ fn is_post_acknowledge_boundary(runtime: &AmigaA1200PalRuntime) -> bool {
 #[test]
 fn a1200_post_acknowledge_state_survives_snapshot_and_forward_run() -> Result<(), Box<dyn Error>> {
     let kickstart = interrupt_kickstart();
+    // The machine ticks a whole system tick, two CPU edges on the A1200, so
+    // the boundary is visible only when the acknowledge ends on the second.
+    // Raising the request a tick later lands it in a different instruction
+    // of the loop, which moves which edge that is.
     let mut original = AmigaA1200PalRuntime::new(Model::A1200AgaPal, kickstart.clone())?;
-    original.machine_mut().poke_word(0x00DF_F09A, 0xC040); // INTEN | BLIT
-    original.machine_mut().poke_word(0x00DF_F09C, 0x8040); // request BLIT
-
-    for _ in 0..20_000 {
-        original.machine_mut().tick();
-        if is_post_acknowledge_boundary(&original) {
-            break;
+    'start: for warm_up in 0..16 {
+        original = AmigaA1200PalRuntime::new(Model::A1200AgaPal, kickstart.clone())?;
+        for _ in 0..warm_up {
+            original.machine_mut().tick();
+        }
+        original.machine_mut().poke_word(0x00DF_F09A, 0xC040); // INTEN | BLIT
+        original.machine_mut().poke_word(0x00DF_F09C, 0x8040); // request BLIT
+        for _ in 0..20_000 {
+            original.machine_mut().tick();
+            if is_post_acknowledge_boundary(&original) {
+                break 'start;
+            }
         }
     }
     assert!(

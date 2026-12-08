@@ -14,6 +14,7 @@ use common_commodore_amiga::driver::{AmigaDriver, CpuBoundary};
 pub use common_commodore_amiga::{
     AMIGA_CPU_BOUNDARY_QUEUE_CAPACITY, AmigaInputDiagnosticSnapshot, AmigaMemoryWriteRecord,
     AmigaMemoryWriteSource, AmigaSchedulerDiagnosticSnapshot, AmigaTrackStreamDiagnosticSnapshot,
+    PaulaIplStage,
 };
 use common_commodore_amiga::{ActiveCpu, CpuClock, CpuDomainPhase, cia, copper, memory, rtc};
 
@@ -247,6 +248,8 @@ pub struct A1200Core<C: Configuration> {
     prev_cia_a_irq: bool,
     /// Last sampled CIA-B interrupt-input state.
     prev_cia_b_irq: bool,
+    /// Paula's IPL output stage: the levels on their way to the CPU.
+    paula_ipl: PaulaIplStage,
     e_clock_phase: u64,
     /// Bounded instruction-boundary observations. This diagnostic queue is
     /// intentionally excluded from machine snapshots.
@@ -404,6 +407,17 @@ pub struct AmigaA1200Snapshot {
     prev_cia_a_irq: bool,
     prev_cia_b_irq: bool,
     e_clock_phase: u64,
+    #[serde(with = "common_commodore_amiga::paula_ipl::stage_field")]
+    paula_ipl: PaulaIplStage,
+}
+
+impl AmigaA1200Snapshot {
+    /// Fill the Paula IPL stage of a snapshot saved before the stage was:
+    /// that save drove the CPU's pins with Paula's level directly, so the
+    /// stage holds that level with no change in flight.
+    pub fn settle_paula_ipl_stage(&mut self) {
+        self.paula_ipl = PaulaIplStage::settled(self.paula.compute_ipl());
+    }
 }
 
 impl AmigaA1200Snapshot {
@@ -416,6 +430,35 @@ impl AmigaA1200Snapshot {
     /// Install C1 bus-cycle state read from the runtime envelope.
     pub fn set_c1_bus_sync(&mut self, sync: common_commodore_amiga::c1_sync::C1BusSync) {
         self.c1_bus_sync = sync;
+    }
+
+    /// The 68000's prefetch interrupt latch, which travels outside this
+    /// struct's serde layout.
+    #[must_use]
+    pub fn prefetch_interrupt_level(&self) -> Option<u8> {
+        self.cpu.as_base().prefetch_interrupt_level()
+    }
+
+    /// Install the prefetch interrupt latch read from the runtime envelope.
+    ///
+    /// # Errors
+    /// A level above 7 does not fit the three IPL lines.
+    pub fn restore_prefetch_interrupt_level(&mut self, level: Option<u8>) -> Result<(), String> {
+        self.cpu
+            .as_base_mut()
+            .restore_prefetch_interrupt_level(level)
+    }
+
+    /// Paula's IPL output stage, which travels outside this struct's serde
+    /// layout.
+    #[must_use]
+    pub fn paula_ipl_stage(&self) -> PaulaIplStage {
+        self.paula_ipl
+    }
+
+    /// Install Paula's IPL output stage read from the runtime envelope.
+    pub fn set_paula_ipl_stage(&mut self, stage: PaulaIplStage) {
+        self.paula_ipl = stage;
     }
 }
 
@@ -617,6 +660,7 @@ impl<C: Configuration> A1200Core<C> {
             prev_vertb_level: true,
             prev_cia_a_irq: false,
             prev_cia_b_irq: false,
+            paula_ipl: PaulaIplStage::settled(0),
             e_clock_phase: 0,
             cpu_boundaries: VecDeque::new(),
             debug_reg_read_counts: std::collections::HashMap::new(),
@@ -1326,8 +1370,14 @@ impl<C: Configuration> A1200Core<C> {
                     ));
                 }
             }
-            0x09A => self.paula.write_intena(val),
-            0x09C => self.paula.write_intreq(val),
+            0x09A => {
+                self.paula.write_intena(val);
+                self.paula_ipl.note_register_write();
+            }
+            0x09C => {
+                self.paula.write_intreq(val);
+                self.paula_ipl.note_register_write();
+            }
             0x09E => self.paula.write_adkcon(val),
             // Paula-owned audio channel storage ($0A0..=$0DA).
             0x0A0..=0x0DA => {
@@ -2175,6 +2225,7 @@ impl<C: Configuration> A1200Core<C> {
             prev_cia_a_irq: self.prev_cia_a_irq,
             prev_cia_b_irq: self.prev_cia_b_irq,
             e_clock_phase: self.e_clock_phase,
+            paula_ipl: self.paula_ipl,
         }
     }
 
@@ -2224,6 +2275,7 @@ impl<C: Configuration> A1200Core<C> {
         self.prev_cia_a_irq = snap.prev_cia_a_irq;
         self.prev_cia_b_irq = snap.prev_cia_b_irq;
         self.e_clock_phase = snap.e_clock_phase;
+        self.paula_ipl = snap.paula_ipl;
 
         self.debug_reg_read_counts.clear();
         self.debug_reg_read_log.clear();
@@ -2588,8 +2640,13 @@ impl<C: Configuration> AmigaDriver for A1200Core<C> {
     fn tick_cpu_with_ipl(&mut self) {
         // Dispatch through ActiveCpu so the selected processor wrapper owns
         // its variant behavior.
-        self.cpu.ipl = self.paula.compute_ipl();
+        self.cpu.ipl = self.paula_ipl.output(self.paula.compute_ipl());
         self.cpu.tick();
+    }
+
+    fn end_paula_ipl_tick(&mut self) {
+        let level = self.paula.compute_ipl();
+        self.paula_ipl.end_system_tick(level);
     }
 
     fn dispatch_bus(&mut self, tx: &BusTransaction) -> BusResponse {

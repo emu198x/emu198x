@@ -85,13 +85,21 @@ fn cia_b_flag_pulse_sets_intreq_exter() {
 
 // ─── IPL reflects Paula state ──────────────────────────────────────
 
+/// Tick until a level Paula encodes now has reached the CPU's IPL pins:
+/// through Paula's output stage, plus the tick that loads the pins.
+fn propagate(amiga: &mut AmigaOcs) {
+    for _ in 0..=common_commodore_amiga::PAULA_IPL_DELAY_TICKS {
+        amiga.tick();
+    }
+}
+
 #[test]
 fn master_enable_clear_keeps_cpu_ipl_at_zero() {
     let mut amiga = AmigaOcs::new(zero_rom());
     // Raise a high-priority source without enabling INTEN.
     amiga.poke_word(0x00DF_F09C, 0xA000); // SET EXTER
     // tick once to let compute_ipl propagate to the CPU.
-    amiga.tick();
+    propagate(&mut amiga);
     assert_eq!(
         amiga.cpu().ipl,
         0,
@@ -104,6 +112,14 @@ fn master_enable_plus_source_raises_cpu_ipl_to_matching_level() {
     let mut amiga = AmigaOcs::new(zero_rom());
     amiga.poke_word(0x00DF_F09A, 0xE000); // SET INTEN + EXTER
     amiga.poke_word(0x00DF_F09C, 0xA000); // SET EXTER
+    for _ in 0..common_commodore_amiga::PAULA_IPL_DELAY_TICKS {
+        amiga.tick();
+        assert_eq!(
+            amiga.cpu().ipl,
+            0,
+            "the level is still in Paula's output stage"
+        );
+    }
     amiga.tick();
     assert_eq!(
         amiga.cpu().ipl,
@@ -336,7 +352,7 @@ fn dskblk_reaches_cpu_ipl_when_enabled() {
     let mut amiga = AmigaOcs::new(zero_rom());
     amiga.poke_word(0x00DF_F09A, 0xC002); // SET INTEN + DSKBLK
     amiga.paula_mut().complete_disk_dma();
-    amiga.tick();
+    propagate(&mut amiga);
     assert_eq!(amiga.cpu().ipl, 1, "DSKBLK is IPL 1 per HRM priority table");
 }
 
@@ -362,7 +378,7 @@ fn dsksyn_reaches_cpu_ipl_when_enabled() {
     amiga.poke_word(0x00DF_F07E, 0x4489);
     amiga.poke_word(0x00DF_F09A, 0xD000); // SET INTEN + DSKSYN
     amiga.paula_mut().note_disk_read_word(0x4489);
-    amiga.tick();
+    propagate(&mut amiga);
     assert_eq!(amiga.cpu().ipl, 5, "DSKSYN is IPL 5 per HRM priority table");
 }
 
@@ -419,7 +435,7 @@ fn receive_serial_raises_rbf_that_reaches_cpu_ipl_5() {
     let mut amiga = AmigaOcs::new(zero_rom());
     amiga.poke_word(0x00DF_F09A, 0xC800); // SET INTEN + RBF
     amiga.paula_mut().receive_serial(0xA1);
-    amiga.tick();
+    propagate(&mut amiga);
     assert_eq!(amiga.cpu().ipl, 5, "RBF → IPL 5 per HRM");
 }
 
@@ -428,7 +444,7 @@ fn int_tbe_gated_behind_intena_tbe_bit() {
     let mut amiga = AmigaOcs::new(zero_rom());
     amiga.poke_word(0x00DF_F09A, 0xC001); // SET INTEN + TBE
     amiga.poke_word(0x00DF_F030, 0x0100);
-    amiga.tick();
+    propagate(&mut amiga);
     assert_eq!(amiga.cpu().ipl, 1, "TBE → IPL 1");
 }
 

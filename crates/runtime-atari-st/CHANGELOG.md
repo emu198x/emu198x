@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Bump Atari ST postcard snapshots to version 2 for the 68000's prefetch
+  interrupt latch; version 1 still loads, with no latched level
+
 ### Added
 
 - The Atari ST runtime: the 520ST and 1040ST, PAL and NTSC, on a colour or

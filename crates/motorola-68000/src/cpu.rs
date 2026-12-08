@@ -646,20 +646,32 @@ pub struct Cpu68000 {
 
     /// **Input:** Interrupt priority level (IPL0-IPL2), written by
     /// the machine layer from Paula's interrupt priority encoder.
-    /// Sampled on every tick. Ordinary requests are checked at instruction
-    /// boundaries and in the Stopped state; lower-to-level-7 transitions are
-    /// retained in `level7_transition_pending` until one of those boundaries.
+    /// Sampled on every tick by the input synchronizer, which makes it valid
+    /// internally one clock later (MC68000 User's Manual 5.3). An instruction
+    /// takes an interrupt on the level synchronized when its final prefetch
+    /// began; STOP compares the synchronized level every clock.
     pub ipl: u8,
-    /// Most recent interrupt level sampled by [`Self::tick`].
+    /// The input synchronizer: the level sampled on the IPL pins at the end
+    /// of the previous clock, which is the level valid internally during
+    /// this one.
     ///
-    /// This is architectural history for detecting a lower-to-level-7
-    /// transition, so it must survive save and restore.
+    /// It is also the history for detecting a lower-to-level-7 transition,
+    /// so it must survive save and restore.
     pub(crate) sampled_ipl: u8,
-    /// A sampled lower-to-level-7 transition awaiting an instruction boundary.
+    /// A synchronized lower-to-level-7 transition awaiting an instruction
+    /// boundary or STOP.
     ///
     /// A boolean models the processor's pending condition rather than a queue:
     /// repeated transitions before service coalesce into one pending request.
     pub(crate) level7_transition_pending: bool,
+    /// The synchronized level latched when the most recent prefetch began.
+    ///
+    /// An instruction's final prefetch is its last, so this is the level its
+    /// boundary compares with the mask. It is absent after reset until the
+    /// first prefetch, and in a CPU restored from a layout saved before it
+    /// existed; the boundary then compares the synchronized level.
+    #[serde(with = "crate::snapshot_layout::prefetch_ipl")]
+    pub(crate) prefetch_ipl: Option<u8>,
     /// The address of an instruction that began with T1 set, so a trace
     /// exception follows it (MC68000 User's Manual §6.3.8).
     ///
@@ -1282,6 +1294,7 @@ impl Cpu68000 {
             ipl: 0,
             sampled_ipl: 0,
             level7_transition_pending: false,
+            prefetch_ipl: None,
             trace_pending: None,
             prefetch_ahead: None,
             reset_out: false,
@@ -1428,6 +1441,7 @@ impl Cpu68000 {
         self.followup_tag = 0;
         self.sampled_ipl = self.ipl;
         self.level7_transition_pending = false;
+        self.prefetch_ipl = None;
         self.reset_out = false;
         self.exc_master_interrupt_pending = false;
         self.rte_saved_sr = 0;
@@ -1521,11 +1535,12 @@ impl Cpu68000 {
     /// calls; internal delays and stretched bus cycles consume more. On each
     /// call the core may:
     ///
-    /// 1. Process instant ops (Execute, PromoteIRC)
-    /// 2. Check for pending interrupts
-    /// 3. Start the next instruction if the queue is empty
-    /// 4. Initiate the next bus cycle or internal delay
-    /// 5. Advance the current state (bus polling, delay countdown)
+    /// 1. Process instant ops (Execute, PromoteIRC); a newly promoted
+    ///    instruction's Execute is where a pending interrupt is taken
+    /// 2. Start the next instruction if the queue is empty
+    /// 3. Initiate the next bus cycle or internal delay
+    /// 4. Advance the current state (bus polling, delay countdown)
+    /// 5. Sample the IPL input into the synchronizer
     ///
     /// The machine layer must call this once per CPU clock period and:
     /// 1. Before calling: write `bus_status` if the CPU is in a
@@ -1535,22 +1550,9 @@ impl Cpu68000 {
     ///    priority encoder.
     /// 3. After calling: check `reset_out` for RESET instruction.
     pub fn tick(&mut self) {
-        self.sample_interrupt_level();
-
-        // --- Idle: drain instant ops, check interrupts, start bus cycles ---
+        // --- Idle: drain instant ops, start bus cycles ---
         if matches!(self.state, State::Idle) {
             self.process_instant_ops();
-
-            // Check for pending interrupts when no work remains. A pending
-            // trace comes first: PromoteIRC takes it, then the interrupt.
-            if matches!(self.state, State::Idle)
-                && self.micro_ops.is_empty()
-                && self.trace_pending.is_none()
-                && let Some(level) = self.take_interrupt_at_boundary()
-            {
-                self.initiate_interrupt_exception(level);
-                self.process_instant_ops();
-            }
 
             // Start next instruction if nothing queued
             if matches!(self.state, State::Idle) && self.micro_ops.is_empty() {
@@ -1610,11 +1612,13 @@ impl Cpu68000 {
             State::Halted => {}
             State::Stopped => {
                 // The STOP instruction waits for an interrupt with a
-                // priority higher than the current mask. The machine
-                // writes self.ipl before each tick.
-                if let Some(level) = self.take_interrupt_at_boundary() {
+                // priority higher than the current mask. It makes no
+                // prefetch, so it compares the synchronized level on
+                // every clock.
+                if let Some(level) = self.take_interrupt(self.sampled_ipl) {
                     self.state = State::Idle;
-                    self.initiate_interrupt_exception(level);
+                    // STOP left irc_addr at the instruction after it.
+                    self.initiate_interrupt_exception(level, self.irc_addr);
                     self.process_instant_ops();
                     // Dispatch bus cycle if needed
                     if matches!(self.state, State::Idle)
@@ -1674,6 +1678,7 @@ impl Cpu68000 {
         }
 
         self.retire_fetched_ahead_instruction();
+        self.sample_interrupt_level();
     }
 
     /// End an instruction that already made its final prefetch at its last
@@ -1734,8 +1739,13 @@ impl Cpu68000 {
         }
     }
 
-    /// The boundary after an instruction: deliver a pending FPU exception,
-    /// take an interrupt, or promote the next instruction.
+    /// The end of an instruction's own steps: deliver a pending FPU
+    /// exception, or promote the next instruction.
+    ///
+    /// Unless the instruction made its final prefetch early, that prefetch
+    /// is the promotion's FetchIRC, so the instruction boundary where an
+    /// interrupt is recognised comes after it, as the next instruction's
+    /// Execute begins (see [`Self::take_interrupt_at_boundary`]).
     fn end_instruction(&mut self) {
         // A 68881/2 arithmetic exception raised by the just-retired
         // FP instruction is delivered here, before the next
@@ -1745,16 +1755,7 @@ impl Cpu68000 {
         if let Some(vector) = self.fp_exc_pending.take() {
             self.begin_group1_exception(vector, self.irc_addr);
         } else {
-            // The 68000 samples interrupts at instruction
-            // boundaries. A pending trace comes first; the
-            // interrupt is taken at the trace handler's boundary.
-            if self.trace_pending.is_none()
-                && let Some(level) = self.take_interrupt_at_boundary()
-            {
-                self.initiate_interrupt_exception(level);
-            } else {
-                self.promote_pipeline();
-            }
+            self.promote_pipeline();
         }
     }
 
@@ -1796,8 +1797,10 @@ impl Cpu68000 {
         self.micro_ops.push(MicroOp::PromoteIRC);
     }
 
-    /// Sample the external request level and retain a lower-to-level-7
-    /// transition until the next interrupt-recognition boundary.
+    /// The input synchronizer: sample the IPL pins at the end of this clock,
+    /// so the level becomes valid internally on the next one (MC68000 User's
+    /// Manual 5.3, Figure 5-11). A lower-to-level-7 transition is detected
+    /// on the synchronized level and retained until it is recognised.
     fn sample_interrupt_level(&mut self) {
         debug_assert!(self.ipl <= 7, "IPL input must be encoded in three bits");
         if self.sampled_ipl < 7 && self.ipl == 7 {
@@ -1806,18 +1809,31 @@ impl Cpu68000 {
         self.sampled_ipl = self.ipl;
     }
 
-    /// Select one interrupt at an instruction or STOP boundary.
+    /// Latch the synchronized level as a prefetch begins. The instruction's
+    /// final prefetch is its last, so the latch holds the level its boundary
+    /// compares.
+    fn latch_interrupt_level_at_prefetch(&mut self) {
+        self.prefetch_ipl = Some(self.sampled_ipl);
+    }
+
+    /// Select one interrupt at an instruction boundary: the level latched
+    /// when the instruction's final prefetch began.
+    pub(crate) fn take_interrupt_at_boundary(&mut self) -> Option<u8> {
+        let level = self.prefetch_ipl.unwrap_or(self.sampled_ipl);
+        self.take_interrupt(level)
+    }
+
+    /// Select one interrupt given the level to compare with the mask.
     ///
     /// A pending level-7 transition is independent of the active mask and
-    /// takes priority over the current level comparison. Once consumed, a
+    /// takes priority over the level comparison. Once consumed, a
     /// continuously held level 7 can be accepted again only if software
     /// lowers the active mask below 7.
-    fn take_interrupt_at_boundary(&mut self) -> Option<u8> {
+    fn take_interrupt(&mut self, level: u8) -> Option<u8> {
         if self.level7_transition_pending {
             self.level7_transition_pending = false;
             Some(7)
         } else {
-            let level = self.ipl;
             (level > self.regs.interrupt_mask()).then_some(level)
         }
     }
@@ -1883,7 +1899,11 @@ impl Cpu68000 {
     /// exception. The 68000/68010 use SSP. On the 68020+, an interrupt
     /// accepted with M set first writes its normal frame to MSP, then clears M
     /// and writes a Format-$1 throwaway frame to ISP.
-    fn initiate_interrupt_exception(&mut self, level: u8) {
+    ///
+    /// `pc_to_push` is the address of the instruction the interrupt
+    /// displaces: the one just promoted at an instruction boundary, or the
+    /// one after STOP. RTE restores it and begins a fresh prefetch there.
+    pub(crate) fn initiate_interrupt_exception(&mut self, level: u8, pc_to_push: u32) {
         self.clear_address_error_execution_state();
         self.trace_pending = None;
         self.group0_or_group1_processing = true;
@@ -1901,12 +1921,6 @@ impl Cpu68000 {
         // pre-interrupt mask for the exception frame.
         self.regs.sr = (self.regs.sr & !0x0700) | (u16::from(self.target_ipl) << 8);
         self.in_followup = true;
-        // The PC to save is the address of the NEXT instruction — the one
-        // that would have executed if the interrupt hadn't fired. That's
-        // irc_addr (where the current IRC was fetched from), NOT regs.pc
-        // (which points 2 bytes past irc_addr due to the prefetch pipeline).
-        // RTE will restore this address and begin a fresh prefetch from it.
-        let pc_to_push = self.irc_addr;
 
         if self.variant_six_word_frame {
             // 68010+: the selected interrupt vector must supply both
@@ -2123,6 +2137,10 @@ impl Cpu68000 {
         );
 
         let is_sup = self.regs.is_supervisor();
+
+        if matches!(op, MicroOp::FetchIRC | MicroOp::PrefetchAhead) {
+            self.latch_interrupt_level_at_prefetch();
+        }
 
         if matches!(op, MicroOp::FetchIRC) {
             let addr = self.next_fetch_addr;
@@ -3366,6 +3384,46 @@ mod tests {
 
         assert_eq!(restored.sampled_ipl, 7);
         assert!(restored.level7_transition_pending);
+    }
+
+    #[test]
+    fn synchronizer_makes_a_level_valid_one_clock_after_it_arrives() {
+        let mut cpu = Cpu68000::new();
+        cpu.regs.sr = 0x2000;
+        cpu.state = State::Stopped;
+
+        cpu.ipl = 2;
+        cpu.tick();
+        assert!(matches!(cpu.state, State::Stopped));
+        assert_eq!(cpu.interrupts_taken, 0);
+        assert_eq!(cpu.sampled_ipl, 2);
+
+        cpu.tick();
+        assert_eq!(cpu.interrupts_taken, 1);
+        assert_eq!(cpu.target_ipl, 2);
+    }
+
+    #[test]
+    fn level7_transition_is_detected_on_the_synchronized_level() {
+        let mut cpu = Cpu68000::new();
+        cpu.regs.sr = 0x2700;
+        cpu.state = State::Stopped;
+        cpu.ipl = 7;
+        cpu.tick();
+        assert!(matches!(cpu.state, State::Stopped));
+        assert!(cpu.level7_transition_pending);
+        cpu.tick();
+        assert_eq!(cpu.interrupts_taken, 1);
+        assert!(!cpu.level7_transition_pending);
+    }
+
+    #[test]
+    fn prefetch_latch_survives_serde() {
+        let mut cpu = Cpu68000::new();
+        cpu.prefetch_ipl = Some(5);
+        let serialized = serde_json::to_vec(&cpu).expect("serialize latched CPU");
+        let restored: Cpu68000 = serde_json::from_slice(&serialized).expect("deserialize");
+        assert_eq!(restored.prefetch_ipl, Some(5));
     }
 
     #[test]

@@ -45,3 +45,13 @@ replacement outputs live in `../c1-sync/ocs-v67/`, on top of the
 long-field layer. See `../c1-sync/README.md` and
 `knowledge/decisions/amiga-cpu-bus-cycles-sync-to-c1.md`. The
 never-regenerate rule still holds for every original here.
+
+## Exception: interrupt sample point (2026-12-07)
+
+The interrupt sample-point change moved the final save of every case that
+`../c1-sync/ocs-v67/` holds on the restored path, because the save format
+moved to version 70. Steve approved re-freezing them on 2026-12-07. The
+original files are unchanged and still restored and checked; the replacement
+outputs live in `../ipl-sample-point/ocs-v67/`, on top of the C1 layer. See
+`../ipl-sample-point/README.md`. The never-regenerate rule still holds for
+every original here.

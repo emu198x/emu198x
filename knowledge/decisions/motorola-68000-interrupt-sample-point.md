@@ -1,8 +1,12 @@
 # Decision: sample 68000 interrupt requests at the final prefetch, and delay Paula's output
 
 **Date:** 2026-12-04
-**Status:** approved 2026-12-04: change the shared core, and model the input
-synchronizer as its own stage. Implementation follows in its own PR.
+**Status:** implemented 2026-12-04 (approved the same day): the shared core,
+the input synchronizer as its own stage, and a fitted Paula output delay.
+Amended 2026-12-07 (approved 2026-12-08): on top of C1 synchronisation,
+Paula delays only changes made by register writes, by four system ticks, and
+three scripts that pass on main are lost and tracked in #2601. See
+[Implementation](#implementation).
 
 ## Question
 
@@ -78,10 +82,11 @@ Harte single-step traces.
 2. **Core: the input synchronizer.** The IPL input is sampled every clock and
    becomes valid internally one clock later (section 5.3). The final-prefetch
    latch and STOP read the synchronized level, never the raw input.
-3. **Amiga: a Paula output stage.** INTREQ and INTENA changes reach the CPU's IPL
-   input a fixed number of system ticks later. The number is fitted to the
-   measurements above, chiefly `cpucol` (4 colour clocks in STOP) together with
-   the `inttim` instruction counts, not copied from WinUAE or vAmiga.
+3. **Amiga: a Paula output stage.** A change that a write to INTREQ or INTENA
+   makes reaches the CPU's IPL input a fixed number of system ticks later; a
+   request the hardware raises itself reaches it at once. The model and the
+   number are fitted to the measurements above and to the whole vAmigaTS gate
+   (see [Implementation](#implementation)), not copied from WinUAE or vAmiga.
 4. **Where an instruction samples elsewhere,** the `CPU/IPL` family shows it, one
    instruction form per script. Exceptions are listed in this record as they are
    found, each with its script.
@@ -97,7 +102,9 @@ Amiga only.
 ## Verification
 
 - vAmigaTS through the gate (#2508): the `inttim`, `CPU/IPL`, `cpucol` and
-  `vhpos2` scripts must move to pass, and no passing script may stop passing.
+  `vhpos2` scripts must move to pass, and no passing script may stop passing,
+  except the three explained under
+  [Three scripts lost](#three-scripts-lost-tracked-in-2601).
 - The Atari ST, Mega Drive and Neo Geo test suites, and the Tom Harte
   single-step tests, which do not exercise IPL and must not change.
 - Then re-run #2466 (whole-cell CPU waits) on top, since most of the suite times
@@ -110,3 +117,96 @@ Amiga only.
   behaviour on every machine.
 - The input synchronizer is its own stage (step 2), because the user's manual
   documents it. Only Paula's output delay is fitted.
+
+## Implementation
+
+**Step 1, where the boundary is.** The core used to check for interrupts in
+`end_instruction`, before promoting the next instruction. Unless an
+instruction prefetched early, its final prefetch is the FetchIRC that
+promotion queues, so it came after that check. The check now runs at the
+promoted instruction's Execute, after the prefetch, where trace is already
+taken; the interrupt stacks the promoted instruction's address. With that,
+the most recent prefetch at the boundary is the final prefetch for every
+form, with no per-form exceptions. STOP compares the synchronized level
+every clock. The level-7 transition is detected on the synchronized level.
+
+**Step 2.** `sampled_ipl` is the synchronizer: the pins are sampled as each
+clock ends and the level is valid internally on the next.
+
+**Step 3, the Paula delay: fitted, not sourced.** No source in the library
+gives Paula's delay from a register change to its IPL outputs. The model and
+its value are fitted to vAmigaTS tests whose goldens Dirk Hoffmann's A500
+photos confirm.
+
+A change made by a write to INTENA or INTREQ over the register bus, from the
+CPU or the Copper, reaches the IPL pins `PAULA_IPL_DELAY_TICKS` system ticks
+(half colour clocks) late. A request the hardware raises itself, such as
+Agnus's vertical blank, reaches them at once. A single delay for every change
+cannot meet the rule: `inttim1` times a CPU write to INTREQ, while `vblrace`
+races a VERTB handler against the Copper, and the photos confirm both
+goldens. Every delay on every change that passes `inttim1` loses `coprace3`,
+`vblrace0`, `vblrace9` and `dropcpu62`/`63`; delaying writes alone keeps them.
+Delaying CPU writes but not Copper writes was also tried and was no better.
+
+Measured over the whole gate (`scripts/vamigats/run.py`, 2,907 scripts on the
+A500 and A2000 stand-ins, 2026-12-07), on top of C1 synchronisation
+([amiga-cpu-bus-cycles-sync-to-c1.md](amiga-cpu-bus-cycles-sync-to-c1.md)):
+
+| Model | Delay (ticks) | Pass | Lost against main | `inttim1` | Distance |
+|---|---:|---:|---:|---|---:|
+| main (no stage) | n/a | 416 | n/a | fail | 39,317,906 |
+| every change | 0 | 421 | 4 | fail | 37,635,545 |
+| every change | 1 | 413 | 11 | fail | 38,277,531 |
+| every change | 2 | 421 | 11 | pass | 38,085,441 |
+| writes only | 2 | 429 | 4 | pass | 37,423,949 |
+| writes only | 3 | 429 | 4 | pass | 36,543,913 |
+| **writes only** | **4** | **429** | **4** | **pass** | **36,538,805** |
+| writes only | 5 | 429 | 4 | pass | 36,495,593 |
+
+Distance is the sum of differing pixels against vAmiga's goldens. The four
+losses in each row include the same three scripts (`dropcpu66` counts twice,
+for OCS and ECS); see below. Writes-only delays of 6, 7, 8 and 10 were run
+over the 176 interrupt, Copper-race and CPU-drop scripts only, and all fail
+`inttim1`, `inttim4` and `inttim5`. So delays 2 to 5 pass, and the window is
+measured, not derived.
+
+`PAULA_IPL_DELAY_TICKS` is 4, which departs from the rule. The rule picks the
+delay that passes `inttim1` and loses nothing beyond those three, with
+distance as the tie-break, and that gives 5. But 5 is the edge of the window,
+since 6 fails, and 4 sits inside it for 43,212 more differing pixels, about
+0.1%. Steve chose the margin on 2026-12-08, to be tightened once a source or
+a sharper test pins the value.
+
+### Three scripts lost, tracked in #2601
+
+`Agnus/Registers/BPLPTR/dropcpu66` (OCS and ECS), `Denise/Registers/COLOR/colorlag`
+(ECS) and `Mainboard/Ports/POT/stop1` pass on main and fail with the sample
+point, under every delay and both models above, so the sample point causes
+them, not the delay. A500 photos match their goldens.
+
+A trace of `stop1` shows why. Its level-4 handler, raised by a Copper write
+to INTREQ while the CPU loops on `bra.b`, writes COLOR00 one colour clock
+earlier than on main and on hardware. The loop repeats every 5 colour clocks,
+and its phase against the beam is set by when the previous VERTB handler
+returned. The sample point makes the CPU take VERTB one loop later, so the
+loop runs out of step with main; the CPU then reaches the interrupt boundary 2
+colour clocks later, but its autovector acknowledge meets the E clock at a
+different point and finishes 3 colour clocks sooner. Main lands on the
+hardware's phase while its VERTB entry is known to be early: `vhpos2` (#2546)
+puts the hardware's VERTB handler about 13 colour clocks after main's, and
+the sample point moves it 5 of those. `dropcpu66` and `colorlag` have not been
+traced one by one.
+
+The three are accepted as losses until VERTB entry is settled (#2546), then
+re-run under #2601.
+
+`cpucol` and `vhpos2` are not met by any delay and are filed separately
+(#2551 for `cpucol`, #2546 for `vhpos2`).
+
+**Snapshots.** The latched level is a CPU field, so the Atari ST envelope
+advances to 2, the Mega Drive to 3 and the Neo Geo to 2. The Amiga envelope
+advances to 70 and saves the latched level and Paula's stage (its levels in
+flight and the hold after a register write) after the version 69 data. Older
+versions still load; see the amendment in
+[savestate-live-machine-serde.md](savestate-live-machine-serde.md).
+
