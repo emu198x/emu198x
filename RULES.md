@@ -14,7 +14,6 @@ Full layered model, citation direction, and drift triggers at [`../../decisions/
 
 Before writing code, state what lane the session serves:
 
-- **Spectrum launch-hardening** — regression gates, validation, capture reliability, and any residual accuracy/scope debt in [`docs/status/outstanding-work.md`](docs/status/outstanding-work.md).
 - **Best-in-class campaign work** — staged reference-class campaigns per `../../decisions/emu198x-best-in-class.md` and the [best-in-class programme](https://github.com/emu198x/docs/blob/main/plans/2026-07-03-best-in-class-programme.md) in the [`emu198x/docs`](https://github.com/emu198x/docs) repository.
 - **Engineering-frontier work** — additional systems, catalogue progress, shared infrastructure, validation corpus work, and cross-machine improvements.
 
@@ -96,4 +95,4 @@ Rules 25 to 29 covered porting from the pre-rewrite archives and are retired; th
 
 ## Knowledge
 
-Knowledge layer at `knowledge/` (decisions in `knowledge/decisions/`, index at `knowledge/index.md`). The SessionStart hook surfaces this content automatically. See [[project-knowledge-layer]] for capture conventions and [[kb-architecture]] for the three-layer model.
+Emu198x-only decisions live in [`knowledge/decisions/`](knowledge/decisions/) and are binding; the index is [`knowledge/index.md`](knowledge/index.md).
