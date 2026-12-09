@@ -66,6 +66,33 @@ test-data/commodore/board-split-v22/*.output binary
 test-data/sega-sg-1000/board-v5/*.state binary
 test-data/sega-sg-1000/board-v5/*.output binary
 
+# Frozen board states, native output and synthetic images for the Atari 5200,
+# Atari 2600, PET, VIC-20 and Sega 8-bit families. Their opening bytes can
+# lack a NUL, so Git's own guess is not enough on a Windows checkout.
+/test-data/atari/5200-board-owners/*.state binary
+/test-data/atari/5200-board-owners/*.bin binary
+/test-data/atari/dli-timing/*.bin binary
+/test-data/atari/gtia-modes/*.bin binary
+/test-data/atari/pm-dma/*.bin binary
+/test-data/atari/synthetic-cart/*.a26 binary
+/test-data/synthetic-cartridges/atari-2600-logo.bin binary
+/test-data/synthetic-cartridges/atari-5200-logo.bin binary
+/test-data/synthetic-firmware/atari-5200-*.rom binary
+/test-data/commodore-pet/board-v5/*.state binary
+/test-data/commodore-pet/board-v5/*.output binary
+/test-data/synthetic-firmware/commodore-pet-*.rom binary
+/test-data/commodore/vic-20/split-v8/*.state binary
+/test-data/commodore/vic-20/split-v8/*.audio binary
+/test-data/commodore/vic-20/split-v8/*.pixels binary
+/test-data/commodore/vic-20/vici-vice-survey/programs/*.prg binary
+/test-data/synthetic-firmware/commodore-vic-20-*.rom binary
+/test-data/sega/board-split-v10/*.state binary
+/test-data/sega/board-split-v10/*.frames binary
+/test-data/sega/board-split-v10/*.audio binary
+/test-data/sega/synthetic-cart/*.sms binary
+/test-data/sega/synthetic-cart/*.gg binary
+/test-data/sega/synthetic-cart/*.sg binary
+
 # Preserve original bytes required by registered reference SHA256 contracts.
 /test-data/amiga-test-kit-v1.21/a1200-aga-pal/manifest.json text eol=lf
 /test-data/amiga-test-kit-v1.21/a1200-aga-pal/package.py text eol=lf

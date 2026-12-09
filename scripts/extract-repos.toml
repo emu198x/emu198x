@@ -144,3 +144,222 @@ test = "cbios_boot"
 env_var = "EMU198X_ROMS_ROOT"
 bare = true
 timeout = 20
+
+[[repo]]
+name = "atari-2600"
+crates = [
+    "emu198x-common-atari-2600",
+    "emu198x-machine-atari-2600",
+    "emu198x-machine-atari-2600-pal",
+    "emu198x-runtime-atari-2600",
+]
+summary = "The Atari 2600 family: shared 2600 wiring, the NTSC and PAL consoles, and the headless runtime."
+consumers = "Used by the Emu198x Atari 2600 binary and the browser fleet."
+# 91.40% line coverage across the family's crates on 2026-12-09, measured
+# in the extracted repository without a corpus.
+coverage_floor = 91
+# The tests run the 2600's synthetic cartridges and replay the saved board
+# states. The two cartridge scripts build images for other machines too, and
+# their `--check` will name the ones this repository does not carry.
+data = [
+    "test-data/atari-2600",
+    "test-data/atari/synthetic-cart/README.md",
+    "test-data/atari/synthetic-cart/atari-2600.a26",
+    "test-data/atari/synthetic-cart/build-synthetic-cart.py",
+    "test-data/synthetic-cartridges/atari-2600-logo.bin",
+    "test-data/synthetic-cartridges/atari-2600-plate.s",
+    "test-data/synthetic-cartridges/build-synthetic-cartridges.py",
+]
+
+[[repo]]
+name = "atari-5200"
+crates = [
+    "emu198x-common-atari-5200",
+    "emu198x-machine-atari-5200-ca018087",
+    "emu198x-machine-atari-5200-ca020108",
+    "emu198x-machine-atari-5200-ca021374",
+    "emu198x-runtime-atari-5200",
+]
+summary = "The Atari 5200 family: shared 5200 wiring, the three console revisions, and the headless runtime."
+consumers = "Used by the Emu198x Atari 5200 binary and the browser fleet."
+# 87.67% line coverage across the family's crates on 2026-12-09, measured
+# in the extracted repository without a corpus.
+coverage_floor = 87
+# The tests boot the 5200's synthetic BIOS images and logo cartridge, and the
+# runtime replays frozen board states (9 MB). The cartridge script builds
+# images for other machines too, and its `--check` will name the ones this
+# repository does not carry.
+data = [
+    "test-data/atari/5200-board-owners",
+    "test-data/synthetic-cartridges/atari-5200-logo.bin",
+    "test-data/synthetic-cartridges/atari-5200-plate.s",
+    "test-data/synthetic-cartridges/build-synthetic-cartridges.py",
+    "test-data/synthetic-firmware/atari-5200-bios-control.rom",
+    "test-data/synthetic-firmware/atari-5200-bios-handover.rom",
+    "test-data/synthetic-firmware/atari-5200-bios.rom",
+    "test-data/synthetic-firmware/build-synthetic-firmware.py",
+]
+
+[[repo]]
+name = "atari-800xl"
+crates = [
+    "emu198x-common-atari-800xl",
+    "emu198x-machine-atari-800xl",
+    "emu198x-machine-atari-800xl-pal",
+    "emu198x-machine-atari-130xe-ntsc",
+    "emu198x-machine-atari-130xe-pal",
+    "emu198x-runtime-atari-800xl",
+]
+summary = "The Atari 8-bit XL/XE family: shared 800XL wiring, the 800XL and 130XE boards in NTSC and PAL, and the headless runtime."
+consumers = "Used by the Emu198x Atari 800XL binary and the browser fleet."
+# 88.63% line coverage across the family's crates on 2026-12-09, measured
+# in the extracted repository without a corpus.
+coverage_floor = 88
+# The tests run three small probe programs (with their sources and build
+# scripts), and the runtime replays frozen board states (21 MB) and compares
+# envelopes against one shared POKEY helper.
+data = [
+    "test-data/atari-800xl",
+    "test-data/atari-pokey/legacy-envelope-comparison.rs",
+    "test-data/atari/dli-timing",
+    "test-data/atari/gtia-modes",
+    "test-data/atari/pm-dma",
+]
+
+# The suite's CI boots the 800XL on AltirraOS, Avery Lee's reimplementation of
+# the XL/XE OS under an all-permissive notice, fetched from the private store.
+# That check moves with the crates. The tarball carries an `atari-800xl/`
+# directory of its own, which the test joins onto EMU198X_ROMS_ROOT.
+[[repo.corpus]]
+artifact = "altirraos-800xl"
+crate = "emu198x-common-atari-800xl"
+test = "altirraos_boot"
+env_var = "EMU198X_ROMS_ROOT"
+bare = true
+timeout = 20
+
+[[repo]]
+name = "commodore-pet"
+crates = [
+    "emu198x-common-commodore-pet",
+    "emu198x-machine-commodore-pet-2001-320008",
+    "emu198x-machine-commodore-pet-2001n-32k",
+    "emu198x-machine-commodore-pet-4032",
+    "emu198x-machine-commodore-pet-8032",
+    "emu198x-runtime-commodore-pet",
+]
+summary = "The Commodore PET family: shared PET wiring, the 2001, 4032 and 8032 boards, and the headless runtime."
+consumers = "Used by the Emu198x Commodore PET binary and the browser fleet."
+# 75.24% line coverage across the family's crates on 2026-12-09, measured
+# in the extracted repository without a corpus.
+coverage_floor = 75
+# The tests boot the PET's synthetic ROMs and replay the saved board states.
+# The browser player's PET fixture check reads the suite's own synthetic
+# firmware through the fleet crate, so it stays in the suite.
+data = [
+    "test-data/commodore-pet",
+    "test-data/synthetic-firmware/build-synthetic-firmware.py",
+    "test-data/synthetic-firmware/commodore-pet-basic.rom",
+    "test-data/synthetic-firmware/commodore-pet-chargen.rom",
+    "test-data/synthetic-firmware/commodore-pet-editor.rom",
+    "test-data/synthetic-firmware/commodore-pet-kernal-control.rom",
+    "test-data/synthetic-firmware/commodore-pet-kernal.rom",
+]
+
+[[repo]]
+name = "commodore-vic-20"
+crates = [
+    "emu198x-common-commodore-vic-20",
+    "emu198x-machine-commodore-vic-20-ntsc",
+    "emu198x-machine-commodore-vic-20-pal",
+    "emu198x-runtime-commodore-vic-20",
+]
+summary = "The Commodore VIC-20 family: shared VIC-20 wiring, the NTSC and PAL boards, and the headless runtime."
+consumers = "Used by the Emu198x Commodore VIC-20 binary and the browser fleet."
+# 72.29% line coverage across the family's crates on 2026-12-09, measured
+# in the extracted repository without a corpus.
+coverage_floor = 72
+# The tests boot the VIC-20's synthetic ROMs and replay the saved board states.
+# The survey directory holds the VIC-I survey's manifest and the raster
+# programs it pins by SHA-256; the survey's own references come from the corpus.
+data = [
+    "test-data/commodore/vic-20",
+    "test-data/synthetic-firmware/build-synthetic-firmware.py",
+    "test-data/synthetic-firmware/commodore-vic-20-basic.rom",
+    "test-data/synthetic-firmware/commodore-vic-20-chargen.rom",
+    "test-data/synthetic-firmware/commodore-vic-20-kernal-control.rom",
+    "test-data/synthetic-firmware/commodore-vic-20-kernal.rom",
+]
+
+# The VIC-I survey against VICE: every case compares the whole framebuffer
+# with VICE xvic's capture and asserts an exact matched-pixel count. The
+# tests are ignored by default; the references and ROMs come from the private
+# store. The suite's job skips the two diagnostic exporters, which need
+# explicit output paths.
+[[repo.corpus]]
+artifact = "vic20-survey"
+crate = "emu198x-runtime-commodore-vic-20"
+test = "vici_vice_survey"
+env_var = "EMU198X_VIC20_VICE_SURVEY_DIR"
+extra_env = { EMU198X_VIC20_ROM_DIR = "roms" }
+extra_args = "--skip dump_a_survey_case --skip survey_timing_measurements"
+timeout = 30
+
+[[repo]]
+name = "sega-master-system"
+crates = [
+    "emu198x-common-sega-master-system",
+    "emu198x-machine-sega-master-system",
+    "emu198x-machine-sega-master-system-pal",
+    "emu198x-machine-sega-master-system-japan",
+    "emu198x-machine-sega-master-system-1-ntsc",
+    "emu198x-machine-sega-master-system-1-pal",
+    "emu198x-machine-sega-master-system-2-ntsc",
+    "emu198x-machine-sega-master-system-2-pal",
+    "emu198x-machine-sega-mark-iii",
+    "emu198x-machine-sega-game-gear",
+    "emu198x-runtime-sega-master-system-class",
+    "emu198x-runtime-sega-master-system",
+    "emu198x-runtime-sega-game-gear",
+]
+summary = "The Sega Master System family: shared wiring, the Master System, Mark III and Game Gear boards, and the headless runtimes."
+consumers = "Used by the Emu198x Master System and Game Gear binaries and the browser fleet."
+# 90.75% line coverage across the family's crates on 2026-12-09, measured
+# in the extracted repository without a corpus.
+coverage_floor = 90
+# The boards' tests boot the synthetic cartridges, and the runtime replays
+# frozen board states (15 MB). The script builds all four Sega images, so its
+# `--check` will name the SG-1000 cartridge this repository does not carry.
+data = [
+    "test-data/sega/board-split-v10",
+    "test-data/sega/synthetic-cart/README.md",
+    "test-data/sega/synthetic-cart/build-synthetic-cart.py",
+    "test-data/sega/synthetic-cart/game-gear.gg",
+    "test-data/sega/synthetic-cart/master-system-raster.sms",
+    "test-data/sega/synthetic-cart/master-system.sms",
+]
+
+[[repo]]
+name = "sega-sg-1000"
+crates = [
+    "emu198x-common-sega-sg-1000",
+    "emu198x-machine-sega-sg-1000-ntsc",
+    "emu198x-machine-sega-sg-1000-pal",
+    "emu198x-machine-sega-sg-1000-ii-ntsc",
+    "emu198x-runtime-sega-sg-1000",
+]
+summary = "The Sega SG-1000 family: shared SG-1000 wiring, the NTSC, PAL and SG-1000 II boards, and the headless runtime."
+consumers = "Used by the Emu198x SG-1000 binary and the browser fleet."
+# 83.54% line coverage across the family's crates on 2026-12-09, measured
+# in the extracted repository without a corpus.
+coverage_floor = 83
+# The tests boot the SG-1000's synthetic cartridge and replay the saved board
+# states. The script builds all four Sega images, so its `--check` will name
+# the three Master System and Game Gear cartridges this repository does not
+# carry.
+data = [
+    "test-data/sega-sg-1000",
+    "test-data/sega/synthetic-cart/README.md",
+    "test-data/sega/synthetic-cart/build-synthetic-cart.py",
+    "test-data/sega/synthetic-cart/sg-1000.sg",
+]
