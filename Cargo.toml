@@ -338,9 +338,10 @@ opt-level = 3
 lto = "thin"
 codegen-units = 1
 
-# cargo-dist release configuration. The generated workflow lives at
-# .github/workflows/release.yml; regenerate with `dist generate` after
-# editing this section. A suite `v*` tag push triggers a build of every
+# cargo-dist release configuration. The workflow is
+# .github/workflows/release.yml, a caller of the shared binary-release workflow
+# in stevehill1981/198x-workflows; dist does not regenerate it (allow-dirty
+# below). A suite `v*` tag push triggers a build of every
 # distable emulator binary at that version across five targets and attaches the
 # archives to a single GitHub Release. The catalogue tool opts out of the
 # release via `dist = false` in its own Cargo.toml.
@@ -350,7 +351,6 @@ ci = "github"
 installers = ["homebrew"]
 tap = "emu198x/homebrew-tap"
 publish-jobs = ["homebrew"]
-global-artifacts-jobs = ["./qualify-packages"]
 targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu", "x86_64-pc-windows-msvc"]
 pr-run-mode = "upload"
 # gzip rather than dist's default xz for the Unix archives. Once LTO left the
@@ -371,29 +371,28 @@ unix-archive = ".tar.gz"
 # not bin/, so the formulae never collide over the one name
 # (decisions/gtk-window-process.md).
 include = ["crates/emu198x-app-icon/emu198x.png", "target/gtk-window/libexec"]
-# Announce each release in Discord. A custom job rather than an `on: release`
-# workflow: the release is cut by `gh release create` with GITHUB_TOKEN, and a
-# release created with that token fires no `release: published` event for
-# another workflow to catch. See .github/workflows/notify-discord.yml.
+# Discord announcements are a custom job of the shared binary-release workflow
+# (stevehill1981/198x-workflows), not a dist post-announce job: the release is
+# cut by `gh release create` with GITHUB_TOKEN, and a release created with that
+# token fires no `release: published` event for another workflow to catch.
 #
-# The job itself is appended to release.yml by hand — allow-dirty = ["ci"] above
-# means that file is not regenerated here. Kept in sync deliberately.
-post-announce-jobs = ["./notify-discord"]
-# Dependabot keeps the `actions/*` pins in the generated release.yml current
-# (e.g. checkout v6 -> v7 in #589). cargo-dist's own template lags those bumps,
-# so without this its `plan` check fails on every PR ("release.yml out of date").
+# release.yml is a caller of that shared workflow, which is maintained by hand,
+# so there are no `global-artifacts-jobs` or `post-announce-jobs` here for dist
+# to emit. Dependabot keeps the `actions/*` pins current (e.g. checkout v6 -> v7
+# in #589), and cargo-dist's own template lags those bumps, so without this its
+# `plan` check fails on every PR ("release.yml out of date").
 # `allow-dirty = ["ci"]` tells dist to accept the externally-maintained CI file.
 allow-dirty = ["ci"]
 # Sign each macOS binary with the Developer ID certificate before dist archives
 # it. dist signs only when CODESIGN_IDENTITY, CODESIGN_CERTIFICATE and
-# CODESIGN_CERTIFICATE_PASSWORD are set; release.yml exports them (plus
-# CODESIGN_OPTIONS=runtime for the hardened runtime) only when every signing
-# and notarisation secret exists, so without the secrets the build is unsigned
-# exactly as before. Notarisation is a hand-written step in release.yml: dist
+# CODESIGN_CERTIFICATE_PASSWORD are set; the shared binary-release.yml exports
+# them (plus CODESIGN_OPTIONS=runtime for the hardened runtime) only when every
+# signing and notarisation secret exists, so without the secrets the build is
+# unsigned exactly as before. Notarisation is a hand-written step there: dist
 # 0.34 signs but does not notarise. dist's template would instead set the
 # CODESIGN_* variables job-wide from the secrets, which sets them to empty
 # strings when a secret is missing and fails the build; keep the hand-written
-# gate if release.yml is ever regenerated. See .github/macos-signing.md.
+# gate if the workflow is ever regenerated. See .github/macos-signing.md.
 macos-sign = true
 
 # Linux build deps. cpal needs ALSA dev headers; gilrs needs libudev; the GTK

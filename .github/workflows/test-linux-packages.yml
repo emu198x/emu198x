@@ -40,11 +40,6 @@ on:
         description: "Existing release run whose artifacts should be tested (blank builds locally)"
         required: false
         type: string
-  workflow_call:
-    inputs:
-      plan:
-        required: true
-        type: string
 
 concurrency:
   group: linux-packages-${{ github.ref }}
@@ -84,12 +79,12 @@ jobs:
         run: |
           bash scripts/ci/apt-install.sh libasound2-dev libudev-dev pkg-config libgtk-4-dev
       - name: Cache Rust artifacts
-        if: inputs.plan == '' && inputs.release_run == ''
+        if: inputs.release_run == ''
         uses: Swatinem/rust-cache@v2
         with:
           cache-on-failure: true
       - name: Build packages for this native runner
-        if: inputs.plan == '' && inputs.release_run == ''
+        if: inputs.release_run == ''
         shell: bash
         run: |
           set -euo pipefail
@@ -100,7 +95,7 @@ jobs:
           bash scripts/build-gtk-window.sh "$PACKAGE_TARGET"
           dist build --artifacts=all --target "$PACKAGE_TARGET" --output-format=json > target/package-test-manifest.json
       - name: Fetch the actual release packages
-        if: inputs.plan != '' || inputs.release_run != ''
+        if: inputs.release_run != ''
         uses: actions/download-artifact@v8
         with:
           pattern: artifacts-*
@@ -109,7 +104,7 @@ jobs:
           run-id: ${{ inputs.release_run || github.run_id }}
           github-token: ${{ github.token }}
       - name: Save the release plan
-        if: inputs.plan != '' || inputs.release_run != ''
+        if: inputs.release_run != ''
         shell: bash
         # The suite plan is larger than Linux's per-environment-entry limit.
         # It is already an artifact; keep it on disk for every process launch.

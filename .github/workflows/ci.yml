@@ -91,12 +91,6 @@ jobs:
       - name: Check test collector progress and deadlines
         run: python3 scripts/status/test_collect_evidence.py
 
-      - name: Check Homebrew publication reads large plans from disk
-        run: python3 scripts/test_release_homebrew.py
-
-      - name: Check release publishing can resume safely
-        run: python3 scripts/test_publish_github_release.py
-
       - name: Check Apple TV content bootstrap refuses bad inputs
         run: python3 scripts/test_bootstrap_apple_local_content.py
 
