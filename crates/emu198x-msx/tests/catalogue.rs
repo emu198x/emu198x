@@ -142,7 +142,10 @@ fn scripts_switch_named_regional_boards_with_both_cartridges_and_reset() {
     let fixture = Fixture::new();
     // Both named Sony boards have the same cartridge slots; page-3 RAM
     // is selected from their individual topology below.
-    for model in [runtime_msx::Model::SonyHb10, runtime_msx::Model::SonyHb10p] {
+    for model in [
+        emu198x_runtime_msx::Model::SonyHb10,
+        emu198x_runtime_msx::Model::SonyHb10p,
+    ] {
         let mut bios = std::fs::read(fixture.0.join("msx.rom")).expect("own BIOS");
         bios[5] = (bios[5] & 0x3F) | (model.layout().ram[0].slot.primary << 6);
         std::fs::write(fixture.0.join("msx.rom"), bios).expect("model-matched own BIOS");

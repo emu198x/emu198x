@@ -455,63 +455,63 @@ milestone = "Memotech MTX 100%"
 # Shared issue labels/milestones cover family backlogs, not board qualification.
 [[system]]
 machine_id = "sony-hb-10p"
-machine_crate = "machine-sony-hb-10p"
+machine_crate = "emu198x-machine-sony-hb-10p"
 crate = "emu198x-msx"
 label = "system:msx"
 milestone = "MSX 100%"
 
 [[system]]
 machine_id = "toshiba-hx-10"
-machine_crate = "machine-toshiba-hx-10"
+machine_crate = "emu198x-machine-toshiba-hx-10"
 crate = "emu198x-msx"
 label = "system:msx"
 milestone = "MSX 100%"
 
 [[system]]
 machine_id = "mitsubishi-ml-f80"
-machine_crate = "machine-mitsubishi-ml-f80"
+machine_crate = "emu198x-machine-mitsubishi-ml-f80"
 crate = "emu198x-msx"
 label = "system:msx"
 milestone = "MSX 100%"
 
 [[system]]
 machine_id = "yamaha-cx5m"
-machine_crate = "machine-yamaha-cx5m"
+machine_crate = "emu198x-machine-yamaha-cx5m"
 crate = "emu198x-msx"
 label = "system:msx"
 milestone = "MSX 100%"
 
 [[system]]
 machine_id = "mitsubishi-ml-fx1"
-machine_crate = "machine-mitsubishi-ml-fx1"
+machine_crate = "emu198x-machine-mitsubishi-ml-fx1"
 crate = "emu198x-msx"
 label = "system:msx"
 milestone = "MSX 100%"
 
 [[system]]
 machine_id = "sony-hb-10"
-machine_crate = "machine-sony-hb-10"
+machine_crate = "emu198x-machine-sony-hb-10"
 crate = "emu198x-msx"
 label = "system:msx"
 milestone = "MSX 100%"
 
 [[system]]
 machine_id = "philips-vg-8235-00"
-machine_crate = "machine-philips-vg-8235-00"
+machine_crate = "emu198x-machine-philips-vg-8235-00"
 crate = "emu198x-msx"
 label = "system:msx2"
 milestone = "MSX2 100%"
 
 [[system]]
 machine_id = "sony-hb-f1"
-machine_crate = "machine-sony-hb-f1"
+machine_crate = "emu198x-machine-sony-hb-f1"
 crate = "emu198x-msx"
 label = "system:msx2"
 milestone = "MSX2 100%"
 
 [[system]]
 machine_id = "panasonic-fs-a1"
-machine_crate = "machine-panasonic-fs-a1"
+machine_crate = "emu198x-machine-panasonic-fs-a1"
 crate = "emu198x-msx"
 label = "system:msx2"
 milestone = "MSX2 100%"

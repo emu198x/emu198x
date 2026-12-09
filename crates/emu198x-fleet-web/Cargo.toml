@@ -31,9 +31,9 @@ dragon = ["dep:emu198x-runtime-dragon"]
 jupiter-ace = ["dep:emu198x-runtime-jupiter-ace"]
 mattel-aquarius = ["dep:emu198x-runtime-mattel-aquarius"]
 memotech-mtx = ["dep:emu198x-runtime-memotech-mtx"]
-msx = ["dep:runtime-msx"]
+msx = ["dep:emu198x-runtime-msx"]
 # The MSX2 runs in the MSX family runtime.
-msx2 = ["dep:runtime-msx"]
+msx2 = ["dep:emu198x-runtime-msx"]
 nintendo-game-boy = ["dep:runtime-nintendo-game-boy"]
 nintendo-nes = ["dep:runtime-nintendo-nes"]
 nintendo-snes = ["dep:runtime-nintendo-snes"]
@@ -74,7 +74,7 @@ emu198x-runtime-dragon = { path = "../emu198x-runtime-dragon", version = "0.53.0
 emu198x-runtime-jupiter-ace = { version = "0.48.8", optional = true }
 emu198x-runtime-mattel-aquarius = { version = "0.48.10", optional = true }
 emu198x-runtime-memotech-mtx = { version = "0.48.12", optional = true }
-runtime-msx = { path = "../runtime-msx", version = "0.53.0", optional = true }
+emu198x-runtime-msx = { path = "../emu198x-runtime-msx", version = "0.53.0", optional = true }
 runtime-nintendo-game-boy = { path = "../runtime-nintendo-game-boy", version = "0.53.0", optional = true }
 runtime-nintendo-nes = { path = "../runtime-nintendo-nes", version = "0.53.0", optional = true }
 runtime-nintendo-snes = { path = "../runtime-nintendo-snes", version = "0.53.0", optional = true }

@@ -8,11 +8,11 @@
 
 use std::path::PathBuf;
 
-use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
-use emu198x_shell::{FirmwareOverrides, build_variant, build_variant_or_blank};
-use runtime_msx::{
+use emu198x_runtime_msx::{
     BIOS_FIRMWARE_ID, MapperType, Model, MsxRuntime, MsxSessionQueryProvider, SUB_ROM_FIRMWARE_ID,
 };
+use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
+use emu198x_shell::{FirmwareOverrides, build_variant, build_variant_or_blank};
 use serde_json::{Map, Value};
 
 /// The machine configuration the flags build up.

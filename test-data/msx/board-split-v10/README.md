@@ -7,7 +7,7 @@ The nine manufacturer profiles replay these original continuations. The four
 generic states are retained as rejection cases: their selection IDs and aliases
 are retired, and restoring them must not infer a physical board.
 
-The recipe is `runtime-msx/examples/board_baseline.rs`. Every ROM, SUB-ROM
+The recipe is `emu198x-runtime-msx/examples/board_baseline.rs`. Every ROM, SUB-ROM
 and cartridge in these states is project-owned synthetic data.
 
 Each profile has the complete initial and continued runtime state, all pixels,

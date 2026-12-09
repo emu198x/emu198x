@@ -708,24 +708,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "common-msx"
-version = "0.53.3"
-dependencies = [
- "emu198x-gi-ay-3-8912",
- "emu198x-intel-8255",
- "emu198x-konami-scc",
- "emu198x-ricoh-rp5c01",
- "emu198x-test-skip",
- "emu198x-ti-tms9918",
- "emu198x-yamaha-v9938",
- "emu198x-yamaha-ym2413",
- "emu198x-z80-cadence",
- "emu198x-zilog-z80 0.9.1",
- "postcard",
- "serde",
-]
-
-[[package]]
 name = "common-nintendo-game-boy"
 version = "0.53.3"
 dependencies = [
@@ -1732,6 +1714,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "emu198x-common-msx"
+version = "0.53.3"
+dependencies = [
+ "emu198x-gi-ay-3-8912",
+ "emu198x-intel-8255",
+ "emu198x-konami-scc",
+ "emu198x-ricoh-rp5c01",
+ "emu198x-test-skip",
+ "emu198x-ti-tms9918",
+ "emu198x-yamaha-v9938",
+ "emu198x-yamaha-ym2413",
+ "emu198x-z80-cadence",
+ "emu198x-zilog-z80 0.9.1",
+ "postcard",
+ "serde",
+]
+
+[[package]]
 name = "emu198x-common-sinclair-zx80"
 version = "0.53.3"
 dependencies = [
@@ -1856,6 +1856,7 @@ dependencies = [
  "emu198x-runtime-jupiter-ace",
  "emu198x-runtime-mattel-aquarius",
  "emu198x-runtime-memotech-mtx",
+ "emu198x-runtime-msx",
  "emu198x-runtime-oric-atmos",
  "emu198x-runtime-sinclair-zx80",
  "emu198x-runtime-sinclair-zx81",
@@ -1878,7 +1879,6 @@ dependencies = [
  "runtime-commodore-c64",
  "runtime-commodore-pet",
  "runtime-commodore-vic-20",
- "runtime-msx",
  "runtime-nintendo-game-boy",
  "runtime-nintendo-nes",
  "runtime-nintendo-snes",
@@ -2112,6 +2112,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "emu198x-machine-mitsubishi-ml-f80"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-msx",
+ "emu198x-test-skip",
+ "emu198x-zilog-z80 0.9.1",
+]
+
+[[package]]
+name = "emu198x-machine-mitsubishi-ml-fx1"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-msx",
+ "emu198x-test-skip",
+ "emu198x-zilog-z80 0.9.1",
+]
+
+[[package]]
 name = "emu198x-machine-oric-atmos"
 version = "0.48.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2123,6 +2141,24 @@ dependencies = [
  "emu198x-mos-via-6522",
  "serde",
  "serde-big-array",
+]
+
+[[package]]
+name = "emu198x-machine-panasonic-fs-a1"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-msx",
+ "emu198x-test-skip",
+ "emu198x-zilog-z80 0.9.1",
+]
+
+[[package]]
+name = "emu198x-machine-philips-vg-8235-00"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-msx",
+ "emu198x-test-skip",
+ "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
@@ -2144,6 +2180,33 @@ name = "emu198x-machine-sinclair-zx81"
 version = "0.53.3"
 dependencies = [
  "emu198x-common-sinclair-zx81",
+]
+
+[[package]]
+name = "emu198x-machine-sony-hb-10"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-msx",
+ "emu198x-test-skip",
+ "emu198x-zilog-z80 0.9.1",
+]
+
+[[package]]
+name = "emu198x-machine-sony-hb-10p"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-msx",
+ "emu198x-test-skip",
+ "emu198x-zilog-z80 0.9.1",
+]
+
+[[package]]
+name = "emu198x-machine-sony-hb-f1"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-msx",
+ "emu198x-test-skip",
+ "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
@@ -2221,6 +2284,24 @@ name = "emu198x-machine-timex-ts1000"
 version = "0.53.3"
 dependencies = [
  "emu198x-common-sinclair-zx81",
+]
+
+[[package]]
+name = "emu198x-machine-toshiba-hx-10"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-msx",
+ "emu198x-test-skip",
+ "emu198x-zilog-z80 0.9.1",
+]
+
+[[package]]
+name = "emu198x-machine-yamaha-cx5m"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-msx",
+ "emu198x-test-skip",
+ "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
@@ -2410,11 +2491,11 @@ name = "emu198x-msx"
 version = "0.53.3"
 dependencies = [
  "emu198x-app-icon",
+ "emu198x-runtime-msx",
  "emu198x-shell",
  "emu198x-ti-tms9918",
  "emu198x-ui",
  "png",
- "runtime-msx",
  "serde_json",
 ]
 
@@ -2799,6 +2880,30 @@ dependencies = [
  "postcard",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "emu198x-runtime-msx"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-msx",
+ "emu198x-machine-mitsubishi-ml-f80",
+ "emu198x-machine-mitsubishi-ml-fx1",
+ "emu198x-machine-panasonic-fs-a1",
+ "emu198x-machine-philips-vg-8235-00",
+ "emu198x-machine-sony-hb-10",
+ "emu198x-machine-sony-hb-10p",
+ "emu198x-machine-sony-hb-f1",
+ "emu198x-machine-toshiba-hx-10",
+ "emu198x-machine-yamaha-cx5m",
+ "emu198x-shell",
+ "emu198x-test-skip",
+ "emu198x-ti-tms9918",
+ "emu198x-zilog-z80 0.9.1",
+ "postcard",
+ "serde",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]
@@ -4971,24 +5076,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "machine-mitsubishi-ml-f80"
-version = "0.53.3"
-dependencies = [
- "common-msx",
- "emu198x-test-skip",
- "emu198x-zilog-z80 0.9.1",
-]
-
-[[package]]
-name = "machine-mitsubishi-ml-fx1"
-version = "0.53.3"
-dependencies = [
- "common-msx",
- "emu198x-test-skip",
- "emu198x-zilog-z80 0.9.1",
-]
-
-[[package]]
 name = "machine-nintendo-game-boy"
 version = "0.53.3"
 dependencies = [
@@ -5063,15 +5150,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "machine-panasonic-fs-a1"
-version = "0.53.3"
-dependencies = [
- "common-msx",
- "emu198x-test-skip",
- "emu198x-zilog-z80 0.9.1",
-]
-
-[[package]]
 name = "machine-pentagon-128"
 version = "0.53.3"
 dependencies = [
@@ -5085,15 +5163,6 @@ dependencies = [
  "format-sinclair-zx-spectrum-z80",
  "png",
  "serde",
-]
-
-[[package]]
-name = "machine-philips-vg-8235-00"
-version = "0.53.3"
-dependencies = [
- "common-msx",
- "emu198x-test-skip",
- "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
@@ -5374,33 +5443,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "machine-sony-hb-10"
-version = "0.53.3"
-dependencies = [
- "common-msx",
- "emu198x-test-skip",
- "emu198x-zilog-z80 0.9.1",
-]
-
-[[package]]
-name = "machine-sony-hb-10p"
-version = "0.53.3"
-dependencies = [
- "common-msx",
- "emu198x-test-skip",
- "emu198x-zilog-z80 0.9.1",
-]
-
-[[package]]
-name = "machine-sony-hb-f1"
-version = "0.53.3"
-dependencies = [
- "common-msx",
- "emu198x-test-skip",
- "emu198x-zilog-z80 0.9.1",
-]
-
-[[package]]
 name = "machine-timex-tc2048"
 version = "0.53.3"
 dependencies = [
@@ -5430,24 +5472,6 @@ dependencies = [
  "common-timex-2068",
  "emu198x-test-skip",
  "png",
-]
-
-[[package]]
-name = "machine-toshiba-hx-10"
-version = "0.53.3"
-dependencies = [
- "common-msx",
- "emu198x-test-skip",
- "emu198x-zilog-z80 0.9.1",
-]
-
-[[package]]
-name = "machine-yamaha-cx5m"
-version = "0.53.3"
-dependencies = [
- "common-msx",
- "emu198x-test-skip",
- "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
@@ -6720,30 +6744,6 @@ dependencies = [
  "machine-commodore-vic-20-ntsc",
  "machine-commodore-vic-20-pal",
  "png",
- "postcard",
- "serde",
- "serde_json",
- "sha2",
-]
-
-[[package]]
-name = "runtime-msx"
-version = "0.53.3"
-dependencies = [
- "common-msx",
- "emu198x-shell",
- "emu198x-test-skip",
- "emu198x-ti-tms9918",
- "emu198x-zilog-z80 0.9.1",
- "machine-mitsubishi-ml-f80",
- "machine-mitsubishi-ml-fx1",
- "machine-panasonic-fs-a1",
- "machine-philips-vg-8235-00",
- "machine-sony-hb-10",
- "machine-sony-hb-10p",
- "machine-sony-hb-f1",
- "machine-toshiba-hx-10",
- "machine-yamaha-cx5m",
  "postcard",
  "serde",
  "serde_json",
