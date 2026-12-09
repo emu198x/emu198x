@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::process::{self, Command};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use emu198x_common_dragon::{DRAGON_FRAME_CYCLES, ROM_SIZE, StopReason};
+use emu198x_common_tandy_coco::{DRAGON_FRAME_CYCLES, ROM_SIZE, StopReason};
 use emu198x_motorola_vdg_6847::{
     TEXT_VISIBLE_FRAMEBUFFER_HEIGHT, TEXT_VISIBLE_FRAMEBUFFER_WIDTH,
     VDG_PAL_OVERSCAN_FRAMEBUFFER_HEIGHT, VDG_PAL_OVERSCAN_FRAMEBUFFER_WIDTH,

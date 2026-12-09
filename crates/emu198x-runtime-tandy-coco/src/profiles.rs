@@ -68,8 +68,8 @@ impl Model {
 
     /// The board's television standard.
     #[must_use]
-    pub const fn video_standard(self) -> emu198x_common_dragon::VideoStandard {
-        emu198x_common_dragon::VideoStandard::Ntsc
+    pub const fn video_standard(self) -> emu198x_common_tandy_coco::VideoStandard {
+        emu198x_common_tandy_coco::VideoStandard::Ntsc
     }
 
     #[must_use]
@@ -272,7 +272,7 @@ mod tests {
             assert_eq!(profile.media_slots.len(), 2);
             assert_eq!(
                 model.frame_ticks(),
-                emu198x_common_dragon::NTSC_FRAME_CYCLES
+                emu198x_common_tandy_coco::NTSC_FRAME_CYCLES
             );
             assert_eq!(model.native_frame_ticks(), 894_886 / 60);
             assert_eq!(Model::from_variant_id(model.variant_id()), Some(model));

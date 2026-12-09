@@ -84,6 +84,7 @@ members = [
     "crates/emu198x-machine-dragon-64",
     "crates/emu198x-machine-tandy-coco-1",
     "crates/emu198x-machine-tandy-coco-2",
+    "crates/emu198x-common-tandy-coco",
     "crates/machine-nintendo-game-boy",
     "crates/machine-nintendo-game-boy-pocket",
     "crates/machine-nintendo-super-game-boy",

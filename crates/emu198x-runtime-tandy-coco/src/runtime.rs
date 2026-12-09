@@ -3,7 +3,7 @@
 use crate::machine::DragonMachine as Dragon32;
 use std::borrow::Cow;
 
-use emu198x_common_dragon::{
+use emu198x_common_tandy_coco::{
     DRAGON_AUDIO_SAMPLE_RATE, DRAGON_JOYSTICK_CENTER, DRAGON_JOYSTICK_MAX, DRAGON_JOYSTICK_MIN,
     DragonCartridgeKind, DragonHardwareModel, DragonJoystickAxis, DragonKey,
     DragonSnapshotPeripherals, DragonSnapshotRegisters, MatrixKey, ROM_SIZE,
@@ -192,7 +192,7 @@ struct DragonRuntimeSnapshotV1 {
     model: Model,
     firmware_rom: Vec<u8>,
     dragon64_mode_rom: Option<Vec<u8>>,
-    machine: emu198x_common_dragon::DragonState,
+    machine: emu198x_common_tandy_coco::DragonState,
     joystick: DragonJoystickInputState,
     time: MachineTime,
     #[serde(with = "crate::media_serde::tape")]
@@ -200,7 +200,7 @@ struct DragonRuntimeSnapshotV1 {
     tape_bytes: Vec<u8>,
     #[serde(with = "crate::media_serde::cartridge")]
     cartridge: Option<DragonPakImage>,
-    #[serde(with = "emu198x_common_dragon::disk_serde::option")]
+    #[serde(with = "emu198x_common_tandy_coco::disk_serde::option")]
     disk: Option<DragonDiskImage>,
     #[serde(with = "crate::media_serde::program")]
     program: Option<DragonBinImage>,
@@ -223,7 +223,7 @@ struct DragonRuntimeSnapshotRefV1<'a> {
     tape_bytes: Vec<u8>,
     #[serde(with = "crate::media_serde::cartridge")]
     cartridge: Option<DragonPakImage>,
-    #[serde(with = "emu198x_common_dragon::disk_serde::option")]
+    #[serde(with = "emu198x_common_tandy_coco::disk_serde::option")]
     disk: Option<DragonDiskImage>,
     #[serde(with = "crate::media_serde::program")]
     program: Option<DragonBinImage>,
@@ -945,7 +945,8 @@ impl DragonRuntime {
             samples: &self.audio_buffer,
         })?;
 
-        let stop_reason = if report.stop_reason == emu198x_common_dragon::StopReason::CpuHalted {
+        let stop_reason = if report.stop_reason == emu198x_common_tandy_coco::StopReason::CpuHalted
+        {
             StopReason::Halted
         } else if one_frame && !completed {
             StopReason::NoFrame
@@ -1424,7 +1425,7 @@ impl DragonRuntime {
         for _ in 0..PROGRAM_BOOT_FRAME_BUDGET {
             let report = self.machine.run_cycles(self.model.frame_ticks(), 0);
             self.time = self.time.saturating_add(report.cycles);
-            if report.stop_reason == emu198x_common_dragon::StopReason::CpuHalted {
+            if report.stop_reason == emu198x_common_tandy_coco::StopReason::CpuHalted {
                 return Err(MachineError::InvalidMedia {
                     slot: slot.to_owned(),
                     reason: "Dragon BASIC halted before direct program load".to_owned(),

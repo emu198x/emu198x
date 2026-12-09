@@ -10,7 +10,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-emu198x-common-dragon = { path = "../emu198x-common-dragon", version = "0.53.0" }
+emu198x-common-tandy-coco = { path = "../emu198x-common-tandy-coco", version = "0.53.0" }
 emu198x-shell = { workspace = true }
 format198x-dragon-data-dragon-bin = "0.1.0"
 format198x-dragon-data-dragon-cas = "0.1.0"

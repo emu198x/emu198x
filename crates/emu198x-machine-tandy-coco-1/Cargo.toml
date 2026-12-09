@@ -10,7 +10,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-emu198x-common-dragon = { path = "../emu198x-common-dragon", version = "0.53.0" }
+emu198x-common-tandy-coco = { path = "../emu198x-common-tandy-coco", version = "0.53.0" }
 
 [dev-dependencies]
 emu198x-motorola-vdg-6847 = "0.1.0"
