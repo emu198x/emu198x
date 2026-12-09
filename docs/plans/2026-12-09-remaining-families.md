@@ -81,7 +81,8 @@ changes.
 isn't dispatched here: it would create the family's crates from this
 repository. Families overlap, so in practice the hold lasts until the last
 family has switched. A platform crate that must publish in that time is
-published by name.
+published by name: dispatch `Publish crates` with its `only` input set to
+the crate names.
 
 ## What this does to CI
 
