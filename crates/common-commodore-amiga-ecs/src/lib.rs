@@ -1332,6 +1332,12 @@ impl<C: Configuration> EcsCore<C> {
             0x088 => self.copper.jump1(),
             0x08A => self.copper.jump2(),
             0x02E => self.copper.write_copcon(val),
+            // VPOSW: "Write vert most signif. bit (and frame flop)" (HRM
+            // 1989 register summary), with VPOSR's bit layout, so bit 15
+            // sets LOF and the field length follows it (emu198x#2497). The
+            // V8 counter bit is not written yet: no test shows when a write
+            // to the running counter takes effect.
+            0x02A => self.agnus.lof = val & 0x8000 != 0,
             // Paula-owned register space: INTENA / INTREQ / ADKCON.
             0x096 => {
                 let before = self.agnus.dmacon;

@@ -717,6 +717,36 @@ impl<C: DeniseChip> Denise<C> {
         const VIEWPORT_V_START_LINE: u16 = 0x19;
         const VIEWPORT_H_END_CCK: u16 = 0xEC;
         const VIEWPORT_V_END_LINE: u16 = 0x139;
+        // A field shorter than the viewport never reaches its last lines: a
+        // short field is 312 PAL or 262 NTSC lines, numbered from 0 (Amiga
+        // Hardware Reference Manual, 1985, field table), and a VPOSW write can
+        // make a short field follow long ones (#2497). The beam produces no
+        // signal for those lines, so blank their rows instead of leaving what
+        // an earlier, longer field drew there. The retained last-line context
+        // still names the field that just ended.
+        if phase == 0
+            && hpos == 0
+            && vpos == 0
+            && let Some(prior) = self.prior_line_raster
+        {
+            let first_missing = prior.vpos.saturating_add(1).max(VIEWPORT_V_START_LINE);
+            let row_offsets: &[u32] = match prior.interlace_row {
+                Some(0) => &[0],
+                Some(_) => &[1],
+                None => &[0, 1],
+            };
+            for line in first_missing..VIEWPORT_V_END_LINE {
+                let local_y = u32::from(line - VIEWPORT_V_START_LINE) * 2;
+                for &row_offset in row_offsets {
+                    let start = ((local_y + row_offset) * Self::FRAMEBUFFER_WIDTH) as usize;
+                    let end = start + Self::FRAMEBUFFER_WIDTH as usize;
+                    if let Some(row) = self.framebuffer.get_mut(start..end) {
+                        row.fill(0xFF00_0000);
+                    }
+                }
+            }
+        }
+
         let pipeline_y = u32::from(vpos.saturating_sub(vstart)) * 2;
         let interlace_row = if lace {
             Some(if agnus.lof { 0 } else { 1 })
@@ -1752,6 +1782,41 @@ mod tests {
             denise.framebuffer[((top_y + 1) * FB_WIDTH + 732) as usize],
             0xFF00_0000,
             "the current field selection must not move a prior-line carry",
+        );
+    }
+
+    #[test]
+    fn a_short_field_blanks_the_rows_it_never_reaches() {
+        use emu198x_commodore_agnus_ocs::Agnus;
+        use emu198x_commodore_denise_ocs::DeniseOcs;
+
+        // A long PAL field drew line 312; a VPOSW write then made the next
+        // field short, ending at line 311 (#2497).
+        let memory = Memory::new(vec![0; 2]);
+        let mut agnus = Agnus::new();
+        let mut denise = Denise::<DeniseOcs>::new();
+        let row = |line: u16| u32::from(line - 0x19) * 2;
+        for line in [300, 312] {
+            for y in [row(line), row(line) + 1] {
+                let start = (y * FB_WIDTH) as usize;
+                denise.framebuffer[start..start + FB_WIDTH as usize].fill(0xFFFF_FFFF);
+            }
+        }
+
+        capture_prior_line_tail(&mut denise, &mut agnus, &memory, 311, 227, 0, None);
+        render_wrapped_hpos_zero(&mut denise, &mut agnus, &memory, 0, 227);
+
+        for y in [row(312), row(312) + 1] {
+            assert_eq!(
+                denise.framebuffer[(y * FB_WIDTH + 400) as usize],
+                0xFF00_0000,
+                "the beam never reached line 312 in this field",
+            );
+        }
+        assert_eq!(
+            denise.framebuffer[(row(300) * FB_WIDTH + 400) as usize],
+            0xFFFF_FFFF,
+            "lines the field did reach keep what it drew",
         );
     }
 

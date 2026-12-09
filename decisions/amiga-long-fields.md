@@ -60,7 +60,34 @@ contradicts that text. That needs its own decision and its own evidence.
 Primary library identifier:
 `reference/by-system/commodore-amiga/amiga-hardware-reference-manual-3rd-edition.txt`.
 
-VPOSW writes, which set LOF from software, are not modelled.
+### VPOSW sets LOF
+
+Added 2026-12-09 for #2497. A VPOSW write sets LOF from bit 15, so software
+can choose the field length. The 1989 *Amiga Hardware Reference Manual*
+register summary describes VPOSW as "Write vert most signif. bit (and frame
+flop)", and its VPOSW entry gives the "Bits same as VPOSR above", where bit 15
+is LOF. Primary library identifier:
+`reference/by-system/commodore-amiga/1989-amiga-hardware-reference-manual.txt`
+(VPOSW entry near line 10174, register summary near line 13381).
+
+The vAmigaTS A500 photos confirm it. After `move.w #$0000,VPOSW`, `vhpos4`
+counts $138 lines per field (312, the short PAL field) on the A500 OCS. The
+`lof2` A500 OCS photo shows the highest line as $x37. `vhpos3`, which never
+writes VPOSW, still counts the long field.
+
+The write takes effect at once: the field in progress ends at the length the
+new LOF selects. With LACE clear, LOF then holds, so every later field has
+that length too.
+
+A short field never reaches the long field's last line, so the beam produces
+no signal there. When a field ends short of the viewport's last line, the
+framebuffer rows for the lines it did not reach are drawn black, instead of
+keeping what an earlier long field drew. Each short field blanks them again.
+An interlaced short field blanks only its own row of that line, as it draws
+only its own rows.
+
+VPOSW's bit 0 (V8) is not written to the beam counter yet. No test shows when
+a write to the running counter takes effect.
 
 ## Implementation
 
