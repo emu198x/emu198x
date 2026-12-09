@@ -14,16 +14,16 @@ use emu198x_shell::{
 use std::borrow::Cow;
 use std::time::Duration;
 
+use emu198x_runtime_msx::{Model, MsxRuntime};
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, UiSystem, VariantInfo};
-use runtime_msx::{Model, MsxRuntime};
 
 use crate::app::Msx;
 
 const DEFAULT_SCALE: u32 = 3;
 
 /// Player-1 joystick: four directions plus the trigger-A button, named as
-/// `runtime-msx`'s controller mirror expects. The cursor keys are keyboard
+/// `emu198x-runtime-msx`'s controller mirror expects. The cursor keys are keyboard
 /// cells, so a real gamepad reaches the stick through this map.
 const MSX_BUTTON_MAP: ButtonInputMap = ButtonInputMap::new(&[
     (HostControl::Up, ButtonTarget::new(1, "up")),
@@ -125,7 +125,7 @@ impl UiSystem for MsxSystem {
     }
 }
 
-/// Map a physical host key to its MSX key name (matched by `runtime-msx`'s
+/// Map a physical host key to its MSX key name (matched by `emu198x-runtime-msx`'s
 /// `key_to_matrix`). The cursor keys are genuine matrix cells, so they map here
 /// rather than to the joystick. Shifted symbols are reached by holding SHIFT;
 /// host Alt is the GRAPH key. Host Escape reaches the machine Escape key.
@@ -226,8 +226,8 @@ mod tests {
             },
             cart: Some(dir.join("cart.rom")),
             cart2: Some(dir.join("cart.rom")),
-            mapper: runtime_msx::MapperType::KonamiScc,
-            mapper2: runtime_msx::MapperType::Ascii16,
+            mapper: emu198x_runtime_msx::MapperType::KonamiScc,
+            mapper2: emu198x_runtime_msx::MapperType::Ascii16,
         };
         let runtime = app.build_ui_runtime().expect("window runtime");
         let mut system = app.ui_system();
@@ -248,7 +248,7 @@ mod tests {
                 .cartridge(2)
                 .expect("slot 2")
                 .1,
-            runtime_msx::MapperType::Ascii16
+            emu198x_runtime_msx::MapperType::Ascii16
         );
         assert!(system.switch_variant(&mut replacement, "unknown").is_err());
         assert_eq!(replacement.model(), Model::SonyHb10p);

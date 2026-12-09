@@ -296,14 +296,14 @@ fn fleet() -> Vec<(&'static str, Vec<Result<Observation, String>>)> {
         ),
         (
             "msx",
-            observe_where::<runtime_msx::MsxRuntime>(|id| {
-                runtime_msx::Model::from_variant_id(id).is_some_and(|m| !m.is_msx2())
+            observe_where::<emu198x_runtime_msx::MsxRuntime>(|id| {
+                emu198x_runtime_msx::Model::from_variant_id(id).is_some_and(|m| !m.is_msx2())
             }),
         ),
         (
             "msx2",
-            observe_where::<runtime_msx::MsxRuntime>(|id| {
-                runtime_msx::Model::from_variant_id(id).is_some_and(|m| m.is_msx2())
+            observe_where::<emu198x_runtime_msx::MsxRuntime>(|id| {
+                emu198x_runtime_msx::Model::from_variant_id(id).is_some_and(|m| m.is_msx2())
             }),
         ),
         (

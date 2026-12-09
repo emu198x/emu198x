@@ -360,20 +360,20 @@ fn build_msx(
     variant: &str,
     firmware: &FirmwareSet<'_>,
 ) -> Result<Box<dyn Host>, String> {
-    let model = runtime_msx::Model::from_variant_id(variant)
+    let model = emu198x_runtime_msx::Model::from_variant_id(variant)
         .filter(|m| m.is_msx2() == msx2)
         .ok_or_else(|| format!("unknown or retired MSX variant: {variant}"))?;
-    build::<runtime_msx::MsxRuntime>(model.variant_id(), firmware)
+    build::<emu198x_runtime_msx::MsxRuntime>(model.variant_id(), firmware)
 }
 /// Named boards for one existing browser generation route.
 #[cfg(any(feature = "msx", feature = "msx2"))]
 fn msx_profiles(family: &str, msx2: bool) -> Vec<Value> {
-    profiles::<runtime_msx::MsxRuntime>(family)
+    profiles::<emu198x_runtime_msx::MsxRuntime>(family)
         .into_iter()
         .filter(|entry| {
             entry["id"]
                 .as_str()
-                .and_then(runtime_msx::Model::from_variant_id)
+                .and_then(emu198x_runtime_msx::Model::from_variant_id)
                 .is_some_and(|m| m.is_msx2() == msx2)
         })
         .collect()
