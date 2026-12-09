@@ -12,7 +12,7 @@ use emu198x_shell::MachineCore;
 
 #[test]
 fn debug_surface_works_on_6809() {
-    let mut runtime = DragonRuntime::blank(Model::Dragon32Pal);
+    let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
 
     // Poke a known instruction into RAM and disassemble it through the spec
     // crate: LDA #$42 = 86 42.
