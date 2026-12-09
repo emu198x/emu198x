@@ -1789,6 +1789,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "emu198x-common-tandy-coco"
+version = "0.53.3"
+dependencies = [
+ "emu198x-mos-acia-6551",
+ "emu198x-motorola-6809",
+ "emu198x-motorola-pia-6821",
+ "emu198x-motorola-sam-6883",
+ "emu198x-motorola-vdg-6847",
+ "format198x-dragon-data-dragon-disk",
+ "postcard",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "emu198x-dragon"
 version = "0.53.3"
 dependencies = [
@@ -2151,7 +2166,7 @@ dependencies = [
 name = "emu198x-machine-tandy-coco-1"
 version = "0.53.3"
 dependencies = [
- "emu198x-common-dragon",
+ "emu198x-common-tandy-coco",
  "emu198x-motorola-vdg-6847",
  "postcard",
 ]
@@ -2160,7 +2175,7 @@ dependencies = [
 name = "emu198x-machine-tandy-coco-2"
 version = "0.53.3"
 dependencies = [
- "emu198x-common-dragon",
+ "emu198x-common-tandy-coco",
  "emu198x-motorola-vdg-6847",
  "postcard",
 ]
@@ -2812,7 +2827,7 @@ dependencies = [
 name = "emu198x-runtime-tandy-coco"
 version = "0.53.3"
 dependencies = [
- "emu198x-common-dragon",
+ "emu198x-common-tandy-coco",
  "emu198x-machine-tandy-coco-1",
  "emu198x-machine-tandy-coco-2",
  "emu198x-motorola-vdg-6847",
@@ -3137,7 +3152,7 @@ name = "emu198x-tandy-coco"
 version = "0.53.3"
 dependencies = [
  "emu198x-app-icon",
- "emu198x-common-dragon",
+ "emu198x-common-tandy-coco",
  "emu198x-motorola-vdg-6847",
  "emu198x-runtime-tandy-coco",
  "emu198x-shell",

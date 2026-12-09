@@ -11,7 +11,7 @@
 
 use std::path::PathBuf;
 
-use emu198x_common_dragon::DRAGON_FRAME_CYCLES;
+use emu198x_common_tandy_coco::DRAGON_FRAME_CYCLES;
 use emu198x_runtime_tandy_coco::{DragonRuntime, DragonSessionQueryProvider, Model};
 use emu198x_shell::launch::{Args, CommonCli, LaunchError, MachineApp, script_report};
 use emu198x_shell::{

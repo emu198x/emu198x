@@ -1,7 +1,7 @@
 //! Static selection between the fixed CoCo 1 and CoCo 2 boards.
 use crate::Model;
-use emu198x_common_dragon::DragonState;
-use emu198x_common_dragon::*;
+use emu198x_common_tandy_coco::DragonState;
+use emu198x_common_tandy_coco::*;
 use emu198x_machine_tandy_coco_1::Dragon32 as CoCo1;
 use emu198x_machine_tandy_coco_2::Dragon32 as CoCo2;
 use emu198x_motorola_vdg_6847::{TextPalette, TextScreen, VdgPalette};

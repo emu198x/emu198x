@@ -1,5 +1,5 @@
 //! Fixed CoCo2 Ntsc board over shared Dragon/CoCo wiring.
-pub use emu198x_common_dragon::{
+pub use emu198x_common_tandy_coco::{
     AddressRange, CpuInterruptAcceptTrace, CpuInterruptKind, CpuInterruptLineTrace,
     CpuRegisterTrace, DRAGON_AUDIO_SAMPLE_RATE, DRAGON_CPU_HZ, DRAGON_FRAME_CYCLES,
     DRAGON_JOYSTICK_CENTER, DRAGON_JOYSTICK_MAX, DRAGON_JOYSTICK_MIN, DRAGON_MASTER_HZ,
@@ -10,7 +10,7 @@ pub use emu198x_common_dragon::{
     PiaSignalTrace, RAM_SIZE, ROM_SIZE, ReadonlyWrite, RunOptions, RunReport, StopReason,
     VdgModeWriteTrace, VdgSampleTrace, VideoStandard, WatchedFetchTrace, disk_serde,
 };
-use emu198x_common_dragon::{DragonBoard, DragonCore, DragonHardware};
+use emu198x_common_tandy_coco::{DragonBoard, DragonCore, DragonHardware};
 /// Static physical board policy.
 #[derive(Debug, Clone)]
 pub struct Board;

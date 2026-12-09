@@ -117,9 +117,9 @@ fn prepared(model: Model) -> DragonRuntime {
     for a in 0..6144_u16 {
         r.machine.poke(a, if a & 1 == 0 { 0x55 } else { 0xAA });
     }
-    let mut keyboard = emu198x_common_dragon::DragonKeyboard::new();
+    let mut keyboard = emu198x_common_tandy_coco::DragonKeyboard::new();
     keyboard
-        .press(emu198x_common_dragon::MatrixKey::new(1, 2))
+        .press(emu198x_common_tandy_coco::MatrixKey::new(1, 2))
         .expect("press");
     r.machine.set_keyboard(keyboard);
     let _ = continued(&mut r);
@@ -230,7 +230,7 @@ fn wrong_profile_embedded_board_and_video_reject_atomically() {
             postcard::from_bytes(&initial).expect("owning envelope");
         wrong_video.machine = wrong_video
             .machine
-            .with_video_standard(emu198x_common_dragon::VideoStandard::Pal);
+            .with_video_standard(emu198x_common_tandy_coco::VideoStandard::Pal);
         assert!(
             r.restore(&postcard::to_allocvec(&wrong_video).expect("wrong video"))
                 .is_err()

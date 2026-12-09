@@ -6,7 +6,7 @@ fn run(
     model: Model,
     name: &str,
     expected_crc: u32,
-    hardware: emu198x_common_dragon::DragonHardware,
+    hardware: emu198x_common_tandy_coco::DragonHardware,
 ) {
     let dir = PathBuf::from(
         std::env::var_os("EMU198X_COCO_BOARD_ROM_DIR")
@@ -82,7 +82,7 @@ fn coco1_real_basic_boots_and_evaluates_typed_print() {
         Model::CoCo1Ntsc,
         "bas12.rom",
         0x5436_8805,
-        emu198x_common_dragon::DragonHardware::CoCo1,
+        emu198x_common_tandy_coco::DragonHardware::CoCo1,
     );
 }
 #[test]
@@ -92,6 +92,6 @@ fn coco2_real_basic_boots_and_evaluates_typed_print() {
         Model::CoCo2Ntsc,
         "bas13.rom",
         0xD8F4_D15E,
-        emu198x_common_dragon::DragonHardware::CoCo2,
+        emu198x_common_tandy_coco::DragonHardware::CoCo2,
     );
 }

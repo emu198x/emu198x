@@ -1,5 +1,5 @@
 //! This owner fixes decode and video while preserving native frame boundaries.
-use emu198x_common_dragon::{DragonHardware, DragonState};
+use emu198x_common_tandy_coco::{DragonHardware, DragonState};
 use emu198x_machine_tandy_coco_1::{
     Dragon32, DragonHardwareModel, DragonKeyboard, ROM_SIZE, VideoStandard,
 };
