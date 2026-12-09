@@ -103,7 +103,7 @@ fn tool_body(response: &Value) -> Value {
 #[test]
 fn script_selects_every_profile_and_keeps_the_loaded_save() {
     let fixture = Fixture::new();
-    for model in runtime_nintendo_game_boy::Model::ALL {
+    for model in emu198x_runtime_nintendo_game_boy::Model::ALL {
         let report = output(
             fixture
                 .script(json!([

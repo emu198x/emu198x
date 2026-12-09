@@ -1,0 +1,35 @@
+[package]
+name = "emu198x-runtime-nintendo-game-boy"
+description = "Nintendo Game Boy family runtime over concrete board owners"
+edition.workspace = true
+# Published, and versioned on its own, since 2026-12-09, when its family
+# moved to its own repository
+# (decisions/workspace-shape.md, § Amendment 2026-11-02).
+version = "0.53.3"
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+emu198x-common-nintendo-game-boy = { path = "../emu198x-common-nintendo-game-boy", version = "0.53.0" }
+emu198x-shell = { workspace = true }
+emu198x-machine-nintendo-game-boy = { path = "../emu198x-machine-nintendo-game-boy", version = "0.53.0" }
+emu198x-machine-nintendo-game-boy-pocket = { path = "../emu198x-machine-nintendo-game-boy-pocket", version = "0.53.0" }
+emu198x-machine-nintendo-super-game-boy = { path = "../emu198x-machine-nintendo-super-game-boy", version = "0.53.0" }
+emu198x-machine-nintendo-super-game-boy-2 = { path = "../emu198x-machine-nintendo-super-game-boy-2", version = "0.53.0" }
+emu198x-machine-nintendo-game-boy-color = { path = "../emu198x-machine-nintendo-game-boy-color", version = "0.53.0" }
+emu198x-machine-nintendo-game-boy-advance = { path = "../emu198x-machine-nintendo-game-boy-advance", version = "0.53.0" }
+emu198x-sharp-lr35902 = "0.2.0"
+postcard = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+sha2 = { workspace = true }
+emu198x-test-skip = { path = "../emu198x-test-skip", version = "0.1.0" }
+
+[lints]
+workspace = true
+
+[[example]]
+name = "game_boy_board_baseline"
+path = "examples/board_baseline.rs"

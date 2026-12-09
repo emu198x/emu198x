@@ -273,7 +273,7 @@ jobs:
       - name: Run Blargg OAM and interrupt timing
         run: |
           set -euo pipefail
-          listed=$(cargo test --locked --release -p runtime-nintendo-game-boy \
+          listed=$(cargo test --locked --release -p emu198x-runtime-nintendo-game-boy \
             --test phase2_verification -- --list --ignored)
           for gate in blargg_oam_bug_passes_aggregate_and_all_singles \
             blargg_interrupt_time_normal_speed_passes blargg_interrupt_time_full_rom_passes; do
@@ -281,7 +281,7 @@ jobs:
               echo "::error::Missing Blargg gate: ${gate}"
               exit 1
             fi
-            cargo test --locked --release -p runtime-nintendo-game-boy --test phase2_verification \
+            cargo test --locked --release -p emu198x-runtime-nintendo-game-boy --test phase2_verification \
               "$gate" -- --ignored --exact --nocapture
           done
 

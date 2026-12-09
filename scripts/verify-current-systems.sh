@@ -511,7 +511,7 @@ if [[ "${mode}" != "local" ]]; then
             -p runtime-commodore-c64 \
             -p runtime-nintendo-nes \
             -p runtime-commodore-amiga \
-            -p runtime-nintendo-game-boy \
+            -p emu198x-runtime-nintendo-game-boy \
             -p emu198x-runtime-dragon \
             --lib
 fi
@@ -580,7 +580,7 @@ if [[ "${mode}" != "unit" ]]; then
     if [[ -n "${gb_blargg_root}" && -d "${gb_blargg_root}" ]]; then
         run_step "game-boy-blargg-cpu-instrs" \
             env EMU198X_GB_BLARGG_ROOT="${gb_blargg_root}" \
-            cargo test -p runtime-nintendo-game-boy --test phase2_verification \
+            cargo test -p emu198x-runtime-nintendo-game-boy --test phase2_verification \
                 blargg_cpu_instrs_passes_all_11_subtests -- --ignored --exact
     else
         skip_step "game-boy-blargg-cpu-instrs" "missing Game Boy Blargg root; set EMU198X_GB_BLARGG_ROOT"
@@ -596,7 +596,7 @@ if [[ "${mode}" != "unit" ]]; then
     if [[ -n "${gb_mooneye_root}" && -d "${gb_mooneye_root}" ]]; then
         run_step "game-boy-mooneye-gate" \
             env EMU198X_GB_MOONEYE_ROOT="${gb_mooneye_root}" \
-            cargo test -p runtime-nintendo-game-boy --test phase2_verification \
+            cargo test -p emu198x-runtime-nintendo-game-boy --test phase2_verification \
                 mooneye_acceptance_gate_set_passes -- --ignored --exact
     else
         skip_step "game-boy-mooneye-gate" "missing mooneye root; set EMU198X_GB_MOONEYE_ROOT"
@@ -606,7 +606,7 @@ if [[ "${mode}" != "unit" ]]; then
     if [[ -n "${gb_mealybug_root}" && -d "${gb_mealybug_root}" ]]; then
         run_step "game-boy-mealybug-gate" \
             env EMU198X_GB_MEALYBUG_ROOT="${gb_mealybug_root}" \
-            cargo test -p machine-nintendo-game-boy --lib \
+            cargo test -p emu198x-machine-nintendo-game-boy --lib \
                 tests::mealybug_dmg_ppu_gate -- --ignored --exact
     else
         skip_step "game-boy-mealybug-gate" "missing Mealybug ppu/ directory; set EMU198X_GB_MEALYBUG_ROOT"

@@ -1,0 +1,24 @@
+[package]
+name = "emu198x-runtime-nintendo-snes"
+description = "Super NES / Super Famicom machine profiles, runtime, snapshot, input and query surface"
+edition.workspace = true
+# Published, and versioned on its own, since 2026-12-09, when its family
+# moved to its own repository
+# (decisions/workspace-shape.md, § Amendment 2026-11-02).
+version = "0.53.3"
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+emu198x-shell = { workspace = true }
+emu198x-common-nintendo-snes = { path = "../emu198x-common-nintendo-snes", version = "0.53.0" }
+emu198x-machine-nintendo-snes-ntsc = { path = "../emu198x-machine-nintendo-snes-ntsc", version = "0.53.0" }
+emu198x-machine-nintendo-snes-pal = { path = "../emu198x-machine-nintendo-snes-pal", version = "0.53.0" }
+format198x-nintendo-snes-sfc = "0.1.0"
+isa198x-disasm = "0.1"
+postcard = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

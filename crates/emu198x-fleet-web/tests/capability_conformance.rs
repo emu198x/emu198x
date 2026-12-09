@@ -311,7 +311,7 @@ fn fleet() -> Vec<(&'static str, Vec<Result<Observation, String>>)> {
         ),
         (
             "nintendo-game-boy",
-            observe::<runtime_nintendo_game_boy::GameBoyRuntime>(),
+            observe::<emu198x_runtime_nintendo_game_boy::GameBoyRuntime>(),
         ),
         (
             "nintendo-nes",
@@ -319,7 +319,7 @@ fn fleet() -> Vec<(&'static str, Vec<Result<Observation, String>>)> {
         ),
         (
             "nintendo-snes",
-            observe::<runtime_nintendo_snes::SnesRuntime>(),
+            observe::<emu198x_runtime_nintendo_snes::SnesRuntime>(),
         ),
         (
             "oric-atmos",

@@ -79,12 +79,12 @@ pub(super) fn create(
         "msx2" => build_msx(true, variant, firmware),
         #[cfg(feature = "nintendo-game-boy")]
         "nintendo-game-boy" => {
-            build::<runtime_nintendo_game_boy::GameBoyRuntime>(variant, firmware)
+            build::<emu198x_runtime_nintendo_game_boy::GameBoyRuntime>(variant, firmware)
         }
         #[cfg(feature = "nintendo-nes")]
         "nintendo-nes" => build::<runtime_nintendo_nes::NesRuntime>(variant, firmware),
         #[cfg(feature = "nintendo-snes")]
-        "nintendo-snes" => build::<runtime_nintendo_snes::SnesRuntime>(variant, firmware),
+        "nintendo-snes" => build::<emu198x_runtime_nintendo_snes::SnesRuntime>(variant, firmware),
         #[cfg(feature = "oric-atmos")]
         "oric-atmos" => build::<emu198x_runtime_oric_atmos::OricRuntime>(variant, firmware),
         #[cfg(feature = "sega-game-gear")]
@@ -205,13 +205,12 @@ pub(super) fn catalogue() -> Vec<Value> {
     #[cfg(feature = "msx2")]
     result.extend(msx_profiles("msx2", true));
     #[cfg(feature = "nintendo-game-boy")]
-    result.extend(profiles::<runtime_nintendo_game_boy::GameBoyRuntime>(
-        "nintendo-game-boy",
-    ));
+    result
+        .extend(profiles::<emu198x_runtime_nintendo_game_boy::GameBoyRuntime>("nintendo-game-boy"));
     #[cfg(feature = "nintendo-nes")]
     result.extend(profiles::<runtime_nintendo_nes::NesRuntime>("nintendo-nes"));
     #[cfg(feature = "nintendo-snes")]
-    result.extend(profiles::<runtime_nintendo_snes::SnesRuntime>(
+    result.extend(profiles::<emu198x_runtime_nintendo_snes::SnesRuntime>(
         "nintendo-snes",
     ));
     #[cfg(feature = "oric-atmos")]

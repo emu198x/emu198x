@@ -36,9 +36,9 @@ bounded check of the signed RAM report.
 
 ```sh
 export EMU198X_GB_BLARGG_ROOT=/path/to/blargg
-cargo test --release -p runtime-nintendo-game-boy --test phase2_verification blargg_oam_bug_passes_aggregate_and_all_singles -- --ignored --exact --nocapture
-cargo test --release -p runtime-nintendo-game-boy --test phase2_verification blargg_interrupt_time_normal_speed_passes -- --ignored --exact --nocapture
-cargo test --release -p runtime-nintendo-game-boy --test phase2_verification blargg_interrupt_time_full_rom_passes -- --ignored --exact --nocapture
+cargo test --release -p emu198x-runtime-nintendo-game-boy --test phase2_verification blargg_oam_bug_passes_aggregate_and_all_singles -- --ignored --exact --nocapture
+cargo test --release -p emu198x-runtime-nintendo-game-boy --test phase2_verification blargg_interrupt_time_normal_speed_passes -- --ignored --exact --nocapture
+cargo test --release -p emu198x-runtime-nintendo-game-boy --test phase2_verification blargg_interrupt_time_full_rom_passes -- --ignored --exact --nocapture
 ```
 
 All three commands should exit with status **0**. The second command runs on

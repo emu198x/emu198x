@@ -613,22 +613,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "common-nintendo-game-boy"
-version = "0.53.3"
-dependencies = [
- "emu198x-nintendo-game-boy-apu",
- "emu198x-nintendo-game-boy-mbc",
- "emu198x-nintendo-game-boy-ppu",
- "emu198x-nintendo-game-boy-timer",
- "emu198x-sharp-lr35902",
- "format198x-nintendo-game-boy-cartridge",
- "png",
- "postcard",
- "serde",
- "serde-big-array",
-]
-
-[[package]]
 name = "common-nintendo-nes"
 version = "0.53.3"
 dependencies = [
@@ -640,19 +624,6 @@ dependencies = [
  "nintendo-nes-cartridge",
  "serde",
  "serde-big-array",
-]
-
-[[package]]
-name = "common-nintendo-snes"
-version = "0.53.3"
-dependencies = [
- "emu198x-nintendo-s-ppu",
- "emu198x-sony-s-dsp",
- "emu198x-sony-spc700",
- "emu198x-wdc-65c816",
- "format198x-nintendo-snes-sfc",
- "postcard",
- "serde",
 ]
 
 [[package]]
@@ -1706,6 +1677,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "emu198x-common-nintendo-game-boy"
+version = "0.53.3"
+dependencies = [
+ "emu198x-nintendo-game-boy-apu",
+ "emu198x-nintendo-game-boy-mbc",
+ "emu198x-nintendo-game-boy-ppu",
+ "emu198x-nintendo-game-boy-timer",
+ "emu198x-sharp-lr35902",
+ "format198x-nintendo-game-boy-cartridge",
+ "png",
+ "postcard",
+ "serde",
+ "serde-big-array",
+]
+
+[[package]]
+name = "emu198x-common-nintendo-snes"
+version = "0.53.3"
+dependencies = [
+ "emu198x-nintendo-s-ppu",
+ "emu198x-sony-s-dsp",
+ "emu198x-sony-spc700",
+ "emu198x-wdc-65c816",
+ "format198x-nintendo-snes-sfc",
+ "postcard",
+ "serde",
+]
+
+[[package]]
 name = "emu198x-common-sega-master-system"
 version = "0.53.3"
 dependencies = [
@@ -1866,6 +1866,8 @@ dependencies = [
  "emu198x-runtime-mattel-aquarius",
  "emu198x-runtime-memotech-mtx",
  "emu198x-runtime-msx",
+ "emu198x-runtime-nintendo-game-boy",
+ "emu198x-runtime-nintendo-snes",
  "emu198x-runtime-oric-atmos",
  "emu198x-runtime-sega-game-gear",
  "emu198x-runtime-sega-master-system",
@@ -1883,9 +1885,7 @@ dependencies = [
  "runtime-atari-st",
  "runtime-commodore-amiga",
  "runtime-commodore-c64",
- "runtime-nintendo-game-boy",
  "runtime-nintendo-nes",
- "runtime-nintendo-snes",
  "runtime-sega-mega-drive",
  "runtime-sinclair-zx-spectrum",
  "runtime-snk-neo-geo",
@@ -1897,11 +1897,11 @@ dependencies = [
 name = "emu198x-game-boy"
 version = "0.53.3"
 dependencies = [
- "common-nintendo-game-boy",
  "emu198x-app-icon",
+ "emu198x-common-nintendo-game-boy",
+ "emu198x-runtime-nintendo-game-boy",
  "emu198x-shell",
  "emu198x-ui",
- "runtime-nintendo-game-boy",
  "serde",
  "serde_json",
 ]
@@ -1910,9 +1910,9 @@ dependencies = [
 name = "emu198x-game-boy-web"
 version = "0.53.3"
 dependencies = [
+ "emu198x-runtime-nintendo-game-boy",
  "emu198x-shell",
  "emu198x-web",
- "runtime-nintendo-game-boy",
  "wasm-bindgen",
 ]
 
@@ -2289,6 +2289,66 @@ dependencies = [
  "emu198x-common-msx",
  "emu198x-test-skip",
  "emu198x-zilog-z80 0.9.1",
+]
+
+[[package]]
+name = "emu198x-machine-nintendo-game-boy"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-nintendo-game-boy",
+]
+
+[[package]]
+name = "emu198x-machine-nintendo-game-boy-advance"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-nintendo-game-boy",
+]
+
+[[package]]
+name = "emu198x-machine-nintendo-game-boy-color"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-nintendo-game-boy",
+ "emu198x-test-skip",
+ "png",
+]
+
+[[package]]
+name = "emu198x-machine-nintendo-game-boy-pocket"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-nintendo-game-boy",
+]
+
+[[package]]
+name = "emu198x-machine-nintendo-snes-ntsc"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-nintendo-snes",
+ "postcard",
+]
+
+[[package]]
+name = "emu198x-machine-nintendo-snes-pal"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-nintendo-snes",
+ "postcard",
+]
+
+[[package]]
+name = "emu198x-machine-nintendo-super-game-boy"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-nintendo-game-boy",
+]
+
+[[package]]
+name = "emu198x-machine-nintendo-super-game-boy-2"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-nintendo-game-boy",
 ]
 
 [[package]]
@@ -3299,6 +3359,41 @@ dependencies = [
 ]
 
 [[package]]
+name = "emu198x-runtime-nintendo-game-boy"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-nintendo-game-boy",
+ "emu198x-machine-nintendo-game-boy",
+ "emu198x-machine-nintendo-game-boy-advance",
+ "emu198x-machine-nintendo-game-boy-color",
+ "emu198x-machine-nintendo-game-boy-pocket",
+ "emu198x-machine-nintendo-super-game-boy",
+ "emu198x-machine-nintendo-super-game-boy-2",
+ "emu198x-sharp-lr35902",
+ "emu198x-shell",
+ "emu198x-test-skip",
+ "postcard",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
+name = "emu198x-runtime-nintendo-snes"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-nintendo-snes",
+ "emu198x-machine-nintendo-snes-ntsc",
+ "emu198x-machine-nintendo-snes-pal",
+ "emu198x-shell",
+ "format198x-nintendo-snes-sfc",
+ "isa198x-disasm",
+ "postcard",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "emu198x-runtime-oric-atmos"
 version = "0.48.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3650,9 +3745,9 @@ name = "emu198x-snes"
 version = "0.53.3"
 dependencies = [
  "emu198x-app-icon",
+ "emu198x-runtime-nintendo-snes",
  "emu198x-shell",
  "emu198x-ui",
- "runtime-nintendo-snes",
  "serde_json",
 ]
 
@@ -5356,36 +5451,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "machine-nintendo-game-boy"
-version = "0.53.3"
-dependencies = [
- "common-nintendo-game-boy",
-]
-
-[[package]]
-name = "machine-nintendo-game-boy-advance"
-version = "0.53.3"
-dependencies = [
- "common-nintendo-game-boy",
-]
-
-[[package]]
-name = "machine-nintendo-game-boy-color"
-version = "0.53.3"
-dependencies = [
- "common-nintendo-game-boy",
- "emu198x-test-skip",
- "png",
-]
-
-[[package]]
-name = "machine-nintendo-game-boy-pocket"
-version = "0.53.3"
-dependencies = [
- "common-nintendo-game-boy",
-]
-
-[[package]]
 name = "machine-nintendo-nes-ntsc"
 version = "0.53.3"
 dependencies = [
@@ -5397,36 +5462,6 @@ name = "machine-nintendo-nes-pal"
 version = "0.53.3"
 dependencies = [
  "common-nintendo-nes",
-]
-
-[[package]]
-name = "machine-nintendo-snes-ntsc"
-version = "0.53.3"
-dependencies = [
- "common-nintendo-snes",
- "postcard",
-]
-
-[[package]]
-name = "machine-nintendo-snes-pal"
-version = "0.53.3"
-dependencies = [
- "common-nintendo-snes",
- "postcard",
-]
-
-[[package]]
-name = "machine-nintendo-super-game-boy"
-version = "0.53.3"
-dependencies = [
- "common-nintendo-game-boy",
-]
-
-[[package]]
-name = "machine-nintendo-super-game-boy-2"
-version = "0.53.3"
-dependencies = [
- "common-nintendo-game-boy",
 ]
 
 [[package]]
@@ -6798,26 +6833,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "runtime-nintendo-game-boy"
-version = "0.53.3"
-dependencies = [
- "common-nintendo-game-boy",
- "emu198x-sharp-lr35902",
- "emu198x-shell",
- "emu198x-test-skip",
- "machine-nintendo-game-boy",
- "machine-nintendo-game-boy-advance",
- "machine-nintendo-game-boy-color",
- "machine-nintendo-game-boy-pocket",
- "machine-nintendo-super-game-boy",
- "machine-nintendo-super-game-boy-2",
- "postcard",
- "serde",
- "serde_json",
- "sha2",
-]
-
-[[package]]
 name = "runtime-nintendo-nes"
 version = "0.53.3"
 dependencies = [
@@ -6828,21 +6843,6 @@ dependencies = [
  "machine-nintendo-nes-ntsc",
  "machine-nintendo-nes-pal",
  "nintendo-nes-cartridge",
- "postcard",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "runtime-nintendo-snes"
-version = "0.53.3"
-dependencies = [
- "common-nintendo-snes",
- "emu198x-shell",
- "format198x-nintendo-snes-sfc",
- "isa198x-disasm",
- "machine-nintendo-snes-ntsc",
- "machine-nintendo-snes-pal",
  "postcard",
  "serde",
  "serde_json",

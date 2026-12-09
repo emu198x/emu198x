@@ -16,15 +16,15 @@ use emu198x_shell::{FirmwareOverrides, MachineError, build_replacement};
 use std::borrow::Cow;
 use std::time::Duration;
 
+use emu198x_runtime_nintendo_snes::{Model, SnesRuntime};
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, UiSystem, VariantInfo};
-use runtime_nintendo_snes::{Model, SnesRuntime};
 
 use crate::app::Snes;
 
 const DEFAULT_SCALE: u32 = 2;
 
-/// Player-1 pad. The names are the ones `runtime-nintendo-snes`'s input
+/// Player-1 pad. The names are the ones `emu198x-runtime-nintendo-snes`'s input
 /// mapping takes; the face buttons sit in the same diamond as a modern
 /// pad's, so B is south and A east.
 const SNES_BUTTON_MAP: ButtonInputMap = ButtonInputMap::new(&[
