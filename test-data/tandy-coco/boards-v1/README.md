@@ -76,6 +76,9 @@ shared layout, no `TCOCO` marker).
 `a_save_written_by_the_dragon_emulator_is_refused_and_changes_nothing` checks
 that the CoCo runtime refuses it with a message naming the Dragon's emulator.
 `a_dragon_board_save_is_refused_and_changes_nothing` does the same for
-`test-data/dragon/board-split-v2/dragon32.state`, which it only reads.
+`written-by-emu198x-dragon/dragon32.state`, a copy of the Dragon 32's
+`dragon32.state` from `test-data/dragon/board-split-v2/`, kept here so this
+directory stands alone when the CoCo moves to its own repository.
 
 - `written-by-emu198x-dragon/coco2.state`: SHA-256 `7668baf44eeabeb32ff3d3cf08f4475363adc107bcd5aa4116805c8e0363b798`
+- `written-by-emu198x-dragon/dragon32.state`: SHA-256 `ee1bb9dbb2e6843758764c9cbac430a21fb116e4e215de66a610948aea25110e`

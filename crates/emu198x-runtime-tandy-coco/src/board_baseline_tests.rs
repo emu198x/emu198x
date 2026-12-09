@@ -262,11 +262,8 @@ fn a_save_written_by_the_dragon_emulator_is_refused_and_changes_nothing() {
 
 #[test]
 fn a_dragon_board_save_is_refused_and_changes_nothing() {
-    let dragon = std::fs::read(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../test-data/dragon/board-split-v2/dragon32.state"),
-    )
-    .expect("Dragon save");
+    let dragon = std::fs::read(fixtures().join("written-by-emu198x-dragon/dragon32.state"))
+        .expect("Dragon save");
     let mut r = CocoRuntime::blank(Model::Coco2Ntsc);
     r.restore(&original("coco2")).expect("occupied receiver");
     let occupied = r.snapshot().expect("occupied receiver snapshot");
