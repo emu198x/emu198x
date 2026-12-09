@@ -1,7 +1,7 @@
 # Pre-split Game Boy version-4 state and native output
 
 Captured at `82baa05ef` before moving the shared machine. The recipe is
-`runtime-nintendo-game-boy/examples/board_baseline.rs`; all cartridge and
+`emu198x-runtime-nintendo-game-boy/examples/board_baseline.rs`; all cartridge and
 firmware bytes are generated project code, with no Nintendo firmware.
 
 Seven existing profiles plus five optional-firmware cases retain the v4
@@ -76,7 +76,7 @@ The split was also checked against Matt Currie's MIT-licensed
 using the upstream `img/reference.png`. These external inputs are not needed
 for the synthetic replay above and are not included here. To repeat the pixel
 check, set `EMU198X_GB_CGB_ACID2_ROM` and `EMU198X_GB_CGB_ACID2_REFERENCE`,
-then run `cargo test -p machine-nintendo-game-boy-color --test cgb_acid2`.
+then run `cargo test -p emu198x-machine-nintendo-game-boy-color --test cgb_acid2`.
 Verify the input SHA-256 identities first:
 
 - `cgb-acid2.gbc`: `197fb0bcec544f0400527fc707e0a94f55435974986e6986b424ace5de81720e`

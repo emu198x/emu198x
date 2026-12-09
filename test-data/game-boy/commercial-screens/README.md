@@ -10,7 +10,7 @@ Run with your own identified images:
 ```sh
 EMU198X_GB_COMMERCIAL_ROOT=/path/to/games \
 EMU198X_GB_BOOT_ROM_DIR=/path/to/firmware \
-cargo test -p runtime-nintendo-game-boy --test commercial_screens --locked -- --ignored
+cargo test -p emu198x-runtime-nintendo-game-boy --test commercial_screens --locked -- --ignored
 ```
 
 The directories must contain `tetris.gb`, `mario.gb`, `kirby.gb` and

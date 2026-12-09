@@ -71,7 +71,7 @@ must fail with document overflow. Set `CHROME_BIN` to select another Chrome
 executable; `PLAYER_LAYOUT_SCREENSHOTS` saves captures to an existing folder.
 
 ```sh
-cargo test -p emu198x-game-boy-web -p runtime-nintendo-game-boy
+cargo test -p emu198x-game-boy-web -p emu198x-runtime-nintendo-game-boy
 cargo clippy -p emu198x-game-boy-web -p emu198x-nes-web --all-targets --no-deps -- -D warnings
 node web-player/check-worker.mjs /path/to/built/emulators
 ```

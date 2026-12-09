@@ -2,12 +2,12 @@
 
 use std::path::{Path, PathBuf};
 
+use emu198x_runtime_nintendo_game_boy::{GameBoyRuntime, GameBoySessionQueryProvider, Model};
 use emu198x_shell::launch::{Args, CommonCli, LaunchError, MachineApp, read_rom, script_report};
 use emu198x_shell::{
     FirmwareOverrides, HeadlessSession, MachineCore, MediaKind, build_variant, read_media_asset,
     startup_media,
 };
-use runtime_nintendo_game_boy::{GameBoyRuntime, GameBoySessionQueryProvider, Model};
 use serde_json::{Map, Value};
 
 const DEFAULT_CARTRIDGE_SLOT: &str = "cartridge";

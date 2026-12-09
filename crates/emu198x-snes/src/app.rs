@@ -2,10 +2,10 @@
 
 use std::path::{Path, PathBuf};
 
+use emu198x_runtime_nintendo_snes::cartridge::destination;
+use emu198x_runtime_nintendo_snes::{Model, SnesRuntime, SnesSessionQueryProvider};
 use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
 use emu198x_shell::{FirmwareOverrides, build_variant};
-use runtime_nintendo_snes::cartridge::destination;
-use runtime_nintendo_snes::{Model, SnesRuntime, SnesSessionQueryProvider};
 use serde_json::{Map, Value};
 
 /// The model when neither the flags nor the cartridge choose one.

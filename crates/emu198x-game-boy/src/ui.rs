@@ -16,11 +16,11 @@ use emu198x_shell::{
 use std::borrow::Cow;
 use std::path::PathBuf;
 
-use common_nintendo_game_boy::timing::MCYCLE_HZ;
-use common_nintendo_game_boy::{MCYCLES_PER_FRAME, SCREEN_HEIGHT, SCREEN_WIDTH};
+use emu198x_common_nintendo_game_boy::timing::MCYCLE_HZ;
+use emu198x_common_nintendo_game_boy::{MCYCLES_PER_FRAME, SCREEN_HEIGHT, SCREEN_WIDTH};
+use emu198x_runtime_nintendo_game_boy::{ApuChannel, AudioControls, GameBoyRuntime, Model};
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, UiSystem, VariantInfo};
-use runtime_nintendo_game_boy::{ApuChannel, AudioControls, GameBoyRuntime, Model};
 
 use crate::app::{GameBoy, resolve_battery_save_path, write_battery_save};
 

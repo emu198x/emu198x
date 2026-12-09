@@ -291,7 +291,7 @@ def self_test() -> int:
         # Ignored on purpose: `knowledge/` held retired local notes, and
         # older comments still point into it.
         (
-            "crates/common-nintendo-game-boy/src/timing.rs",
+            "crates/emu198x-common-nintendo-game-boy/src/timing.rs",
             "../../../knowledge/systems/nintendo-game-boy/timing.md",
             "ignored",
         ),
@@ -311,7 +311,7 @@ def self_test() -> int:
         # and nothing can produce it. This is the failure the check exists
         # for, and the one the other four must not drown out.
         (
-            "crates/common-nintendo-game-boy/src/timing.rs",
+            "crates/emu198x-common-nintendo-game-boy/src/timing.rs",
             "../../knowledge/systems/nintendo-game-boy/timing.md",
             "missing",
         ),

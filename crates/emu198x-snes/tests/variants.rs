@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use runtime_nintendo_snes::Model;
+use emu198x_runtime_nintendo_snes::Model;
 use serde_json::{Value, json};
 
 /// Work RAM the program writes: loop passes, frames, then the pad word.
@@ -196,7 +196,8 @@ fn a_synthetic_cartridge_runs_and_reads_the_pad_through_a_script() {
         assert_eq!(report["time"], mclk, "{image}: time counts master clocks");
         // Compare the script with native machine boundaries, including the
         // initial partial field; nominal frame durations are not a budget.
-        let mut direct = runtime_nintendo_snes::SnesRuntime::new(Model::SnesNtsc, cartridge(None));
+        let mut direct =
+            emu198x_runtime_nintendo_snes::SnesRuntime::new(Model::SnesNtsc, cartridge(None));
         let expected_ticks: u64 = (0..5)
             .map(|_| direct.machine_mut().expect("loaded").run_frame())
             .sum();
