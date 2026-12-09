@@ -363,6 +363,15 @@ class NightlyWorkflow(unittest.TestCase):
     FAMILY = {"artifact": "cpc-fixtures", "crates": ["emu198x-common-a", "emu198x-runtime-a"],
               "env_var": "EMU198X_A_DIR", "extra_env": {"EMU198X_A_ROM": "roms/a.rom"}}
 
+    def test_a_bare_tarball_unpacks_into_a_directory_named_for_it(self) -> None:
+        corpus = {**self.SINGLE, "bare": True}
+        workflow = extract_repo.nightly_workflow({"name": "msx", "corpus": [corpus]})
+        artifact = corpus["artifact"]
+        self.assertIn(f"mkdir -p '{artifact}'", workflow)
+        self.assertIn(f"tar --zstd -xf '{artifact}.tar.zst' -C '{artifact}'", workflow)
+        plain = extract_repo.nightly_workflow({"name": "msx", "corpus": [self.SINGLE]})
+        self.assertNotIn(" -C ", plain)
+
     def test_a_single_test_job_runs_that_target_and_filter(self) -> None:
         workflow = extract_repo.nightly_workflow({"name": "zilog-z80", "corpus": [self.SINGLE]})
         self.assertIn(

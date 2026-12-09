@@ -134,3 +134,13 @@ data = [
     "test-data/synthetic-firmware/build-synthetic-firmware.py",
     "test-data/synthetic-firmware/msx.rom",
 ]
+
+# The suite's CI booted the MSX on C-BIOS, a clean-room BSD-licensed BIOS,
+# fetched from the private store. That check moves with the crates.
+[[repo.corpus]]
+artifact = "cbios"
+crate = "emu198x-common-msx"
+test = "cbios_boot"
+env_var = "EMU198X_ROMS_ROOT"
+bare = true
+timeout = 20
