@@ -344,11 +344,11 @@ fn fleet() -> Vec<(&'static str, Vec<Result<Observation, String>>)> {
         ),
         (
             "sinclair-zx80",
-            observe::<runtime_sinclair_zx80::Zx80Runtime>(),
+            observe::<emu198x_runtime_sinclair_zx80::Zx80Runtime>(),
         ),
         (
             "sinclair-zx81",
-            observe::<runtime_sinclair_zx81::Zx81Runtime>(),
+            observe::<emu198x_runtime_sinclair_zx81::Zx81Runtime>(),
         ),
         (
             "snk-neo-geo",

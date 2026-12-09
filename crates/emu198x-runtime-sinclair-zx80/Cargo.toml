@@ -1,0 +1,24 @@
+[package]
+name = "emu198x-runtime-sinclair-zx80"
+description = "Sinclair ZX80 family metadata and headless runtime wrapper"
+edition.workspace = true
+# Published, and versioned on its own, since 2026-12-09, when its family
+# moved to its own repository
+# (decisions/workspace-shape.md, § Amendment 2026-11-02).
+version = "0.53.3"
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+emu198x-common-sinclair-zx80 = {path="../emu198x-common-sinclair-zx80",version="0.53.0"}
+emu198x-machine-sinclair-zx80-usa = {path="../emu198x-machine-sinclair-zx80-usa",version="0.53.0"}
+format198x-sinclair-zx80-o = "0.1.0"
+emu198x-shell = { workspace = true }
+emu198x-machine-sinclair-zx80 = { path = "../emu198x-machine-sinclair-zx80", version = "0.53.0" }
+emu198x-zilog-z80 = "0.9.0"
+postcard = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

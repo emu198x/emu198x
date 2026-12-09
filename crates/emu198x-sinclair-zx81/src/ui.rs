@@ -11,10 +11,10 @@
 use std::borrow::Cow;
 use std::time::Duration;
 
+use emu198x_runtime_sinclair_zx81::{Model, Zx81Runtime};
 use emu198x_shell::{FirmwareOverrides, MachineError, build_variant};
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{ButtonInputMap, KeyCode, UiSystem, VariantInfo};
-use runtime_sinclair_zx81::{Model, Zx81Runtime};
 
 use crate::app::Zx81;
 

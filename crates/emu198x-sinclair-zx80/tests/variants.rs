@@ -290,7 +290,7 @@ fn valid_mcp_firmware_pins_are_not_reparsed_as_media() {
         fixture.0.join("monitor.rom").display().to_string(),
         format!(
             "{}={}",
-            runtime_sinclair_zx80::ROM_FIRMWARE_ID,
+            emu198x_runtime_sinclair_zx80::ROM_FIRMWARE_ID,
             fixture.0.join("monitor.rom").display()
         ),
     ] {

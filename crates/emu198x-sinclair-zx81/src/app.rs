@@ -2,11 +2,11 @@
 
 use std::path::PathBuf;
 
-use emu198x_shell::launch::{Args, LaunchError, MachineApp};
-use emu198x_shell::{FirmwareOverrides, build_variant};
-use runtime_sinclair_zx81::{
+use emu198x_runtime_sinclair_zx81::{
     HiResBoard, Model, ROM_FIRMWARE_ID, Zx81Runtime, Zx81SessionQueryProvider,
 };
+use emu198x_shell::launch::{Args, LaunchError, MachineApp};
+use emu198x_shell::{FirmwareOverrides, build_variant};
 use serde_json::{Map, Value};
 
 /// Frame budget for the board the runtime is configured as. The 60 Hz strap

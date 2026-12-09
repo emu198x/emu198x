@@ -2,9 +2,9 @@
 
 use std::path::PathBuf;
 
+use emu198x_runtime_sinclair_zx80::{Model, Zx80Runtime, Zx80SessionQueryProvider};
 use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
 use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant, build_variant_or_blank};
-use runtime_sinclair_zx80::{Model, Zx80Runtime, Zx80SessionQueryProvider};
 use serde_json::{Map, Value};
 
 /// The machine configuration the flags build up.
@@ -175,7 +175,7 @@ mod tests {
         assert_eq!(
             app.firmware
                 .by_id
-                .get(runtime_sinclair_zx80::ROM_FIRMWARE_ID),
+                .get(emu198x_runtime_sinclair_zx80::ROM_FIRMWARE_ID),
             Some(&PathBuf::from("zx80.rom"))
         );
         assert_eq!(common.scale, Some(4));

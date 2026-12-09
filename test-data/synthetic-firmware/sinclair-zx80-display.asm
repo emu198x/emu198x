@@ -26,7 +26,7 @@
 ; The horizontal position is set by how long the machine takes to get from
 ; the interrupt back to the first character fetch, because that gap is what
 ; the beam spends off the left of the visible area. `FIRST_CHAR_TSTATE` in
-; machine-sinclair-zx80 is calibrated to the real ROM's handler, so a
+; emu198x-machine-sinclair-zx80 is calibrated to the real ROM's handler, so a
 ; routine that dawdles pushes the picture right and one that hurries clips
 ; characters off the left edge. Both were measured here, in that order.
 ;

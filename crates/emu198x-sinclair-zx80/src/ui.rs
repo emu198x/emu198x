@@ -12,9 +12,9 @@ use std::time::Duration;
 
 use emu198x_shell::{FamilyRuntime, FirmwareOverrides, MachineCore, MachineError, build_variant};
 
+use emu198x_runtime_sinclair_zx80::{Model, Zx80Runtime};
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{ButtonInputMap, KeyCode, UiSystem, VariantInfo};
-use runtime_sinclair_zx80::{Model, Zx80Runtime};
 
 use crate::app::Zx80;
 
