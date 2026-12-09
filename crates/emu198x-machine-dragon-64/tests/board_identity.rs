@@ -22,8 +22,6 @@ fn fixed_construction_and_legacy_binding_reject_other_boards() {
         DragonHardwareModel::Dragon32,
         DragonHardwareModel::Dragon64Compat,
         DragonHardwareModel::Dragon64Mode,
-        DragonHardwareModel::CoCo,
-        DragonHardwareModel::CoCo64k,
     ] {
         for video in [VideoStandard::Pal, VideoStandard::Ntsc] {
             let raw =

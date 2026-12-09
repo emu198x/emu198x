@@ -1,4 +1,4 @@
-//! Fixed Dragon32 Pal board over shared Dragon/CoCo wiring.
+//! Fixed Dragon32 Pal board over shared Dragon wiring.
 pub use emu198x_common_dragon::{
     AddressRange, CpuInterruptAcceptTrace, CpuInterruptKind, CpuInterruptLineTrace,
     CpuRegisterTrace, DRAGON_AUDIO_SAMPLE_RATE, DRAGON_CPU_HZ, DRAGON_FRAME_CYCLES,
