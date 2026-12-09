@@ -497,6 +497,13 @@ An interface shape alone neither proves accuracy nor justifies a rewrite.
         ".github/dependabot.yml": DEPENDABOT,
         ".github/workflows/ci.yml": CI.format(
             floor=entry.get("coverage_floor", 50),
+            features=(
+                "\n      # Its optional features are built and tested too: nothing in this\n"
+                "      # workspace turns them on.\n"
+                "      all-features: true"
+                if entry.get("all_features")
+                else ""
+            ),
             linux=(
                 "\n      # emu198x-shell's audio and gamepad backends.\n"
                 f"      linux-packages: {SHELL_LINUX_PACKAGES}"
@@ -762,7 +769,7 @@ jobs:
     with:
       # Ratchet up as tests grow; never down. Corpus tests are ignored here
       # and run nightly, so this measures the unit and fixture-free tests.
-      coverage-floor: {floor}{linux}
+      coverage-floor: {floor}{features}{linux}
 """
 
 # What `emu198x-shell` needs on Linux: ALSA for its audio (cpal) and udev for
