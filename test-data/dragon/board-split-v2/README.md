@@ -1,7 +1,7 @@
 # Original Dragon and CoCo version-2 continuations
 
 Captured from the original machine/runtime at `796fde9e0`, before extracting
-board owners. The recipe lives in `runtime-dragon/src/board_baseline_tests.rs`;
+board owners. The recipe lives in `emu198x-runtime-dragon/src/board_baseline_tests.rs`;
 the explicitly ignored capture helper requires a new output directory in
 `EMU198X_DRAGON_BOARD_CAPTURE`. Ordinary replay always requires these files.
 All firmware, guest code and media are project-owned synthetic inputs.

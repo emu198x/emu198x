@@ -260,7 +260,7 @@ impl<R: FamilyRuntime + 'static, Q: SessionQueryProvider<R> + 'static> Host for 
             .ok_or_else(|| "No disk in this slot".into());
         }
         #[cfg(feature = "dragon")]
-        if let Some(r) = runtime.downcast_ref::<runtime_dragon::DragonRuntime>()
+        if let Some(r) = runtime.downcast_ref::<emu198x_runtime_dragon::DragonRuntime>()
             && slot == "drive-1"
         {
             return r

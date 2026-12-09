@@ -27,7 +27,7 @@ commodore-c64 = ["dep:runtime-commodore-c64"]
 commodore-c128 = ["dep:runtime-commodore-c64"]
 commodore-pet = ["dep:runtime-commodore-pet"]
 commodore-vic-20 = ["dep:runtime-commodore-vic-20"]
-dragon = ["dep:runtime-dragon"]
+dragon = ["dep:emu198x-runtime-dragon"]
 jupiter-ace = ["dep:emu198x-runtime-jupiter-ace"]
 mattel-aquarius = ["dep:emu198x-runtime-mattel-aquarius"]
 memotech-mtx = ["dep:emu198x-runtime-memotech-mtx"]
@@ -69,7 +69,7 @@ runtime-commodore-amiga = { path = "../runtime-commodore-amiga", version = "0.53
 runtime-commodore-c64 = { path = "../runtime-commodore-c64", version = "0.53.0", optional = true }
 runtime-commodore-pet = { path = "../runtime-commodore-pet", version = "0.53.0", optional = true }
 runtime-commodore-vic-20 = { path = "../runtime-commodore-vic-20", version = "0.53.0", optional = true }
-runtime-dragon = { path = "../runtime-dragon", version = "0.53.0", optional = true }
+emu198x-runtime-dragon = { path = "../emu198x-runtime-dragon", version = "0.53.0", optional = true }
 emu198x-runtime-jupiter-ace = { version = "0.48.8", optional = true }
 emu198x-runtime-mattel-aquarius = { version = "0.48.10", optional = true }
 emu198x-runtime-memotech-mtx = { version = "0.48.12", optional = true }

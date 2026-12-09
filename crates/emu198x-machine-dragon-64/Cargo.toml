@@ -1,0 +1,20 @@
+[package]
+name = "emu198x-machine-dragon-64"
+description = "Fixed Dragon64 Pal board"
+edition.workspace = true
+# Published, and versioned on its own, since 2026-12-09, when its family
+# moved to its own repository
+# (decisions/workspace-shape.md, § Amendment 2026-11-02).
+version = "0.53.3"
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+emu198x-common-dragon = { path = "../emu198x-common-dragon", version = "0.53.0" }
+
+[dev-dependencies]
+emu198x-motorola-vdg-6847 = "0.1.0"
+postcard = { workspace = true }
+
+[lints]
+workspace = true

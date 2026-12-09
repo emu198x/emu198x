@@ -281,7 +281,7 @@ fn fleet() -> Vec<(&'static str, Vec<Result<Observation, String>>)> {
             "commodore-vic-20",
             observe::<runtime_commodore_vic_20::Vic20Runtime>(),
         ),
-        ("dragon", observe::<runtime_dragon::DragonRuntime>()),
+        ("dragon", observe::<emu198x_runtime_dragon::DragonRuntime>()),
         (
             "jupiter-ace",
             observe::<emu198x_runtime_jupiter_ace::JupiterAceRuntime>(),
