@@ -1,0 +1,19 @@
+[package]
+name = "emu198x-machine-atari-5200-ca021374"
+description = "Atari 5200 CA021374 fixed NTSC board — 6502 'Sally' + ANTIC + GTIA + POKEY"
+# Published, and versioned on its own, since 2026-12-09, when its family
+# moved to its own repository
+# (decisions/workspace-shape.md, § Amendment 2026-11-02).
+version = "0.53.3"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+emu198x-common-atari-5200 = { path = "../emu198x-common-atari-5200", version = "0.53.0" }
+
+[dev-dependencies]
+postcard = { workspace = true }
+
+[lints]
+workspace = true

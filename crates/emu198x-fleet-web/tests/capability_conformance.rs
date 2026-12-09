@@ -242,11 +242,11 @@ fn fleet() -> Vec<(&'static str, Vec<Result<Observation, String>>)> {
         ),
         (
             "atari-2600",
-            observe::<runtime_atari_2600::Atari2600Runtime>(),
+            observe::<emu198x_runtime_atari_2600::Atari2600Runtime>(),
         ),
         (
             "atari-5200",
-            observe::<runtime_atari_5200::Atari5200Runtime>(),
+            observe::<emu198x_runtime_atari_5200::Atari5200Runtime>(),
         ),
         (
             "atari-7800",
@@ -254,7 +254,7 @@ fn fleet() -> Vec<(&'static str, Vec<Result<Observation, String>>)> {
         ),
         (
             "atari-800xl",
-            observe::<runtime_atari_800xl::Atari800xlRuntime>(),
+            observe::<emu198x_runtime_atari_800xl::Atari800xlRuntime>(),
         ),
         ("atari-st", observe::<runtime_atari_st::AtariStRuntime>()),
         (
@@ -275,11 +275,11 @@ fn fleet() -> Vec<(&'static str, Vec<Result<Observation, String>>)> {
         ),
         (
             "commodore-pet",
-            observe::<runtime_commodore_pet::PetRuntime>(),
+            observe::<emu198x_runtime_commodore_pet::PetRuntime>(),
         ),
         (
             "commodore-vic-20",
-            observe::<runtime_commodore_vic_20::Vic20Runtime>(),
+            observe::<emu198x_runtime_commodore_vic_20::Vic20Runtime>(),
         ),
         ("dragon", observe::<emu198x_runtime_dragon::DragonRuntime>()),
         (

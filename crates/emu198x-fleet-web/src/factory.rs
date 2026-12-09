@@ -24,13 +24,13 @@ pub(super) fn create(
         #[cfg(feature = "amstrad-cpc")]
         "amstrad-cpc" => build::<emu198x_runtime_amstrad_cpc::AmstradCpcRuntime>(variant, firmware),
         #[cfg(feature = "atari-2600")]
-        "atari-2600" => build::<runtime_atari_2600::Atari2600Runtime>(variant, firmware),
+        "atari-2600" => build::<emu198x_runtime_atari_2600::Atari2600Runtime>(variant, firmware),
         #[cfg(feature = "atari-5200")]
-        "atari-5200" => build::<runtime_atari_5200::Atari5200Runtime>(variant, firmware),
+        "atari-5200" => build::<emu198x_runtime_atari_5200::Atari5200Runtime>(variant, firmware),
         #[cfg(feature = "atari-7800")]
         "atari-7800" => build::<emu198x_runtime_atari_7800::Atari7800Runtime>(variant, firmware),
         #[cfg(feature = "atari-800xl")]
-        "atari-800xl" => build::<runtime_atari_800xl::Atari800xlRuntime>(variant, firmware),
+        "atari-800xl" => build::<emu198x_runtime_atari_800xl::Atari800xlRuntime>(variant, firmware),
         #[cfg(feature = "atari-st")]
         "atari-st" => build::<runtime_atari_st::AtariStRuntime>(variant, firmware),
         #[cfg(feature = "coleco-colecovision")]
@@ -55,9 +55,11 @@ pub(super) fn create(
             runtime_commodore_c64::C64SessionQueryProvider,
         ),
         #[cfg(feature = "commodore-pet")]
-        "commodore-pet" => build::<runtime_commodore_pet::PetRuntime>(variant, firmware),
+        "commodore-pet" => build::<emu198x_runtime_commodore_pet::PetRuntime>(variant, firmware),
         #[cfg(feature = "commodore-vic-20")]
-        "commodore-vic-20" => build::<runtime_commodore_vic_20::Vic20Runtime>(variant, firmware),
+        "commodore-vic-20" => {
+            build::<emu198x_runtime_commodore_vic_20::Vic20Runtime>(variant, firmware)
+        }
         #[cfg(feature = "dragon")]
         "dragon" => build::<emu198x_runtime_dragon::DragonRuntime>(variant, firmware),
         #[cfg(feature = "jupiter-ace")]
@@ -141,11 +143,11 @@ pub(super) fn catalogue() -> Vec<Value> {
         "amstrad-cpc",
     ));
     #[cfg(feature = "atari-2600")]
-    result.extend(profiles::<runtime_atari_2600::Atari2600Runtime>(
+    result.extend(profiles::<emu198x_runtime_atari_2600::Atari2600Runtime>(
         "atari-2600",
     ));
     #[cfg(feature = "atari-5200")]
-    result.extend(profiles::<runtime_atari_5200::Atari5200Runtime>(
+    result.extend(profiles::<emu198x_runtime_atari_5200::Atari5200Runtime>(
         "atari-5200",
     ));
     #[cfg(feature = "atari-7800")]
@@ -153,7 +155,7 @@ pub(super) fn catalogue() -> Vec<Value> {
         "atari-7800",
     ));
     #[cfg(feature = "atari-800xl")]
-    result.extend(profiles::<runtime_atari_800xl::Atari800xlRuntime>(
+    result.extend(profiles::<emu198x_runtime_atari_800xl::Atari800xlRuntime>(
         "atari-800xl",
     ));
     #[cfg(feature = "atari-st")]
@@ -175,11 +177,11 @@ pub(super) fn catalogue() -> Vec<Value> {
         "commodore-c128",
     ));
     #[cfg(feature = "commodore-pet")]
-    result.extend(profiles::<runtime_commodore_pet::PetRuntime>(
+    result.extend(profiles::<emu198x_runtime_commodore_pet::PetRuntime>(
         "commodore-pet",
     ));
     #[cfg(feature = "commodore-vic-20")]
-    result.extend(profiles::<runtime_commodore_vic_20::Vic20Runtime>(
+    result.extend(profiles::<emu198x_runtime_commodore_vic_20::Vic20Runtime>(
         "commodore-vic-20",
     ));
     #[cfg(feature = "dragon")]

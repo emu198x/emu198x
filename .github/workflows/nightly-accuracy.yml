@@ -874,7 +874,7 @@ jobs:
           shared-key: nightly-accuracy-vic20
 
       - name: Install Linux build dependencies
-        # The survey runs through runtime-commodore-vic-20, which depends on
+        # The survey runs through emu198x-runtime-commodore-vic-20, which depends on
         # emu198x-shell and so on the host audio/input stack (cpal -> alsa,
         # gilrs -> libudev). Mirrors the main ci.yml install.
         run: |
@@ -905,7 +905,7 @@ jobs:
         run: |
           # The two DIAGNOSTIC exporters need explicit output paths and are
           # manual tools. Run every survey assertion and comparator control.
-          cargo test --release -p runtime-commodore-vic-20 \
+          cargo test --release -p emu198x-runtime-commodore-vic-20 \
             --test vici_vice_survey -- --include-ignored \
             --skip dump_a_survey_case --skip survey_timing_measurements --nocapture
 

@@ -463,7 +463,7 @@ jobs:
           # The 800XL boots AltirraOS: Avery Lee's XL/XE OS reimplementation,
           # under an all-permissive notice of its own rather than the GPLv2
           # that covers the emulator around it.
-          cargo test -p common-atari-800xl --test altirraos_boot -- --ignored
+          cargo test -p emu198x-common-atari-800xl --test altirraos_boot -- --ignored
 
   # Pull requests build and test on Linux only. macOS left on 2026-11-02 and
   # Windows on 2026-11-03, at Steve's request: GitHub's runners for them were

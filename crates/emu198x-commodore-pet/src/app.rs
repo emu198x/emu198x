@@ -1,11 +1,11 @@
 //! The Commodore PET as a [`MachineApp`]: its flags, runtime, and report fields.
 
-use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
-use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant, build_variant_or_blank};
-use runtime_commodore_pet::{
+use emu198x_runtime_commodore_pet::{
     BASIC_FIRMWARE_ID, CHAR_FIRMWARE_ID, EDITOR_FIRMWARE_ID, KERNAL_FIRMWARE_ID, Model, PetRuntime,
     PetSessionQueryProvider,
 };
+use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
+use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant, build_variant_or_blank};
 use serde_json::{Map, Value};
 use std::path::PathBuf;
 

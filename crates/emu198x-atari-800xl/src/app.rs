@@ -1,11 +1,11 @@
 //! The Atari 800XL as a [`MachineApp`]: its flags, runtime, and report fields.
 
-use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
-use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant, read_media_asset};
-use runtime_atari_800xl::{
+use emu198x_runtime_atari_800xl::{
     Atari800xlRuntime, Atari800xlSessionQueryProvider, BASIC_FIRMWARE_ID, CartridgeKind, Model,
     OS_FIRMWARE_ID,
 };
+use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
+use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant, read_media_asset};
 use serde_json::{Map, Value};
 use std::path::PathBuf;
 

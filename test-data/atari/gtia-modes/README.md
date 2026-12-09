@@ -15,7 +15,7 @@ one nibble. The GTIA crate's own tests feed it hand-made pixel streams; this
 cartridge makes ANTIC produce the stream, so the nibble pairing, the
 one-clock delay of mode 10 and the way each mode colours the border are
 checked on a picture the real chips would draw. The test that drives it is
-[`crates/machine-atari-800xl/tests/gtia_modes.rs`](../../../crates/machine-atari-800xl/tests/gtia_modes.rs).
+[`crates/emu198x-machine-atari-800xl/tests/gtia_modes.rs`](../../../crates/emu198x-machine-atari-800xl/tests/gtia_modes.rs).
 
 ## How a test uses it
 

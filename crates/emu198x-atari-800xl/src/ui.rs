@@ -15,9 +15,9 @@ use emu198x_shell::{FamilyRuntime, FirmwareOverrides, MachineError, build_replac
 use std::borrow::Cow;
 use std::time::Duration;
 
+use emu198x_runtime_atari_800xl::{Atari800xlRuntime, Model};
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, UiSystem, VariantInfo};
-use runtime_atari_800xl::{Atari800xlRuntime, Model};
 
 use crate::app::Atari800xl;
 

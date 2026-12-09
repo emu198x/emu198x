@@ -1,12 +1,12 @@
 //! The Commodore VIC-20 as a [`MachineApp`]: its flags, runtime, and report fields.
 
+use emu198x_runtime_commodore_vic_20::{
+    BASIC_FIRMWARE_ID, CHAR_FIRMWARE_ID, KERNAL_FIRMWARE_ID, Model, Vic20RamExpansion,
+    Vic20Runtime, Vic20SessionQueryProvider,
+};
 use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
 use emu198x_shell::{
     FirmwareOverrides, HeadlessSession, MediaKind, build_variant, build_variant_or_blank,
-};
-use runtime_commodore_vic_20::{
-    BASIC_FIRMWARE_ID, CHAR_FIRMWARE_ID, KERNAL_FIRMWARE_ID, Model, Vic20RamExpansion,
-    Vic20Runtime, Vic20SessionQueryProvider,
 };
 use serde_json::{Map, Value};
 use std::path::PathBuf;

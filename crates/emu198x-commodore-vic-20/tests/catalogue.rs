@@ -159,7 +159,7 @@ fn firmware_pins_override_per_file_environment() {
 #[test]
 fn region_switch_keeps_fitted_ram_but_discards_queued_prg() {
     let fixture = Fixture::new();
-    for model in runtime_commodore_vic_20::Model::ALL {
+    for model in emu198x_runtime_commodore_vic_20::Model::ALL {
         let report = output(
             fixture
                 .script(json!([

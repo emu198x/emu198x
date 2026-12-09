@@ -5,11 +5,11 @@
 //! input. Compiled only with the `ui` Cargo feature; the shared launcher
 //! opens the window when no automation flag is given.
 
+use emu198x_runtime_atari_2600::{Atari2600Runtime, Model};
 use emu198x_shell::Region;
 use emu198x_shell::{FamilyRuntime, FirmwareOverrides, MachineError, build_replacement};
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, UiSystem, VariantInfo};
-use runtime_atari_2600::{Atari2600Runtime, Model};
 use std::borrow::Cow;
 
 use crate::app::Atari2600;
@@ -155,7 +155,7 @@ impl UiSystem for Atari2600System {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use runtime_atari_2600::Model;
+    use emu198x_runtime_atari_2600::Model;
 
     #[test]
     fn selector_switches_live_region_and_preserves_cartridge() {

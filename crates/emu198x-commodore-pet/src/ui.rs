@@ -13,9 +13,9 @@ use emu198x_shell::{FamilyRuntime, FirmwareOverrides, MachineError, build_varian
 use std::borrow::Cow;
 use std::time::Duration;
 
+use emu198x_runtime_commodore_pet::{Model, PetRuntime};
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{ButtonInputMap, KeyCode, UiSystem, VariantInfo};
-use runtime_commodore_pet::{Model, PetRuntime};
 
 use crate::app::CommodorePet;
 
@@ -122,7 +122,7 @@ impl UiSystem for PetSystem {
 }
 
 /// Map a physical host key to its PET key name (matched by
-/// `runtime-commodore-pet`'s `key_from_name`). The PET places many symbols on
+/// `emu198x-runtime-commodore-pet`'s `key_from_name`). The PET places many symbols on
 /// dedicated keys that are shifted on a modern keyboard; without shift-symbol
 /// synthesis only the physically-unshifted keys are mapped here — letters,
 /// digits, the directly-typable punctuation, RETURN, space, and cursor-right.
@@ -180,7 +180,7 @@ fn map_pet_keys(code: KeyCode) -> Option<&'static [&'static str]> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use runtime_commodore_pet::{BASIC_FIRMWARE_ID, KERNAL_FIRMWARE_ID};
+    use emu198x_runtime_commodore_pet::{BASIC_FIRMWARE_ID, KERNAL_FIRMWARE_ID};
 
     #[test]
     fn window_constructor_installs_catalogue_roms_and_sizes_every_board() {

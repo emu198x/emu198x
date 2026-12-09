@@ -10,10 +10,10 @@
 
 #[cfg(test)]
 mod tests {
+    use emu198x_runtime_atari_800xl::{Atari800xlRuntime, Atari800xlSessionQueryProvider, Model};
     use emu198x_shell::mcp::{ToolContent, ToolRegistry, ToolResponse};
     use emu198x_shell::mcp_tools::{register_base_tools, register_keyboard_tools};
     use emu198x_shell::{HeadlessSession, MediaSet};
-    use runtime_atari_800xl::{Atari800xlRuntime, Atari800xlSessionQueryProvider, Model};
     use serde_json::{Value, json};
     use std::path::PathBuf;
 

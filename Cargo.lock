@@ -461,51 +461,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "common-atari-2600"
-version = "0.53.3"
-dependencies = [
- "emu198x-atari-tia",
- "emu198x-mos-6502",
- "emu198x-mos-riot-6532",
- "emu198x-test-skip",
- "postcard",
- "serde",
- "serde-big-array",
-]
-
-[[package]]
-name = "common-atari-5200"
-version = "0.53.3"
-dependencies = [
- "emu198x-atari-antic",
- "emu198x-atari-gtia",
- "emu198x-atari-pokey",
- "emu198x-mos-6502",
- "postcard",
- "serde",
- "serde-big-array",
-]
-
-[[package]]
-name = "common-atari-800xl"
-version = "0.53.3"
-dependencies = [
- "emu198x-atari-antic",
- "emu198x-atari-gtia",
- "emu198x-atari-pokey",
- "emu198x-atari-sio",
- "emu198x-mos-6502",
- "emu198x-mos-pia-6520",
- "emu198x-test-skip",
- "format198x-atari-8bit-atr",
- "format198x-atari-8bit-xex",
- "postcard",
- "serde",
- "serde_json",
- "sha2",
-]
-
-[[package]]
 name = "common-atari-st"
 version = "0.53.3"
 dependencies = [
@@ -679,32 +634,6 @@ dependencies = [
  "common-commodore-iec",
  "emu198x-mos-6502",
  "emu198x-mos-via-6522",
-]
-
-[[package]]
-name = "common-commodore-pet"
-version = "0.53.3"
-dependencies = [
- "emu198x-mos-6502",
- "emu198x-mos-pia-6520",
- "emu198x-mos-via-6522",
- "emu198x-motorola-6845",
- "postcard",
- "serde",
- "serde-big-array",
-]
-
-[[package]]
-name = "common-commodore-vic-20"
-version = "0.53.3"
-dependencies = [
- "emu198x-mos-6502",
- "emu198x-mos-via-6522",
- "emu198x-mos-vic-i",
- "format198x-commodore-vic-20-crt",
- "postcard",
- "serde",
- "serde-big-array",
 ]
 
 [[package]]
@@ -1305,11 +1234,11 @@ version = "0.53.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-atari-tia",
+ "emu198x-machine-atari-2600",
+ "emu198x-runtime-atari-2600",
  "emu198x-shell",
  "emu198x-ui",
- "machine-atari-2600",
  "png",
- "runtime-atari-2600",
  "serde_json",
 ]
 
@@ -1319,10 +1248,10 @@ version = "0.53.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-atari-gtia",
+ "emu198x-runtime-atari-5200",
  "emu198x-shell",
  "emu198x-ui",
  "png",
- "runtime-atari-5200",
  "serde_json",
 ]
 
@@ -1346,12 +1275,12 @@ version = "0.53.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-atari-gtia",
+ "emu198x-machine-atari-800xl",
+ "emu198x-runtime-atari-800xl",
  "emu198x-shell",
  "emu198x-test-skip",
  "emu198x-ui",
- "machine-atari-800xl",
  "png",
- "runtime-atari-800xl",
  "serde_json",
 ]
 
@@ -1605,10 +1534,10 @@ name = "emu198x-commodore-pet"
 version = "0.53.3"
 dependencies = [
  "emu198x-app-icon",
+ "emu198x-runtime-commodore-pet",
  "emu198x-shell",
  "emu198x-ui",
  "png",
- "runtime-commodore-pet",
  "serde_json",
 ]
 
@@ -1618,10 +1547,10 @@ version = "0.53.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-mos-vic-i",
+ "emu198x-runtime-commodore-vic-20",
  "emu198x-shell",
  "emu198x-ui",
  "png",
- "runtime-commodore-vic-20",
  "serde_json",
 ]
 
@@ -1657,6 +1586,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "emu198x-common-atari-2600"
+version = "0.53.3"
+dependencies = [
+ "emu198x-atari-tia",
+ "emu198x-mos-6502",
+ "emu198x-mos-riot-6532",
+ "emu198x-test-skip",
+ "postcard",
+ "serde",
+ "serde-big-array",
+]
+
+[[package]]
+name = "emu198x-common-atari-5200"
+version = "0.53.3"
+dependencies = [
+ "emu198x-atari-antic",
+ "emu198x-atari-gtia",
+ "emu198x-atari-pokey",
+ "emu198x-mos-6502",
+ "postcard",
+ "serde",
+ "serde-big-array",
+]
+
+[[package]]
 name = "emu198x-common-atari-7800"
 version = "0.46.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1672,6 +1627,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "emu198x-common-atari-800xl"
+version = "0.53.3"
+dependencies = [
+ "emu198x-atari-antic",
+ "emu198x-atari-gtia",
+ "emu198x-atari-pokey",
+ "emu198x-atari-sio",
+ "emu198x-mos-6502",
+ "emu198x-mos-pia-6520",
+ "emu198x-test-skip",
+ "format198x-atari-8bit-atr",
+ "format198x-atari-8bit-xex",
+ "postcard",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "emu198x-common-coleco-colecovision"
 version = "0.46.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1681,6 +1655,32 @@ dependencies = [
  "emu198x-ti-tms9918",
  "emu198x-z80-cadence",
  "emu198x-zilog-z80 0.8.0",
+ "serde",
+ "serde-big-array",
+]
+
+[[package]]
+name = "emu198x-common-commodore-pet"
+version = "0.53.3"
+dependencies = [
+ "emu198x-mos-6502",
+ "emu198x-mos-pia-6520",
+ "emu198x-mos-via-6522",
+ "emu198x-motorola-6845",
+ "postcard",
+ "serde",
+ "serde-big-array",
+]
+
+[[package]]
+name = "emu198x-common-commodore-vic-20"
+version = "0.53.3"
+dependencies = [
+ "emu198x-mos-6502",
+ "emu198x-mos-via-6522",
+ "emu198x-mos-vic-i",
+ "format198x-commodore-vic-20-crt",
+ "postcard",
  "serde",
  "serde-big-array",
 ]
@@ -1850,8 +1850,13 @@ dependencies = [
  "emu198x-pointer",
  "emu198x-runtime-amstrad-cpc",
  "emu198x-runtime-apple-ii",
+ "emu198x-runtime-atari-2600",
+ "emu198x-runtime-atari-5200",
  "emu198x-runtime-atari-7800",
+ "emu198x-runtime-atari-800xl",
  "emu198x-runtime-coleco-colecovision",
+ "emu198x-runtime-commodore-pet",
+ "emu198x-runtime-commodore-vic-20",
  "emu198x-runtime-dragon",
  "emu198x-runtime-jupiter-ace",
  "emu198x-runtime-mattel-aquarius",
@@ -1871,14 +1876,9 @@ dependencies = [
  "runtime-acorn-atom",
  "runtime-acorn-bbc-micro",
  "runtime-acorn-electron",
- "runtime-atari-2600",
- "runtime-atari-5200",
- "runtime-atari-800xl",
  "runtime-atari-st",
  "runtime-commodore-amiga",
  "runtime-commodore-c64",
- "runtime-commodore-pet",
- "runtime-commodore-vic-20",
  "runtime-nintendo-game-boy",
  "runtime-nintendo-nes",
  "runtime-nintendo-snes",
@@ -2015,6 +2015,58 @@ dependencies = [
 ]
 
 [[package]]
+name = "emu198x-machine-atari-130xe-ntsc"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-atari-800xl",
+]
+
+[[package]]
+name = "emu198x-machine-atari-130xe-pal"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-atari-800xl",
+]
+
+[[package]]
+name = "emu198x-machine-atari-2600"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-atari-2600",
+]
+
+[[package]]
+name = "emu198x-machine-atari-2600-pal"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-atari-2600",
+]
+
+[[package]]
+name = "emu198x-machine-atari-5200-ca018087"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-atari-5200",
+ "postcard",
+]
+
+[[package]]
+name = "emu198x-machine-atari-5200-ca020108"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-atari-5200",
+ "postcard",
+]
+
+[[package]]
+name = "emu198x-machine-atari-5200-ca021374"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-atari-5200",
+ "postcard",
+]
+
+[[package]]
 name = "emu198x-machine-atari-7800"
 version = "0.46.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2033,6 +2085,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "emu198x-machine-atari-800xl"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-atari-800xl",
+]
+
+[[package]]
+name = "emu198x-machine-atari-800xl-pal"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-atari-800xl",
+]
+
+[[package]]
 name = "emu198x-machine-coleco-colecovision-ntsc"
 version = "0.46.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2048,6 +2114,52 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cec2ab40cdce1a5dc0ec26c708419d9da8dc500cd083b168fd4bd99933fb29f9"
 dependencies = [
  "emu198x-common-coleco-colecovision",
+]
+
+[[package]]
+name = "emu198x-machine-commodore-pet-2001-320008"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-commodore-pet",
+ "postcard",
+]
+
+[[package]]
+name = "emu198x-machine-commodore-pet-2001n-32k"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-commodore-pet",
+ "postcard",
+]
+
+[[package]]
+name = "emu198x-machine-commodore-pet-4032"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-commodore-pet",
+ "postcard",
+]
+
+[[package]]
+name = "emu198x-machine-commodore-pet-8032"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-commodore-pet",
+ "postcard",
+]
+
+[[package]]
+name = "emu198x-machine-commodore-vic-20-ntsc"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-commodore-vic-20",
+]
+
+[[package]]
+name = "emu198x-machine-commodore-vic-20-pal"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-commodore-vic-20",
 ]
 
 [[package]]
@@ -2783,6 +2895,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "emu198x-runtime-atari-2600"
+version = "0.53.3"
+dependencies = [
+ "emu198x-atari-tia",
+ "emu198x-common-atari-2600",
+ "emu198x-machine-atari-2600",
+ "emu198x-machine-atari-2600-pal",
+ "emu198x-shell",
+ "postcard",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "emu198x-runtime-atari-5200"
+version = "0.53.3"
+dependencies = [
+ "emu198x-atari-gtia",
+ "emu198x-common-atari-5200",
+ "emu198x-machine-atari-5200-ca018087",
+ "emu198x-machine-atari-5200-ca020108",
+ "emu198x-machine-atari-5200-ca021374",
+ "emu198x-shell",
+ "postcard",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "emu198x-runtime-atari-7800"
 version = "0.46.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2793,6 +2934,24 @@ dependencies = [
  "emu198x-machine-atari-7800",
  "emu198x-machine-atari-7800-pal",
  "emu198x-shell",
+ "postcard",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "emu198x-runtime-atari-800xl"
+version = "0.53.3"
+dependencies = [
+ "emu198x-atari-gtia",
+ "emu198x-common-atari-800xl",
+ "emu198x-machine-atari-130xe-ntsc",
+ "emu198x-machine-atari-130xe-pal",
+ "emu198x-machine-atari-800xl",
+ "emu198x-machine-atari-800xl-pal",
+ "emu198x-shell",
+ "format198x-atari-8bit-atr",
+ "format198x-atari-8bit-xex",
  "postcard",
  "serde",
  "serde_json",
@@ -2813,6 +2972,40 @@ dependencies = [
  "postcard",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "emu198x-runtime-commodore-pet"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-commodore-pet",
+ "emu198x-machine-commodore-pet-2001-320008",
+ "emu198x-machine-commodore-pet-2001n-32k",
+ "emu198x-machine-commodore-pet-4032",
+ "emu198x-machine-commodore-pet-8032",
+ "emu198x-shell",
+ "postcard",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
+name = "emu198x-runtime-commodore-vic-20"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-commodore-vic-20",
+ "emu198x-esp-at-modem",
+ "emu198x-machine-commodore-vic-20-ntsc",
+ "emu198x-machine-commodore-vic-20-pal",
+ "emu198x-mos-vic-i",
+ "emu198x-shell",
+ "emu198x-test-skip",
+ "png",
+ "postcard",
+ "serde",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]
@@ -4764,58 +4957,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "machine-atari-130xe-ntsc"
-version = "0.53.3"
-dependencies = [
- "common-atari-800xl",
-]
-
-[[package]]
-name = "machine-atari-130xe-pal"
-version = "0.53.3"
-dependencies = [
- "common-atari-800xl",
-]
-
-[[package]]
-name = "machine-atari-2600"
-version = "0.53.3"
-dependencies = [
- "common-atari-2600",
-]
-
-[[package]]
-name = "machine-atari-2600-pal"
-version = "0.53.3"
-dependencies = [
- "common-atari-2600",
-]
-
-[[package]]
-name = "machine-atari-5200-ca018087"
-version = "0.53.3"
-dependencies = [
- "common-atari-5200",
- "postcard",
-]
-
-[[package]]
-name = "machine-atari-5200-ca020108"
-version = "0.53.3"
-dependencies = [
- "common-atari-5200",
- "postcard",
-]
-
-[[package]]
-name = "machine-atari-5200-ca021374"
-version = "0.53.3"
-dependencies = [
- "common-atari-5200",
- "postcard",
-]
-
-[[package]]
 name = "machine-atari-520st-ntsc"
 version = "0.53.3"
 dependencies = [
@@ -4827,20 +4968,6 @@ name = "machine-atari-520st-pal"
 version = "0.53.3"
 dependencies = [
  "common-atari-st",
-]
-
-[[package]]
-name = "machine-atari-800xl"
-version = "0.53.3"
-dependencies = [
- "common-atari-800xl",
-]
-
-[[package]]
-name = "machine-atari-800xl-pal"
-version = "0.53.3"
-dependencies = [
- "common-atari-800xl",
 ]
 
 [[package]]
@@ -5027,52 +5154,6 @@ name = "machine-commodore-c64c-pal"
 version = "0.53.3"
 dependencies = [
  "common-commodore-c64",
-]
-
-[[package]]
-name = "machine-commodore-pet-2001-320008"
-version = "0.53.3"
-dependencies = [
- "common-commodore-pet",
- "postcard",
-]
-
-[[package]]
-name = "machine-commodore-pet-2001n-32k"
-version = "0.53.3"
-dependencies = [
- "common-commodore-pet",
- "postcard",
-]
-
-[[package]]
-name = "machine-commodore-pet-4032"
-version = "0.53.3"
-dependencies = [
- "common-commodore-pet",
- "postcard",
-]
-
-[[package]]
-name = "machine-commodore-pet-8032"
-version = "0.53.3"
-dependencies = [
- "common-commodore-pet",
- "postcard",
-]
-
-[[package]]
-name = "machine-commodore-vic-20-ntsc"
-version = "0.53.3"
-dependencies = [
- "common-commodore-vic-20",
-]
-
-[[package]]
-name = "machine-commodore-vic-20-pal"
-version = "0.53.3"
-dependencies = [
- "common-commodore-vic-20",
 ]
 
 [[package]]
@@ -6576,53 +6657,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "runtime-atari-2600"
-version = "0.53.3"
-dependencies = [
- "common-atari-2600",
- "emu198x-atari-tia",
- "emu198x-shell",
- "machine-atari-2600",
- "machine-atari-2600-pal",
- "postcard",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "runtime-atari-5200"
-version = "0.53.3"
-dependencies = [
- "common-atari-5200",
- "emu198x-atari-gtia",
- "emu198x-shell",
- "machine-atari-5200-ca018087",
- "machine-atari-5200-ca020108",
- "machine-atari-5200-ca021374",
- "postcard",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "runtime-atari-800xl"
-version = "0.53.3"
-dependencies = [
- "common-atari-800xl",
- "emu198x-atari-gtia",
- "emu198x-shell",
- "format198x-atari-8bit-atr",
- "format198x-atari-8bit-xex",
- "machine-atari-130xe-ntsc",
- "machine-atari-130xe-pal",
- "machine-atari-800xl",
- "machine-atari-800xl-pal",
- "postcard",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "runtime-atari-st"
 version = "0.53.3"
 dependencies = [
@@ -6714,40 +6748,6 @@ dependencies = [
  "serde_json",
  "sha2",
  "thiserror 2.0.21",
-]
-
-[[package]]
-name = "runtime-commodore-pet"
-version = "0.53.3"
-dependencies = [
- "common-commodore-pet",
- "emu198x-shell",
- "machine-commodore-pet-2001-320008",
- "machine-commodore-pet-2001n-32k",
- "machine-commodore-pet-4032",
- "machine-commodore-pet-8032",
- "postcard",
- "serde",
- "serde_json",
- "sha2",
-]
-
-[[package]]
-name = "runtime-commodore-vic-20"
-version = "0.53.3"
-dependencies = [
- "common-commodore-vic-20",
- "emu198x-esp-at-modem",
- "emu198x-mos-vic-i",
- "emu198x-shell",
- "emu198x-test-skip",
- "machine-commodore-vic-20-ntsc",
- "machine-commodore-vic-20-pal",
- "png",
- "postcard",
- "serde",
- "serde_json",
- "sha2",
 ]
 
 [[package]]
