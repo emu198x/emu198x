@@ -34,6 +34,12 @@ pub enum Family {
     /// variant yet. Use sparingly — promote to a named variant once a
     /// second machine in the same family appears.
     Other,
+    /// Tandy TRS-80 Color Computer-family machines.
+    ///
+    /// New families go at the end. A variant's position is its
+    /// discriminant, and the value a positional format such as postcard
+    /// writes, so one added in the middle changes every family after it.
+    TandyCoco,
 }
 
 /// Region or video-standard family for a machine profile.

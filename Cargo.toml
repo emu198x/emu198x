@@ -21,6 +21,7 @@ members = [
     "crates/emu198x-app-icon",
     "crates/emu198x-catalogue",
     "crates/emu198x-dragon",
+    "crates/emu198x-tandy-coco",
     "crates/emu198x-game-boy",
     "crates/emu198x-native-video",
     "crates/emu198x-web",
@@ -209,6 +210,7 @@ members = [
     "crates/machine-sega-sg-1000-ii-ntsc",
     "crates/runtime-commodore-amiga",
     "crates/emu198x-runtime-dragon",
+    "crates/emu198x-runtime-tandy-coco",
     "crates/motorola-68000",
     "crates/motorola-68010",
     "crates/motorola-68020",
@@ -257,7 +259,7 @@ bytemuck = { version = "1.23", features = ["derive"] }
 cpal = "0.18"
 # One requirement for the 81 crates that build on the shell, so a breaking
 # bump of its version is a one-line change here.
-emu198x-shell = { path = "crates/emu198x-shell", version = "0.44.7" }
+emu198x-shell = { path = "crates/emu198x-shell", version = "0.44.8" }
 flate2 = "1"
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 gilrs = "0.11"
