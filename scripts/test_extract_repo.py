@@ -283,6 +283,18 @@ class GeneratedCi(unittest.TestCase):
     def test_a_chip_without_the_shell_installs_nothing(self) -> None:
         self.assertNotIn("linux-packages", self.ci({"serde"}))
 
+    def test_a_crate_whose_features_nothing_enables_tests_them_all(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            target = pathlib.Path(tmp)
+            extract_repo.skeleton(
+                {"name": "test-family", "summary": "fixture", "coverage_floor": 70, "all_features": True},
+                target,
+                ["test-crate"],
+                {"serde"},
+            )
+            self.assertIn("all-features: true", (target / ".github/workflows/ci.yml").read_text())
+        self.assertNotIn("all-features", self.ci({"serde"}))
+
 
 class CarriedAttributes(unittest.TestCase):
     RULES = textwrap.dedent(

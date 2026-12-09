@@ -381,6 +381,9 @@ consumers = "Used by the Acorn Atom, Electron and BBC Micro repositories."
 # in the extracted repository without a corpus, with default features as the
 # shared CI runs them.
 coverage_floor = 91
+# The `uef` feature is off by default and no crate here enables it, so CI
+# builds and tests with every feature as well.
+all_features = true
 
 [[repo]]
 name = "acorn-atom"
