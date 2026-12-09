@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Add `Family::TandyCoco`, named `tandy-coco` in `machine.family` queries, for
+  the Tandy CoCo family that is separating from the Dragon.
 - Add the shared `--fullscreen` launch option for desktop machine binaries.
 
 - Add optional typed CPU, blitter and disk-DMA provenance to shared
