@@ -58,3 +58,79 @@ data = [
     "test-data/synthetic-firmware/dragon-32-control.rom",
     "test-data/synthetic-firmware/dragon-32.rom",
 ]
+
+[[repo]]
+name = "sinclair-zx80"
+crates = [
+    "emu198x-common-sinclair-zx80",
+    "emu198x-machine-sinclair-zx80",
+    "emu198x-machine-sinclair-zx80-usa",
+    "emu198x-runtime-sinclair-zx80",
+]
+summary = "The Sinclair ZX80 family: shared ZX80 wiring, the UK and US boards, and the headless runtime."
+consumers = "Used by the Emu198x ZX80 binary and the browser fleet."
+# 78.11% line coverage across the family's crates on 2026-12-09, measured
+# in the extracted repository without a corpus.
+coverage_floor = 78
+# The tests boot the ZX80's synthetic ROMs and replay the saved board states.
+# The .asm files are the sources the build script's byte images come from.
+data = [
+    "test-data/zx80",
+    "test-data/synthetic-firmware/build-synthetic-firmware.py",
+    "test-data/synthetic-firmware/sinclair-zx80-control.rom",
+    "test-data/synthetic-firmware/sinclair-zx80-display.asm",
+    "test-data/synthetic-firmware/sinclair-zx80.rom",
+]
+
+[[repo]]
+name = "sinclair-zx81"
+crates = [
+    "emu198x-common-sinclair-zx81",
+    "emu198x-machine-sinclair-zx81",
+    "emu198x-machine-timex-ts1000",
+    "emu198x-runtime-sinclair-zx81",
+]
+summary = "The Sinclair ZX81 family: shared ZX81 wiring, the ZX81 and Timex TS1000 boards, and the headless runtime."
+consumers = "Used by the Emu198x ZX81 binary and the browser fleet."
+# 80.18% line coverage across the family's crates on 2026-12-09, measured
+# in the extracted repository without a corpus.
+coverage_floor = 80
+# The tests boot the ZX81's synthetic ROMs and replay the saved board states.
+# The .asm files are the sources the build script's byte images come from.
+data = [
+    "test-data/zx81",
+    "test-data/synthetic-firmware/build-synthetic-firmware.py",
+    "test-data/synthetic-firmware/sinclair-zx81-control.rom",
+    "test-data/synthetic-firmware/sinclair-zx81-display.asm",
+    "test-data/synthetic-firmware/sinclair-zx81-keyboard.asm",
+    "test-data/synthetic-firmware/sinclair-zx81-keyboard.rom",
+    "test-data/synthetic-firmware/sinclair-zx81.rom",
+]
+
+[[repo]]
+name = "msx"
+crates = [
+    "emu198x-common-msx",
+    "emu198x-machine-mitsubishi-ml-f80",
+    "emu198x-machine-mitsubishi-ml-fx1",
+    "emu198x-machine-panasonic-fs-a1",
+    "emu198x-machine-philips-vg-8235-00",
+    "emu198x-machine-sony-hb-10",
+    "emu198x-machine-sony-hb-10p",
+    "emu198x-machine-sony-hb-f1",
+    "emu198x-machine-toshiba-hx-10",
+    "emu198x-machine-yamaha-cx5m",
+    "emu198x-runtime-msx",
+]
+summary = "The MSX family: shared MSX wiring, the nine manufacturer boards, and the headless runtime."
+consumers = "Used by the Emu198x MSX binary and the browser fleet."
+# 87.17% line coverage across the family's crates on 2026-12-09, measured
+# in the extracted repository without a corpus.
+coverage_floor = 87
+# The boards' tests boot the synthetic MSX ROM, and the runtime replays the
+# saved version-10 board states (38 MB, the largest data any family carries).
+data = [
+    "test-data/msx",
+    "test-data/synthetic-firmware/build-synthetic-firmware.py",
+    "test-data/synthetic-firmware/msx.rom",
+]
