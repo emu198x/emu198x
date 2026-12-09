@@ -224,6 +224,21 @@ fn original(id: &str) -> Vec<u8> {
     .expect("original save")
 }
 #[test]
+fn a_cocos_saved_state_is_rejected_cleanly() {
+    // The CoCo's fixtures stay in this directory for the CoCo runtime. Their
+    // model index (2 or 3) is not a Dragon value, so the Dragon runtime must
+    // refuse them without panicking and without changing.
+    for id in ["coco1", "coco2"] {
+        let saved = original(id);
+        for target in Model::ALL {
+            let mut r = DragonRuntime::blank(target);
+            let before = r.snapshot().expect("snapshot");
+            assert!(r.restore(&saved).is_err(), "{id} into {target:?}");
+            assert_eq!(r.snapshot().expect("unchanged"), before);
+        }
+    }
+}
+#[test]
 fn wrong_profile_embedded_board_and_video_reject_atomically() {
     for target in Model::ALL {
         let initial = original(target.variant_id());
@@ -253,11 +268,7 @@ fn wrong_profile_embedded_board_and_video_reject_atomically() {
             postcard::from_bytes(&initial).expect("owning envelope");
         wrong_video.machine = wrong_video
             .machine
-            .with_video_standard(if target.is_coco() {
-                emu198x_common_dragon::VideoStandard::Pal
-            } else {
-                emu198x_common_dragon::VideoStandard::Ntsc
-            });
+            .with_video_standard(emu198x_common_dragon::VideoStandard::Ntsc);
         assert!(
             r.restore(&postcard::to_allocvec(&wrong_video).expect("wrong video"))
                 .is_err()

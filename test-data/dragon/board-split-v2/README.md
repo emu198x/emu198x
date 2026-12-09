@@ -6,6 +6,11 @@ the explicitly ignored capture helper requires a new output directory in
 `EMU198X_DRAGON_BOARD_CAPTURE`. Ordinary replay always requires these files.
 All firmware, guest code and media are project-owned synthetic inputs.
 
+The `coco1` and `coco2` files are now read by `emu198x-runtime-tandy-coco`,
+which carries its own copy of the recipe. `emu198x-runtime-dragon` replays
+only the `dragon32`, `dragon64` and `dragon64-native` files, and checks that it
+rejects the two CoCo saves.
+
 The four existing profiles and a Dragon 64 native-mode case each include the
 whole initial envelope, whole continued envelope, all pixels/dimensions/
 timestamps of three emitted native frames, and all float audio sample bits.
