@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Save states use the CoCo's own format. A save written by `emu198x-dragon` no
+  longer loads, and says so.
+
 ### Added
 
 - Begin as a copy of `emu198x-dragon` 0.53.3. It runs the Tandy CoCo 1 and

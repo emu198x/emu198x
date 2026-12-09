@@ -225,11 +225,11 @@ fn original(id: &str) -> Vec<u8> {
 }
 #[test]
 fn a_cocos_saved_state_is_rejected_cleanly() {
-    // The CoCo's fixtures stay in this directory for the CoCo runtime. Their
-    // model index (2 or 3) is not a Dragon value, so the Dragon runtime must
+    // These are CoCo saves, kept in `foreign/` for this test. Their model
+    // index (2 or 3) is not a Dragon value, so the Dragon runtime must
     // refuse them without panicking and without changing.
     for id in ["coco1", "coco2"] {
-        let saved = original(id);
+        let saved = original(&format!("foreign/{id}"));
         for target in Model::ALL {
             let mut r = DragonRuntime::blank(target);
             let before = r.snapshot().expect("snapshot");

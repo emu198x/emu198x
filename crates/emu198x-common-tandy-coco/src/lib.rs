@@ -7,10 +7,7 @@
 //! deliberately stops short of a full native runtime; later runtime crates
 //! should build on this API rather than duplicating the harness wiring.
 
-mod cassette_recording;
 pub mod disk_serde;
-
-pub use cassette_recording::{CassetteDacRun, CassetteRecording};
 
 use std::collections::VecDeque;
 use std::error::Error;
@@ -133,70 +130,20 @@ const DRAGON_DOS_SIGNATURE: &[u8; 2] = b"DK";
 
 /// Board-level memory decode variant: a Tandy Color Computer.
 ///
-/// A save records the model as a postcard variant index. The CoCo's common
-/// crate began as a copy of the Dragon's, whose model enum ran `Dragon32`,
-/// `Dragon64Compat`, `Dragon64Mode`, `CoCo`, `CoCo64k`; the CoCo variants
-/// stay at 3 and 4 so every existing save stays readable, and indices 0 to
-/// 2 are reserved. Until the CoCo has its own save format, each variant's
-/// wire value is fixed by [`CocoHardwareModel::wire_index`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// A save records the model as a postcard variant index: `Coco` is 0 and
+/// `Coco64k` is 1. The variant names are also the JSON names, which keep the
+/// spelling `CoCo` and `CoCo64k`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CocoHardwareModel {
     /// Tandy Color Computer with 16 or 32 KiB: the RAM-size sense on PIA1 PB2
     /// tied high.
+    #[serde(rename = "CoCo")]
     Coco,
     /// Tandy Color Computer 2 with 64 KiB: the RAM-size sense on PIA1 PB2
     /// follows PIA0 PB6, which is how Extended Color BASIC finds the
     /// 64 KiB chips (MAME `coco.cpp`, `pia1_pb_r`).
+    #[serde(rename = "CoCo64k")]
     Coco64k,
-}
-
-/// The save-file shape of [`CocoHardwareModel`]: the variant order the
-/// saves were written with. The first three held the Dragon 32 and Dragon 64
-/// models, which this crate no longer has; they hold their places until the
-/// CoCo's own save format and refuse to load.
-/// Its variant names are the JSON wire names, so `CoCo` and `CoCo64k` keep their spelling.
-#[derive(Deserialize)]
-#[serde(rename = "DragonHardwareModel")]
-enum WireHardwareModel {
-    ReservedDragon32,
-    ReservedDragon64Compat,
-    ReservedDragon64Mode,
-    CoCo,
-    CoCo64k,
-}
-
-impl CocoHardwareModel {
-    /// The postcard variant index this model has always been saved with.
-    const fn wire_index(self) -> u32 {
-        match self {
-            Self::Coco => 3,
-            Self::Coco64k => 4,
-        }
-    }
-}
-
-impl Serialize for CocoHardwareModel {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let name = match self {
-            Self::Coco => "CoCo",
-            Self::Coco64k => "CoCo64k",
-        };
-        serializer.serialize_unit_variant("DragonHardwareModel", self.wire_index(), name)
-    }
-}
-
-impl<'de> Deserialize<'de> for CocoHardwareModel {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        match WireHardwareModel::deserialize(deserializer)? {
-            WireHardwareModel::CoCo => Ok(Self::Coco),
-            WireHardwareModel::CoCo64k => Ok(Self::Coco64k),
-            WireHardwareModel::ReservedDragon32
-            | WireHardwareModel::ReservedDragon64Compat
-            | WireHardwareModel::ReservedDragon64Mode => Err(serde::de::Error::custom(
-                "this save names a Dragon model, not a Tandy CoCo",
-            )),
-        }
-    }
 }
 
 const XROAR_AUDIO_MAX_V: f32 = 4.70;
@@ -1980,24 +1927,10 @@ struct CocoMemory {
     cartridge_sound_level: f32,
 }
 
-/// A save-layout slot that only the Dragon 64 ever filled.
-///
-/// The CoCo's save format began as the Dragon's. The Dragon 64's mode ROM,
-/// its compatible ROM and its ACIA each held a place in it. A CoCo never
-/// fills them, so they are always written as `None`. This type has no
-/// values, so a save that did fill one fails to load. It holds those places
-/// until the CoCo's own save format and nothing reads it.
-#[derive(Serialize, Deserialize)]
-enum ReservedDragon64Slot {}
-
 #[derive(Serialize, Deserialize)]
 struct CocoMemorySnapshot {
     ram: Vec<u8>,
     rom: Vec<u8>,
-    /// Reserved: the Dragon 64's compatible ROM.
-    reserved_dragon64_compat_rom: Option<ReservedDragon64Slot>,
-    /// Reserved: the Dragon 64's mode ROM.
-    reserved_dragon64_mode_rom: Option<ReservedDragon64Slot>,
     model: CocoHardwareModel,
     pia0: Pia6821,
     pia1: Pia6821,
@@ -2011,11 +1944,6 @@ struct CocoMemorySnapshot {
     cartridge: Option<CocoCartridge>,
     disk_controller: Option<DragonDosController>,
     cartridge_sound_level: f32,
-    /// Reserved: the Dragon 64's ACIA.
-    reserved_acia: Option<ReservedDragon64Slot>,
-    /// Reserved: the ACIA crystal's remainder; always written as zero, and
-    /// ignored on load.
-    reserved_acia_xtal_remainder: u64,
 }
 
 /// A snapshot written before the deck gate existed had the deck running.
@@ -2031,8 +1959,6 @@ impl Serialize for CocoMemory {
         CocoMemorySnapshot {
             ram: self.ram.to_vec(),
             rom: self.rom.to_vec(),
-            reserved_dragon64_compat_rom: None,
-            reserved_dragon64_mode_rom: None,
             model: self.model,
             pia0: self.pia0.clone(),
             pia1: self.pia1.clone(),
@@ -2045,8 +1971,6 @@ impl Serialize for CocoMemory {
             cartridge: self.cartridge.clone(),
             disk_controller: self.disk_controller.clone(),
             cartridge_sound_level: self.cartridge_sound_level,
-            reserved_acia: None,
-            reserved_acia_xtal_remainder: 0,
         }
         .serialize(serializer)
     }
@@ -3136,9 +3060,6 @@ pub struct CocoState {
     cycles: u64,
     master_ticks: u64,
     instructions: u64,
-    // The runtime stores this after the legacy board payload in version 3.
-    #[serde(skip)]
-    cassette_recording: CassetteRecording,
 }
 
 struct DiagnosticCycleTrace<'a> {
@@ -3181,7 +3102,6 @@ impl CocoState {
             cycles: 0,
             master_ticks: 0,
             instructions: 0,
-            cassette_recording: CassetteRecording::default(),
         };
         machine.cpu.reset();
         machine.memory.pia0.set_signal_level(PiaSignal::Ca1, true);
@@ -3564,17 +3484,6 @@ impl CocoState {
         self.memory.deck_running = running;
     }
 
-    /// Returns the live CoCo cassette output independently of mounted input.
-    #[must_use]
-    pub const fn cassette_recording(&self) -> &CassetteRecording {
-        &self.cassette_recording
-    }
-
-    /// Restores cassette output alongside a decoded legacy board payload.
-    pub fn restore_cassette_recording(&mut self, recording: CassetteRecording) {
-        self.cassette_recording = recording;
-    }
-
     /// Returns whether the cassette motor relay line is on.
     #[must_use]
     pub fn cassette_motor_on(&self) -> bool {
@@ -3820,16 +3729,6 @@ impl CocoState {
         mut diagnostics: Option<&mut DiagnosticCycleTrace<'_>>,
     ) {
         self.memory.advance_cassette(master_ticks);
-        if !matches!(
-            self.memory.model,
-            CocoHardwareModel::Coco | CocoHardwareModel::Coco64k
-        ) {
-            self.cassette_recording.sample(
-                self.memory.pia1.ca2 && self.memory.deck_running,
-                self.memory.pia1.pa & 0xfc,
-                master_ticks,
-            );
-        }
         let bus_cycle = diagnostics
             .as_ref()
             .and_then(|diagnostics| (diagnostics.trace_limit != 0).then_some(diagnostics.cycle));
@@ -6226,18 +6125,16 @@ mod tests {
     }
 
     #[test]
-    fn hardware_model_keeps_the_wire_values_the_saves_were_written_with() {
-        // Index 3 and 4 in the order the enum had with the Dragon models first.
+    fn hardware_model_wire_values_are_zero_and_one() {
         for (model, bytes) in [
-            (CocoHardwareModel::Coco, [3]),
-            (CocoHardwareModel::Coco64k, [4]),
+            (CocoHardwareModel::Coco, [0]),
+            (CocoHardwareModel::Coco64k, [1]),
         ] {
             assert_eq!(postcard::to_allocvec(&model).expect("encode"), bytes);
             let restored: CocoHardwareModel = postcard::from_bytes(&bytes).expect("decode");
             assert_eq!(restored, model);
         }
-        // Indices 0 to 2 were the Dragon 32 and the Dragon 64's two modes; 5 never existed.
-        for index in [0_u8, 1, 2, 5] {
+        for index in [2_u8, 3, 4] {
             assert!(
                 postcard::from_bytes::<CocoHardwareModel>(&[index]).is_err(),
                 "index {index} must not decode"
@@ -6246,12 +6143,12 @@ mod tests {
     }
 
     #[test]
-    fn reserved_dragon64_slots_are_saved_empty_and_refuse_content() {
+    fn memory_save_has_the_model_straight_after_the_rom() {
         let rom = rom_with_reset_vector(0x8000);
         let machine = CocoState::new(&rom);
         let bytes = postcard::to_allocvec(&machine.memory).expect("encode");
-        // ram and rom are length-prefixed; the compatible and mode ROM slots
-        // follow, both `None`.
+        // ram and rom are length-prefixed; no slot sits between the ROM and
+        // the model, which is `Coco` (0).
         let rom_end = {
             let (ram, rest) = postcard::take_from_bytes::<Vec<u8>>(&bytes).expect("ram");
             assert_eq!(ram.len(), FULL_RAM_SIZE);
@@ -6259,17 +6156,7 @@ mod tests {
             assert_eq!(rom.len(), ROM_SIZE);
             bytes.len() - rest.len()
         };
-        assert_eq!(&bytes[rom_end..rom_end + 2], [0, 0]);
-        assert!(
-            postcard::from_bytes::<Option<ReservedDragon64Slot>>(&[0])
-                .expect("empty slot")
-                .is_none()
-        );
-        assert!(postcard::from_bytes::<Option<ReservedDragon64Slot>>(&[1, 0]).is_err());
-        let mut filled = bytes.clone();
-        filled[rom_end] = 1;
-        filled.insert(rom_end + 1, 0);
-        assert!(postcard::from_bytes::<CocoMemory>(&filled).is_err());
+        assert_eq!(bytes[rom_end], 0);
         let restored: CocoMemory = postcard::from_bytes(&bytes).expect("decode");
         assert_eq!(restored.model, machine.memory.model);
     }

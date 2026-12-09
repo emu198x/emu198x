@@ -6,12 +6,14 @@ the explicitly ignored capture helper requires a new output directory in
 `EMU198X_DRAGON_BOARD_CAPTURE`. Ordinary replay always requires these files.
 All firmware, guest code and media are project-owned synthetic inputs.
 
-The `coco1` and `coco2` files are now read by `emu198x-runtime-tandy-coco`,
-which carries its own copy of the recipe. `emu198x-runtime-dragon` replays
-only the `dragon32`, `dragon64` and `dragon64-native` files, and checks that it
-rejects the two CoCo saves.
+The CoCo's fixtures have moved to `test-data/tandy-coco/boards-v1/`: its
+frames and audio moved unchanged, and its states were recaptured in the CoCo's
+own save format. `emu198x-runtime-dragon` replays only the `dragon32`,
+`dragon64` and `dragon64-native` files. It also checks that it rejects the
+two CoCo saves in `foreign/`, which are the old `coco1.state` and
+`coco2.state` that this emulator wrote when it still ran the CoCo.
 
-The four existing profiles and a Dragon 64 native-mode case each include the
+The Dragon profiles and a Dragon 64 native-mode case each include the
 whole initial envelope, whole continued envelope, all pixels/dimensions/
 timestamps of three emitted native frames, and all float audio sample bits.
 The guest configures PIA lines and drives the DAC. Captures include keyboard
@@ -19,14 +21,6 @@ and joystick state, SAM/CPU phase after partial stepping, mounted synthetic
 CAS/VDK media and Dragon 64 ACIA input. Prior host audio is drained before the
 snapshot. Both original live execution and restored execution must match.
 
-- `coco1.after.state`: SHA-256 `f443006aef63325f2be8b73f0eadeeb88c53caced2485baea6ebad5735a3052f`
-- `coco1.audio`: SHA-256 `197ea632d0552c7de41e54613f8ec3301cf2c2432bdfdf857fd1475607ba8018`
-- `coco1.frames`: SHA-256 `f7874dcfb8ccea07b3a0090ced25a2a950fd64ed98ee51a6082449494f534ed7`
-- `coco1.state`: SHA-256 `3c7f64d03d0b79798d059d8d450324c5dffbba28554dd0c721dc163bd5cda26a`
-- `coco2.after.state`: SHA-256 `29d73cb96d8bbd710fc9db11da2781d3f2ed1813a3ec794fc16e490af1ad408a`
-- `coco2.audio`: SHA-256 `197ea632d0552c7de41e54613f8ec3301cf2c2432bdfdf857fd1475607ba8018`
-- `coco2.frames`: SHA-256 `f7874dcfb8ccea07b3a0090ced25a2a950fd64ed98ee51a6082449494f534ed7`
-- `coco2.state`: SHA-256 `7668baf44eeabeb32ff3d3cf08f4475363adc107bcd5aa4116805c8e0363b798`
 - `dragon32.after.state`: SHA-256 `7616ae3fedf6d257ba188d916a6704b7e6ce33bd44d8795d53e77b8845a7d402`
 - `dragon32.audio`: SHA-256 `454598ef03e9ef2cd102ff9003262092e9fd5710e407ce8c2db03f2d0a1e79ba`
 - `dragon32.frames`: SHA-256 `75e832f59aaff779c1e46e8ed5c8682538df71fec8a2d293bf07221a9d49d2a9`
@@ -47,8 +41,10 @@ boot tests use the corrected `$8000` vector in the shared synthetic firmware.
 
 - `control.rom`: SHA-256 `6ed1b1d1007c23d4d3d7e45d1669d9f9945c15c024138a8cc0242598342af293`
 
-The legacy captures retain mounted VDK state even in the CoCo envelopes:
-the old loader accepted that undeclared slot. This is save-compatibility
-coverage, not a claim that a CoCo has DragonDOS hardware. CoCo profiles still
-offer only their existing tape/cartridge surfaces; proper CoCo disk-controller
-hardware is separate work. No new disk capability is introduced by the split.
+- `foreign/coco1.state`: SHA-256 `3c7f64d03d0b79798d059d8d450324c5dffbba28554dd0c721dc163bd5cda26a`
+- `foreign/coco2.state`: SHA-256 `7668baf44eeabeb32ff3d3cf08f4475363adc107bcd5aa4116805c8e0363b798`
+
+The two `foreign/` files are CoCo saves, kept only to prove this runtime
+refuses them. They retain mounted VDK state, because the old loader accepted
+that undeclared slot. The matching `.after.state`, `.frames` and `.audio`
+files are no longer here.

@@ -8,64 +8,23 @@ use serde::{Deserialize, Serialize};
 
 /// Tandy CoCo model.
 ///
-/// A save records the model as a postcard variant index. The CoCo split
-/// from the Dragon family with the Dragon 32 and Dragon 64 at indices 0 and
-/// 1, so the CoCo 1 and CoCo 2 stay at 2 and 3 to keep every existing save
-/// readable. [`Model::wire_index`] holds those numbers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+/// A save records the model as a postcard variant index: `Coco1Ntsc` is 0
+/// and `Coco2Ntsc` is 1. The variant names are also the JSON names, which
+/// keep the spelling `CoCo1Ntsc` and `CoCo2Ntsc`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Model {
     /// Tandy Color Computer (1980), NTSC: 16 or 32 KiB, Color BASIC with
     /// Extended Color BASIC if fitted.
+    #[serde(rename = "CoCo1Ntsc")]
     Coco1Ntsc,
     /// Tandy Color Computer 2 (1983), NTSC, with 64 KiB.
+    #[serde(rename = "CoCo2Ntsc")]
     Coco2Ntsc,
-}
-
-/// The save-file shape of [`Model`]: the variant order the saves were
-/// written with, Dragon slots included. Only used to read them back.
-/// Its variant names are the JSON wire names, so `CoCo1Ntsc` and `CoCo2Ntsc` keep their spelling.
-#[derive(Deserialize)]
-#[serde(rename = "Model")]
-enum WireModel {
-    Dragon32Pal,
-    Dragon64Pal,
-    CoCo1Ntsc,
-    CoCo2Ntsc,
-}
-
-impl Serialize for Model {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let name = match self {
-            Self::Coco1Ntsc => "CoCo1Ntsc",
-            Self::Coco2Ntsc => "CoCo2Ntsc",
-        };
-        serializer.serialize_unit_variant("Model", self.wire_index(), name)
-    }
-}
-
-impl<'de> Deserialize<'de> for Model {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        match WireModel::deserialize(deserializer)? {
-            WireModel::CoCo1Ntsc => Ok(Self::Coco1Ntsc),
-            WireModel::CoCo2Ntsc => Ok(Self::Coco2Ntsc),
-            WireModel::Dragon32Pal | WireModel::Dragon64Pal => Err(serde::de::Error::custom(
-                "this save names a Dragon model, not a Tandy CoCo",
-            )),
-        }
-    }
 }
 
 impl Model {
     pub const ALL: [Self; 2] = [Self::Coco1Ntsc, Self::Coco2Ntsc];
     pub const VARIANT_IDS: [&'static str; 2] = ["coco1", "coco2"];
-
-    /// The variant index a save records for this model.
-    const fn wire_index(self) -> u32 {
-        match self {
-            Self::Coco1Ntsc => 2,
-            Self::Coco2Ntsc => 3,
-        }
-    }
 
     /// The board's television standard.
     #[must_use]
@@ -282,27 +241,26 @@ mod tests {
     }
 
     #[test]
-    fn model_wire_values_match_the_saves_the_dragon_runtime_wrote() {
+    fn model_wire_values_are_zero_and_one() {
         // Saves are positional postcard, so the variant index is the save
-        // format. The Dragon 32 and 64 held 0 and 1.
+        // format.
         assert_eq!(
             postcard::to_allocvec(&Model::Coco1Ntsc).expect("encodes"),
-            [2]
+            [0]
         );
         assert_eq!(
             postcard::to_allocvec(&Model::Coco2Ntsc).expect("encodes"),
-            [3]
+            [1]
         );
         assert_eq!(
-            postcard::from_bytes::<Model>(&[2]).expect("decodes"),
+            postcard::from_bytes::<Model>(&[0]).expect("decodes"),
             Model::Coco1Ntsc
         );
         assert_eq!(
-            postcard::from_bytes::<Model>(&[3]).expect("decodes"),
+            postcard::from_bytes::<Model>(&[1]).expect("decodes"),
             Model::Coco2Ntsc
         );
-        assert!(postcard::from_bytes::<Model>(&[0]).is_err());
-        assert!(postcard::from_bytes::<Model>(&[1]).is_err());
-        assert!(postcard::from_bytes::<Model>(&[4]).is_err());
+        assert!(postcard::from_bytes::<Model>(&[2]).is_err());
+        assert!(postcard::from_bytes::<Model>(&[3]).is_err());
     }
 }

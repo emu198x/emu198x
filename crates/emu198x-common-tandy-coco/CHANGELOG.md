@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Give the CoCo its own save layout. The memory snapshot drops the Dragon 64's
+  three reserved slots and the ACIA crystal remainder, and `CocoHardwareModel`
+  serialises as `Coco` = 0 and `Coco64k` = 1. Saves written by `emu198x-dragon`
+  are refused.
 - Types take CoCo names: `DragonState` is `CocoState`, `DragonCore` is `CocoCore`,
   `DragonHardwareModel` is `CocoHardwareModel` (variants `Coco` and `Coco64k`),
   `DragonKey`, `DragonKeyboard`, `DragonBoard` and `DragonHardware` likewise, and
@@ -22,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- Take out the cassette recorder (`CassetteRecording`, `CassetteDacRun` and the
+  `CocoCore` and `CocoState` accessors for it). It only ever sampled the Dragon
+  models, so a CoCo never filled it.
 - Take the Dragon 32 and Dragon 64 out: the 64's ROM select, mode ROM and 6551
   ACIA with its serial queries and the `emu198x-mos-acia-6551` dependency, the
   `Dragon32`, `Dragon64Compat` and `Dragon64Mode` models, the Dragon boards'

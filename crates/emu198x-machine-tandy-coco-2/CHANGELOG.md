@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The CoCo 2 board's saved state follows the CoCo's own save layout. Saves written by
+  `emu198x-dragon` are refused.
 - First release under the `emu198x-machine-tandy-coco-2` name. Until now the crate was
   `machine-tandy-coco-2`, versioned with the Emu198x suite and unpublished.
 - Types take CoCo names: the board alias `Dragon32` is `Coco2`, and the re-exported
