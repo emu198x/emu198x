@@ -12,9 +12,9 @@ use emu198x_shell::{FamilyRuntime, FirmwareOverrides, MachineError, build_varian
 use std::borrow::Cow;
 use std::time::Duration;
 
+use emu198x_runtime_acorn_atom::{AtomRuntime, Model};
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{ButtonInputMap, KeyCode, UiSystem, VariantInfo};
-use runtime_acorn_atom::{AtomRuntime, Model};
 
 use crate::app::Atom;
 
@@ -112,7 +112,7 @@ impl UiSystem for AtomSystem {
 }
 
 /// Map a physical host key to its Atom key name (matched by
-/// `runtime-acorn-atom`'s `key_from_name`). The Atom's keyboard is uppercase,
+/// `emu198x-runtime-acorn-atom`'s `key_from_name`). The Atom's keyboard is uppercase,
 /// so the unshifted letter and digit keys cover ordinary typing; only the keys
 /// the runtime scans are mapped here.
 fn map_atom_keys(code: KeyCode) -> Option<&'static [&'static str]> {

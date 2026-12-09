@@ -5,11 +5,11 @@
 use std::path::Path;
 use std::path::PathBuf;
 
+use emu198x_runtime_acorn_electron::{ElectronRuntime, ElectronSessionQueryProvider, Model};
 use emu198x_shell::launch::{Args, LaunchError, MachineApp};
 use emu198x_shell::{
     FirmwareOverrides, MediaKind, build_variant, build_variant_or_blank, read_media_asset,
 };
-use runtime_acorn_electron::{ElectronRuntime, ElectronSessionQueryProvider, Model};
 use serde_json::{Map, Value};
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -54,9 +54,9 @@ impl MachineApp for Electron {
         match flag {
             "--os" | "--basic" => {
                 let id = if flag == "--os" {
-                    runtime_acorn_electron::OS_FIRMWARE_ID
+                    emu198x_runtime_acorn_electron::OS_FIRMWARE_ID
                 } else {
-                    runtime_acorn_electron::BASIC_FIRMWARE_ID
+                    emu198x_runtime_acorn_electron::BASIC_FIRMWARE_ID
                 };
                 self.firmware.by_id.insert(id.to_owned(), args.path(flag)?);
             }
@@ -74,7 +74,7 @@ impl MachineApp for Electron {
             "--adfs" => {
                 self.model = Model::ElectronPlus3;
                 self.firmware.by_id.insert(
-                    runtime_acorn_electron::ADFS_FIRMWARE_ID.to_owned(),
+                    emu198x_runtime_acorn_electron::ADFS_FIRMWARE_ID.to_owned(),
                     args.path(flag)?,
                 );
             }
@@ -120,7 +120,11 @@ impl MachineApp for Electron {
     /// The discs named by `--disk` and `--disk-1`.
     fn startup_media(&self) -> Result<Vec<(String, MediaKind, Vec<u8>)>, LaunchError> {
         let mut media = Vec::new();
-        for (path, slot) in self.disks.iter().zip(runtime_acorn_electron::DISK_SLOTS) {
+        for (path, slot) in self
+            .disks
+            .iter()
+            .zip(emu198x_runtime_acorn_electron::DISK_SLOTS)
+        {
             let Some(path) = path else { continue };
             let loaded = read_media_asset(path, MediaKind::Disk).map_err(|err| {
                 LaunchError::Run(format!("failed to load disc {}: {err}", path.display()))
@@ -168,7 +172,7 @@ impl Electron {
             && self
                 .firmware
                 .by_id
-                .contains_key(runtime_acorn_electron::ADFS_FIRMWARE_ID)
+                .contains_key(emu198x_runtime_acorn_electron::ADFS_FIRMWARE_ID)
         {
             return Err(LaunchError::Usage(
                 "acorn-electron-adfs needs the Plus 3; add --model acorn-electron-plus3".to_owned(),
@@ -213,7 +217,7 @@ mod tests {
         assert_eq!(
             app.firmware
                 .by_id
-                .get(runtime_acorn_electron::ADFS_FIRMWARE_ID)
+                .get(emu198x_runtime_acorn_electron::ADFS_FIRMWARE_ID)
                 .map(PathBuf::as_path),
             Some(Path::new("/tmp/adfs.rom"))
         );
@@ -257,14 +261,14 @@ mod tests {
         assert_eq!(
             app.firmware
                 .by_id
-                .get(runtime_acorn_electron::OS_FIRMWARE_ID)
+                .get(emu198x_runtime_acorn_electron::OS_FIRMWARE_ID)
                 .expect("parsed by CLI"),
             Path::new("/tmp/os")
         );
         assert_eq!(
             app.firmware
                 .by_id
-                .get(runtime_acorn_electron::BASIC_FIRMWARE_ID)
+                .get(emu198x_runtime_acorn_electron::BASIC_FIRMWARE_ID)
                 .expect("parsed by CLI"),
             Path::new("/tmp/basic")
         );
@@ -291,13 +295,13 @@ mod tests {
         assert_eq!(
             app.firmware
                 .by_id
-                .get(runtime_acorn_electron::OS_FIRMWARE_ID),
+                .get(emu198x_runtime_acorn_electron::OS_FIRMWARE_ID),
             Some(&PathBuf::from("os.rom"))
         );
         assert_eq!(
             app.firmware
                 .by_id
-                .get(runtime_acorn_electron::BASIC_FIRMWARE_ID),
+                .get(emu198x_runtime_acorn_electron::BASIC_FIRMWARE_ID),
             Some(&PathBuf::from("basic.rom"))
         );
         assert_eq!(common.scale, Some(2));

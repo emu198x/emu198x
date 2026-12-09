@@ -3,10 +3,10 @@
 use std::fs;
 use std::path::PathBuf;
 
+use emu198x_runtime_acorn_atom::{AtomRuntime, AtomSessionQueryProvider, Model};
 use emu198x_shell::export::write_new_file;
 use emu198x_shell::launch::{Args, LaunchError, MachineApp};
 use emu198x_shell::{FirmwareOverrides, HeadlessSession, build_variant, build_variant_or_blank};
-use runtime_acorn_atom::{AtomRuntime, AtomSessionQueryProvider, Model};
 use serde_json::{Map, Value};
 
 /// The machine configuration the flags build up.
@@ -188,7 +188,9 @@ mod tests {
             panic!("expected a run");
         };
         assert_eq!(
-            app.firmware.by_id.get(runtime_acorn_atom::BIOS_FIRMWARE_ID),
+            app.firmware
+                .by_id
+                .get(emu198x_runtime_acorn_atom::BIOS_FIRMWARE_ID),
             Some(&PathBuf::from("atom.rom"))
         );
         assert_eq!(app.model, Model::AtomFull);

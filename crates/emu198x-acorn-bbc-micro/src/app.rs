@@ -2,12 +2,12 @@
 
 use std::path::PathBuf;
 
+use emu198x_runtime_acorn_bbc_micro::{BbcMicroRuntime, BbcMicroSessionQueryProvider, Model};
 use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
 use emu198x_shell::{
     FirmwareOverrides, MediaKind, build_variant, build_variant_or_blank, build_variant_with,
     read_media_asset,
 };
-use runtime_acorn_bbc_micro::{BbcMicroRuntime, BbcMicroSessionQueryProvider, Model};
 use serde_json::{Map, Value};
 
 /// The machine configuration the flags build up.
@@ -146,7 +146,7 @@ impl MachineApp for Bbc {
         let mut runtime = if self
             .firmware
             .by_id
-            .contains_key(runtime_acorn_bbc_micro::BASIC_FIRMWARE_ID)
+            .contains_key(emu198x_runtime_acorn_bbc_micro::BASIC_FIRMWARE_ID)
         {
             self.build_with_basic()?
         } else {
@@ -161,7 +161,7 @@ impl MachineApp for Bbc {
         if self
             .firmware
             .by_id
-            .contains_key(runtime_acorn_bbc_micro::BASIC_FIRMWARE_ID)
+            .contains_key(emu198x_runtime_acorn_bbc_micro::BASIC_FIRMWARE_ID)
         {
             return self.build_runtime();
         }
@@ -175,7 +175,11 @@ impl MachineApp for Bbc {
     /// The discs named by `--disk` and `--disk-1`.
     fn startup_media(&self) -> Result<Vec<(String, MediaKind, Vec<u8>)>, LaunchError> {
         let mut media = Vec::new();
-        for (path, slot) in self.disks.iter().zip(runtime_acorn_bbc_micro::DISK_SLOTS) {
+        for (path, slot) in self
+            .disks
+            .iter()
+            .zip(emu198x_runtime_acorn_bbc_micro::DISK_SLOTS)
+        {
             let Some(path) = path else { continue };
             if !self.model.has_disc() {
                 return Err(LaunchError::Usage(format!(
@@ -358,7 +362,7 @@ mod tests {
         assert_eq!(
             app.firmware
                 .by_id
-                .get(runtime_acorn_bbc_micro::MOS_FIRMWARE_ID),
+                .get(emu198x_runtime_acorn_bbc_micro::MOS_FIRMWARE_ID),
             Some(&PathBuf::from("mos.rom"))
         );
         assert_eq!(common.scale, Some(2));
@@ -421,13 +425,13 @@ mod tests {
         assert_eq!(
             app.firmware
                 .by_id
-                .get(runtime_acorn_bbc_micro::BPLUS_MOS_FIRMWARE_ID),
+                .get(emu198x_runtime_acorn_bbc_micro::BPLUS_MOS_FIRMWARE_ID),
             Some(&PathBuf::from("bplus-os.rom"))
         );
         assert_eq!(
             app.firmware
                 .by_id
-                .get(runtime_acorn_bbc_micro::DFS_FIRMWARE_ID),
+                .get(emu198x_runtime_acorn_bbc_micro::DFS_FIRMWARE_ID),
             Some(&PathBuf::from("dfs.rom"))
         );
         assert_eq!(

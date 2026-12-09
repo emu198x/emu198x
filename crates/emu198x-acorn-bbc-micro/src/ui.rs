@@ -12,10 +12,10 @@
 use emu198x_shell::FamilyRuntime;
 use std::time::Duration;
 
+use emu198x_runtime_acorn_bbc_micro::BbcMicroRuntime;
 use emu198x_shell::launch::LaunchError;
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, UiSystem};
-use runtime_acorn_bbc_micro::BbcMicroRuntime;
 
 use crate::app::Bbc;
 
@@ -98,7 +98,7 @@ impl UiSystem for BbcSystem {
 }
 
 /// Map a physical host key to its BBC key name (matched by
-/// `runtime-acorn-bbc-micro`'s `key_to_matrix`). The cursor keys are genuine
+/// `emu198x-runtime-acorn-bbc-micro`'s `key_to_matrix`). The cursor keys are genuine
 /// matrix cells, so they type. The red function keys f0-f9 map from host
 /// F1-F10. Symbols shifted on a modern host are omitted. Host Escape reaches the machine Escape key.
 fn map_bbc_keys(code: KeyCode) -> Option<&'static [&'static str]> {

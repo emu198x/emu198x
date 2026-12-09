@@ -1,0 +1,26 @@
+[package]
+name = "emu198x-machine-acorn-atom"
+description = "Acorn Atom (1980) — 6502 + MC6847 text-mode VDG + 8255 PPI"
+# Published, and versioned on its own, since 2026-12-09, when its family
+# moved to its own repository
+# (decisions/workspace-shape.md, § Amendment 2026-11-02).
+version = "0.53.3"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+emu198x-common-acorn-cassette = { path = "../emu198x-common-acorn-cassette", version = "0.53.0" }
+emu198x-mos-6502 = "0.6.1"
+emu198x-intel-8255 = "0.1.0"
+emu198x-mos-via-6522 = "0.1.0"
+emu198x-motorola-vdg-6847 = "0.1.0"
+serde = { workspace = true }
+serde-big-array = { workspace = true }
+
+[dev-dependencies]
+emu198x-common-acorn-cassette = { path = "../emu198x-common-acorn-cassette", version = "0.53.0", features = ["uef"] }
+postcard = { workspace = true }
+
+[lints]
+workspace = true
