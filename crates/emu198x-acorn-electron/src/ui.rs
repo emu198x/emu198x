@@ -11,9 +11,9 @@
 use emu198x_shell::FamilyRuntime;
 use std::time::Duration;
 
+use emu198x_runtime_acorn_electron::ElectronRuntime;
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{ButtonInputMap, KeyCode, UiSystem};
-use runtime_acorn_electron::ElectronRuntime;
 
 use crate::app::Electron;
 
@@ -81,7 +81,7 @@ impl UiSystem for ElectronSystem {
 }
 
 /// Map a physical host key to its Electron key name (matched by
-/// `runtime-acorn-electron`'s `key_to_matrix`). The cursor keys are genuine
+/// `emu198x-runtime-acorn-electron`'s `key_to_matrix`). The cursor keys are genuine
 /// matrix cells, so they type. Host Alt is the Electron FUNC key and host End
 /// is COPY. Host Escape reaches the machine Escape key. Symbols shifted on a modern host are omitted.
 fn map_electron_keys(code: KeyCode) -> Option<&'static [&'static str]> {

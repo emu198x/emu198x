@@ -1,7 +1,7 @@
 # BBC pre-split version-10 state and continuation
 
 Captured from `df13140e7` before moving the original model-based machine.
-`runtime-acorn-bbc-micro/examples/board_baseline.rs` retains the recipe.
+`emu198x-runtime-acorn-bbc-micro/examples/board_baseline.rs` retains the recipe.
 The MOS program and media are generated project code, containing no Acorn ROM.
 
 The guest loop samples the keyboard and joystick through VIA reads into RAM;
@@ -19,7 +19,7 @@ The debugger advances 1,234 CPU cycles before capture without advancing the
 runtime's time; three subsequent native-frame timestamps, all pixel/audio
 sample bits and the entire continued envelope are frozen separately. Keep
 these observations fixed across extraction; never regenerate them to fit
-migrated code. Run `cargo test -p runtime-acorn-bbc-micro --test board_split_compatibility`.
+migrated code. Run `cargo test -p emu198x-runtime-acorn-bbc-micro --test board_split_compatibility`.
 
 - `acorn-bbc-master-128.after.state`: SHA-256 `9d6aeb5005e3552a109d678a00cb4ac5907f1051c2cdf3057bb7ed4600a2596d`
 - `acorn-bbc-master-128.audio`: SHA-256 `b9867bf1b2d303249ba388987dcd8da824a48a993f4a9f408525ce31ad27d0f2`

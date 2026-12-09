@@ -1,7 +1,7 @@
 # BBC version 10 states, continued with the monitor model
 
 Captured on 2 November 2026 by
-`runtime-acorn-bbc-micro/tests/board_split_compatibility.rs`
+`emu198x-runtime-acorn-bbc-micro/tests/board_split_compatibility.rs`
 (`EMU198X_BBC_CAPTURE=<new directory>`), by restoring the frozen version 10
 states in `../split-v10` and running three native frames. These files contain
 no Acorn ROM.

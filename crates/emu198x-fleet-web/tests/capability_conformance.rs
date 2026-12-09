@@ -227,14 +227,17 @@ fn observe_where<R: FamilyRuntime>(
 /// catalogue without adding it here fails `the_probe_covers_the_whole_fleet`.
 fn fleet() -> Vec<(&'static str, Vec<Result<Observation, String>>)> {
     vec![
-        ("acorn-atom", observe::<runtime_acorn_atom::AtomRuntime>()),
+        (
+            "acorn-atom",
+            observe::<emu198x_runtime_acorn_atom::AtomRuntime>(),
+        ),
         (
             "acorn-bbc-micro",
-            observe::<runtime_acorn_bbc_micro::BbcMicroRuntime>(),
+            observe::<emu198x_runtime_acorn_bbc_micro::BbcMicroRuntime>(),
         ),
         (
             "acorn-electron",
-            observe::<runtime_acorn_electron::ElectronRuntime>(),
+            observe::<emu198x_runtime_acorn_electron::ElectronRuntime>(),
         ),
         (
             "amstrad-cpc",

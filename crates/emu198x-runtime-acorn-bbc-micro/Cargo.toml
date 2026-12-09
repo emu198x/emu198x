@@ -1,0 +1,31 @@
+[package]
+name = "emu198x-runtime-acorn-bbc-micro"
+description = "Acorn BBC Micro family metadata and headless runtime wrapper"
+edition.workspace = true
+# Published, and versioned on its own, since 2026-12-09, when its family
+# moved to its own repository
+# (decisions/workspace-shape.md, § Amendment 2026-11-02).
+version = "0.53.3"
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+emu198x-common-acorn-cassette = { path = "../emu198x-common-acorn-cassette", version = "0.53.0", features = ["uef"] }
+emu198x-shell = { workspace = true }
+emu198x-machine-acorn-bbc-micro = { path = "../emu198x-machine-acorn-bbc-micro", version = "0.53.0" }
+emu198x-common-acorn-bbc-micro = { path = "../emu198x-common-acorn-bbc-micro", version = "0.53.0" }
+emu198x-machine-acorn-bbc-micro-b-plus = { path = "../emu198x-machine-acorn-bbc-micro-b-plus", version = "0.53.0" }
+emu198x-machine-acorn-bbc-master-128 = { path = "../emu198x-machine-acorn-bbc-master-128", version = "0.53.0" }
+postcard = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+emu198x-mos-6502 = "0.6.1"
+
+[[example]]
+name = "bbc_micro_board_baseline"
+path = "examples/board_baseline.rs"

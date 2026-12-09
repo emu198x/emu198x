@@ -7,10 +7,10 @@ pub(super) fn create(
 ) -> Result<Box<dyn Host>, String> {
     match family {
         #[cfg(feature = "acorn-atom")]
-        "acorn-atom" => build::<runtime_acorn_atom::AtomRuntime>(variant, firmware),
+        "acorn-atom" => build::<emu198x_runtime_acorn_atom::AtomRuntime>(variant, firmware),
         #[cfg(feature = "acorn-bbc-micro")]
         "acorn-bbc-micro" => {
-            use runtime_acorn_bbc_micro::BbcMicroRuntime as R;
+            use emu198x_runtime_acorn_bbc_micro::BbcMicroRuntime as R;
             let model =
                 R::model_from_id(variant).ok_or_else(|| format!("unknown variant: {variant}"))?;
             let runtime =
@@ -20,7 +20,9 @@ pub(super) fn create(
             }))
         }
         #[cfg(feature = "acorn-electron")]
-        "acorn-electron" => build::<runtime_acorn_electron::ElectronRuntime>(variant, firmware),
+        "acorn-electron" => {
+            build::<emu198x_runtime_acorn_electron::ElectronRuntime>(variant, firmware)
+        }
         #[cfg(feature = "amstrad-cpc")]
         "amstrad-cpc" => build::<emu198x_runtime_amstrad_cpc::AmstradCpcRuntime>(variant, firmware),
         #[cfg(feature = "atari-2600")]
@@ -131,13 +133,13 @@ pub(super) fn create(
 pub(super) fn catalogue() -> Vec<Value> {
     let mut result = Vec::new();
     #[cfg(feature = "acorn-atom")]
-    result.extend(profiles::<runtime_acorn_atom::AtomRuntime>("acorn-atom"));
-    #[cfg(feature = "acorn-bbc-micro")]
-    result.extend(profiles::<runtime_acorn_bbc_micro::BbcMicroRuntime>(
-        "acorn-bbc-micro",
+    result.extend(profiles::<emu198x_runtime_acorn_atom::AtomRuntime>(
+        "acorn-atom",
     ));
+    #[cfg(feature = "acorn-bbc-micro")]
+    result.extend(profiles::<emu198x_runtime_acorn_bbc_micro::BbcMicroRuntime>("acorn-bbc-micro"));
     #[cfg(feature = "acorn-electron")]
-    result.extend(profiles::<runtime_acorn_electron::ElectronRuntime>(
+    result.extend(profiles::<emu198x_runtime_acorn_electron::ElectronRuntime>(
         "acorn-electron",
     ));
     #[cfg(feature = "amstrad-cpc")]

@@ -437,31 +437,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "common-acorn-bbc-micro"
-version = "0.53.3"
-dependencies = [
- "common-acorn-cassette",
- "emu198x-mos-6502",
- "emu198x-mos-via-6522",
- "emu198x-motorola-6845",
- "emu198x-ti-sn76489",
- "emu198x-western-digital-wd1770",
- "postcard",
- "serde",
- "serde-big-array",
-]
-
-[[package]]
-name = "common-acorn-cassette"
-version = "0.53.3"
-dependencies = [
- "flate2",
- "format198x-acorn-uef",
- "format198x-csw",
- "serde",
-]
-
-[[package]]
 name = "common-atari-st"
 version = "0.53.3"
 dependencies = [
@@ -1084,12 +1059,12 @@ name = "emu198x-acorn-atom"
 version = "0.53.3"
 dependencies = [
  "emu198x-app-icon",
+ "emu198x-machine-acorn-atom",
  "emu198x-motorola-vdg-6847",
+ "emu198x-runtime-acorn-atom",
  "emu198x-shell",
  "emu198x-ui",
- "machine-acorn-atom",
  "png",
- "runtime-acorn-atom",
  "serde_json",
 ]
 
@@ -1098,10 +1073,10 @@ name = "emu198x-acorn-bbc-micro"
 version = "0.53.3"
 dependencies = [
  "emu198x-app-icon",
+ "emu198x-runtime-acorn-bbc-micro",
  "emu198x-shell",
  "emu198x-ui",
  "png",
- "runtime-acorn-bbc-micro",
  "serde_json",
 ]
 
@@ -1110,11 +1085,11 @@ name = "emu198x-acorn-electron"
 version = "0.53.3"
 dependencies = [
  "emu198x-app-icon",
+ "emu198x-machine-acorn-electron",
+ "emu198x-runtime-acorn-electron",
  "emu198x-shell",
  "emu198x-ui",
- "machine-acorn-electron",
  "png",
- "runtime-acorn-electron",
  "serde_json",
 ]
 
@@ -1543,6 +1518,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "emu198x-common-acorn-bbc-micro"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-acorn-cassette",
+ "emu198x-mos-6502",
+ "emu198x-mos-via-6522",
+ "emu198x-motorola-6845",
+ "emu198x-ti-sn76489",
+ "emu198x-western-digital-wd1770",
+ "postcard",
+ "serde",
+ "serde-big-array",
+]
+
+[[package]]
+name = "emu198x-common-acorn-cassette"
+version = "0.53.3"
+dependencies = [
+ "flate2",
+ "format198x-acorn-uef",
+ "format198x-csw",
+ "serde",
+]
+
+[[package]]
 name = "emu198x-common-amstrad-cpc"
 version = "0.48.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1849,6 +1849,9 @@ version = "0.53.3"
 dependencies = [
  "emu198x-fleet-web",
  "emu198x-pointer",
+ "emu198x-runtime-acorn-atom",
+ "emu198x-runtime-acorn-bbc-micro",
+ "emu198x-runtime-acorn-electron",
  "emu198x-runtime-amstrad-cpc",
  "emu198x-runtime-apple-ii",
  "emu198x-runtime-atari-2600",
@@ -1877,9 +1880,6 @@ dependencies = [
  "emu198x-spectrum-web",
  "emu198x-test-skip",
  "emu198x-web",
- "runtime-acorn-atom",
- "runtime-acorn-bbc-micro",
- "runtime-acorn-electron",
  "runtime-atari-st",
  "runtime-commodore-amiga",
  "runtime-commodore-c64",
@@ -1975,6 +1975,55 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "142c2ecaf4b525bf3f0b1fb450b13331c1f6366aa9e559c8f07cffa99233abba"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "emu198x-machine-acorn-atom"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-acorn-cassette",
+ "emu198x-intel-8255",
+ "emu198x-mos-6502",
+ "emu198x-mos-via-6522",
+ "emu198x-motorola-vdg-6847",
+ "postcard",
+ "serde",
+ "serde-big-array",
+]
+
+[[package]]
+name = "emu198x-machine-acorn-bbc-master-128"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-acorn-bbc-micro",
+]
+
+[[package]]
+name = "emu198x-machine-acorn-bbc-micro"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-acorn-bbc-micro",
+ "emu198x-common-acorn-cassette",
+]
+
+[[package]]
+name = "emu198x-machine-acorn-bbc-micro-b-plus"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-acorn-bbc-micro",
+]
+
+[[package]]
+name = "emu198x-machine-acorn-electron"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-acorn-cassette",
+ "emu198x-mos-6502",
+ "emu198x-western-digital-wd1770",
+ "format198x-acorn-adfs",
+ "postcard",
+ "serde",
+ "serde-big-array",
 ]
 
 [[package]]
@@ -2966,6 +3015,49 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e69fd41437b59ef91dc069184fab9fcf34867259459f799dcb4d05ca42665218"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "emu198x-runtime-acorn-atom"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-acorn-cassette",
+ "emu198x-machine-acorn-atom",
+ "emu198x-motorola-vdg-6847",
+ "emu198x-shell",
+ "format198x-acorn-atom-atm",
+ "postcard",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "emu198x-runtime-acorn-bbc-micro"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-acorn-bbc-micro",
+ "emu198x-common-acorn-cassette",
+ "emu198x-machine-acorn-bbc-master-128",
+ "emu198x-machine-acorn-bbc-micro",
+ "emu198x-machine-acorn-bbc-micro-b-plus",
+ "emu198x-mos-6502",
+ "emu198x-shell",
+ "postcard",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "emu198x-runtime-acorn-electron"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-acorn-cassette",
+ "emu198x-machine-acorn-electron",
+ "emu198x-shell",
+ "format198x-acorn-adfs",
+ "postcard",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -5050,55 +5142,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dae608c151f68243f2b000364e1f7b186d9c29845f7d2d85bd31b9ad77ad552b"
 
 [[package]]
-name = "machine-acorn-atom"
-version = "0.53.3"
-dependencies = [
- "common-acorn-cassette",
- "emu198x-intel-8255",
- "emu198x-mos-6502",
- "emu198x-mos-via-6522",
- "emu198x-motorola-vdg-6847",
- "postcard",
- "serde",
- "serde-big-array",
-]
-
-[[package]]
-name = "machine-acorn-bbc-master-128"
-version = "0.53.3"
-dependencies = [
- "common-acorn-bbc-micro",
-]
-
-[[package]]
-name = "machine-acorn-bbc-micro"
-version = "0.53.3"
-dependencies = [
- "common-acorn-bbc-micro",
- "common-acorn-cassette",
-]
-
-[[package]]
-name = "machine-acorn-bbc-micro-b-plus"
-version = "0.53.3"
-dependencies = [
- "common-acorn-bbc-micro",
-]
-
-[[package]]
-name = "machine-acorn-electron"
-version = "0.53.3"
-dependencies = [
- "common-acorn-cassette",
- "emu198x-mos-6502",
- "emu198x-western-digital-wd1770",
- "format198x-acorn-adfs",
- "postcard",
- "serde",
- "serde-big-array",
-]
-
-[[package]]
 name = "machine-atari-1040st-ntsc"
 version = "0.53.3"
 dependencies = [
@@ -6658,49 +6701,6 @@ checksum = "72f81bee8c8ef9b577d1681a70ebbc962c232461e397b22c208c43c04b67a155"
 dependencies = [
  "rmp",
  "serde",
-]
-
-[[package]]
-name = "runtime-acorn-atom"
-version = "0.53.3"
-dependencies = [
- "common-acorn-cassette",
- "emu198x-motorola-vdg-6847",
- "emu198x-shell",
- "format198x-acorn-atom-atm",
- "machine-acorn-atom",
- "postcard",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "runtime-acorn-bbc-micro"
-version = "0.53.3"
-dependencies = [
- "common-acorn-bbc-micro",
- "common-acorn-cassette",
- "emu198x-mos-6502",
- "emu198x-shell",
- "machine-acorn-bbc-master-128",
- "machine-acorn-bbc-micro",
- "machine-acorn-bbc-micro-b-plus",
- "postcard",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "runtime-acorn-electron"
-version = "0.53.3"
-dependencies = [
- "common-acorn-cassette",
- "emu198x-shell",
- "format198x-acorn-adfs",
- "machine-acorn-electron",
- "postcard",
- "serde",
- "serde_json",
 ]
 
 [[package]]
