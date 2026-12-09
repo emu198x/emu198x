@@ -33,7 +33,7 @@
 //! carries that button itself; this model wires it to the Start button of
 //! the pad in port 1, which is how emulators commonly offer it.
 //!
-//! The mapper follows `machine-sega-master-system`'s, which keeps its
+//! The mapper follows `emu198x-machine-sega-master-system`'s, which keeps its
 //! banking inside its own machine struct; sharing it would need it moved
 //! to a crate both machines can use (see the crate docs).
 

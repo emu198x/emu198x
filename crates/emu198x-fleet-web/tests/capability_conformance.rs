@@ -324,7 +324,7 @@ fn fleet() -> Vec<(&'static str, Vec<Result<Observation, String>>)> {
         ),
         (
             "sega-game-gear",
-            observe::<runtime_sega_game_gear::SmsRuntime>(),
+            observe::<emu198x_runtime_sega_game_gear::SmsRuntime>(),
         ),
         (
             "sega-mega-drive",
@@ -332,11 +332,11 @@ fn fleet() -> Vec<(&'static str, Vec<Result<Observation, String>>)> {
         ),
         (
             "sega-master-system",
-            observe::<runtime_sega_master_system::SmsRuntime>(),
+            observe::<emu198x_runtime_sega_master_system::SmsRuntime>(),
         ),
         (
             "sega-sg-1000",
-            observe::<runtime_sega_sg_1000::Sg1000Runtime>(),
+            observe::<emu198x_runtime_sega_sg_1000::Sg1000Runtime>(),
         ),
         (
             "sinclair-zx-spectrum",

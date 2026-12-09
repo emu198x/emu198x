@@ -12,9 +12,9 @@
 use emu198x_shell::FamilyRuntime;
 use std::time::Duration;
 
+use emu198x_runtime_sega_game_gear::SmsRuntime;
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, UiSystem};
-use runtime_sega_game_gear::SmsRuntime;
 
 use crate::app::GameGear;
 

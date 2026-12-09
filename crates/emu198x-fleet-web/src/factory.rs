@@ -86,13 +86,15 @@ pub(super) fn create(
         #[cfg(feature = "oric-atmos")]
         "oric-atmos" => build::<emu198x_runtime_oric_atmos::OricRuntime>(variant, firmware),
         #[cfg(feature = "sega-game-gear")]
-        "sega-game-gear" => build::<runtime_sega_game_gear::SmsRuntime>(variant, firmware),
+        "sega-game-gear" => build::<emu198x_runtime_sega_game_gear::SmsRuntime>(variant, firmware),
         #[cfg(feature = "sega-mega-drive")]
         "sega-mega-drive" => build::<runtime_sega_mega_drive::MegaDriveRuntime>(variant, firmware),
         #[cfg(feature = "sega-master-system")]
-        "sega-master-system" => build::<runtime_sega_master_system::SmsRuntime>(variant, firmware),
+        "sega-master-system" => {
+            build::<emu198x_runtime_sega_master_system::SmsRuntime>(variant, firmware)
+        }
         #[cfg(feature = "sega-sg-1000")]
-        "sega-sg-1000" => build::<runtime_sega_sg_1000::Sg1000Runtime>(variant, firmware),
+        "sega-sg-1000" => build::<emu198x_runtime_sega_sg_1000::Sg1000Runtime>(variant, firmware),
         #[cfg(feature = "sinclair-zx-spectrum")]
         "sinclair-zx-spectrum" => {
             build_with_queries::<runtime_sinclair_zx_spectrum::SpectrumRuntimeKind, _>(
@@ -215,7 +217,7 @@ pub(super) fn catalogue() -> Vec<Value> {
         "oric-atmos",
     ));
     #[cfg(feature = "sega-game-gear")]
-    result.extend(profiles::<runtime_sega_game_gear::SmsRuntime>(
+    result.extend(profiles::<emu198x_runtime_sega_game_gear::SmsRuntime>(
         "sega-game-gear",
     ));
     #[cfg(feature = "sega-mega-drive")]
@@ -223,11 +225,11 @@ pub(super) fn catalogue() -> Vec<Value> {
         "sega-mega-drive",
     ));
     #[cfg(feature = "sega-master-system")]
-    result.extend(profiles::<runtime_sega_master_system::SmsRuntime>(
+    result.extend(profiles::<emu198x_runtime_sega_master_system::SmsRuntime>(
         "sega-master-system",
     ));
     #[cfg(feature = "sega-sg-1000")]
-    result.extend(profiles::<runtime_sega_sg_1000::Sg1000Runtime>(
+    result.extend(profiles::<emu198x_runtime_sega_sg_1000::Sg1000Runtime>(
         "sega-sg-1000",
     ));
     #[cfg(feature = "sinclair-zx-spectrum")]

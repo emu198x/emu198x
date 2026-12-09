@@ -2,9 +2,9 @@
 
 use std::path::PathBuf;
 
+use emu198x_runtime_sega_sg_1000::{Model, Sg1000Runtime, Sg1000SessionQueryProvider};
 use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
 use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant};
-use runtime_sega_sg_1000::{Model, Sg1000Runtime, Sg1000SessionQueryProvider};
 use serde_json::{Map, Value};
 
 /// Parsed launch options; the runtime owns model and firmware definitions.

@@ -38,10 +38,10 @@ nintendo-game-boy = ["dep:runtime-nintendo-game-boy"]
 nintendo-nes = ["dep:runtime-nintendo-nes"]
 nintendo-snes = ["dep:runtime-nintendo-snes"]
 oric-atmos = ["dep:emu198x-runtime-oric-atmos"]
-sega-game-gear = ["dep:runtime-sega-game-gear"]
+sega-game-gear = ["dep:emu198x-runtime-sega-game-gear"]
 sega-mega-drive = ["dep:runtime-sega-mega-drive"]
-sega-master-system = ["dep:runtime-sega-master-system"]
-sega-sg-1000 = ["dep:runtime-sega-sg-1000"]
+sega-master-system = ["dep:emu198x-runtime-sega-master-system"]
+sega-sg-1000 = ["dep:emu198x-runtime-sega-sg-1000"]
 sinclair-zx-spectrum = ["dep:runtime-sinclair-zx-spectrum", "dep:emu198x-spectrum-web"]
 sinclair-zx80 = ["dep:emu198x-runtime-sinclair-zx80"]
 sinclair-zx81 = ["dep:emu198x-runtime-sinclair-zx81"]
@@ -79,10 +79,10 @@ runtime-nintendo-game-boy = { path = "../runtime-nintendo-game-boy", version = "
 runtime-nintendo-nes = { path = "../runtime-nintendo-nes", version = "0.53.0", optional = true }
 runtime-nintendo-snes = { path = "../runtime-nintendo-snes", version = "0.53.0", optional = true }
 emu198x-runtime-oric-atmos = { version = "0.48.9", optional = true }
-runtime-sega-game-gear = { path = "../runtime-sega-game-gear", version = "0.53.0", optional = true }
+emu198x-runtime-sega-game-gear = { path = "../emu198x-runtime-sega-game-gear", version = "0.53.0", optional = true }
 runtime-sega-mega-drive = { path = "../runtime-sega-mega-drive", version = "0.53.0", optional = true }
-runtime-sega-master-system = { path = "../runtime-sega-master-system", version = "0.53.0", optional = true }
-runtime-sega-sg-1000 = { path = "../runtime-sega-sg-1000", version = "0.53.0", optional = true }
+emu198x-runtime-sega-master-system = { path = "../emu198x-runtime-sega-master-system", version = "0.53.0", optional = true }
+emu198x-runtime-sega-sg-1000 = { path = "../emu198x-runtime-sega-sg-1000", version = "0.53.0", optional = true }
 runtime-sinclair-zx-spectrum = { path = "../runtime-sinclair-zx-spectrum", version = "0.53.0", optional = true }
 emu198x-runtime-sinclair-zx80 = { path = "../emu198x-runtime-sinclair-zx80", version = "0.53.0", optional = true }
 emu198x-runtime-sinclair-zx81 = { path = "../emu198x-runtime-sinclair-zx81", version = "0.53.0", optional = true }

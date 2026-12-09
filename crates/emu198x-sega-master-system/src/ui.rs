@@ -15,16 +15,16 @@ use std::borrow::Cow;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use emu198x_runtime_sega_master_system::{Model, SmsRuntime};
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, UiSystem, VariantInfo};
-use runtime_sega_master_system::{Model, SmsRuntime};
 
 use crate::app::{MasterSystem, default_battery_save_path};
 
 const DEFAULT_SCALE: u32 = 3;
 
 /// Player-1 control pad: directions plus the two face buttons. `south`/`east`
-/// are the names `runtime-sega-master-system`'s `controller_bit` maps to the
+/// are the names `emu198x-runtime-sega-master-system`'s `controller_bit` maps to the
 /// SMS pad's button 1 / button 2. A real gamepad reaches these through the same
 /// map; the keyboard does via [`UiSystem::map_key`].
 const SMS_BUTTON_MAP: ButtonInputMap = ButtonInputMap::new(&[

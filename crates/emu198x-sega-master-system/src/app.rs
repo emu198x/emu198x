@@ -4,10 +4,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use emu198x_runtime_sega_master_system::{Model, SmsRuntime, SmsSessionQueryProvider};
 use emu198x_shell::HeadlessSession;
 use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
 use emu198x_shell::{FirmwareOverrides, build_variant};
-use runtime_sega_master_system::{Model, SmsRuntime, SmsSessionQueryProvider};
 use serde_json::{Map, Value};
 
 /// The machine configuration the flags build up.
@@ -173,8 +173,8 @@ fn write_battery_save(runtime: &SmsRuntime, path: &Path) -> Result<(), LaunchErr
 #[cfg(test)]
 mod tests {
     use super::*;
+    use emu198x_runtime_sega_master_system::with_cartridge;
     use emu198x_shell::launch::{Mode, Parsed, parse};
-    use runtime_sega_master_system::with_cartridge;
 
     fn args(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| (*s).to_owned()).collect()

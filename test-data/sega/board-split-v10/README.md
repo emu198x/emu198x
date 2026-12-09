@@ -3,7 +3,7 @@
 Captured from the unmodified machine/runtime at `796fde9e0` before the
 ownership split, with the committed project-owned synthetic cartridges.
 No commercial game or firmware is included. The reproducible recipe is
-`runtime-sega-master-system/examples/board_baseline.rs`.
+`emu198x-runtime-sega-master-system/examples/board_baseline.rs`.
 
 Each existing model has its original complete runtime save, the save after
 three actual native boundaries, every emitted frame (dimensions, format,
@@ -54,7 +54,7 @@ construction and restoration against these files.
 
 ## External Game Gear check
 
-`machine-sega-game-gear/tests/sonic_boot.rs` uses Sonic the Hedgehog Rev 0
+`emu198x-machine-sega-game-gear/tests/sonic_boot.rs` uses Sonic the Hedgehog Rev 0
 from a local immutable cartridge copy. MAME's `hash/gamegear.xml` identifies
 it as 262144 bytes, CRC32 `3e31cb8c`, SHA-1
 `8923295c96b2e05da0a83a827fd709b033fc7332`. The identified local dump's

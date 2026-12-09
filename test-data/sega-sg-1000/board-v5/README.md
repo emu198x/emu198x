@@ -2,7 +2,7 @@
 
 Captured before any clock or owner change, on the a14c6a7d hardware/runtime
 baseline with metadata-only edits. The generator is
-crates/runtime-sega-sg-1000/src/board_baseline_tests.rs. Each of the three
+crates/emu198x-runtime-sega-sg-1000/src/board_baseline_tests.rs. Each of the three
 existing profiles has a full envelope and three native fields of video,
 audio sample bits, elapsed clocks and final complete state.
 

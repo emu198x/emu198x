@@ -2,9 +2,9 @@
 
 use std::path::PathBuf;
 
+use emu198x_runtime_sega_game_gear::{Model, SmsRuntime, SmsSessionQueryProvider};
 use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
 use emu198x_shell::{FirmwareOverrides, build_variant};
-use runtime_sega_game_gear::{Model, SmsRuntime, SmsSessionQueryProvider};
 use serde_json::{Map, Value};
 
 /// The machine configuration the flags build up.

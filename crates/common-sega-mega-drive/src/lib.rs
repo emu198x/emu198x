@@ -59,7 +59,7 @@
 //! the cartridge with the VDP in Mode 4. See [`power_base`].
 //!
 //! The Master System mapper is written again here rather than shared with
-//! `machine-sega-master-system`: it lives inside that machine's own struct,
+//! `emu198x-machine-sega-master-system`: it lives inside that machine's own struct,
 //! and one machine crate depending on another would pull the Master
 //! System's VDP and machine scaffolding into the Mega Drive. Moving the
 //! mapper to a crate both can use is follow-up work.

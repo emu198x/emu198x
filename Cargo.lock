@@ -680,20 +680,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "common-sega-master-system"
-version = "0.53.3"
-dependencies = [
- "emu198x-sega-315-5124",
- "emu198x-ti-sn76489",
- "emu198x-yamaha-ym2413",
- "emu198x-z80-cadence",
- "emu198x-zilog-z80 0.9.1",
- "postcard",
- "serde",
- "serde-big-array",
-]
-
-[[package]]
 name = "common-sega-mega-drive"
 version = "0.53.3"
 dependencies = [
@@ -704,19 +690,6 @@ dependencies = [
  "motorola-68000",
  "postcard",
  "serde",
-]
-
-[[package]]
-name = "common-sega-sg-1000"
-version = "0.53.3"
-dependencies = [
- "emu198x-ti-sn76489",
- "emu198x-ti-tms9918",
- "emu198x-z80-cadence",
- "emu198x-zilog-z80 0.9.1",
- "postcard",
- "serde",
- "serde-big-array",
 ]
 
 [[package]]
@@ -1732,6 +1705,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "emu198x-common-sega-master-system"
+version = "0.53.3"
+dependencies = [
+ "emu198x-sega-315-5124",
+ "emu198x-ti-sn76489",
+ "emu198x-yamaha-ym2413",
+ "emu198x-z80-cadence",
+ "emu198x-zilog-z80 0.9.1",
+ "postcard",
+ "serde",
+ "serde-big-array",
+]
+
+[[package]]
+name = "emu198x-common-sega-sg-1000"
+version = "0.53.3"
+dependencies = [
+ "emu198x-ti-sn76489",
+ "emu198x-ti-tms9918",
+ "emu198x-z80-cadence",
+ "emu198x-zilog-z80 0.9.1",
+ "postcard",
+ "serde",
+ "serde-big-array",
+]
+
+[[package]]
 name = "emu198x-common-sinclair-zx80"
 version = "0.53.3"
 dependencies = [
@@ -1863,6 +1863,9 @@ dependencies = [
  "emu198x-runtime-memotech-mtx",
  "emu198x-runtime-msx",
  "emu198x-runtime-oric-atmos",
+ "emu198x-runtime-sega-game-gear",
+ "emu198x-runtime-sega-master-system",
+ "emu198x-runtime-sega-sg-1000",
  "emu198x-runtime-sinclair-zx80",
  "emu198x-runtime-sinclair-zx81",
  "emu198x-runtime-sord-m5",
@@ -1882,10 +1885,7 @@ dependencies = [
  "runtime-nintendo-game-boy",
  "runtime-nintendo-nes",
  "runtime-nintendo-snes",
- "runtime-sega-game-gear",
- "runtime-sega-master-system",
  "runtime-sega-mega-drive",
- "runtime-sega-sg-1000",
  "runtime-sinclair-zx-spectrum",
  "runtime-snk-neo-geo",
  "serde_json",
@@ -2271,6 +2271,112 @@ dependencies = [
  "emu198x-common-msx",
  "emu198x-test-skip",
  "emu198x-zilog-z80 0.9.1",
+]
+
+[[package]]
+name = "emu198x-machine-sega-game-gear"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-sega-master-system",
+ "emu198x-sega-315-5124",
+ "emu198x-zilog-z80 0.9.1",
+ "sha2",
+]
+
+[[package]]
+name = "emu198x-machine-sega-mark-iii"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-sega-master-system",
+ "emu198x-sega-315-5124",
+ "emu198x-zilog-z80 0.9.1",
+]
+
+[[package]]
+name = "emu198x-machine-sega-master-system"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-sega-master-system",
+ "emu198x-sega-315-5124",
+ "emu198x-zilog-z80 0.9.1",
+]
+
+[[package]]
+name = "emu198x-machine-sega-master-system-1-ntsc"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-sega-master-system",
+ "emu198x-sega-315-5124",
+ "emu198x-zilog-z80 0.9.1",
+]
+
+[[package]]
+name = "emu198x-machine-sega-master-system-1-pal"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-sega-master-system",
+ "emu198x-sega-315-5124",
+ "emu198x-zilog-z80 0.9.1",
+]
+
+[[package]]
+name = "emu198x-machine-sega-master-system-2-ntsc"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-sega-master-system",
+ "emu198x-sega-315-5124",
+ "emu198x-zilog-z80 0.9.1",
+]
+
+[[package]]
+name = "emu198x-machine-sega-master-system-2-pal"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-sega-master-system",
+ "emu198x-sega-315-5124",
+ "emu198x-zilog-z80 0.9.1",
+]
+
+[[package]]
+name = "emu198x-machine-sega-master-system-japan"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-sega-master-system",
+ "emu198x-sega-315-5124",
+ "emu198x-zilog-z80 0.9.1",
+]
+
+[[package]]
+name = "emu198x-machine-sega-master-system-pal"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-sega-master-system",
+ "emu198x-sega-315-5124",
+ "emu198x-zilog-z80 0.9.1",
+]
+
+[[package]]
+name = "emu198x-machine-sega-sg-1000-ii-ntsc"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-sega-sg-1000",
+ "postcard",
+]
+
+[[package]]
+name = "emu198x-machine-sega-sg-1000-ntsc"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-sega-sg-1000",
+ "postcard",
+]
+
+[[package]]
+name = "emu198x-machine-sega-sg-1000-pal"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-sega-sg-1000",
+ "postcard",
 ]
 
 [[package]]
@@ -3114,6 +3220,68 @@ dependencies = [
 ]
 
 [[package]]
+name = "emu198x-runtime-sega-game-gear"
+version = "0.53.3"
+dependencies = [
+ "emu198x-machine-sega-master-system",
+ "emu198x-runtime-sega-master-system-class",
+ "emu198x-shell",
+ "serde_json",
+]
+
+[[package]]
+name = "emu198x-runtime-sega-master-system"
+version = "0.53.3"
+dependencies = [
+ "emu198x-machine-sega-master-system",
+ "emu198x-runtime-sega-game-gear",
+ "emu198x-runtime-sega-master-system-class",
+ "emu198x-sega-315-5124",
+ "emu198x-shell",
+ "emu198x-zilog-z80 0.9.1",
+ "postcard",
+ "serde_json",
+]
+
+[[package]]
+name = "emu198x-runtime-sega-master-system-class"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-sega-master-system",
+ "emu198x-machine-sega-game-gear",
+ "emu198x-machine-sega-mark-iii",
+ "emu198x-machine-sega-master-system",
+ "emu198x-machine-sega-master-system-1-ntsc",
+ "emu198x-machine-sega-master-system-1-pal",
+ "emu198x-machine-sega-master-system-2-ntsc",
+ "emu198x-machine-sega-master-system-2-pal",
+ "emu198x-machine-sega-master-system-japan",
+ "emu198x-machine-sega-master-system-pal",
+ "emu198x-sega-315-5124",
+ "emu198x-shell",
+ "emu198x-zilog-z80 0.9.1",
+ "postcard",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "emu198x-runtime-sega-sg-1000"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-sega-sg-1000",
+ "emu198x-machine-sega-sg-1000-ii-ntsc",
+ "emu198x-machine-sega-sg-1000-ntsc",
+ "emu198x-machine-sega-sg-1000-pal",
+ "emu198x-shell",
+ "emu198x-ti-tms9918",
+ "emu198x-zilog-z80 0.9.1",
+ "postcard",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "emu198x-runtime-sinclair-zx80"
 version = "0.53.3"
 dependencies = [
@@ -3248,11 +3416,11 @@ name = "emu198x-sega-game-gear"
 version = "0.53.3"
 dependencies = [
  "emu198x-app-icon",
+ "emu198x-machine-sega-master-system",
+ "emu198x-runtime-sega-game-gear",
  "emu198x-shell",
  "emu198x-ui",
- "machine-sega-master-system",
  "png",
- "runtime-sega-game-gear",
  "serde_json",
 ]
 
@@ -3261,12 +3429,12 @@ name = "emu198x-sega-master-system"
 version = "0.53.3"
 dependencies = [
  "emu198x-app-icon",
+ "emu198x-machine-sega-master-system",
+ "emu198x-runtime-sega-master-system",
  "emu198x-sega-315-5124",
  "emu198x-shell",
  "emu198x-ui",
- "machine-sega-master-system",
  "png",
- "runtime-sega-master-system",
  "serde_json",
 ]
 
@@ -3285,13 +3453,13 @@ dependencies = [
 name = "emu198x-sega-sg-1000"
 version = "0.53.3"
 dependencies = [
- "common-sega-sg-1000",
  "emu198x-app-icon",
+ "emu198x-common-sega-sg-1000",
+ "emu198x-runtime-sega-sg-1000",
  "emu198x-shell",
  "emu198x-ti-tms9918",
  "emu198x-ui",
  "png",
- "runtime-sega-sg-1000",
  "serde_json",
 ]
 
@@ -5262,93 +5430,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "machine-sega-game-gear"
-version = "0.53.3"
-dependencies = [
- "common-sega-master-system",
- "emu198x-sega-315-5124",
- "emu198x-zilog-z80 0.9.1",
- "sha2",
-]
-
-[[package]]
 name = "machine-sega-genesis"
 version = "0.53.3"
 dependencies = [
  "common-sega-mega-drive",
  "postcard",
-]
-
-[[package]]
-name = "machine-sega-mark-iii"
-version = "0.53.3"
-dependencies = [
- "common-sega-master-system",
- "emu198x-sega-315-5124",
- "emu198x-zilog-z80 0.9.1",
-]
-
-[[package]]
-name = "machine-sega-master-system"
-version = "0.53.3"
-dependencies = [
- "common-sega-master-system",
- "emu198x-sega-315-5124",
- "emu198x-zilog-z80 0.9.1",
-]
-
-[[package]]
-name = "machine-sega-master-system-1-ntsc"
-version = "0.53.3"
-dependencies = [
- "common-sega-master-system",
- "emu198x-sega-315-5124",
- "emu198x-zilog-z80 0.9.1",
-]
-
-[[package]]
-name = "machine-sega-master-system-1-pal"
-version = "0.53.3"
-dependencies = [
- "common-sega-master-system",
- "emu198x-sega-315-5124",
- "emu198x-zilog-z80 0.9.1",
-]
-
-[[package]]
-name = "machine-sega-master-system-2-ntsc"
-version = "0.53.3"
-dependencies = [
- "common-sega-master-system",
- "emu198x-sega-315-5124",
- "emu198x-zilog-z80 0.9.1",
-]
-
-[[package]]
-name = "machine-sega-master-system-2-pal"
-version = "0.53.3"
-dependencies = [
- "common-sega-master-system",
- "emu198x-sega-315-5124",
- "emu198x-zilog-z80 0.9.1",
-]
-
-[[package]]
-name = "machine-sega-master-system-japan"
-version = "0.53.3"
-dependencies = [
- "common-sega-master-system",
- "emu198x-sega-315-5124",
- "emu198x-zilog-z80 0.9.1",
-]
-
-[[package]]
-name = "machine-sega-master-system-pal"
-version = "0.53.3"
-dependencies = [
- "common-sega-master-system",
- "emu198x-sega-315-5124",
- "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
@@ -5364,30 +5450,6 @@ name = "machine-sega-mega-drive-japan"
 version = "0.53.3"
 dependencies = [
  "common-sega-mega-drive",
- "postcard",
-]
-
-[[package]]
-name = "machine-sega-sg-1000-ii-ntsc"
-version = "0.53.3"
-dependencies = [
- "common-sega-sg-1000",
- "postcard",
-]
-
-[[package]]
-name = "machine-sega-sg-1000-ntsc"
-version = "0.53.3"
-dependencies = [
- "common-sega-sg-1000",
- "postcard",
-]
-
-[[package]]
-name = "machine-sega-sg-1000-pal"
-version = "0.53.3"
-dependencies = [
- "common-sega-sg-1000",
  "postcard",
 ]
 
@@ -6802,52 +6864,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "runtime-sega-game-gear"
-version = "0.53.3"
-dependencies = [
- "emu198x-shell",
- "machine-sega-master-system",
- "runtime-sega-master-system-class",
- "serde_json",
-]
-
-[[package]]
-name = "runtime-sega-master-system"
-version = "0.53.3"
-dependencies = [
- "emu198x-sega-315-5124",
- "emu198x-shell",
- "emu198x-zilog-z80 0.9.1",
- "machine-sega-master-system",
- "postcard",
- "runtime-sega-game-gear",
- "runtime-sega-master-system-class",
- "serde_json",
-]
-
-[[package]]
-name = "runtime-sega-master-system-class"
-version = "0.53.3"
-dependencies = [
- "common-sega-master-system",
- "emu198x-sega-315-5124",
- "emu198x-shell",
- "emu198x-zilog-z80 0.9.1",
- "machine-sega-game-gear",
- "machine-sega-mark-iii",
- "machine-sega-master-system",
- "machine-sega-master-system-1-ntsc",
- "machine-sega-master-system-1-pal",
- "machine-sega-master-system-2-ntsc",
- "machine-sega-master-system-2-pal",
- "machine-sega-master-system-japan",
- "machine-sega-master-system-pal",
- "postcard",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "runtime-sega-mega-drive"
 version = "0.53.3"
 dependencies = [
@@ -6857,22 +6873,6 @@ dependencies = [
  "machine-sega-mega-drive-europe",
  "machine-sega-mega-drive-japan",
  "motorola-68000",
- "postcard",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "runtime-sega-sg-1000"
-version = "0.53.3"
-dependencies = [
- "common-sega-sg-1000",
- "emu198x-shell",
- "emu198x-ti-tms9918",
- "emu198x-zilog-z80 0.9.1",
- "machine-sega-sg-1000-ii-ntsc",
- "machine-sega-sg-1000-ntsc",
- "machine-sega-sg-1000-pal",
  "postcard",
  "serde",
  "serde_json",
