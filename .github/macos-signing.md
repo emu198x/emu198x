@@ -9,7 +9,9 @@ not all it fails, so a half-configured release cannot ship.
 
 ## How it works
 
-`release.yml` reads this file's secret names; keep the two in step.
+The shared `binary-release.yml` in `stevehill1981/198x-workflows` reads these
+secret names, and this repository's `release.yml` passes them to it by name;
+keep this file and both workflows in step.
 
 1. **Configure macOS signing** checks the six secrets. When all exist it
    exports `CODESIGN_IDENTITY`, `CODESIGN_CERTIFICATE`,
@@ -48,7 +50,7 @@ timestamp, so a missing timestamp fails the release instead of shipping.
 dist's generated `release.yml` would set the `CODESIGN_*` variables for the
 whole job straight from the secrets. A missing secret then arrives as an empty
 string, which dist treats as set, and the build fails trying to sign. The
-hand-written configure step exists to avoid that; keep it if `release.yml` is
+hand-written configure step exists to avoid that; keep it if the workflow is
 ever regenerated.
 
 ### No entitlements

@@ -19,11 +19,13 @@ Release signing, partial-secret rejection, hardened runtime checks and
 notarization remain in the existing steps. Receipt `signed: false` describes the
 JSON record, independently of an executable's code signature.
 
-The existing `allow-dirty = ["ci"]` convention remains: release.yml contains
-maintained action pins, signing/notarization and Homebrew fixes. Critical
-producer, secret and pre-host gates are exercised by
-`python scripts/test_source_lock.py`; do not overwrite the workflow with an
-unreviewed `dist generate`. No new generation mechanism is introduced.
+The existing `allow-dirty = ["ci"]` convention remains: the release workflow
+(now `binary-release.yml` in `stevehill1981/198x-workflows`, called by this
+repository's `release.yml`) contains maintained action pins,
+signing/notarization and Homebrew fixes. Critical producer, secret and pre-host
+gates are exercised by `scripts/test_source_lock.py` in that repository, which
+each producer job runs; do not overwrite the workflow with an unreviewed
+`dist generate`. No new generation mechanism is introduced.
 
 The manual historical release-run check remains artifact-only. It cannot
 manufacture producer receipts for past releases. Neither these receipts nor
@@ -56,8 +58,8 @@ checks new receipts in the new attempt. The same-attempt check in
 `GITHUB_RUN_ATTEMPT` is still never overridden. If hosting already published
 assets, inspect that publication before choosing recovery, as before.
 
-`scripts/test_source_lock.py` fails if a verifier returns to
-`qualify-packages.yml`.
+`scripts/test_source_lock.py` (in `stevehill1981/198x-workflows`) fails if a
+verifier returns to the `custom-qualify-packages` job of `binary-release.yml`.
 
 ## Release retries (until 2026-11-02)
 
