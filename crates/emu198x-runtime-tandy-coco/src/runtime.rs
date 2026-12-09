@@ -30,8 +30,20 @@ use crate::machine::CocoMachine;
 use crate::{Model, profile_for};
 use emu198x_shell::display::Display;
 
-/// Version 2 records the board's video standard, for the NTSC CoCo.
-const SNAPSHOT_VERSION: u32 = 2;
+/// The bytes every Tandy CoCo save starts with: ASCII `TCOCO`.
+///
+/// The CoCo's saves began as the Dragon's, which start with a bare version
+/// number and no marker. This marker keeps the two apart whatever version
+/// number either one reaches.
+const SNAPSHOT_MAGIC: &[u8] = b"TCOCO";
+
+/// The version of the CoCo's own save layout, written straight after
+/// [`SNAPSHOT_MAGIC`]. The shared layout `emu198x-dragon` wrote used versions
+/// 2 and 3; this count starts again at 1.
+const SNAPSHOT_VERSION: u32 = 1;
+
+/// The versions of the shared layout that `emu198x-dragon` wrote for CoCos.
+const DRAGON_EMULATOR_SNAPSHOT_VERSIONS: [u32; 2] = [2, 3];
 const RUNTIME_TRACE_LIMIT: usize = 8_192;
 
 const COCO_QUERY_PATHS: &[&str] = &[
@@ -191,7 +203,6 @@ struct CocoRuntimeSnapshotV1 {
     profile_id: String,
     model: Model,
     firmware_rom: Vec<u8>,
-    dragon64_mode_rom: Option<Vec<u8>>,
     machine: emu198x_common_tandy_coco::CocoState,
     joystick: CocoJoystickInputState,
     time: MachineTime,
@@ -214,7 +225,6 @@ struct CocoRuntimeSnapshotRefV1<'a> {
     profile_id: String,
     model: Model,
     firmware_rom: Vec<u8>,
-    dragon64_mode_rom: Option<Vec<u8>>,
     machine: &'a CocoMachine,
     joystick: CocoJoystickInputState,
     time: MachineTime,
@@ -374,9 +384,6 @@ impl CocoRuntime {
             profile_id: self.profile.profile_id.as_str().to_owned(),
             model: self.model,
             firmware_rom: self.firmware_rom.to_vec(),
-            // The save layout keeps the Dragon 64's mode ROM slot; a CoCo
-            // never fills it.
-            dragon64_mode_rom: None,
             machine: &self.machine,
             joystick: self.joystick.clone(),
             time: self.time,
@@ -394,26 +401,33 @@ impl CocoRuntime {
     }
 
     fn encode_snapshot(&self) -> Result<Vec<u8>, MachineError> {
-        postcard::to_allocvec(&self.snapshot_payload(SNAPSHOT_VERSION)).map_err(|reason| {
-            MachineError::InvalidSnapshot {
-                reason: format!("encode failed: {reason}"),
-            }
-        })
+        let body =
+            postcard::to_allocvec(&self.snapshot_payload(SNAPSHOT_VERSION)).map_err(|reason| {
+                MachineError::InvalidSnapshot {
+                    reason: format!("encode failed: {reason}"),
+                }
+            })?;
+        let mut bytes = Vec::with_capacity(SNAPSHOT_MAGIC.len() + body.len());
+        bytes.extend_from_slice(SNAPSHOT_MAGIC);
+        bytes.extend_from_slice(&body);
+        Ok(bytes)
     }
 
     fn decode_snapshot(&mut self, bytes: &[u8]) -> Result<(), MachineError> {
         let invalid = |reason: postcard::Error| MachineError::InvalidSnapshot {
             reason: format!("decode failed: {reason}"),
         };
-        let (snapshot, _) =
-            postcard::take_from_bytes::<CocoRuntimeSnapshotV1>(bytes).map_err(invalid)?;
-
-        // Version 3 is the Dragon's, which appends its cassette recording.
-        if snapshot.version != SNAPSHOT_VERSION {
+        let Some(body) = bytes.strip_prefix(SNAPSHOT_MAGIC) else {
+            return Err(unmarked_snapshot_error(bytes));
+        };
+        let (version, _) = postcard::take_from_bytes::<u32>(body).map_err(invalid)?;
+        if version != SNAPSHOT_VERSION {
             return Err(MachineError::InvalidSnapshot {
-                reason: format!("unsupported snapshot version {}", snapshot.version),
+                reason: format!("unsupported snapshot version {version}"),
             });
         }
+        let (snapshot, _) =
+            postcard::take_from_bytes::<CocoRuntimeSnapshotV1>(body).map_err(invalid)?;
         if snapshot.profile_id != self.profile.profile_id.as_str() {
             return Err(MachineError::InvalidSnapshot {
                 reason: format!(
@@ -722,6 +736,30 @@ const fn coco_joystick_port(port: u8) -> Option<u8> {
         1 => Some(0),
         2 => Some(1),
         _ => None,
+    }
+}
+
+/// The error for bytes that do not start with [`SNAPSHOT_MAGIC`].
+///
+/// A save written by `emu198x-dragon` before the CoCo had its own format
+/// starts with version 2 or 3, then a profile id. It is named as such, so the
+/// message says why a save that used to load does not.
+fn unmarked_snapshot_error(bytes: &[u8]) -> MachineError {
+    let written_by_the_dragon_emulator = postcard::take_from_bytes::<u32>(bytes)
+        .ok()
+        .filter(|(version, _)| DRAGON_EMULATOR_SNAPSHOT_VERSIONS.contains(version))
+        .and_then(|(_, rest)| postcard::take_from_bytes::<&str>(rest).ok())
+        .is_some_and(|(profile_id, _)| {
+            profile_id.starts_with("tandy-coco-") || profile_id.starts_with("dragon-")
+        });
+    let reason = if written_by_the_dragon_emulator {
+        "this save was written by the Dragon's emulator (emu198x-dragon) before the Tandy CoCo \
+         had its own save format, and cannot be loaded"
+    } else {
+        "not a Tandy CoCo save: it does not start with the TCOCO marker"
+    };
+    MachineError::InvalidSnapshot {
+        reason: reason.into(),
     }
 }
 
@@ -2053,23 +2091,46 @@ mod tests {
     }
 
     #[test]
-    fn restore_rejects_the_dragon_cassette_recording_save_version() {
-        let mut snapshot = CocoRuntime::blank(Model::Coco2Ntsc)
+    fn restore_rejects_an_unmarked_save_in_the_dragons_shared_layout() {
+        let snapshot = CocoRuntime::blank(Model::Coco2Ntsc)
             .snapshot()
             .expect("snapshot should encode");
-        // The first field is the version, a one-byte varint.
-        assert_eq!(snapshot[0], 2);
-        snapshot[0] = 3;
+        // Without the marker, the first field is the version, a one-byte
+        // varint; the Dragon's emulator wrote 2 for a CoCo and 3 with its
+        // cassette recording appended.
+        let body = snapshot
+            .strip_prefix(SNAPSHOT_MAGIC)
+            .expect("a CoCo save is marked");
+        assert_eq!(body[0], SNAPSHOT_VERSION as u8);
+        for version in [2_u8, 3] {
+            let mut unmarked = body.to_vec();
+            unmarked[0] = version;
+            let mut runtime = CocoRuntime::blank(Model::Coco2Ntsc);
+
+            let err = runtime
+                .restore(&unmarked)
+                .expect_err("a shared-layout save is the Dragon emulator's");
+
+            assert!(matches!(
+                err,
+                MachineError::InvalidSnapshot { ref reason }
+                    if reason.contains("written by the Dragon's emulator (emu198x-dragon)")
+            ));
+        }
+    }
+
+    #[test]
+    fn restore_rejects_unmarked_bytes_that_are_not_the_dragons_layout() {
         let mut runtime = CocoRuntime::blank(Model::Coco2Ntsc);
 
         let err = runtime
-            .restore(&snapshot)
-            .expect_err("a version-3 save is the Dragon's");
+            .restore(&[4, 0x11, b't', b'a'])
+            .expect_err("no marker, no known layout");
 
         assert!(matches!(
             err,
             MachineError::InvalidSnapshot { ref reason }
-                if reason == "unsupported snapshot version 3"
+                if reason == "not a Tandy CoCo save: it does not start with the TCOCO marker"
         ));
     }
 

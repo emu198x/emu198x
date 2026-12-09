@@ -8,6 +8,13 @@
 /test-data/dragon/board-split-v2/*.state binary
 /test-data/dragon/board-split-v2/*.frames binary
 /test-data/dragon/board-split-v2/*.audio binary
+/test-data/dragon/board-split-v2/foreign/*.state binary
+
+# The Tandy CoCo's frozen saves, and the one save the Dragon's emulator wrote.
+/test-data/tandy-coco/boards-v1/*.state binary
+/test-data/tandy-coco/boards-v1/*.frames binary
+/test-data/tandy-coco/boards-v1/*.audio binary
+/test-data/tandy-coco/boards-v1/written-by-emu198x-dragon/*.state binary
 /test-data/dragon/board-split-v2/control.rom binary
 /test-data/synthetic-firmware/dragon-32.rom binary
 /test-data/synthetic-firmware/dragon-32-control.rom binary

@@ -1,4 +1,7 @@
-//! Original v2 envelopes and every native frame/audio sample, captured before extraction.
+//! The CoCo's own saves, and every native frame/audio sample that continues from them.
+//!
+//! The frames and audio are the bytes captured before the CoCo left the Dragon's
+//! runtime; only the saved state is in the CoCo's own format.
 use super::*;
 use emu198x_shell::{AudioPacket, AudioSink, CapturedFrame, FramePacket, FrameSink, NullTraceSink};
 use std::path::{Path, PathBuf};
@@ -39,7 +42,7 @@ fn continued(r: &mut CocoRuntime) -> Output {
     assert_eq!(frames.0.len(), 3);
     assert!(!audio.0.is_empty());
     (
-        legacy_snapshot(r),
+        saved(r),
         postcard::to_allocvec(&frames.0).expect("complete frames"),
         audio.0,
     )
@@ -47,7 +50,7 @@ fn continued(r: &mut CocoRuntime) -> Output {
 fn prepared(model: Model) -> CocoRuntime {
     let rom = std::fs::read(
         Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../test-data/dragon/board-split-v2/control.rom"),
+            .join("../../test-data/tandy-coco/boards-v1/control.rom"),
     )
     .expect("own firmware");
     let mut r = CocoRuntime::new(model, &rom).expect("own ROM");
@@ -131,15 +134,15 @@ fn prepared(model: Model) -> CocoRuntime {
     r.audio_buffer.clear();
     r
 }
-fn legacy_snapshot(runtime: &CocoRuntime) -> Vec<u8> {
-    postcard::to_allocvec(&runtime.snapshot_payload(SNAPSHOT_VERSION)).expect("version-2 payload")
+fn saved(runtime: &CocoRuntime) -> Vec<u8> {
+    runtime.snapshot().expect("snapshot")
 }
 
 fn exercise(root: &Path, capture: bool) {
     for model in Model::ALL {
         let id = model.variant_id();
         let mut r = prepared(model);
-        let initial = legacy_snapshot(&r);
+        let initial = saved(&r);
         let (after, frames, audio) = continued(&mut r);
         for (suffix, value) in ["state", "after.state", "frames", "audio"]
             .into_iter()
@@ -156,11 +159,10 @@ fn exercise(root: &Path, capture: bool) {
             }
         }
         let mut restored = CocoRuntime::blank(model);
-        restored.restore(&initial).expect("restore original state");
-        assert!(
-            legacy_snapshot(&restored) == initial,
-            "same version-2 state"
-        );
+        restored
+            .restore(&initial)
+            .expect("restore recaptured state");
+        assert!(saved(&restored) == initial, "same saved state");
         let (after, frames, audio) = continued(&mut restored);
         for (suffix, value) in ["after.state", "frames", "audio"]
             .into_iter()
@@ -177,28 +179,37 @@ fn exercise(root: &Path, capture: bool) {
     }
 }
 #[test]
-#[ignore = "DIAGNOSTIC: writes original pre-split states to EMU198X_DRAGON_BOARD_CAPTURE; replay runs normally"]
-fn capture_original_board_states() {
+#[ignore = "DIAGNOSTIC: writes the board states to EMU198X_TANDY_COCO_BOARD_CAPTURE; replay runs normally"]
+fn capture_board_states() {
     let root = PathBuf::from(
-        std::env::var_os("EMU198X_DRAGON_BOARD_CAPTURE").expect("explicit output directory"),
+        std::env::var_os("EMU198X_TANDY_COCO_BOARD_CAPTURE").expect("explicit output directory"),
     );
     std::fs::create_dir(&root).expect("new capture directory");
     exercise(&root, true);
 }
 #[test]
-fn original_version_2_boards_continue_identically() {
-    exercise(
-        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test-data/dragon/board-split-v2"),
-        false,
-    );
+fn boards_continue_identically() {
+    exercise(&fixtures(), false);
+}
+
+fn fixtures() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test-data/tandy-coco/boards-v1")
 }
 
 fn original(id: &str) -> Vec<u8> {
-    std::fs::read(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join(format!("../../test-data/dragon/board-split-v2/{id}.state")),
-    )
-    .expect("original save")
+    std::fs::read(fixtures().join(format!("{id}.state"))).expect("recaptured save")
+}
+
+/// The saved body, after the `TCOCO` marker.
+fn body(bytes: &[u8]) -> &[u8] {
+    bytes.strip_prefix(SNAPSHOT_MAGIC).expect("marked save")
+}
+
+/// A forged envelope, marked as the CoCo's own.
+fn forged_save(envelope: &CocoRuntimeSnapshotV1) -> Vec<u8> {
+    let mut bytes = SNAPSHOT_MAGIC.to_vec();
+    bytes.extend(postcard::to_allocvec(envelope).expect("forged envelope"));
+    bytes
 }
 #[test]
 fn wrong_profile_embedded_board_and_video_reject_atomically() {
@@ -212,29 +223,83 @@ fn wrong_profile_embedded_board_and_video_reject_atomically() {
             assert!(r.restore(&bytes).is_err());
             assert_eq!(r.snapshot().expect("unchanged"), occupied);
             let mut forged: CocoRuntimeSnapshotV1 =
-                postcard::from_bytes(&bytes).expect("owning envelope");
+                postcard::from_bytes(body(&bytes)).expect("owning envelope");
             forged.profile_id = profile_for(target).profile_id.as_str().to_owned();
-            assert!(
-                r.restore(&postcard::to_allocvec(&forged).expect("forged model"))
-                    .is_err()
-            );
+            assert!(r.restore(&forged_save(&forged)).is_err());
             assert_eq!(r.snapshot().expect("unchanged"), occupied);
             forged.model = target;
-            assert!(
-                r.restore(&postcard::to_allocvec(&forged).expect("forged board"))
-                    .is_err()
-            );
+            assert!(r.restore(&forged_save(&forged)).is_err());
             assert_eq!(r.snapshot().expect("unchanged"), occupied);
         }
         let mut wrong_video: CocoRuntimeSnapshotV1 =
-            postcard::from_bytes(&initial).expect("owning envelope");
+            postcard::from_bytes(body(&initial)).expect("owning envelope");
         wrong_video.machine = wrong_video
             .machine
             .with_video_standard(emu198x_common_tandy_coco::VideoStandard::Pal);
-        assert!(
-            r.restore(&postcard::to_allocvec(&wrong_video).expect("wrong video"))
-                .is_err()
-        );
+        assert!(r.restore(&forged_save(&wrong_video)).is_err());
         assert_eq!(r.snapshot().expect("unchanged"), occupied);
+    }
+}
+
+const DRAGON_EMULATOR_MESSAGE: &str = "this save was written by the Dragon's emulator \
+(emu198x-dragon) before the Tandy CoCo had its own save format, and cannot be loaded";
+
+#[test]
+fn a_save_written_by_the_dragon_emulator_is_refused_and_changes_nothing() {
+    let old =
+        std::fs::read(fixtures().join("written-by-emu198x-dragon/coco2.state")).expect("old save");
+    assert!(!old.starts_with(SNAPSHOT_MAGIC));
+    let mut r = CocoRuntime::blank(Model::Coco2Ntsc);
+    r.restore(&original("coco2")).expect("occupied receiver");
+    let occupied = r.snapshot().expect("occupied receiver snapshot");
+    let err = r.restore(&old).expect_err("the Dragon emulator's save");
+    assert!(matches!(
+        err,
+        MachineError::InvalidSnapshot { ref reason } if reason == DRAGON_EMULATOR_MESSAGE
+    ));
+    assert_eq!(r.snapshot().expect("unchanged"), occupied);
+}
+
+#[test]
+fn a_dragon_board_save_is_refused_and_changes_nothing() {
+    let dragon = std::fs::read(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../test-data/dragon/board-split-v2/dragon32.state"),
+    )
+    .expect("Dragon save");
+    let mut r = CocoRuntime::blank(Model::Coco2Ntsc);
+    r.restore(&original("coco2")).expect("occupied receiver");
+    let occupied = r.snapshot().expect("occupied receiver snapshot");
+    let err = r.restore(&dragon).expect_err("a Dragon save");
+    assert!(matches!(err, MachineError::InvalidSnapshot { .. }));
+    assert_eq!(r.snapshot().expect("unchanged"), occupied);
+}
+
+#[test]
+fn a_marked_save_of_another_version_is_refused_and_changes_nothing() {
+    let mut r = CocoRuntime::blank(Model::Coco2Ntsc);
+    r.restore(&original("coco2")).expect("occupied receiver");
+    let occupied = r.snapshot().expect("occupied receiver snapshot");
+    let mut bytes = original("coco2");
+    // The version is a one-byte varint straight after the marker.
+    assert_eq!(bytes[SNAPSHOT_MAGIC.len()], 1);
+    for version in [0_u8, 2, 3, 9] {
+        bytes[SNAPSHOT_MAGIC.len()] = version;
+        let err = r.restore(&bytes).expect_err("another version");
+        assert!(matches!(
+            err,
+            MachineError::InvalidSnapshot { ref reason }
+                if *reason == format!("unsupported snapshot version {version}")
+        ));
+        assert_eq!(r.snapshot().expect("unchanged"), occupied);
+    }
+}
+
+#[test]
+fn a_save_starts_with_the_tcoco_marker_and_version_one() {
+    for model in Model::ALL {
+        let bytes = original(model.variant_id());
+        assert_eq!(&bytes[..6], b"TCOCO\x01");
+        assert_eq!(&bytes[..6], &saved(&CocoRuntime::blank(model))[..6]);
     }
 }
