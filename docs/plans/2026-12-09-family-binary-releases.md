@@ -1,7 +1,6 @@
 # A family releases its own emulator
 
-**Status: proposed.** Nothing here is built. It touches Apple signing, the
-Homebrew tap and where downloads live, so it needs Steve's agreement first.
+**Status: agreed with Steve on 2026-12-09.** Nothing here is built yet.
 
 `workspace-shape.md` (§ Amendment 2026-11-02) keeps each family's binary in
 the suite release until a shared family release workflow exists in
@@ -28,9 +27,9 @@ the trigger, the version and the scripts.
 | 1 | The release scripts live in this repository's `scripts/` and read this workspace: `source_lock.py`, `publish-github-release.py`, `test-linux-packages.py`, `smoke-package.sh`, `ci/apt-install.sh`, `ci/dist-apt-packages.py`. | They move to `198x-workflows` with their tests. The reusable workflow checks them out at its own version. This repository calls the same workflow, so there is one release path, not two. |
 | 2 | Every Linux archive carries `emu198x-gtk-window`, which is unpublished and built only here. | Publish it, with its own version. The workflow installs a pinned version with `cargo install --locked` in place of `scripts/build-gtk-window.sh`. |
 | 3 | The binary takes the suite's version, and `maintain-release.yml` tags one `v*` for everything. Family repositories version each crate with release-plz. | The binary keeps `publish = false` and gets its own version in the family repository, released by release-plz with a tag of its own (`emu198x-amstrad-cpc-vX.Y.Z`), as Asm198x's binary is. Library crates there keep `git_tag_enable = false`, so only the binary's tag starts a release. |
-| 4 | The six Apple secrets and `HOMEBREW_TAP_TOKEN` are repository secrets on `emu198x/emu198x`. `198x-workflows` is in a personal account, so a caller can't `inherit` them. | Organisation secrets on `emu198x`, limited to selected repositories, added to each family repository as it moves. The tap token's access widens the same way. The caller passes each by name. |
+| 4 | The six Apple secrets are repository secrets on `emu198x/emu198x`. `HOMEBREW_TAP_TOKEN` is already an organisation secret, but limited to selected repositories. `198x-workflows` is in a personal account, so a caller can't `inherit` any of them. | The six Apple secrets become organisation secrets on `emu198x`, limited to selected repositories, and each family repository is added to them and to the tap token as it moves. The caller passes each by name. |
 | 5 | The formula `emu198x-amstrad-cpc.rb` is already in `emu198x/homebrew-tap`, written by suite releases. | The binary's first family version is above the suite's at the time, so the formula never goes backwards. The same change that adds the binary to the family removes it from this workspace, so only one repository ever writes the formula. |
-| 6 | The site's download matrix and the installer journeys read the suite release's manifest. | They read each binary's latest release from the repository the status registry names for it. This changes `emu198x.github.io` and the journey inputs before the first binary moves. |
+| 6 | The site's download matrix and the installer journeys read the suite release's manifest, and a suite release is the one page that lists every download. | This repository keeps publishing an index release. Its notes link each binary's latest release, and its manifest lists every binary with the repository and tag its archives come from, so the site and the journeys keep one thing to read. |
 | 7 | `test_source_lock.py` and `test_release_homebrew.py` parse `release.yml` by job name. | They move with the scripts and test the reusable workflow's text instead. |
 
 ## Steps
@@ -60,8 +59,9 @@ Each is its own pull request, and each leaves releases working.
 
 ### 3. Secrets (Steve)
 
-- The six Apple secrets and the tap token become organisation secrets,
-  limited to `emu198x/emu198x` and `emu198x/amstrad-cpc`.
+- The six Apple secrets become organisation secrets, limited to
+  `emu198x/emu198x` and `emu198x/amstrad-cpc`. The tap token, which is one
+  already, gains `emu198x/amstrad-cpc`.
 - **Verified by:** step 4's dispatch run signs and notarises.
 
 ### 4. The CPC binary moves
@@ -72,13 +72,15 @@ Each is its own pull request, and each leaves releases working.
 - That repository gains the dist settings for one binary and a caller of
   `binary-release.yml`. Its nightly takes back the binary's half of
   `cpc-fixtures`.
-- Here, the binary leaves the workspace, and the registry records where it
-  releases from.
+- Here, the binary leaves the workspace, the registry records where it
+  releases from, and the suite release becomes an index: it still builds
+  and publishes the binaries that remain, and lists the CPC's from its own
+  repository.
 - **Verified by:** the binary's tests give the same named results in the
   family repository as here; a release there publishes five archives with
   receipts, signed and notarised on macOS; `brew upgrade emu198x-amstrad-cpc`
-  takes the new version on macOS and Linux; the site's download links for
-  the CPC resolve.
+  takes the new version on macOS and Linux; the next suite release lists
+  the CPC's archives, and the site's download links for the CPC resolve.
 
 ### 5. Amend the decision, then every family
 
@@ -91,17 +93,14 @@ Each is its own pull request, and each leaves releases working.
 
 The platform crates, `emu198x-gtk-window`, and the hosts that span families:
 `emu198x-apple`, `emu198x-fleet-web`, `emu198x-catalogue` and the web
-players. A suite release then covers those alone.
+players. A suite release then builds those alone, and indexes every
+family's emulator.
 
-## Open questions for Steve
+## Decided
 
-- **Organisation secrets.** Are you happy for the signing identity to be an
-  organisation secret limited to named repositories? The alternative is to
-  copy all seven secrets into every family repository.
-- **Version line.** I've assumed each binary continues from the suite's
-  version, so Homebrew sees an upgrade. The alternative is to restart at
-  0.1.0, which needs the formula's version handled by hand once.
-- **One page of downloads.** With releases spread over 30 repositories, the
-  site becomes the only place that lists them all. Is that acceptable, or
-  should this repository keep publishing an index release that links to
-  each?
+- **Signing secrets** are organisation secrets limited to named
+  repositories, not copies in every family repository.
+- **Each binary continues from the suite's version**, so Homebrew sees an
+  upgrade and no formula's version is handled by hand.
+- **The suite keeps publishing an index release**, so there is still one
+  page that lists every download.
