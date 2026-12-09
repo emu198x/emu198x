@@ -28,12 +28,12 @@ family moves.
 | 1 | Tandy CoCo 1 and 2 | `tandy-coco` | the split below |
 | 2 | ZX80, ZX81 and TS1000 | `sinclair-zx80`, `sinclair-zx81` | — |
 | 3 | MSX (nine boards) | `msx` | — |
-| 4 | Acorn Atom, BBC Micro and Electron, with the cassette and UEF crates | boundary to confirm | — |
-| 5 | Sega SG-1000, Master System and Game Gear | boundary to confirm | — |
+| 4 | Acorn Atom, BBC Micro and Electron, with the cassette and UEF crates | `acorn-cassette`, then `acorn-atom`, `acorn-electron`, `acorn-bbc-micro` | — |
+| 5 | Sega SG-1000, Master System and Game Gear | `sega-sg-1000`, `sega-master-system` | — |
 | 6 | Atari 2600, 5200 and 800XL/130XE | a repository each | — |
 | 7 | Commodore PET and VIC-20 | a repository each | — |
 | 8 | Nintendo Game Boy, SNES, then NES | a repository each | — |
-| 9 | Commodore C64 and C128, with the drives, IEC and the WiFi modem | boundary to confirm | — |
+| 9 | Commodore C64 and C128, with the drives, IEC and the WiFi modem | `commodore-c64` | — |
 | 10 | Spectrum, with Pentagon, Scorpion and Timex | `sinclair-zx-spectrum` | a freeze on open Spectrum branches |
 | 11 | The 68k cores (#1997) | `motorola-68k` | its accuracy work settling |
 | 12 | Atari ST, Sega Mega Drive, SNK Neo Geo | a repository each | 11 |
@@ -54,6 +54,34 @@ About 180 crates. crates.io accepts about 20 new crates a day, so the first
 publishes alone take nine or more days, and the order above is also the
 publishing queue. We plan around that limit and don't ask for it to be
 raised.
+
+## Boundaries settled on 9 December 2026
+
+**Acorn.** The Atom, the Electron and the BBC Micro line share nothing by
+path but the cassette crate and its UEF reader, which no other family uses.
+Each machine gets its own repository, and the cassette crate is published
+once, from `acorn-cassette`, for all three to depend on. It is not copied.
+UEF becomes a feature of the cassette crate, as
+[`workspace-shape.md`](../../decisions/workspace-shape.md) requires of a
+format adapter. `acorn-cassette` publishes first. The Electron's cassette
+test reads one small CSW file from the BBC Micro's test data; it takes a
+copy.
+
+**Sega 8-bit.** The Master System, Mark III and Game Gear share a common
+crate and a class runtime, so they move together as `sega-master-system`.
+The SG-1000 shares no crate with them and moves as `sega-sg-1000`. The one
+link is the synthetic cartridge directory and its build script: each
+repository takes its own images and its own half of the script.
+
+**Commodore 64.** The C128 is built on the C64's common crate and one
+runtime serves both, and that runtime depends on every drive. The C64,
+C128, the 1541, 1571 and 1581, and the IEC and GCR crates move as one
+repository. The WiFi modem is already published on its own.
+
+**MSX and C-BIOS.** The suite's CI boots the MSX on C-BIOS, fetched from
+the private corpora store. The `msx` repository keeps that check the same
+way: its CI fetches C-BIOS from the store with the corpora token. The ROM
+is not committed.
 
 ## Each family
 
