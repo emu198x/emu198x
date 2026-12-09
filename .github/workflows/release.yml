@@ -12,7 +12,8 @@ permissions:
 #
 # PILOT PIN: this must become `@v1`, and `workflows-ref` must become `v1` (or
 # be dropped), before this merges. Both name a branch of the shared repository
-# only so a dispatch run can exercise it first.
+# only so a dispatch run can exercise it first. So does WORKFLOWS_REF in
+# test-linux-packages.yml, which must match.
 
 # This task will run whenever you push a git tag that looks like a version
 # like "1.0.0", "v0.1.0-prerelease.1", "my-app/0.1.0", "releases/v1.0.0", etc.
@@ -65,6 +66,10 @@ jobs:
       # target triple dist is building. See scripts/build-gtk-window.sh.
       pre-build: bash scripts/build-gtk-window.sh "$TARGETS"
       qualify-linux-packages: libasound2-dev libudev-dev pkg-config libgtk-4-dev
+      # Every Linux package carries the GTK window, and the NES package gets a
+      # frame test. test-linux-packages.yml passes the same two values.
+      linux-gtk-window: emu198x-gtk-window
+      package-exercise: scripts/smoke-nes-frame.sh
     # Named, not `inherit`: GitHub passes inherited secrets only within one
     # organisation or enterprise, and the shared workflow is in a personal
     # account. A secret that is not set arrives empty, as it did before.
