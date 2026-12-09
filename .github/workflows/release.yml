@@ -10,10 +10,11 @@ permissions:
 # its concurrency group, the permissions it grants, and the values and secrets
 # it passes. To change how a release is built, edit that workflow.
 #
-# PILOT PIN: this must become `@v1`, and `workflows-ref` must become `v1` (or
-# be dropped), before this merges. Both name a branch of the shared repository
-# only so a dispatch run can exercise it first. So does WORKFLOWS_REF in
-# test-linux-packages.yml, which must match.
+# The `@v1` on `uses` and the `workflows-ref` input must name the same ref:
+# the first picks the workflow, the second the scripts it runs. WORKFLOWS_REF
+# in test-linux-packages.yml must match too. To try a change to the shared
+# workflow, point all three at its branch and dispatch this workflow, which
+# builds and checks everything and publishes nothing.
 
 # This task will run whenever you push a git tag that looks like a version
 # like "1.0.0", "v0.1.0-prerelease.1", "my-app/0.1.0", "releases/v1.0.0", etc.
@@ -56,9 +57,9 @@ concurrency:
 
 jobs:
   release:
-    uses: stevehill1981/198x-workflows/.github/workflows/binary-release.yml@feat/binary-release
+    uses: stevehill1981/198x-workflows/.github/workflows/binary-release.yml@v1
     with:
-      workflows-ref: feat/binary-release
+      workflows-ref: v1
       homebrew-tap-repository: emu198x/homebrew-tap
       package-prefix: emu198x-
       # Every archive includes target/gtk-window/libexec; on Linux this builds

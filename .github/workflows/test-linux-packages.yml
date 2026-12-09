@@ -67,8 +67,8 @@ jobs:
       PACKAGE_TARGET: ${{ matrix.target }}
       # The qualification scripts are the shared release workflow's, at one
       # ref, so a manual run checks packages the way a release does. This must
-      # match release.yml's pin (PILOT PIN there: both become `v1`).
-      WORKFLOWS_REF: feat/binary-release
+      # match release.yml's pin.
+      WORKFLOWS_REF: v1
       # What this repository's packages carry; see release.yml.
       PACKAGE_GTK_WINDOW: emu198x-gtk-window
       PACKAGE_EXERCISE: scripts/smoke-nes-frame.sh
