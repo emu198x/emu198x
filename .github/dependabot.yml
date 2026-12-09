@@ -18,13 +18,32 @@ updates:
   # Workspace Rust dependencies. The version pins in
   # [workspace.dependencies] in Cargo.toml and all transitive crates
   # in Cargo.lock.
+  #
+  # Checked daily so a family crate's release reaches the emulator within a
+  # day, in its own pull request. Dependabot gives one ecosystem and folder
+  # one schedule, so other crates are checked daily too; they still arrive
+  # as a single grouped pull request, and only when something has moved.
   - package-ecosystem: "cargo"
     directory: "/"
     schedule:
-      interval: "weekly"
+      interval: "daily"
     open-pull-requests-limit: 10
     groups:
+      # The chips, formats and specs the family publishes from their own
+      # repositories. A release there is usually a fix wanted here, so it
+      # is not held for the weekly batch or mixed in with third-party bumps.
+      family:
+        patterns:
+          - "emu198x-*"
+          - "format198x-*"
+          - "isa198x*"
+          - "debug198x*"
       cargo-minor-patch:
+        exclude-patterns:
+          - "emu198x-*"
+          - "format198x-*"
+          - "isa198x*"
+          - "debug198x*"
         update-types:
           - "minor"
           - "patch"
