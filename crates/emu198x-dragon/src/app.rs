@@ -211,8 +211,8 @@ impl MachineApp for Dragon {
         "--xroar-timeout-seconds",
         "--disk",
     ];
-    const MACHINE_OPTIONS: &'static str = "    --model MODEL       dragon32 | dragon64 | coco1 | coco2 [default: dragon32]
-    --rom PATH          Dragon 32 BASIC ROM, Dragon 64 compatible-mode ROM, or CoCo Color BASIC (16K: Extended + Color BASIC); .zip archives are accepted
+    const MACHINE_OPTIONS: &'static str = "    --model MODEL       dragon32 | dragon64 [default: dragon32]
+    --rom PATH          Dragon 32 BASIC ROM, or Dragon 64 compatible-mode ROM; .zip archives are accepted
     --rom ID=PATH       pin a catalogue firmware image (bare PATH still names compatible BASIC)
     --rom-dir DIR       firmware directory (or EMU198X_DRAGON_ROM_DIR)
     --rom64 PATH        Dragon 64 64-mode BASIC ROM; otherwise resolved conventionally
@@ -226,7 +226,7 @@ impl MachineApp for Dragon {
 
 Headless harness (each of these selects headless mode; --frames is not accepted):
     --cycles N         maximum MC6809 bus cycles [default: 100000]; direct harness is Dragon 32 only
-                       (use --type-command or --script for the CoCo/Dragon 64 runtime)
+                       (use --type-command or --script for the Dragon 64 runtime)
     --type-command S   boot through the runtime path, type a BASIC/DragonDOS command, then run --cycles
     --trace-limit N    number of recent instruction fetches to retain [default: 64]
     --watch-fetch A[-B]
@@ -609,8 +609,21 @@ mod tests {
         let err = parse::<Dragon>(&args(&["--model", "trs80"])).expect_err("rejects");
         assert_eq!(
             err,
-            LaunchError::Usage("--model expects dragon32, dragon64, coco1 or coco2".to_owned())
+            LaunchError::Usage("--model expects dragon32 or dragon64".to_owned())
         );
+    }
+
+    #[test]
+    fn a_coco_model_points_to_the_tandy_coco_emulator() {
+        for id in ["coco1", "coco", "coco2"] {
+            let err = parse::<Dragon>(&args(&["--model", id])).expect_err("rejects");
+            assert_eq!(
+                err,
+                LaunchError::Usage(format!(
+                    "the Tandy CoCo has its own emulator now: run emu198x-tandy-coco --model {id}"
+                ))
+            );
+        }
     }
 
     #[test]

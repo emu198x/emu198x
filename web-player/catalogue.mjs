@@ -16,7 +16,7 @@ const formats={
  'nintendo-game-boy':{Cartridge:'.gb'},'nintendo-nes':{Cartridge:'.nes'},'oric-atmos':{Tape:'.tap'},
  'sega-game-gear':{Cartridge:'.gg'},'sega-master-system':{Cartridge:'.sms'},'sega-mega-drive':{Cartridge:'.md,.gen,.bin,.smd,.sms'},'sega-sg-1000':{Cartridge:'.sg,.bin'},
  'sinclair-zx-spectrum':{Tape:'.tap,.tzx',Disk:'.dsk'},'sinclair-zx80':{Tape:'.o'},'sinclair-zx81':{Tape:'.p,.81'},
- 'snk-neo-geo':{Cartridge:'.zip,.bin'},'spectravideo-svi-328':{Tape:'.cas'},'tatung-einstein':{Disk:'.dsk'},
+ 'snk-neo-geo':{Cartridge:'.zip,.bin'},'spectravideo-svi-328':{Tape:'.cas'},'tandy-coco':{Tape:'.cas',Cartridge:'.pak,.rom'},'tatung-einstein':{Disk:'.dsk'},
 };
 // Families whose controls differ from the generic console wording.
 const help={

@@ -160,6 +160,11 @@
     "alias": "spectravideo-svi-328"
   },
   {
+    "family": "tandy-coco",
+    "runtime": "DragonRuntime",
+    "alias": "tandy-coco"
+  },
+  {
     "family": "tatung-einstein",
     "runtime": "EinsteinRuntime",
     "alias": "tatung-einstein"

@@ -261,7 +261,7 @@ if(fleet) {
   if(system.family==='nintendo-game-boy')$('help').textContent='Arrow keys move; X is A, Z is B, Enter is Start and right Shift is Select. These models start after the boot-ROM sequence. Super Game Boy models emulate the handheld core; SNES borders and host features are not included.';
   if(['sinclair-zx80','sinclair-zx81'].includes(system.family))$('help').append(' Display generation is currently simplified; some software will differ from real hardware.');
   const tape=slots.find(entry=>entry.kind==='Tape');
-  if(tape && ['acorn-bbc-micro','acorn-electron','commodore-c64','dragon','sinclair-zx-spectrum','sinclair-zx80','sinclair-zx81'].includes(system.family)) {
+  if(tape && ['acorn-bbc-micro','acorn-electron','commodore-c64','dragon','tandy-coco','sinclair-zx-spectrum','sinclair-zx80','sinclair-zx81'].includes(system.family)) {
     $('tape-controls').hidden=false;
     for(const [id,playing] of [['tape-play',true],['tape-stop',false]])$(id).onclick=async()=>{try {await rpc('transport',tape.id,playing);status(playing?'Tape playing.':'Tape stopped.');}catch(error){status(String(error),true);}};
   }

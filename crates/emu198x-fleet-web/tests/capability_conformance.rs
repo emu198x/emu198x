@@ -360,6 +360,10 @@ fn fleet() -> Vec<(&'static str, Vec<Result<Observation, String>>)> {
             observe::<emu198x_runtime_spectravideo_svi_328::Svi328Runtime>(),
         ),
         (
+            "tandy-coco",
+            observe::<emu198x_runtime_tandy_coco::DragonRuntime>(),
+        ),
+        (
             "tatung-einstein",
             observe::<emu198x_runtime_tatung_einstein::EinsteinRuntime>(),
         ),

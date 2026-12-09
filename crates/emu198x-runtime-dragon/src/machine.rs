@@ -1,27 +1,21 @@
-//! Static family selection among fixed Dragon and CoCo boards.
+//! Static family selection among fixed Dragon boards.
 use crate::Model;
 use emu198x_common_dragon::DragonState;
 use emu198x_common_dragon::*;
 use emu198x_machine_dragon_32::Dragon32;
 use emu198x_machine_dragon_64::Dragon32 as Dragon64;
-use emu198x_machine_tandy_coco_1::Dragon32 as CoCo1;
-use emu198x_machine_tandy_coco_2::Dragon32 as CoCo2;
 use emu198x_motorola_vdg_6847::{TextPalette, TextScreen, VdgPalette};
 /// Physical board selected by the existing runtime profile.
 #[derive(Debug, Clone)]
 pub enum DragonMachine {
     Dragon32(Dragon32),
     Dragon64(Dragon64),
-    CoCo1(CoCo1),
-    CoCo2(CoCo2),
 }
 macro_rules! dispatch {
     ($s:expr,$m:ident=>$body:expr) => {
         match $s {
             DragonMachine::Dragon32($m) => $body,
             DragonMachine::Dragon64($m) => $body,
-            DragonMachine::CoCo1($m) => $body,
-            DragonMachine::CoCo2($m) => $body,
         }
     };
 }
@@ -31,8 +25,6 @@ impl DragonMachine {
         match model {
             Model::Dragon32Pal => Self::Dragon32(Dragon32::new(rom)),
             Model::Dragon64Pal => Self::Dragon64(Dragon64::new(rom)),
-            Model::CoCo1Ntsc => Self::CoCo1(CoCo1::new(rom)),
-            Model::CoCo2Ntsc => Self::CoCo2(CoCo2::new(rom)),
         }
     }
     /// Validate and bind an original payload, retaining operating mode and native phases.
@@ -40,8 +32,6 @@ impl DragonMachine {
         match model {
             Model::Dragon32Pal => Dragon32::from_state(state).map(Self::Dragon32),
             Model::Dragon64Pal => Dragon64::from_state(state).map(Self::Dragon64),
-            Model::CoCo1Ntsc => CoCo1::from_state(state).map(Self::CoCo1),
-            Model::CoCo2Ntsc => CoCo2::from_state(state).map(Self::CoCo2),
         }
     }
     /// Active physical owner.

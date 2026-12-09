@@ -254,22 +254,6 @@ impl DragonRuntime {
             .ok_or_else(|| MachineError::MissingFirmware {
                 id: rom_id.to_owned(),
             })?;
-        if model.is_coco() {
-            let image = coco_rom_image(
-                rom,
-                firmware.bytes(crate::profiles::COCO_EXTENDED_BASIC_ROM_ID),
-            )
-            .map_err(|reason| MachineError::InvalidFirmware {
-                id: rom_id.to_owned(),
-                reason,
-            })?;
-            return Self::with_roms(model, &image, None).map_err(|reason| {
-                MachineError::InvalidFirmware {
-                    id: rom_id.to_owned(),
-                    reason,
-                }
-            });
-        }
         let dragon64_mode_rom = dragon64_mode_rom_from_firmware(model, firmware)?;
         validate_dragon64_rom_pair(model, rom, dragon64_mode_rom.as_ref())?;
         Self::with_roms(model, rom, dragon64_mode_rom).map_err(|reason| {
@@ -437,14 +421,10 @@ impl DragonRuntime {
     }
 
     fn encode_snapshot(&self) -> Result<Vec<u8>, MachineError> {
-        let encoded = if self.model.is_coco() {
-            postcard::to_allocvec(&self.snapshot_payload(SNAPSHOT_VERSION))
-        } else {
-            postcard::to_allocvec(&(
-                self.snapshot_payload(RECORDING_SNAPSHOT_VERSION),
-                self.machine.cassette_recording(),
-            ))
-        };
+        let encoded = postcard::to_allocvec(&(
+            self.snapshot_payload(RECORDING_SNAPSHOT_VERSION),
+            self.machine.cassette_recording(),
+        ));
         encoded.map_err(|reason| MachineError::InvalidSnapshot {
             reason: format!("encode failed: {reason}"),
         })
@@ -459,7 +439,7 @@ impl DragonRuntime {
 
         let recording = match snapshot.version {
             SNAPSHOT_VERSION => None,
-            RECORDING_SNAPSHOT_VERSION if !self.model.is_coco() => {
+            RECORDING_SNAPSHOT_VERSION => {
                 let (recording, rest) = postcard::take_from_bytes(rest).map_err(invalid)?;
                 if !rest.is_empty() {
                     return Err(MachineError::InvalidSnapshot {
@@ -592,11 +572,7 @@ impl DragonRuntime {
         let Some(key) = DragonKey::from_label(name) else {
             return Ok(());
         };
-        let key = if self.model.is_coco() {
-            MatrixKey::from_coco_key(key)
-        } else {
-            MatrixKey::from_dragon_key(key)
-        };
+        let key = MatrixKey::from_dragon_key(key);
         let result = if pressed {
             self.machine.keyboard_mut().press(key)
         } else {
@@ -769,41 +745,6 @@ const fn hardware_model_label(model: DragonHardwareModel) -> &'static str {
         DragonHardwareModel::CoCo => "coco",
         DragonHardwareModel::CoCo64k => "coco-64k",
     }
-}
-
-/// The 16 KiB internal ROM image a CoCo presents at `$8000-$BFFF`:
-/// Extended Color BASIC (8 KiB) below Color BASIC (8 KiB).
-///
-/// Without Extended Color BASIC the lower half reads `$FF`, so Color
-/// BASIC's check for the `EX` signature at `$8000` fails and it starts on
-/// its own, as on a machine with the socket empty.
-///
-/// # Errors
-///
-/// Returns a message if either ROM is not 8 KiB.
-pub fn coco_rom_image(
-    color_basic: &[u8],
-    extended: Option<&[u8]>,
-) -> Result<[u8; ROM_SIZE], String> {
-    const HALF: usize = ROM_SIZE / 2;
-    if color_basic.len() != HALF {
-        return Err(format!(
-            "Color BASIC ROM is {} bytes, expected {HALF}",
-            color_basic.len()
-        ));
-    }
-    let mut image = [0xFF; ROM_SIZE];
-    if let Some(extended) = extended {
-        if extended.len() != HALF {
-            return Err(format!(
-                "Extended Color BASIC ROM is {} bytes, expected {HALF}",
-                extended.len()
-            ));
-        }
-        image[..HALF].copy_from_slice(extended);
-    }
-    image[HALF..].copy_from_slice(color_basic);
-    Ok(image)
 }
 
 const fn dragon_joystick_port(port: u8) -> Option<u8> {
@@ -1276,11 +1217,6 @@ impl MachineCore for DragonRuntime {
     }
 
     fn export_media(&self, slot: &str, format: &str) -> Result<Vec<u8>, MachineError> {
-        if self.model.is_coco() {
-            return Err(MachineError::UnsupportedOperation {
-                operation: "export_media",
-            });
-        }
         if slot != "tape-1" {
             return Err(MachineError::UnknownMediaSlot { slot: slot.into() });
         }
@@ -2440,7 +2376,3 @@ mod tests {
 #[cfg(test)]
 #[path = "board_baseline_tests.rs"]
 mod board_baseline_tests;
-
-#[cfg(test)]
-#[path = "coco_boot_tests.rs"]
-mod coco_boot_tests;

@@ -867,8 +867,15 @@ fn run_cli(cli: &Dragon) -> Result<(), String> {
 }
 
 pub(crate) fn parse_model(value: &str) -> Result<Model, String> {
-    Model::from_variant_id(value)
-        .ok_or_else(|| "--model expects dragon32, dragon64, coco1 or coco2".to_owned())
+    // The CoCo moved to its own emulator in 2026-12 (decisions/tandy-coco-is-
+    // its-own-family.md). Keep this pointer for one release, then let these
+    // ids fall through to the generic error.
+    if matches!(value, "coco" | "coco1" | "coco2") {
+        return Err(format!(
+            "the Tandy CoCo has its own emulator now: run emu198x-tandy-coco --model {value}"
+        ));
+    }
+    Model::from_variant_id(value).ok_or_else(|| "--model expects dragon32 or dragon64".to_owned())
 }
 
 pub(crate) fn parse_u64(value: &str, flag: &str) -> Result<u64, String> {
@@ -5307,26 +5314,6 @@ pub(crate) fn runtime_from_firmware(
             firmware_set.push(FirmwareImage::new("dragon64-compatible-rom", &firmware.rom));
             firmware_set.push(FirmwareImage::new("dragon64-basic-rom", mode_rom));
         }
-        // A CoCo's --rom is Color BASIC alone (8 KiB) or Extended Color
-        // BASIC followed by Color BASIC (16 KiB), the image at $8000.
-        Model::CoCo1Ntsc | Model::CoCo2Ntsc => {
-            let half = firmware.rom.len() / 2;
-            if firmware.rom.len() == 0x4000 {
-                firmware_set.push(FirmwareImage::new(
-                    emu198x_runtime_dragon::COCO_EXTENDED_BASIC_ROM_ID,
-                    &firmware.rom[..half],
-                ));
-                firmware_set.push(FirmwareImage::new(
-                    emu198x_runtime_dragon::COCO_COLOR_BASIC_ROM_ID,
-                    &firmware.rom[half..],
-                ));
-            } else {
-                firmware_set.push(FirmwareImage::new(
-                    emu198x_runtime_dragon::COCO_COLOR_BASIC_ROM_ID,
-                    &firmware.rom,
-                ));
-            }
-        }
     }
     DragonRuntime::from_firmware(firmware.model, &firmware_set)
         .map_err(|err| format!("failed to build Dragon runtime: {err}"))
@@ -5800,29 +5787,7 @@ pub(crate) fn load_dragon_firmware(cli: &Dragon) -> Result<LoadedDragonFirmware,
         .find(|(id, _)| *id == cli.model.firmware_id())
         .map(|(_, path)| path)
         .ok_or_else(|| "missing BASIC ROM".to_owned())?;
-    let rom = if cli.model.is_coco()
-        && !rom_path
-            .extension()
-            .is_some_and(|ext| ext.eq_ignore_ascii_case("zip"))
-    {
-        let basic = fs::read(rom_path)
-            .map_err(|err| format!("failed to read {}: {err}", rom_path.display()))?;
-        if basic.len() == ROM_SIZE {
-            exact_rom_from_bytes(rom_path, basic)? // Existing combined --rom image.
-        } else {
-            let extended = paths
-                .iter()
-                .find(|(id, _)| *id == emu198x_runtime_dragon::COCO_EXTENDED_BASIC_ROM_ID)
-                .map(|(_, path)| {
-                    fs::read(path)
-                        .map_err(|err| format!("failed to read {}: {err}", path.display()))
-                })
-                .transpose()?;
-            emu198x_runtime_dragon::coco_rom_image(&basic, extended.as_deref())?
-        }
-    } else {
-        load_rom(rom_path)?
-    };
+    let rom = load_rom(rom_path)?;
     let mode_rom = paths
         .iter()
         .find(|(id, _)| *id == "dragon64-basic-rom")
@@ -6875,7 +6840,7 @@ mod tests {
 
     #[test]
     fn typed_command_uses_the_runtime_keyboard_legends() {
-        for model in [Model::Dragon32Pal, Model::CoCo1Ntsc, Model::CoCo2Ntsc] {
+        for model in [Model::Dragon32Pal] {
             let session = HeadlessSession::new_with_query_provider(
                 DragonRuntime::blank(model),
                 DRAGON_FRAME_CYCLES,
@@ -6907,50 +6872,6 @@ mod tests {
         assert_eq!(frames_for_cycles(1), 1);
         assert_eq!(frames_for_cycles(DRAGON_FRAME_CYCLES), 1);
         assert_eq!(frames_for_cycles(DRAGON_FRAME_CYCLES + 1), 2);
-    }
-
-    #[test]
-    fn coco_catalogue_chips_are_composed_for_the_typed_command_harness() {
-        for model in ["coco1", "coco2"] {
-            let dir = temp_test_dir("emu198x-coco-chips");
-            fs::create_dir_all(&dir).expect("firmware directory");
-            fs::write(dir.join("bas13.rom"), vec![0x13; 8192]).expect("Color BASIC");
-            fs::write(dir.join("extbas11.rom"), vec![0x11; 8192]).expect("Extended BASIC");
-            let cli = parse_cli(
-                ["--model", model, "--rom-dir", dir.to_str().expect("path")].map(str::to_owned),
-            )
-            .expect("CoCo flags");
-            let result = load_dragon_firmware(&cli);
-            fs::remove_dir_all(&dir).expect("remove fixture");
-            let firmware = result.expect("catalogue chip dumps must load");
-            assert_eq!(&firmware.rom[..8192], &[0x11; 8192]);
-            assert_eq!(&firmware.rom[8192..], &[0x13; 8192]);
-        }
-    }
-
-    #[test]
-    fn coco_keeps_color_basic_only_and_combined_image_inputs() {
-        let dir = temp_test_dir("emu198x-coco-rom-shapes");
-        fs::create_dir_all(&dir).expect("firmware directory");
-        let path = dir.join("basic.rom");
-        let mut cli = Dragon {
-            model: Model::CoCo2Ntsc,
-            rom: Some(path.clone()),
-            ..Dragon::default()
-        };
-        // Pin a directory so optional firmware cannot leak in from HOME.
-        cli.firmware.dir = Some(dir.clone());
-        fs::write(&path, vec![0x13; 8192]).expect("Color BASIC");
-        let only = load_dragon_firmware(&cli).expect("Color BASIC alone");
-        assert_eq!(&only.rom[..8192], &[0xff; 8192]);
-        assert_eq!(&only.rom[8192..], &[0x13; 8192]);
-        fs::write(&path, vec![0x42; 16384]).expect("combined image");
-        let combined = load_dragon_firmware(&cli).expect("combined image");
-        fs::write(&path, [0; 17]).expect("invalid image");
-        let invalid = load_dragon_firmware(&cli);
-        fs::remove_dir_all(dir).expect("remove fixture");
-        assert_eq!(combined.rom, [0x42; 16384]);
-        assert!(invalid.is_err());
     }
 
     #[test]
