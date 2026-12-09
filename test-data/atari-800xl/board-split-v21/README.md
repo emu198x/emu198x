@@ -15,7 +15,7 @@ native boundaries, every captured pixel/dimension/timestamp, and complete
 host audio packets with exact sample bits. All version-21 envelope fields and
 raw hardware serde attributes remain part of the comparison.
 
-The private `runtime-atari-800xl/src/board_baseline_tests.rs` recipe requires
+The private `emu198x-runtime-atari-800xl/src/board_baseline_tests.rs` recipe requires
 `EMU198X_XL_XE_BOARD_CAPTURE` naming a new directory. The normal replay requires
 these files and compares both original execution and restored continuation.
 Capture also performs an immediate restore/replay check.

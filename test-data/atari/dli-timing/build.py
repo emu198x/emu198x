@@ -4,7 +4,7 @@
 `atari-800xl-dli-timing.s` is a program this project wrote, so the image can sit
 in the repository and CI can run it on every push with no ROM at all: the
 800XL starts a cartridge directly when it has no OS. The test that drives it
-is `crates/machine-atari-800xl/tests/dli_timing.rs`; what the cartridge does and
+is `crates/emu198x-machine-atari-800xl/tests/dli_timing.rs`; what the cartridge does and
 why is explained at the top of the source.
 
 Assembly uses this project's own assembler. Run with no arguments to write

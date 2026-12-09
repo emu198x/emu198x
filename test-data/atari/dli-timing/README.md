@@ -17,7 +17,7 @@ writes. This cartridge makes the write visible: the screen is six mode 2
 lines of character 0, drawn from a font whose glyph 0 is solid, and a DLI
 switches CHBASE to a font whose glyph 0 is empty, so every scan line shows
 which font it was drawn with. The test that drives it is
-[`crates/machine-atari-800xl/tests/dli_timing.rs`](../../../crates/machine-atari-800xl/tests/dli_timing.rs).
+[`crates/emu198x-machine-atari-800xl/tests/dli_timing.rs`](../../../crates/emu198x-machine-atari-800xl/tests/dli_timing.rs).
 
 ## How a test uses it
 

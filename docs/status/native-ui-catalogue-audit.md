@@ -671,7 +671,7 @@ outstanding. Audio-device output and live TCP connectivity were not exercised.
 
 ## Atari 800XL regional catalogue
 
-The [800XL runtime](../../crates/runtime-atari-800xl/src/runtime.rs) owns the
+The [800XL runtime](../../crates/emu198x-runtime-atari-800xl/src/runtime.rs) owns the
 NTSC/PAL catalogue, optional OS/BASIC firmware sources and existing native
 frame budgets. Launch, scripts, MCP and the macOS Machine menu share this
 selection path. Legacy `--region`, `--os`, `--basic`, `--cart`, `--disk` and

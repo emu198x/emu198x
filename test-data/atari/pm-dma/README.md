@@ -13,7 +13,7 @@ over DMA, the machine hands the bytes to GTIA, GTIA gates and positions them
 — and each part has its own tests that write registers by hand. This
 cartridge runs the chain end to end: it programs PMBASE, a display list and
 the P/M bitmaps, and lets the hardware draw. The test that drives it is
-[`crates/machine-atari-800xl/tests/pm_dma.rs`](../../../crates/machine-atari-800xl/tests/pm_dma.rs).
+[`crates/emu198x-machine-atari-800xl/tests/pm_dma.rs`](../../../crates/emu198x-machine-atari-800xl/tests/pm_dma.rs).
 
 ## How a test uses it
 

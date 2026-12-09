@@ -1,6 +1,6 @@
 # VIC-20 pre-split version-8 compatibility fixtures
 
-Captured with `runtime-commodore-vic-20` at `3f29610e0` before moving the
+Captured with `emu198x-runtime-commodore-vic-20` at `3f29610e0` before moving the
 model-based machine. The retained `examples/board_baseline.rs` is the capture
 recipe; never regenerate these fixtures as part of the split.
 
@@ -16,7 +16,7 @@ every pixel and audio sample bit, and the whole continued version-8 envelope
 are frozen separately. The envelope retains the original cartridge image for
 reset, in addition to its live decoded mapping.
 
-Run `cargo test -p runtime-commodore-vic-20 --test board_split_compatibility`.
+Run `cargo test -p emu198x-runtime-commodore-vic-20 --test board_split_compatibility`.
 
 - `commodore-vic-20-ntsc.after.state`: SHA-256 `4cbf5e77aa29590627d0861c4e8542cc83ab572abe17cb3808671aecf1f3fbbc`
 - `commodore-vic-20-ntsc.audio`: SHA-256 `b1585dabc2fbb04fbfd7c5dcf30f5b26ed69a55badf70ef0f54910bf334a4acb`

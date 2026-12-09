@@ -141,7 +141,7 @@ fn legacy_flags_and_catalogue_pins_override_environment() {
 #[test]
 fn script_switches_regions_and_keeps_cartridge_without_os_or_home() {
     let fixture = Fixture::new();
-    for model in runtime_atari_800xl::Model::ALL {
+    for model in emu198x_runtime_atari_800xl::Model::ALL {
         let report = output(
             fixture
                 .script(json!([

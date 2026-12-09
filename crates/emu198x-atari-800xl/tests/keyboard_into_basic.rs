@@ -6,8 +6,8 @@
 
 use std::path::PathBuf;
 
+use emu198x_runtime_atari_800xl::{Atari800xlRuntime, Atari800xlSessionQueryProvider, Model};
 use emu198x_shell::{HeadlessSession, InputEvent, MediaSet};
-use runtime_atari_800xl::{Atari800xlRuntime, Atari800xlSessionQueryProvider, Model};
 
 const FRAME_TICKS_NTSC: u64 = 262 * 228;
 

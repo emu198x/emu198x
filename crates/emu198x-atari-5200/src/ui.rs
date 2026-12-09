@@ -14,9 +14,9 @@
 use emu198x_shell::FamilyRuntime;
 use std::time::Duration;
 
+use emu198x_runtime_atari_5200::Atari5200Runtime;
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, UiSystem};
-use runtime_atari_5200::Atari5200Runtime;
 
 use crate::app::Atari5200;
 
@@ -136,9 +136,9 @@ mod tests {
         std::fs::write(&bios, vec![0x3c; 2048]).expect("BIOS");
         std::fs::write(&cart, vec![0x5a; 32768]).expect("cartridge");
         let mut firmware = emu198x_shell::FirmwareOverrides::none();
-        firmware.pin(runtime_atari_5200::BIOS_FIRMWARE_ID, bios);
+        firmware.pin(emu198x_runtime_atari_5200::BIOS_FIRMWARE_ID, bios);
         let app = Atari5200 {
-            board: Some(runtime_atari_5200::Model::Ca018087),
+            board: Some(emu198x_runtime_atari_5200::Model::Ca018087),
             firmware,
             cart: Some(cart.clone()),
         };

@@ -146,7 +146,7 @@ cannot accidentally restyle or intercept emulator input.
 ## Fleet validation
 
 ```sh
-cargo test -p emu198x-fleet-web --features all-families --lib -p runtime-atari-800xl
+cargo test -p emu198x-fleet-web --features all-families --lib -p emu198x-runtime-atari-800xl
 cargo clippy -p emu198x-fleet-web --features all-families --all-targets --no-deps -- -D warnings
 node web-player/check-fleet.mjs /path/to/built/emulators
 PLAYER_TEST_ROM_ROOT=/path/to/local/roms node web-player/check-fleet.mjs /path/to/built/emulators

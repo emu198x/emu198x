@@ -1,0 +1,16 @@
+[package]
+name = "emu198x-machine-commodore-vic-20-ntsc"
+description = "Commodore VIC-20 NTSC motherboard"
+# Published, and versioned on its own, since 2026-12-09, when its family
+# moved to its own repository
+# (decisions/workspace-shape.md, § Amendment 2026-11-02).
+version = "0.53.3"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+emu198x-common-commodore-vic-20 = { path = "../emu198x-common-commodore-vic-20", version = "0.53.0" }
+
+[lints]
+workspace = true

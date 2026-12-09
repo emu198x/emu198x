@@ -12,16 +12,16 @@ use emu198x_shell::{FamilyRuntime, FirmwareOverrides, MachineError, build_replac
 use std::borrow::Cow;
 use std::time::Duration;
 
+use emu198x_runtime_commodore_vic_20::{Model, Vic20Runtime};
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, UiSystem, VariantInfo};
-use runtime_commodore_vic_20::{Model, Vic20Runtime};
 
 use crate::app::Vic20;
 
 const DEFAULT_SCALE: u32 = 3;
 
 /// The VIC-20's single control port: four directions plus fire, named as
-/// `runtime-commodore-vic-20`'s controller mirror expects. The cursor keys are
+/// `emu198x-runtime-commodore-vic-20`'s controller mirror expects. The cursor keys are
 /// keyboard cells, so a real gamepad reaches the joystick through this map.
 const VIC20_BUTTON_MAP: ButtonInputMap = ButtonInputMap::new(&[
     (HostControl::Up, ButtonTarget::new(1, "up")),
@@ -121,7 +121,7 @@ impl UiSystem for Vic20System {
 }
 
 /// Map a physical host key to its VIC-20 key name (matched by
-/// `runtime-commodore-vic-20`'s `key_from_name`). The VIC-20 has only two
+/// `emu198x-runtime-commodore-vic-20`'s `key_from_name`). The VIC-20 has only two
 /// physical cursor keys (right and down — up/left are shifted), so only those
 /// map; the joystick is the gamepad. Symbols that are shifted on a modern host
 /// are omitted, like the other Commodore keyboards. Host Tab is RUN/STOP and
@@ -214,7 +214,7 @@ mod tests {
                     dir: Some(dir.clone()),
                     ..FirmwareOverrides::none()
                 },
-                ram_expansion: runtime_commodore_vic_20::Vic20RamExpansion::EXP_16K,
+                ram_expansion: emu198x_runtime_commodore_vic_20::Vic20RamExpansion::EXP_16K,
                 prg: Some(dir.join("sys.prg")),
                 prg_sys: true,
                 esp_at_tcp: true,

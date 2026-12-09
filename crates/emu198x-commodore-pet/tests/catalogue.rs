@@ -19,7 +19,7 @@ impl Fixture {
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
         std::fs::create_dir_all(&dir).expect("fixture directory");
-        for model in runtime_commodore_pet::Model::ALL {
+        for model in emu198x_runtime_commodore_pet::Model::ALL {
             for source in model.firmware_sources() {
                 let (size, value) = match source.id {
                     "commodore-pet-kernal" => (4096, 0x4c),
@@ -172,7 +172,7 @@ fn all_roms_resolve_with_pins_and_legacy_flags() {
 #[test]
 fn scripts_report_live_columns_and_switch_clears_queued_program() {
     let fixture = Fixture::new();
-    for model in runtime_commodore_pet::Model::ALL {
+    for model in emu198x_runtime_commodore_pet::Model::ALL {
         let report = output(
             fixture
                 .script(json!([

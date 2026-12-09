@@ -2,9 +2,9 @@
 
 use std::path::PathBuf;
 
+use emu198x_runtime_atari_5200::{Atari5200Runtime, Atari5200SessionQueryProvider, Model};
 use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
 use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant};
-use runtime_atari_5200::{Atari5200Runtime, Atari5200SessionQueryProvider, Model};
 use serde_json::{Map, Value};
 
 /// Launch options; select a fixed NTSC board from the shared BIOS catalogue.
@@ -49,9 +49,10 @@ impl MachineApp for Atari5200 {
                 }
             }
             "--cart" => self.cart = Some(args.path(flag)?),
-            "--bios" => self
-                .firmware
-                .pin(runtime_atari_5200::BIOS_FIRMWARE_ID, args.path(flag)?),
+            "--bios" => self.firmware.pin(
+                emu198x_runtime_atari_5200::BIOS_FIRMWARE_ID,
+                args.path(flag)?,
+            ),
             "--rom" => self
                 .firmware
                 .add_spec(
@@ -178,7 +179,9 @@ mod tests {
         };
         assert_eq!(app.cart, Some(PathBuf::from("game.a52")));
         assert_eq!(
-            app.firmware.by_id.get(runtime_atari_5200::BIOS_FIRMWARE_ID),
+            app.firmware
+                .by_id
+                .get(emu198x_runtime_atari_5200::BIOS_FIRMWARE_ID),
             Some(&PathBuf::from("5200.rom"))
         );
         assert_eq!(app.frame_ticks(), Model::Ca018087.frame_ticks());

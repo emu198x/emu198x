@@ -1,6 +1,6 @@
 //! Original reset-vector BIOS and 6502 cartridge. All observations are guest RAM.
 use emu198x_shell::{HostIo, InputEvent, MachineCore, NullAudioSink, NullFrameSink, NullTraceSink};
-use runtime_atari_5200::{Atari5200Runtime, Model};
+use emu198x_runtime_atari_5200::{Atari5200Runtime, Model};
 
 fn firmware(selector: u8, skctl: u8) -> (Vec<u8>, Vec<u8>) {
     let mut code = vec![0x78, 0xd8, 0xa2, 0xff, 0x9a]; // SEI; CLD; LDX #$ff; TXS

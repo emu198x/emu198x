@@ -15,18 +15,18 @@ acorn-atom = ["dep:runtime-acorn-atom"]
 acorn-bbc-micro = ["dep:runtime-acorn-bbc-micro"]
 acorn-electron = ["dep:runtime-acorn-electron"]
 amstrad-cpc = ["dep:emu198x-runtime-amstrad-cpc"]
-atari-2600 = ["dep:runtime-atari-2600"]
-atari-5200 = ["dep:runtime-atari-5200"]
+atari-2600 = ["dep:emu198x-runtime-atari-2600"]
+atari-5200 = ["dep:emu198x-runtime-atari-5200"]
 atari-7800 = ["dep:emu198x-runtime-atari-7800"]
-atari-800xl = ["dep:runtime-atari-800xl"]
+atari-800xl = ["dep:emu198x-runtime-atari-800xl"]
 atari-st = ["dep:runtime-atari-st"]
 coleco-colecovision = ["dep:emu198x-runtime-coleco-colecovision"]
 commodore-amiga = ["dep:runtime-commodore-amiga"]
 commodore-c64 = ["dep:runtime-commodore-c64"]
 # The C128 runs in the C64 family runtime.
 commodore-c128 = ["dep:runtime-commodore-c64"]
-commodore-pet = ["dep:runtime-commodore-pet"]
-commodore-vic-20 = ["dep:runtime-commodore-vic-20"]
+commodore-pet = ["dep:emu198x-runtime-commodore-pet"]
+commodore-vic-20 = ["dep:emu198x-runtime-commodore-vic-20"]
 dragon = ["dep:emu198x-runtime-dragon"]
 jupiter-ace = ["dep:emu198x-runtime-jupiter-ace"]
 mattel-aquarius = ["dep:emu198x-runtime-mattel-aquarius"]
@@ -60,16 +60,16 @@ runtime-acorn-atom = { path = "../runtime-acorn-atom", version = "0.53.0", optio
 runtime-acorn-bbc-micro = { path = "../runtime-acorn-bbc-micro", version = "0.53.0", optional = true }
 runtime-acorn-electron = { path = "../runtime-acorn-electron", version = "0.53.0", optional = true }
 emu198x-runtime-amstrad-cpc = { version = "0.48.8", optional = true }
-runtime-atari-2600 = { path = "../runtime-atari-2600", version = "0.53.0", optional = true }
-runtime-atari-5200 = { path = "../runtime-atari-5200", version = "0.53.0", optional = true }
+emu198x-runtime-atari-2600 = { path = "../emu198x-runtime-atari-2600", version = "0.53.0", optional = true }
+emu198x-runtime-atari-5200 = { path = "../emu198x-runtime-atari-5200", version = "0.53.0", optional = true }
 emu198x-runtime-atari-7800 = { version = "0.46.2", optional = true }
-runtime-atari-800xl = { path = "../runtime-atari-800xl", version = "0.53.0", optional = true }
+emu198x-runtime-atari-800xl = { path = "../emu198x-runtime-atari-800xl", version = "0.53.0", optional = true }
 runtime-atari-st = { path = "../runtime-atari-st", version = "0.53.0", optional = true }
 emu198x-runtime-coleco-colecovision = { version = "0.46.2", optional = true }
 runtime-commodore-amiga = { path = "../runtime-commodore-amiga", version = "0.53.0", optional = true }
 runtime-commodore-c64 = { path = "../runtime-commodore-c64", version = "0.53.0", optional = true }
-runtime-commodore-pet = { path = "../runtime-commodore-pet", version = "0.53.0", optional = true }
-runtime-commodore-vic-20 = { path = "../runtime-commodore-vic-20", version = "0.53.0", optional = true }
+emu198x-runtime-commodore-pet = { path = "../emu198x-runtime-commodore-pet", version = "0.53.0", optional = true }
+emu198x-runtime-commodore-vic-20 = { path = "../emu198x-runtime-commodore-vic-20", version = "0.53.0", optional = true }
 emu198x-runtime-dragon = { path = "../emu198x-runtime-dragon", version = "0.53.0", optional = true }
 emu198x-runtime-jupiter-ace = { version = "0.48.8", optional = true }
 emu198x-runtime-mattel-aquarius = { version = "0.48.10", optional = true }
