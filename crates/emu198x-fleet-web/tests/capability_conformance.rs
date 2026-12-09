@@ -361,7 +361,7 @@ fn fleet() -> Vec<(&'static str, Vec<Result<Observation, String>>)> {
         ),
         (
             "tandy-coco",
-            observe::<emu198x_runtime_tandy_coco::DragonRuntime>(),
+            observe::<emu198x_runtime_tandy_coco::CocoRuntime>(),
         ),
         (
             "tatung-einstein",

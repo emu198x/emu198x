@@ -1,4 +1,4 @@
-//! Timed DAC output from the Dragon cassette motor windows.
+//! Timed DAC output from the CoCo cassette motor windows.
 
 use serde::{Deserialize, Serialize};
 
@@ -11,7 +11,7 @@ pub struct CassetteDacRun {
     pub ticks: u64,
 }
 
-/// Active and completed output from the Dragon cassette port.
+/// Active and completed output from the CoCo cassette port.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CassetteRecording {
     active: Vec<CassetteDacRun>,

@@ -1,18 +1,18 @@
-//! Exercises the shared `DebugTarget` surface on the Dragon runtime — the first
+//! Exercises the shared `DebugTarget` surface on the CoCo runtime — the first
 //! 6809 machine to get one. Disassembly goes through the Asm198x `isa_disasm`
 //! spec crate (`decode_one_6809`); the 6809 is memory-mapped, so no `io_trace`.
-//! The target is hand-rolled: `machine: Dragon32` is non-optional, and there is
+//! The target is hand-rolled: `machine: CocoMachine` is non-optional, and there is
 //! no 6809 debug macro.
 //!
-//! Runs without ROMs: a zero-filled `DragonRuntime::blank` is enough to exercise
+//! Runs without ROMs: a zero-filled `CocoRuntime::blank` is enough to exercise
 //! peek/poke/pc/disassemble/step on RAM.
 
-use emu198x_runtime_tandy_coco::{DragonRuntime, Model};
+use emu198x_runtime_tandy_coco::{CocoRuntime, Model};
 use emu198x_shell::MachineCore;
 
 #[test]
 fn debug_surface_works_on_6809() {
-    let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
+    let mut runtime = CocoRuntime::blank(Model::Coco2Ntsc);
 
     // Poke a known instruction into RAM and disassemble it through the spec
     // crate: LDA #$42 = 86 42.

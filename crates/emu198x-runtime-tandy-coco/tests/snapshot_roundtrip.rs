@@ -1,4 +1,4 @@
-//! Snapshot/restore round-trip coverage for the Dragon 32 runtime.
+//! Snapshot/restore round-trip coverage for the CoCo runtime.
 //!
 //! Part of the best-in-class W1 floor: a generic run -> snapshot -> restore ->
 //! run-forward-in-lockstep guard, giving CI a fleet-wide "snapshot regression
@@ -6,16 +6,16 @@
 //! the shared `MachineCore` surface, so it needs no firmware and runs on every
 //! push.
 
-use emu198x_runtime_tandy_coco::{DragonRuntime, Model};
+use emu198x_runtime_tandy_coco::{CocoRuntime, Model};
 use emu198x_shell::{
     HostIo, MachineCore, MachineTime, NullAudioSink, NullFrameSink, NullTraceSink,
 };
 
-const MODEL: Model = Model::CoCo2Ntsc;
+const MODEL: Model = Model::Coco2Ntsc;
 const WARMUP: u64 = 50_000;
 const LOCKSTEP: u64 = 100_000;
 
-fn run_to(runtime: &mut DragonRuntime, target: u64) {
+fn run_to(runtime: &mut CocoRuntime, target: u64) {
     runtime
         .run_until(
             MachineTime::new(target),
@@ -31,12 +31,12 @@ fn run_to(runtime: &mut DragonRuntime, target: u64) {
 
 #[test]
 fn snapshot_round_trip_preserves_live_state() {
-    let mut runtime = DragonRuntime::blank(MODEL);
+    let mut runtime = CocoRuntime::blank(MODEL);
     run_to(&mut runtime, WARMUP);
 
     let snap = runtime.snapshot().expect("blank runtime should snapshot");
 
-    let mut restored = DragonRuntime::blank(MODEL);
+    let mut restored = CocoRuntime::blank(MODEL);
     restored.restore(&snap).expect("snapshot should restore");
 
     assert_eq!(

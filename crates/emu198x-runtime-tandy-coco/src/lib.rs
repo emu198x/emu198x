@@ -7,11 +7,11 @@
 
 mod machine;
 mod media_serde;
-pub use machine::DragonMachine;
+pub use machine::CocoMachine;
 mod profiles;
 mod runtime;
 
 pub use profiles::{
     COCO_COLOR_BASIC_ROM_ID, COCO_EXTENDED_BASIC_ROM_ID, Model, profile_for, profiles,
 };
-pub use runtime::{DragonRuntime, DragonSessionQueryProvider, coco_rom_image};
+pub use runtime::{CocoRuntime, CocoSessionQueryProvider, coco_rom_image};

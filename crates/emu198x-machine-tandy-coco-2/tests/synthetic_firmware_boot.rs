@@ -1,6 +1,6 @@
 //! Fixture-free proof that the machine starts.
 //!
-//! The Dragon needs its manufacturer's ROM to reach a prompt, and that ROM
+//! The CoCo needs its manufacturer's ROM to reach a prompt, and that ROM
 //! cannot be copied to a public runner. So this asks the weaker question CI
 //! *can* answer: put code this project wrote in the ROM socket, and see
 //! whether the machine runs it.
@@ -30,7 +30,7 @@
 
 use std::path::PathBuf;
 
-use emu198x_machine_tandy_coco_2::{Dragon32, NTSC_FRAME_CYCLES as DRAGON_FRAME_CYCLES, ROM_SIZE};
+use emu198x_machine_tandy_coco_2::{Coco2, NTSC_FRAME_CYCLES as COCO_FRAME_CYCLES, ROM_SIZE};
 use emu198x_motorola_vdg_6847::VdgPalette;
 
 /// Every pixel set, in the graphics mode the VDG powers on in.
@@ -47,10 +47,10 @@ fn firmware(name: &str) -> Box<[u8; ROM_SIZE]> {
         .expect("the image is exactly 16 KiB")
 }
 
-fn booted(name: &str) -> Dragon32 {
+fn booted(name: &str) -> Coco2 {
     let rom = firmware(name);
-    let mut machine = Dragon32::new(&rom);
-    let _ = machine.run_cycles(200 * DRAGON_FRAME_CYCLES, 0);
+    let mut machine = Coco2::new(&rom);
+    let _ = machine.run_cycles(200 * COCO_FRAME_CYCLES, 0);
     machine
 }
 

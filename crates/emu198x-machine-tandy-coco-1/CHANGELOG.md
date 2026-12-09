@@ -11,3 +11,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - First release under the `emu198x-machine-tandy-coco-1` name. Until now the crate was
   `machine-tandy-coco-1`, versioned with the Emu198x suite and unpublished.
+- Types take CoCo names: the board alias `Dragon32` is `Coco1`, and the re-exported
+  common types and `DRAGON_*` constants carry `Coco`/`COCO_` names.

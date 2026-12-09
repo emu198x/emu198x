@@ -11,8 +11,8 @@
 
 use std::path::PathBuf;
 
-use emu198x_common_tandy_coco::DRAGON_FRAME_CYCLES;
-use emu198x_runtime_tandy_coco::{DragonRuntime, DragonSessionQueryProvider, Model};
+use emu198x_common_tandy_coco::COCO_FRAME_CYCLES;
+use emu198x_runtime_tandy_coco::{CocoRuntime, CocoSessionQueryProvider, Model};
 use emu198x_shell::launch::{Args, CommonCli, LaunchError, MachineApp, script_report};
 use emu198x_shell::{
     FirmwareOverrides, MediaKind, build_variant, read_media_asset, resolve_firmware,
@@ -31,7 +31,7 @@ use crate::script::{
 /// `screenshot` is the shared `--screenshot`, copied in from the launcher
 /// when the typed-command run executes so it can write its capture.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Dragon {
+pub struct Coco {
     pub model: Model,
     pub firmware: FirmwareOverrides,
     pub rom: Option<PathBuf>,
@@ -66,10 +66,10 @@ pub struct Dragon {
     pub xroar_timeout_seconds: f32,
 }
 
-impl Default for Dragon {
+impl Default for Coco {
     fn default() -> Self {
         Self {
-            model: Model::CoCo2Ntsc,
+            model: Model::Coco2Ntsc,
             firmware: FirmwareOverrides::none(),
             rom: None,
             tape: None,
@@ -111,7 +111,7 @@ fn usage(message: String) -> LaunchError {
     LaunchError::Usage(message)
 }
 
-impl Dragon {
+impl Coco {
     fn firmware_overrides(&self) -> Result<FirmwareOverrides, String> {
         let mut overrides = self.firmware.clone();
         if let Some(path) = &self.rom {
@@ -121,19 +121,19 @@ impl Dragon {
     }
 
     pub(crate) fn firmware_paths(&self) -> Result<Vec<(&'static str, PathBuf)>, String> {
-        resolve_firmware::<DragonRuntime>(self.model, &self.firmware_overrides()?)
+        resolve_firmware::<CocoRuntime>(self.model, &self.firmware_overrides()?)
             .map_err(|err| err.to_string())
     }
 
-    pub(crate) fn catalogue_runtime(&self) -> Result<DragonRuntime, String> {
-        build_variant::<DragonRuntime>(self.model, &self.firmware_overrides()?)
+    pub(crate) fn catalogue_runtime(&self) -> Result<CocoRuntime, String> {
+        build_variant::<CocoRuntime>(self.model, &self.firmware_overrides()?)
             .map_err(|err| err.to_string())
     }
 }
 
-impl MachineApp for Dragon {
-    type Runtime = DragonRuntime;
-    type Query = DragonSessionQueryProvider;
+impl MachineApp for Coco {
+    type Runtime = CocoRuntime;
+    type Query = CocoSessionQueryProvider;
 
     const BIN_NAME: &'static str = "emu198x-tandy-coco";
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
@@ -181,7 +181,7 @@ Headless harness (each of these selects headless mode and takes --cycles, not --
     --cycles N         bus cycles to run after --type-command [default: 100000]; rounded up to whole frames
     --type-command S   boot through the runtime path, type a BASIC command, then run --cycles
     --disk-output P    write the current mutated drive-1 VDK image to PATH
-    --smoke-root PATH  recursively scan .cas/.zip Dragon tape images
+    --smoke-root PATH  recursively scan .cas/.zip CoCo tape images
     --bin-smoke-root PATH
                        recursively scan .bin/.zip DragonDOS binary images
     --snapshot-smoke-root PATH
@@ -317,21 +317,21 @@ Headless harness (each of these selects headless mode and takes --cycles, not --
     /// One PAL VDG frame in MC6809 bus cycles — the machine's own constant,
     /// which the typed-command run and the shared script loop already ran on.
     fn frame_ticks(&self) -> u64 {
-        DRAGON_FRAME_CYCLES
+        COCO_FRAME_CYCLES
     }
 
-    fn query_provider(&self) -> DragonSessionQueryProvider {
-        DragonSessionQueryProvider
+    fn query_provider(&self) -> CocoSessionQueryProvider {
+        CocoSessionQueryProvider
     }
 
     /// The headless runtime: the typed-command run's firmware loader (`--rom`
     /// required, exact ROM size, `.zip` accepted).
-    fn build_runtime(&self) -> Result<DragonRuntime, LaunchError> {
-        let firmware = crate::script::load_dragon_firmware(self)?;
+    fn build_runtime(&self) -> Result<CocoRuntime, LaunchError> {
+        let firmware = crate::script::load_coco_firmware(self)?;
         Ok(crate::script::runtime_from_firmware(&firmware)?)
     }
 
-    fn build_mcp_runtime(&self) -> Result<DragonRuntime, LaunchError> {
+    fn build_mcp_runtime(&self) -> Result<CocoRuntime, LaunchError> {
         self.catalogue_runtime().map_err(LaunchError::Run)
     }
 
@@ -362,7 +362,7 @@ Headless harness (each of these selects headless mode and takes --cycles, not --
     }
 
     /// The `--script` report is the shared `observations` and `time` alone.
-    fn report(&self, _runtime: &DragonRuntime, _report: &mut Map<String, Value>) {}
+    fn report(&self, _runtime: &CocoRuntime, _report: &mut Map<String, Value>) {}
 
     /// `--script`, `--frames` and a bare `--headless` run on the shared
     /// loop, as on every other machine; the smoke matrices and
@@ -397,8 +397,8 @@ mod tests {
         list.iter().map(|s| (*s).to_owned()).collect()
     }
 
-    fn parsed(list: &[&str]) -> (Dragon, CommonCli, Mode) {
-        match parse::<Dragon>(&args(list)).expect("parses") {
+    fn parsed(list: &[&str]) -> (Coco, CommonCli, Mode) {
+        match parse::<Coco>(&args(list)).expect("parses") {
             Parsed::Run { app, common, mode } => (app, common, mode),
             Parsed::Help => panic!("expected a run"),
         }
@@ -420,7 +420,7 @@ mod tests {
             "raw",
         ]);
         assert_eq!(app.rom, Some(PathBuf::from("coco2.rom")));
-        assert_eq!(app.model, Model::CoCo2Ntsc);
+        assert_eq!(app.model, Model::Coco2Ntsc);
         assert_eq!(app.tape, Some(PathBuf::from("program.cas")));
         assert!(app.autoload);
         assert_eq!(common.scale, Some(3));
@@ -434,7 +434,7 @@ mod tests {
         assert_eq!(app.rom, Some(PathBuf::from("coco2.rom")));
         assert_eq!(mode, Mode::Ui);
 
-        let err = parse::<Dragon>(&args(&["a.rom", "b.rom"])).expect_err("rejects");
+        let err = parse::<Coco>(&args(&["a.rom", "b.rom"])).expect_err("rejects");
         assert_eq!(
             err,
             LaunchError::Usage("only one positional ROM path is supported".to_owned())
@@ -496,7 +496,7 @@ mod tests {
 
     #[test]
     fn a_bad_model_is_a_usage_error() {
-        let err = parse::<Dragon>(&args(&["--model", "trs80"])).expect_err("rejects");
+        let err = parse::<Coco>(&args(&["--model", "trs80"])).expect_err("rejects");
         assert_eq!(
             err,
             LaunchError::Usage("--model expects coco1, coco or coco2".to_owned())
@@ -505,7 +505,7 @@ mod tests {
 
     #[test]
     fn a_bad_harness_value_is_a_usage_error() {
-        let err = parse::<Dragon>(&args(&["--cycles", "lots"])).expect_err("rejects");
+        let err = parse::<Coco>(&args(&["--cycles", "lots"])).expect_err("rejects");
         assert!(matches!(err, LaunchError::Usage(message) if message.contains("--cycles")));
     }
 
@@ -514,10 +514,10 @@ mod tests {
         // `--frames N --screenshot P` captures a frame on every other
         // machine; this one answered "unknown argument: --frames". It is
         // still refused where it could not be honoured.
-        let app = Dragon {
+        let app = Coco {
             rom: Some(PathBuf::from("coco2.rom")),
             type_command: Some("PRINT 1".to_owned()),
-            ..Dragon::default()
+            ..Coco::default()
         };
         let common = CommonCli {
             frames: 3,
@@ -540,12 +540,12 @@ mod tests {
 
     #[test]
     fn defaults_match_the_harness() {
-        let app = Dragon::default();
+        let app = Coco::default();
         assert_eq!(app.cycles, 100_000);
-        assert_eq!(app.model, Model::CoCo2Ntsc);
+        assert_eq!(app.model, Model::Coco2Ntsc);
         assert_eq!(app.smoke_run_limit, 8);
         assert_eq!(app.xroar_settle_seconds, 3.0);
         assert_eq!(app.xroar_timeout_seconds, 45.0);
-        assert_eq!(app.frame_ticks(), DRAGON_FRAME_CYCLES);
+        assert_eq!(app.frame_ticks(), COCO_FRAME_CYCLES);
     }
 }

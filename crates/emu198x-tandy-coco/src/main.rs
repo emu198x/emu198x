@@ -16,7 +16,7 @@ mod ui;
 
 fn main() {
     #[cfg(feature = "ui")]
-    emu198x_ui::launch::main::<app::Dragon>();
+    emu198x_ui::launch::main::<app::Coco>();
     #[cfg(not(feature = "ui"))]
-    emu198x_shell::launch::main_headless::<app::Dragon>();
+    emu198x_shell::launch::main_headless::<app::Coco>();
 }

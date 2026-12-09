@@ -1,4 +1,4 @@
-//! Dragon 32 machine substrate.
+//! Tandy CoCo machine substrate.
 //!
 //! This crate owns the reusable board-level state that was first proven in the
 //! `emu198x-dragon` harness: MC6809 execution, 32 KiB RAM, mirrored
@@ -26,24 +26,24 @@ use emu198x_motorola_vdg_6847::{
 pub use format198x_dragon_data_dragon_disk::DragonDiskImage;
 use serde::{Deserialize, Serialize};
 
-/// Dragon 32 RAM size.
+/// CoCo RAM size.
 pub const RAM_SIZE: usize = 0x8000;
 const FULL_RAM_SIZE: usize = 0x10000;
-/// Dragon 32 BASIC ROM size.
+/// Color BASIC ROM size.
 pub const ROM_SIZE: usize = 0x4000;
-/// Hardware stack pointer observed after Dragon 32 BASIC reaches the `OK` prompt.
+/// Hardware stack pointer observed after Color BASIC reaches the `OK` prompt.
 const DIRECT_PROGRAM_STACK_POINTER: u16 = 0x7f2a;
-/// Host audio sample rate for Dragon mono output.
-pub const DRAGON_AUDIO_SAMPLE_RATE: u32 = 48_000;
+/// Host audio sample rate for CoCo mono output.
+pub const COCO_AUDIO_SAMPLE_RATE: u32 = 48_000;
 /// Dragon/XRoar master event tick frequency.
-pub const DRAGON_MASTER_HZ: u64 = 14_318_180;
+pub const COCO_MASTER_HZ: u64 = 14_318_180;
 const SLOW_CPU_MASTER_TICKS: u64 = 16;
 const CASSETTE_ZERO_HALF_PERIOD_TICKS: u64 = 373 * SLOW_CPU_MASTER_TICKS;
 const CASSETTE_ONE_HALF_PERIOD_TICKS: u64 = 186 * SLOW_CPU_MASTER_TICKS;
 const CASSETTE_BITS_PER_BYTE: usize = 8;
-/// Nominal Dragon 32 MC6809 bus frequency.
-pub const DRAGON_CPU_HZ: u64 = 894_886;
-const DRAGON_FRAME_HZ: u64 = 50;
+/// Nominal CoCo MC6809 bus frequency.
+pub const COCO_CPU_HZ: u64 = 894_886;
+const COCO_FRAME_HZ: u64 = 50;
 const VDG_CLOCK_MASTER_TICKS: u64 = 4;
 const VDG_SHORT_CYCLE_FETCH_CLOCKS: u64 = 4;
 const VDG_LONG_CYCLE_FETCH_CLOCKS: u64 = 8;
@@ -58,13 +58,13 @@ const VDG_ACTIVE_AREA_START_LINE: u64 =
 const VDG_ACTIVE_AREA_END_LINE: u64 =
     VDG_ACTIVE_AREA_START_LINE + emu198x_motorola_vdg_6847::TEXT_FRAMEBUFFER_HEIGHT as u64;
 const VDG_FRAME_SYNC_FALL_TICK: u64 = VDG_ACTIVE_AREA_END_LINE * VDG_LINE_MASTER_TICKS;
-const DRAGON_FRAME_MASTER_TICKS: u64 = VDG_LINE_MASTER_TICKS * VDG_PAL_FRAME_LINES;
+const COCO_FRAME_MASTER_TICKS: u64 = VDG_LINE_MASTER_TICKS * VDG_PAL_FRAME_LINES;
 const VDG_NTSC_LOGICAL_FRAME_LINES: u64 = 262;
 const VDG_DRAGON_PAL_FIRST_PADDING_LINES: u64 = 25;
 const VDG_FRAME_SYNC_RISE_TICK: u64 =
     (VDG_NTSC_LOGICAL_FRAME_LINES + VDG_DRAGON_PAL_FIRST_PADDING_LINES) * VDG_LINE_MASTER_TICKS;
 /// Number of MC6809 bus cycles in one PAL VDG video frame.
-pub const DRAGON_FRAME_CYCLES: u64 = DRAGON_FRAME_MASTER_TICKS / SLOW_CPU_MASTER_TICKS;
+pub const COCO_FRAME_CYCLES: u64 = COCO_FRAME_MASTER_TICKS / SLOW_CPU_MASTER_TICKS;
 /// An NTSC frame: the MC6847's own 262 lines, with no PAL padding.
 const NTSC_FRAME_MASTER_TICKS: u64 = VDG_LINE_MASTER_TICKS * VDG_NTSC_LOGICAL_FRAME_LINES;
 /// Number of MC6809 bus cycles in one NTSC VDG video frame (a CoCo).
@@ -95,7 +95,7 @@ pub enum VideoStandard {
 impl VideoStandard {
     const fn frame_master_ticks(self) -> u64 {
         match self {
-            Self::Pal => DRAGON_FRAME_MASTER_TICKS,
+            Self::Pal => COCO_FRAME_MASTER_TICKS,
             Self::Ntsc => NTSC_FRAME_MASTER_TICKS,
         }
     }
@@ -127,8 +127,8 @@ const CART_ROM_END: u16 = 0xFEFF;
 const CART_IO_START: u16 = 0xFF40;
 const CART_IO_END: u16 = 0xFF5F;
 const NO_CARTRIDGE_BUS_VALUE: u8 = 0xFF;
-const CART_AUTORUN_FIRQ_CYCLES: u64 = DRAGON_CPU_HZ / 10;
-const DRAGON_DISK_DRIVES: usize = 4;
+const CART_AUTORUN_FIRQ_CYCLES: u64 = COCO_CPU_HZ / 10;
+const COCO_DISK_DRIVES: usize = 4;
 const DRAGON_DOS_SIGNATURE: &[u8; 2] = b"DK";
 
 /// Board-level memory decode variant: a Tandy Color Computer.
@@ -138,22 +138,23 @@ const DRAGON_DOS_SIGNATURE: &[u8; 2] = b"DK";
 /// `Dragon64Compat`, `Dragon64Mode`, `CoCo`, `CoCo64k`; the CoCo variants
 /// stay at 3 and 4 so every existing save stays readable, and indices 0 to
 /// 2 are reserved. Until the CoCo has its own save format, each variant's
-/// wire value is fixed by [`DragonHardwareModel::wire_index`].
+/// wire value is fixed by [`CocoHardwareModel::wire_index`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DragonHardwareModel {
+pub enum CocoHardwareModel {
     /// Tandy Color Computer with 16 or 32 KiB: the RAM-size sense on PIA1 PB2
     /// tied high.
-    CoCo,
+    Coco,
     /// Tandy Color Computer 2 with 64 KiB: the RAM-size sense on PIA1 PB2
     /// follows PIA0 PB6, which is how Extended Color BASIC finds the
     /// 64 KiB chips (MAME `coco.cpp`, `pia1_pb_r`).
-    CoCo64k,
+    Coco64k,
 }
 
-/// The save-file shape of [`DragonHardwareModel`]: the variant order the
+/// The save-file shape of [`CocoHardwareModel`]: the variant order the
 /// saves were written with. The first three held the Dragon 32 and Dragon 64
 /// models, which this crate no longer has; they hold their places until the
 /// CoCo's own save format and refuse to load.
+/// Its variant names are the JSON wire names, so `CoCo` and `CoCo64k` keep their spelling.
 #[derive(Deserialize)]
 #[serde(rename = "DragonHardwareModel")]
 enum WireHardwareModel {
@@ -164,31 +165,31 @@ enum WireHardwareModel {
     CoCo64k,
 }
 
-impl DragonHardwareModel {
+impl CocoHardwareModel {
     /// The postcard variant index this model has always been saved with.
     const fn wire_index(self) -> u32 {
         match self {
-            Self::CoCo => 3,
-            Self::CoCo64k => 4,
+            Self::Coco => 3,
+            Self::Coco64k => 4,
         }
     }
 }
 
-impl Serialize for DragonHardwareModel {
+impl Serialize for CocoHardwareModel {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let name = match self {
-            Self::CoCo => "CoCo",
-            Self::CoCo64k => "CoCo64k",
+            Self::Coco => "CoCo",
+            Self::Coco64k => "CoCo64k",
         };
         serializer.serialize_unit_variant("DragonHardwareModel", self.wire_index(), name)
     }
 }
 
-impl<'de> Deserialize<'de> for DragonHardwareModel {
+impl<'de> Deserialize<'de> for CocoHardwareModel {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         match WireHardwareModel::deserialize(deserializer)? {
-            WireHardwareModel::CoCo => Ok(Self::CoCo),
-            WireHardwareModel::CoCo64k => Ok(Self::CoCo64k),
+            WireHardwareModel::CoCo => Ok(Self::Coco),
+            WireHardwareModel::CoCo64k => Ok(Self::Coco64k),
             WireHardwareModel::ReservedDragon32
             | WireHardwareModel::ReservedDragon64Compat
             | WireHardwareModel::ReservedDragon64Mode => Err(serde::de::Error::custom(
@@ -240,20 +241,20 @@ const XROAR_AUDIO_SOURCE_OFFSET: [[f32; 3]; 6] = [
     [0.0, 0.0, 0.0],
     [0.0, 0.0, 3.90 / XROAR_AUDIO_MAX_V],
 ];
-/// Minimum Dragon analogue joystick axis value.
-pub const DRAGON_JOYSTICK_MIN: u16 = 0x0000;
-/// Centre Dragon analogue joystick axis value.
-pub const DRAGON_JOYSTICK_CENTER: u16 = 0x8000;
-/// Maximum Dragon analogue joystick axis value.
-pub const DRAGON_JOYSTICK_MAX: u16 = 0xFFFF;
+/// Minimum CoCo analogue joystick axis value.
+pub const COCO_JOYSTICK_MIN: u16 = 0x0000;
+/// Centre CoCo analogue joystick axis value.
+pub const COCO_JOYSTICK_CENTER: u16 = 0x8000;
+/// Maximum CoCo analogue joystick axis value.
+pub const COCO_JOYSTICK_MAX: u16 = 0xFFFF;
 
 fn joystick_threshold_from_dac(value: u8) -> u16 {
     u16::from((value & 0xFC) | 0x02) << 8
 }
 
-/// Dragon cartridge hardware model.
+/// CoCo cartridge hardware model.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum DragonCartridgeKind {
+pub enum CocoCartridgeKind {
     /// Plain ROM cartridge mapped at `$C000-$FEFF`.
     Rom,
     /// Games Master Cartridge style 16 KiB banked cartridge.
@@ -286,18 +287,18 @@ pub struct DragonSnapshotRegisters {
 /// Peripheral state loaded from a PC-Dragon `.pak` snapshot.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DragonSnapshotPeripherals {
-    /// Stored value for `$FF02`, Dragon PIA0 port B.
+    /// Stored value for `$FF02`, CoCo PIA0 port B.
     pub ff02: u8,
-    /// Stored value for `$FF03`, Dragon PIA0 port B control.
+    /// Stored value for `$FF03`, CoCo PIA0 port B control.
     pub ff03: u8,
-    /// Stored value for `$FF22`, Dragon PIA1 port B.
+    /// Stored value for `$FF22`, CoCo PIA1 port B.
     pub ff22: u8,
 }
 
-/// Failure while directly loading a Dragon binary program into RAM.
+/// Failure while directly loading a CoCo binary program into RAM.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum DragonProgramLoadError {
-    /// The program payload would write outside the Dragon 32 RAM range.
+pub enum CocoProgramLoadError {
+    /// The program payload would write outside the CoCo RAM range.
     RamOverflow {
         /// Target load address.
         load_address: u16,
@@ -306,22 +307,22 @@ pub enum DragonProgramLoadError {
     },
 }
 
-impl fmt::Display for DragonProgramLoadError {
+impl fmt::Display for CocoProgramLoadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::RamOverflow { load_address, len } => write!(
                 f,
-                "Dragon binary payload of {len} bytes at ${load_address:04X} exceeds 32 KiB RAM"
+                "CoCo binary payload of {len} bytes at ${load_address:04X} exceeds 32 KiB RAM"
             ),
         }
     }
 }
 
-impl Error for DragonProgramLoadError {}
+impl Error for CocoProgramLoadError {}
 
 /// Failure while addressing a DragonDOS floppy drive.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum DragonDiskError {
+pub enum CocoDiskError {
     /// The requested drive number is outside DragonDOS drive 1-4.
     DriveOutOfRange {
         /// Zero-based drive index.
@@ -329,23 +330,23 @@ pub enum DragonDiskError {
     },
 }
 
-impl fmt::Display for DragonDiskError {
+impl fmt::Display for CocoDiskError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::DriveOutOfRange { drive } => write!(
                 f,
                 "DragonDOS drive index {drive} is out of range; expected 0..{}",
-                DRAGON_DISK_DRIVES - 1
+                COCO_DISK_DRIVES - 1
             ),
         }
     }
 }
 
-impl Error for DragonDiskError {}
+impl Error for CocoDiskError {}
 
 /// Summary of a mounted DragonDOS floppy disk.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct DragonDiskSummary {
+pub struct CocoDiskSummary {
     /// Tracks per side.
     pub tracks: u8,
     /// Number of sides.
@@ -357,8 +358,8 @@ pub struct DragonDiskSummary {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-struct DragonCartridge {
-    kind: DragonCartridgeKind,
+struct CocoCartridge {
+    kind: CocoCartridgeKind,
     rom: Box<[u8]>,
     bank: usize,
     bank_mask: usize,
@@ -393,8 +394,8 @@ const WD_STATUS_WRITE_PROTECT: u8 = 0x40;
 const WD_STATUS_NOT_READY: u8 = 0x80;
 const DRAGON_DOS_COMMAND_COMPLETE_CYCLES: u32 = 2_048;
 const DRAGON_DOS_BYTE_CYCLES: u32 = 32;
-const DRAGON_DOS_INDEX_PERIOD_CYCLES: u32 = (DRAGON_CPU_HZ / 5) as u32;
-const DRAGON_DOS_INDEX_PULSE_CYCLES: u32 = (DRAGON_CPU_HZ / 250) as u32;
+const DRAGON_DOS_INDEX_PERIOD_CYCLES: u32 = (COCO_CPU_HZ / 5) as u32;
+const DRAGON_DOS_INDEX_PULSE_CYCLES: u32 = (COCO_CPU_HZ / 250) as u32;
 const DRAGON_DOS_RAW_TRACK_BYTES: usize = 6_250;
 const DRAGON_DOS_FORMAT_FILL: u8 = 0x00;
 
@@ -418,8 +419,8 @@ struct DragonDosController {
     pending_drq_cycles: u32,
     index_cycle: u32,
     #[serde(with = "crate::disk_serde::drives")]
-    disks: [Option<DragonDiskImage>; DRAGON_DISK_DRIVES],
-    write_protected: [bool; DRAGON_DISK_DRIVES],
+    disks: [Option<DragonDiskImage>; COCO_DISK_DRIVES],
+    write_protected: [bool; COCO_DISK_DRIVES],
 }
 
 impl DragonDosController {
@@ -443,13 +444,13 @@ impl DragonDosController {
             pending_drq_cycles: 0,
             index_cycle: 0,
             disks: [None, None, None, None],
-            write_protected: [false; DRAGON_DISK_DRIVES],
+            write_protected: [false; COCO_DISK_DRIVES],
         }
     }
 
-    fn insert_disk(&mut self, drive: usize, image: DragonDiskImage) -> Result<(), DragonDiskError> {
+    fn insert_disk(&mut self, drive: usize, image: DragonDiskImage) -> Result<(), CocoDiskError> {
         let Some(slot) = self.disks.get_mut(drive) else {
-            return Err(DragonDiskError::DriveOutOfRange { drive });
+            return Err(CocoDiskError::DriveOutOfRange { drive });
         };
         *slot = Some(image);
         self.write_protected[drive] = false;
@@ -460,9 +461,9 @@ impl DragonDosController {
         Ok(())
     }
 
-    fn eject_disk(&mut self, drive: usize) -> Result<(), DragonDiskError> {
+    fn eject_disk(&mut self, drive: usize) -> Result<(), CocoDiskError> {
         let Some(slot) = self.disks.get_mut(drive) else {
-            return Err(DragonDiskError::DriveOutOfRange { drive });
+            return Err(CocoDiskError::DriveOutOfRange { drive });
         };
         *slot = None;
         self.write_protected[drive] = false;
@@ -470,23 +471,19 @@ impl DragonDosController {
         Ok(())
     }
 
-    fn set_write_protected(
-        &mut self,
-        drive: usize,
-        protected: bool,
-    ) -> Result<(), DragonDiskError> {
+    fn set_write_protected(&mut self, drive: usize, protected: bool) -> Result<(), CocoDiskError> {
         let Some(slot) = self.write_protected.get_mut(drive) else {
-            return Err(DragonDiskError::DriveOutOfRange { drive });
+            return Err(CocoDiskError::DriveOutOfRange { drive });
         };
         *slot = protected;
         Ok(())
     }
 
-    fn disk_summary(&self, drive: usize) -> Option<DragonDiskSummary> {
+    fn disk_summary(&self, drive: usize) -> Option<CocoDiskSummary> {
         self.disks
             .get(drive)?
             .as_ref()
-            .map(|image| DragonDiskSummary {
+            .map(|image| CocoDiskSummary {
                 tracks: image.tracks,
                 sides: image.sides,
                 sectors_per_track: image.sectors_per_track,
@@ -820,7 +817,7 @@ impl DragonDosController {
 
     fn write_control(&mut self, value: u8) {
         self.control = value;
-        self.selected_drive = usize::from(value & 0x03).min(DRAGON_DISK_DRIVES - 1);
+        self.selected_drive = usize::from(value & 0x03).min(COCO_DISK_DRIVES - 1);
         self.refresh_ready_status();
     }
 
@@ -887,9 +884,9 @@ impl DragonDosController {
     }
 }
 
-impl DragonCartridge {
-    fn new(kind: DragonCartridgeKind, rom: &[u8], autorun: bool) -> Self {
-        let bank_mask = if matches!(kind, DragonCartridgeKind::GamesMaster) {
+impl CocoCartridge {
+    fn new(kind: CocoCartridgeKind, rom: &[u8], autorun: bool) -> Self {
+        let bank_mask = if matches!(kind, CocoCartridgeKind::GamesMaster) {
             rom.len().saturating_sub(1) & 0x3c000
         } else {
             0
@@ -906,14 +903,14 @@ impl DragonCartridge {
 
     fn read_rom(&self, addr: u16) -> u8 {
         let offset = match self.kind {
-            DragonCartridgeKind::Rom => usize::from(addr - CART_ROM_START),
-            DragonCartridgeKind::GamesMaster => self.bank | (usize::from(addr) & 0x3fff),
+            CocoCartridgeKind::Rom => usize::from(addr - CART_ROM_START),
+            CocoCartridgeKind::GamesMaster => self.bank | (usize::from(addr) & 0x3fff),
         };
         self.rom.get(offset).copied().unwrap_or(0xff)
     }
 
     fn write_io(&mut self, addr: u16, value: u8) {
-        if matches!(self.kind, DragonCartridgeKind::GamesMaster) && addr & 1 == 0 {
+        if matches!(self.kind, CocoCartridgeKind::GamesMaster) && addr & 1 == 0 {
             self.bank = (usize::from(value) << 14) & self.bank_mask;
         }
     }
@@ -933,16 +930,16 @@ fn is_dragon_dos_rom(rom: &[u8]) -> bool {
     rom.starts_with(DRAGON_DOS_SIGNATURE)
 }
 
-/// Dragon analogue joystick axis.
+/// CoCo analogue joystick axis.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DragonJoystickAxis {
+pub enum CocoJoystickAxis {
     /// Horizontal axis.
     X,
     /// Vertical axis.
     Y,
 }
 
-impl DragonJoystickAxis {
+impl CocoJoystickAxis {
     const fn index(self) -> usize {
         match self {
             Self::X => 0,
@@ -951,52 +948,52 @@ impl DragonJoystickAxis {
     }
 }
 
-/// Error returned when addressing a non-existent Dragon joystick input.
+/// Error returned when addressing a non-existent CoCo joystick input.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct DragonJoystickError {
+pub struct CocoJoystickError {
     /// Requested joystick port.
     pub port: u8,
     /// Requested button, when the error was for a button line.
     pub button: Option<u8>,
 }
 
-impl fmt::Display for DragonJoystickError {
+impl fmt::Display for CocoJoystickError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if let Some(button) = self.button {
             write!(
                 f,
-                "Dragon joystick button {button} on port {} is out of range",
+                "CoCo joystick button {button} on port {} is out of range",
                 self.port
             )
         } else {
-            write!(f, "Dragon joystick port {} is out of range", self.port)
+            write!(f, "CoCo joystick port {} is out of range", self.port)
         }
     }
 }
 
-impl Error for DragonJoystickError {}
+impl Error for CocoJoystickError {}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-struct DragonJoystick {
+struct CocoJoystick {
     axes: [[u16; 2]; 2],
     buttons: u8,
 }
 
-impl DragonJoystick {
+impl CocoJoystick {
     fn new() -> Self {
         Self {
-            axes: [[DRAGON_JOYSTICK_CENTER; 2]; 2],
+            axes: [[COCO_JOYSTICK_CENTER; 2]; 2],
             buttons: 0,
         }
     }
 
-    fn axis(&self, port: usize, axis: DragonJoystickAxis) -> u16 {
+    fn axis(&self, port: usize, axis: CocoJoystickAxis) -> u16 {
         self.axes[port & 0x01][axis.index()]
     }
 
-    fn checked_axis(&self, port: u8, axis: DragonJoystickAxis) -> Result<u16, DragonJoystickError> {
+    fn checked_axis(&self, port: u8, axis: CocoJoystickAxis) -> Result<u16, CocoJoystickError> {
         let Some(port_axes) = self.axes.get(usize::from(port)) else {
-            return Err(DragonJoystickError { port, button: None });
+            return Err(CocoJoystickError { port, button: None });
         };
         Ok(port_axes[axis.index()])
     }
@@ -1004,19 +1001,19 @@ impl DragonJoystick {
     fn set_axis(
         &mut self,
         port: u8,
-        axis: DragonJoystickAxis,
+        axis: CocoJoystickAxis,
         value: u16,
-    ) -> Result<(), DragonJoystickError> {
+    ) -> Result<(), CocoJoystickError> {
         let Some(port_axes) = self.axes.get_mut(usize::from(port)) else {
-            return Err(DragonJoystickError { port, button: None });
+            return Err(CocoJoystickError { port, button: None });
         };
         port_axes[axis.index()] = value;
         Ok(())
     }
 
-    fn set_button(&mut self, button: u8, pressed: bool) -> Result<(), DragonJoystickError> {
+    fn set_button(&mut self, button: u8, pressed: bool) -> Result<(), CocoJoystickError> {
         if button >= 2 {
-            return Err(DragonJoystickError {
+            return Err(CocoJoystickError {
                 port: 0,
                 button: Some(button),
             });
@@ -1034,9 +1031,9 @@ impl DragonJoystick {
         !self.buttons
     }
 
-    fn button(&self, button: u8) -> Result<bool, DragonJoystickError> {
+    fn button(&self, button: u8) -> Result<bool, CocoJoystickError> {
         if button >= 2 {
-            return Err(DragonJoystickError {
+            return Err(CocoJoystickError {
                 port: 0,
                 button: Some(button),
             });
@@ -1045,14 +1042,14 @@ impl DragonJoystick {
     }
 }
 
-impl Default for DragonJoystick {
+impl Default for CocoJoystick {
     fn default() -> Self {
         Self::new()
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-enum DragonAudioSource {
+enum CocoAudioSource {
     Dac,
     Tape,
     Cart,
@@ -1061,7 +1058,7 @@ enum DragonAudioSource {
     SingleBit,
 }
 
-impl DragonAudioSource {
+impl CocoAudioSource {
     const fn index(self) -> usize {
         match self {
             Self::Dac => 0,
@@ -1098,68 +1095,68 @@ impl MatrixKey {
     /// CLEAR, BREAK and SHIFT. MAME's `coco12.cpp` keyboard port gives the
     /// layout.
     #[must_use]
-    pub const fn from_coco_key(key: DragonKey) -> Self {
+    pub const fn from_coco_key(key: CocoKey) -> Self {
         let (row, column) = match key {
-            DragonKey::Digit0 => (4, 0),
-            DragonKey::Digit1 => (4, 1),
-            DragonKey::Digit2 => (4, 2),
-            DragonKey::Digit3 => (4, 3),
-            DragonKey::Digit4 => (4, 4),
-            DragonKey::Digit5 => (4, 5),
-            DragonKey::Digit6 => (4, 6),
-            DragonKey::Digit7 => (4, 7),
-            DragonKey::Digit8 => (5, 0),
-            DragonKey::Digit9 => (5, 1),
-            DragonKey::Colon => (5, 2),
-            DragonKey::Semicolon => (5, 3),
-            DragonKey::Comma => (5, 4),
-            DragonKey::Minus => (5, 5),
-            DragonKey::Period => (5, 6),
-            DragonKey::Slash => (5, 7),
-            DragonKey::At => (0, 0),
-            DragonKey::A => (0, 1),
-            DragonKey::B => (0, 2),
-            DragonKey::C => (0, 3),
-            DragonKey::D => (0, 4),
-            DragonKey::E => (0, 5),
-            DragonKey::F => (0, 6),
-            DragonKey::G => (0, 7),
-            DragonKey::H => (1, 0),
-            DragonKey::I => (1, 1),
-            DragonKey::J => (1, 2),
-            DragonKey::K => (1, 3),
-            DragonKey::L => (1, 4),
-            DragonKey::M => (1, 5),
-            DragonKey::N => (1, 6),
-            DragonKey::O => (1, 7),
-            DragonKey::P => (2, 0),
-            DragonKey::Q => (2, 1),
-            DragonKey::R => (2, 2),
-            DragonKey::S => (2, 3),
-            DragonKey::T => (2, 4),
-            DragonKey::U => (2, 5),
-            DragonKey::V => (2, 6),
-            DragonKey::W => (2, 7),
-            DragonKey::X => (3, 0),
-            DragonKey::Y => (3, 1),
-            DragonKey::Z => (3, 2),
-            DragonKey::Up => (3, 3),
-            DragonKey::Down => (3, 4),
-            DragonKey::Left => (3, 5),
-            DragonKey::Right => (3, 6),
-            DragonKey::Space => (3, 7),
-            DragonKey::Enter => (6, 0),
-            DragonKey::Clear => (6, 1),
-            DragonKey::Break => (6, 2),
-            DragonKey::Shift => (6, 7),
+            CocoKey::Digit0 => (4, 0),
+            CocoKey::Digit1 => (4, 1),
+            CocoKey::Digit2 => (4, 2),
+            CocoKey::Digit3 => (4, 3),
+            CocoKey::Digit4 => (4, 4),
+            CocoKey::Digit5 => (4, 5),
+            CocoKey::Digit6 => (4, 6),
+            CocoKey::Digit7 => (4, 7),
+            CocoKey::Digit8 => (5, 0),
+            CocoKey::Digit9 => (5, 1),
+            CocoKey::Colon => (5, 2),
+            CocoKey::Semicolon => (5, 3),
+            CocoKey::Comma => (5, 4),
+            CocoKey::Minus => (5, 5),
+            CocoKey::Period => (5, 6),
+            CocoKey::Slash => (5, 7),
+            CocoKey::At => (0, 0),
+            CocoKey::A => (0, 1),
+            CocoKey::B => (0, 2),
+            CocoKey::C => (0, 3),
+            CocoKey::D => (0, 4),
+            CocoKey::E => (0, 5),
+            CocoKey::F => (0, 6),
+            CocoKey::G => (0, 7),
+            CocoKey::H => (1, 0),
+            CocoKey::I => (1, 1),
+            CocoKey::J => (1, 2),
+            CocoKey::K => (1, 3),
+            CocoKey::L => (1, 4),
+            CocoKey::M => (1, 5),
+            CocoKey::N => (1, 6),
+            CocoKey::O => (1, 7),
+            CocoKey::P => (2, 0),
+            CocoKey::Q => (2, 1),
+            CocoKey::R => (2, 2),
+            CocoKey::S => (2, 3),
+            CocoKey::T => (2, 4),
+            CocoKey::U => (2, 5),
+            CocoKey::V => (2, 6),
+            CocoKey::W => (2, 7),
+            CocoKey::X => (3, 0),
+            CocoKey::Y => (3, 1),
+            CocoKey::Z => (3, 2),
+            CocoKey::Up => (3, 3),
+            CocoKey::Down => (3, 4),
+            CocoKey::Left => (3, 5),
+            CocoKey::Right => (3, 6),
+            CocoKey::Space => (3, 7),
+            CocoKey::Enter => (6, 0),
+            CocoKey::Clear => (6, 1),
+            CocoKey::Break => (6, 2),
+            CocoKey::Shift => (6, 7),
         };
         Self { row, column }
     }
 }
 
-/// Semantic Dragon keyboard key.
+/// Semantic CoCo keyboard key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DragonKey {
+pub enum CocoKey {
     /// `0`.
     Digit0,
     /// `1`.
@@ -1266,8 +1263,8 @@ pub enum DragonKey {
     Shift,
 }
 
-impl DragonKey {
-    /// Every physical Dragon keyboard key represented by the 8x8 matrix.
+impl CocoKey {
+    /// Every physical CoCo keyboard key represented by the 8x8 matrix.
     pub const ALL: [Self; 52] = [
         Self::Digit0,
         Self::Digit1,
@@ -1323,7 +1320,7 @@ impl DragonKey {
         Self::Shift,
     ];
 
-    /// Return the canonical host/runtime label for this Dragon key.
+    /// Return the canonical host/runtime label for this CoCo key.
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
@@ -1471,13 +1468,13 @@ impl fmt::Display for KeyboardMatrixError {
 
 impl Error for KeyboardMatrixError {}
 
-/// Dragon keyboard matrix state.
+/// CoCo keyboard matrix state.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct DragonKeyboard {
+pub struct CocoKeyboard {
     rows: [u8; 8],
 }
 
-impl DragonKeyboard {
+impl CocoKeyboard {
     /// Create a keyboard with no keys pressed.
     #[must_use]
     pub const fn new() -> Self {
@@ -1550,7 +1547,7 @@ impl DragonKeyboard {
     }
 }
 
-impl Default for DragonKeyboard {
+impl Default for CocoKeyboard {
     fn default() -> Self {
         Self::new()
     }
@@ -1586,7 +1583,7 @@ pub enum MemoryEvent {
     },
 }
 
-/// Dragon device decode region.
+/// CoCo device decode region.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DeviceRegion {
     /// PIA0: keyboard and cassette-side signals.
@@ -1849,7 +1846,7 @@ pub struct VdgModeWriteTrace {
 
 /// Current MC6847 beam position within the emulated PAL frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct DragonVideoPhase {
+pub struct CocoVideoPhase {
     /// Master-tick offset within the current video frame.
     pub frame_master_tick: u64,
     /// Physical scanline index within the PAL frame.
@@ -1873,7 +1870,7 @@ pub enum StopReason {
     CpuHalted,
 }
 
-/// Options for a bounded Dragon machine run.
+/// Options for a bounded CoCo machine run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RunOptions {
     /// Number of recent entries to retain in each diagnostic trace.
@@ -1896,7 +1893,7 @@ impl RunOptions {
     }
 }
 
-/// Summary of a bounded Dragon machine run.
+/// Summary of a bounded CoCo machine run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RunReport {
     /// Stop reason.
@@ -1960,16 +1957,16 @@ pub struct RunReport {
 }
 
 #[derive(Debug, Clone)]
-struct DragonMemory {
+struct CocoMemory {
     ram: Box<[u8; FULL_RAM_SIZE]>,
     rom: Box<[u8; ROM_SIZE]>,
-    model: DragonHardwareModel,
+    model: CocoHardwareModel,
     pia0: Pia6821,
     pia1: Pia6821,
     sam: Sam6883,
     vdg_display_base: u16,
-    keyboard: DragonKeyboard,
-    joystick: DragonJoystick,
+    keyboard: CocoKeyboard,
+    joystick: CocoJoystick,
     cassette: CassettePlayback,
     /// Whether the host has the deck running.
     ///
@@ -1978,7 +1975,7 @@ struct DragonMemory {
     /// tape to advance. Defaults to `true`, so behaviour is unchanged until
     /// `media_transport` drives it (#1198).
     deck_running: bool,
-    cartridge: Option<DragonCartridge>,
+    cartridge: Option<CocoCartridge>,
     disk_controller: Option<DragonDosController>,
     cartridge_sound_level: f32,
 }
@@ -1994,24 +1991,24 @@ struct DragonMemory {
 enum ReservedDragon64Slot {}
 
 #[derive(Serialize, Deserialize)]
-struct DragonMemorySnapshot {
+struct CocoMemorySnapshot {
     ram: Vec<u8>,
     rom: Vec<u8>,
     /// Reserved: the Dragon 64's compatible ROM.
     reserved_dragon64_compat_rom: Option<ReservedDragon64Slot>,
     /// Reserved: the Dragon 64's mode ROM.
     reserved_dragon64_mode_rom: Option<ReservedDragon64Slot>,
-    model: DragonHardwareModel,
+    model: CocoHardwareModel,
     pia0: Pia6821,
     pia1: Pia6821,
     sam: Sam6883,
     vdg_display_base: u16,
-    keyboard: DragonKeyboard,
-    joystick: DragonJoystick,
+    keyboard: CocoKeyboard,
+    joystick: CocoJoystick,
     cassette: CassettePlayback,
     #[serde(default = "deck_running_default")]
     deck_running: bool,
-    cartridge: Option<DragonCartridge>,
+    cartridge: Option<CocoCartridge>,
     disk_controller: Option<DragonDosController>,
     cartridge_sound_level: f32,
     /// Reserved: the Dragon 64's ACIA.
@@ -2026,12 +2023,12 @@ const fn deck_running_default() -> bool {
     true
 }
 
-impl Serialize for DragonMemory {
+impl Serialize for CocoMemory {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: serde::Serializer,
     {
-        DragonMemorySnapshot {
+        CocoMemorySnapshot {
             ram: self.ram.to_vec(),
             rom: self.rom.to_vec(),
             reserved_dragon64_compat_rom: None,
@@ -2055,12 +2052,12 @@ impl Serialize for DragonMemory {
     }
 }
 
-impl<'de> Deserialize<'de> for DragonMemory {
+impl<'de> Deserialize<'de> for CocoMemory {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: serde::Deserializer<'de>,
     {
-        let snapshot = DragonMemorySnapshot::deserialize(deserializer)?;
+        let snapshot = CocoMemorySnapshot::deserialize(deserializer)?;
         Ok(Self {
             ram: boxed_array::<FULL_RAM_SIZE, D::Error>(snapshot.ram, "RAM")?,
             rom: boxed_array::<ROM_SIZE, D::Error>(snapshot.rom, "ROM")?,
@@ -2092,16 +2089,16 @@ where
         })
 }
 
-impl DragonMemory {
+impl CocoMemory {
     #[cfg(test)]
-    fn new_with_keyboard(rom: &[u8; ROM_SIZE], keyboard: DragonKeyboard) -> Self {
-        Self::new_with_keyboard_and_model(rom, keyboard, DragonHardwareModel::CoCo)
+    fn new_with_keyboard(rom: &[u8; ROM_SIZE], keyboard: CocoKeyboard) -> Self {
+        Self::new_with_keyboard_and_model(rom, keyboard, CocoHardwareModel::Coco)
     }
 
     fn new_with_keyboard_and_model(
         rom: &[u8; ROM_SIZE],
-        keyboard: DragonKeyboard,
-        model: DragonHardwareModel,
+        keyboard: CocoKeyboard,
+        model: CocoHardwareModel,
     ) -> Self {
         Self {
             ram: Box::new([0; FULL_RAM_SIZE]),
@@ -2112,7 +2109,7 @@ impl DragonMemory {
             sam: Sam6883::new(),
             vdg_display_base: 0,
             keyboard,
-            joystick: DragonJoystick::new(),
+            joystick: CocoJoystick::new(),
             cassette: CassettePlayback::default(),
             deck_running: true,
             cartridge: None,
@@ -2257,27 +2254,27 @@ impl DragonMemory {
         }
     }
 
-    fn load_cartridge(&mut self, kind: DragonCartridgeKind, rom: &[u8], autorun: bool) {
-        self.cartridge = Some(DragonCartridge::new(kind, rom, autorun));
+    fn load_cartridge(&mut self, kind: CocoCartridgeKind, rom: &[u8], autorun: bool) {
+        self.cartridge = Some(CocoCartridge::new(kind, rom, autorun));
     }
 
     fn clear_cartridge(&mut self) {
         self.cartridge = None;
     }
 
-    fn insert_disk(&mut self, drive: usize, image: DragonDiskImage) -> Result<(), DragonDiskError> {
+    fn insert_disk(&mut self, drive: usize, image: DragonDiskImage) -> Result<(), CocoDiskError> {
         self.disk_controller
             .get_or_insert_with(DragonDosController::new)
             .insert_disk(drive, image)
     }
 
-    fn eject_disk(&mut self, drive: usize) -> Result<(), DragonDiskError> {
+    fn eject_disk(&mut self, drive: usize) -> Result<(), CocoDiskError> {
         if let Some(controller) = &mut self.disk_controller {
             controller.eject_disk(drive)
-        } else if drive < DRAGON_DISK_DRIVES {
+        } else if drive < COCO_DISK_DRIVES {
             Ok(())
         } else {
-            Err(DragonDiskError::DriveOutOfRange { drive })
+            Err(CocoDiskError::DriveOutOfRange { drive })
         }
     }
 
@@ -2285,13 +2282,13 @@ impl DragonMemory {
         &mut self,
         drive: usize,
         protected: bool,
-    ) -> Result<(), DragonDiskError> {
+    ) -> Result<(), CocoDiskError> {
         self.disk_controller
             .get_or_insert_with(DragonDosController::new)
             .set_write_protected(drive, protected)
     }
 
-    fn disk_summary(&self, drive: usize) -> Option<DragonDiskSummary> {
+    fn disk_summary(&self, drive: usize) -> Option<CocoDiskSummary> {
         self.disk_controller
             .as_ref()
             .and_then(|controller| controller.disk_summary(drive))
@@ -2359,7 +2356,7 @@ impl DragonMemory {
     /// CoCo, PB2: the RAM-size sense, wired to PIA0 PB6.
     fn pia1_port_b_input(&self) -> u8 {
         match self.model {
-            DragonHardwareModel::CoCo64k => {
+            CocoHardwareModel::Coco64k => {
                 let pia0_pb = self.pia0.output_latch(PiaPort::B) | !self.pia0.ddr(PiaPort::B);
                 if pia0_pb & 0x40 == 0 { 0xFB } else { 0xFF }
             }
@@ -2370,9 +2367,9 @@ impl DragonMemory {
     fn joystick_comparator_high(&self) -> bool {
         let port = usize::from(self.pia0.cb2);
         let axis = if self.pia0.ca2 {
-            DragonJoystickAxis::Y
+            CocoJoystickAxis::Y
         } else {
-            DragonJoystickAxis::X
+            CocoJoystickAxis::X
         };
         let threshold = joystick_threshold_from_dac(self.pia1.output_latch(PiaPort::A));
         self.joystick.axis(port, axis) >= threshold
@@ -2442,9 +2439,9 @@ impl DragonMemory {
         let (source, input) = if self.pia1.cb2 {
             self.muxed_audio_source()
         } else if sbs_index == 0 {
-            (DragonAudioSource::None, 0.0)
+            (CocoAudioSource::None, 0.0)
         } else {
-            (DragonAudioSource::SingleBit, 0.0)
+            (CocoAudioSource::SingleBit, 0.0)
         };
 
         let index = source.index();
@@ -2453,18 +2450,15 @@ impl DragonMemory {
         (sample * XROAR_AUDIO_OUTPUT_GAIN).clamp(-1.0, 1.0)
     }
 
-    fn muxed_audio_source(&self) -> (DragonAudioSource, f32) {
+    fn muxed_audio_source(&self) -> (CocoAudioSource, f32) {
         match (u8::from(self.pia0.cb2) << 1) | u8::from(self.pia0.ca2) {
-            0 => (
-                DragonAudioSource::Dac,
-                f32::from(self.pia1.pa & 0xfc) / 252.0,
-            ),
+            0 => (CocoAudioSource::Dac, f32::from(self.pia1.pa & 0xfc) / 252.0),
             1 => (
-                DragonAudioSource::Tape,
+                CocoAudioSource::Tape,
                 if self.cassette.line_level() { 1.0 } else { 0.0 },
             ),
-            2 => (DragonAudioSource::Cart, self.cartridge_sound_level),
-            _ => (DragonAudioSource::UnusedMuxInput, 0.0),
+            2 => (CocoAudioSource::Cart, self.cartridge_sound_level),
+            _ => (CocoAudioSource::UnusedMuxInput, 0.0),
         }
     }
 
@@ -2532,7 +2526,7 @@ impl BeamVideo {
 
     fn tick(
         &mut self,
-        memory: &DragonMemory,
+        memory: &CocoMemory,
         master_ticks: u64,
         bus_cycle: Option<u64>,
     ) -> BeamVideoTick {
@@ -2574,7 +2568,7 @@ impl BeamVideo {
         tick
     }
 
-    fn apply_vdg_control_change(&mut self, memory: &DragonMemory) {
+    fn apply_vdg_control_change(&mut self, memory: &CocoMemory) {
         self.ensure_control_initialized(memory);
         let pin_control = VdgControl::from_dragon_pia1_port_b(memory.pia1.pb);
         let pending_css = self
@@ -2617,7 +2611,7 @@ impl BeamVideo {
         (visible_line, active_y, active_x)
     }
 
-    fn render_until(&mut self, memory: &DragonMemory, target_cycle: u64, bus_cycle: Option<u64>) {
+    fn render_until(&mut self, memory: &CocoMemory, target_cycle: u64, bus_cycle: Option<u64>) {
         while self.next_line < TEXT_VISIBLE_FRAMEBUFFER_HEIGHT {
             let line_start = line_start_cycle(self.next_line);
             if line_start >= target_cycle {
@@ -2672,7 +2666,7 @@ impl BeamVideo {
         }
     }
 
-    fn render_border_line(&mut self, memory: &DragonMemory, line: usize) {
+    fn render_border_line(&mut self, memory: &CocoMemory, line: usize) {
         self.ensure_control_initialized(memory);
         self.apply_pending_css_changes(line_start_cycle(line));
         let palette = VdgPalette::default();
@@ -2684,7 +2678,7 @@ impl BeamVideo {
         }
     }
 
-    fn start_active_byte(&mut self, memory: &DragonMemory, bus_cycle: Option<u64>) {
+    fn start_active_byte(&mut self, memory: &CocoMemory, bus_cycle: Option<u64>) {
         self.ensure_control_initialized(memory);
         self.apply_pending_css_changes(active_pixel_cycle(self.next_line, self.next_active_x));
         let pin_control = self.render_pin_control;
@@ -2753,7 +2747,7 @@ impl BeamVideo {
         });
     }
 
-    fn prefetch_until(&mut self, memory: &DragonMemory, target_cycle: u64) {
+    fn prefetch_until(&mut self, memory: &CocoMemory, target_cycle: u64) {
         self.ensure_control_initialized(memory);
         self.ensure_prefetch_line();
         let active_y = self
@@ -2813,7 +2807,7 @@ impl BeamVideo {
         self.prefetched_bytes.fill(None);
     }
 
-    fn ensure_control_initialized(&mut self, memory: &DragonMemory) {
+    fn ensure_control_initialized(&mut self, memory: &CocoMemory) {
         if !self.control_initialized {
             self.render_pin_control = VdgControl::from_dragon_pia1_port_b(memory.pia1.pb);
             self.control_initialized = true;
@@ -3089,27 +3083,27 @@ impl CassettePlayback {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-struct DragonAudio {
+struct CocoAudio {
     cycle_accumulator: u64,
     samples: Vec<f32>,
 }
 
-impl DragonAudio {
+impl CocoAudio {
     fn new() -> Self {
         Self {
             cycle_accumulator: 0,
             samples: Vec::with_capacity(
-                (u64::from(DRAGON_AUDIO_SAMPLE_RATE) / DRAGON_FRAME_HZ) as usize,
+                (u64::from(COCO_AUDIO_SAMPLE_RATE) / COCO_FRAME_HZ) as usize,
             ),
         }
     }
 
-    fn tick(&mut self, memory: &DragonMemory, master_ticks: u64) {
+    fn tick(&mut self, memory: &CocoMemory, master_ticks: u64) {
         self.cycle_accumulator = self
             .cycle_accumulator
-            .saturating_add(u64::from(DRAGON_AUDIO_SAMPLE_RATE) * master_ticks);
-        while self.cycle_accumulator >= DRAGON_MASTER_HZ {
-            self.cycle_accumulator -= DRAGON_MASTER_HZ;
+            .saturating_add(u64::from(COCO_AUDIO_SAMPLE_RATE) * master_ticks);
+        while self.cycle_accumulator >= COCO_MASTER_HZ {
+            self.cycle_accumulator -= COCO_MASTER_HZ;
             self.samples.push(memory.audio_sample());
         }
     }
@@ -3131,13 +3125,13 @@ fn sam_video_mode_from_vdg_pins(vdg_mode: u8) -> u8 {
     }
 }
 
-/// Tickable Dragon 32 machine.
+/// Tickable CoCo machine.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct DragonState {
+pub struct CocoState {
     cpu: Mc6809,
-    memory: DragonMemory,
+    memory: CocoMemory,
     video: BeamVideo,
-    audio: DragonAudio,
+    audio: CocoAudio,
     sam_timing: SamCycleTiming,
     cycles: u64,
     master_ticks: u64,
@@ -3156,18 +3150,18 @@ struct DiagnosticCycleTrace<'a> {
     trace_limit: usize,
 }
 
-impl DragonState {
+impl CocoState {
     /// Build and reset an NTSC Color Computer (16 or 32 KiB) around a 16 KiB BASIC ROM.
     #[must_use]
     pub fn new(rom: &[u8; ROM_SIZE]) -> Self {
-        Self::new_with_keyboard(rom, DragonKeyboard::new())
+        Self::new_with_keyboard(rom, CocoKeyboard::new())
     }
 
     /// Build and reset an NTSC Color Computer (16 or 32 KiB) with a specific
     /// keyboard matrix state.
     #[must_use]
-    pub fn new_with_keyboard(rom: &[u8; ROM_SIZE], keyboard: DragonKeyboard) -> Self {
-        Self::new_with_keyboard_and_model(rom, keyboard, DragonHardwareModel::CoCo)
+    pub fn new_with_keyboard(rom: &[u8; ROM_SIZE], keyboard: CocoKeyboard) -> Self {
+        Self::new_with_keyboard_and_model(rom, keyboard, CocoHardwareModel::Coco)
             .with_video_standard(VideoStandard::Ntsc)
     }
 
@@ -3175,14 +3169,14 @@ impl DragonState {
     #[must_use]
     pub fn new_with_keyboard_and_model(
         rom: &[u8; ROM_SIZE],
-        keyboard: DragonKeyboard,
-        model: DragonHardwareModel,
+        keyboard: CocoKeyboard,
+        model: CocoHardwareModel,
     ) -> Self {
         let mut machine = Self {
             cpu: Mc6809::new(),
-            memory: DragonMemory::new_with_keyboard_and_model(rom, keyboard, model),
+            memory: CocoMemory::new_with_keyboard_and_model(rom, keyboard, model),
             video: BeamVideo::new(),
-            audio: DragonAudio::new(),
+            audio: CocoAudio::new(),
             sam_timing: SamCycleTiming::default(),
             cycles: 0,
             master_ticks: 0,
@@ -3202,9 +3196,9 @@ impl DragonState {
         self.cpu.regs.pc
     }
 
-    /// Current Dragon hardware memory-decode model.
+    /// Current CoCo hardware memory-decode model.
     #[must_use]
-    pub const fn hardware_model(&self) -> DragonHardwareModel {
+    pub const fn hardware_model(&self) -> CocoHardwareModel {
         self.memory.model
     }
 
@@ -3272,54 +3266,54 @@ impl DragonState {
     }
 
     /// Replace keyboard matrix state.
-    pub fn set_keyboard(&mut self, keyboard: DragonKeyboard) {
+    pub fn set_keyboard(&mut self, keyboard: CocoKeyboard) {
         self.memory.keyboard = keyboard;
         self.memory.refresh_pia_inputs();
     }
 
     /// Mutable access to keyboard matrix state.
-    pub fn keyboard_mut(&mut self) -> &mut DragonKeyboard {
+    pub fn keyboard_mut(&mut self) -> &mut CocoKeyboard {
         &mut self.memory.keyboard
     }
 
-    /// Set one Dragon analogue joystick axis.
+    /// Set one CoCo analogue joystick axis.
     ///
     /// Ports are zero-based and match the two states selected by PIA0 CB2.
     pub fn set_joystick_axis(
         &mut self,
         port: u8,
-        axis: DragonJoystickAxis,
+        axis: CocoJoystickAxis,
         value: u16,
-    ) -> Result<(), DragonJoystickError> {
+    ) -> Result<(), CocoJoystickError> {
         self.memory.joystick.set_axis(port, axis, value)?;
         self.memory.refresh_pia_inputs();
         Ok(())
     }
 
-    /// Set one Dragon joystick fire line.
+    /// Set one CoCo joystick fire line.
     ///
-    /// The Dragon exposes two active-low fire inputs on PIA0 PA0 and PA1.
+    /// The CoCo exposes two active-low fire inputs on PIA0 PA0 and PA1.
     pub fn set_joystick_button(
         &mut self,
         button: u8,
         pressed: bool,
-    ) -> Result<(), DragonJoystickError> {
+    ) -> Result<(), CocoJoystickError> {
         self.memory.joystick.set_button(button, pressed)?;
         self.memory.refresh_pia_inputs();
         Ok(())
     }
 
-    /// Return one Dragon analogue joystick axis value.
+    /// Return one CoCo analogue joystick axis value.
     pub fn joystick_axis(
         &self,
         port: u8,
-        axis: DragonJoystickAxis,
-    ) -> Result<u16, DragonJoystickError> {
+        axis: CocoJoystickAxis,
+    ) -> Result<u16, CocoJoystickError> {
         self.memory.joystick.checked_axis(port, axis)
     }
 
-    /// Return whether one Dragon joystick fire line is pressed.
-    pub fn joystick_button(&self, button: u8) -> Result<bool, DragonJoystickError> {
+    /// Return whether one CoCo joystick fire line is pressed.
+    pub fn joystick_button(&self, button: u8) -> Result<bool, CocoJoystickError> {
         self.memory.joystick.button(button)
     }
 
@@ -3329,8 +3323,8 @@ impl DragonState {
         self.memory.refresh_pia_inputs();
     }
 
-    /// Load a Dragon cartridge image.
-    pub fn load_cartridge(&mut self, kind: DragonCartridgeKind, rom: &[u8], autorun: bool) {
+    /// Load a CoCo cartridge image.
+    pub fn load_cartridge(&mut self, kind: CocoCartridgeKind, rom: &[u8], autorun: bool) {
         self.memory.load_cartridge(kind, rom, autorun);
     }
 
@@ -3343,13 +3337,13 @@ impl DragonState {
     ///
     /// # Errors
     ///
-    /// Returns [`DragonDiskError`] when `drive` is outside the four DragonDOS
+    /// Returns [`CocoDiskError`] when `drive` is outside the four DragonDOS
     /// drive slots.
     pub fn insert_disk(
         &mut self,
         drive: usize,
         image: DragonDiskImage,
-    ) -> Result<(), DragonDiskError> {
+    ) -> Result<(), CocoDiskError> {
         self.memory.insert_disk(drive, image)
     }
 
@@ -3357,9 +3351,9 @@ impl DragonState {
     ///
     /// # Errors
     ///
-    /// Returns [`DragonDiskError`] when `drive` is outside the four DragonDOS
+    /// Returns [`CocoDiskError`] when `drive` is outside the four DragonDOS
     /// drive slots.
-    pub fn eject_disk(&mut self, drive: usize) -> Result<(), DragonDiskError> {
+    pub fn eject_disk(&mut self, drive: usize) -> Result<(), CocoDiskError> {
         self.memory.eject_disk(drive)
     }
 
@@ -3367,19 +3361,19 @@ impl DragonState {
     ///
     /// # Errors
     ///
-    /// Returns [`DragonDiskError`] when `drive` is outside the four DragonDOS
+    /// Returns [`CocoDiskError`] when `drive` is outside the four DragonDOS
     /// drive slots.
     pub fn set_disk_write_protected(
         &mut self,
         drive: usize,
         protected: bool,
-    ) -> Result<(), DragonDiskError> {
+    ) -> Result<(), CocoDiskError> {
         self.memory.set_disk_write_protected(drive, protected)
     }
 
     /// Return a summary of a mounted DragonDOS disk.
     #[must_use]
-    pub fn disk_summary(&self, drive: usize) -> Option<DragonDiskSummary> {
+    pub fn disk_summary(&self, drive: usize) -> Option<CocoDiskSummary> {
         self.memory.disk_summary(drive)
     }
 
@@ -3397,7 +3391,7 @@ impl DragonState {
 
     /// Set the normalized analogue level present on expansion connector pin 35 (`SND`).
     ///
-    /// The Dragon hardware routes this external cartridge/expansion audio input through
+    /// The CoCo hardware routes this external cartridge/expansion audio input through
     /// the sound mux when PIA0 selects the cartridge source. The exact voltage levels
     /// are cartridge-defined, so this API accepts a normalized `0.0..=1.0` level.
     pub fn set_cartridge_sound_level(&mut self, level: f32) {
@@ -3406,34 +3400,34 @@ impl DragonState {
 
     /// Load one machine-code program directly into RAM.
     ///
-    /// This mirrors the post-load state that Dragon BASIC's `CLOADM` path leaves
+    /// This mirrors the post-load state that Color BASIC's `CLOADM` path leaves
     /// for machine-code programs: bytes are copied into RAM and the EXEC vector
     /// is updated to the supplied execution address. When `autorun` is true, the
     /// CPU program counter is also moved to that execution address. If the ROM
     /// has not yet initialized the hardware stack, a BASIC-idle stack value from
-    /// the Dragon 32 ROM is installed so that subroutine calls return through RAM
+    /// the CoCo ROM is installed so that subroutine calls return through RAM
     /// rather than the reset-time ROM vector area.
     ///
     /// # Errors
     ///
-    /// Returns an error when the program would write outside the 32 KiB Dragon
-    /// 32 RAM range.
+    /// Returns an error when the program would write outside the 32 KiB
+    /// RAM range.
     pub fn load_binary_program(
         &mut self,
         load_address: u16,
         payload: &[u8],
         exec_address: u16,
         autorun: bool,
-    ) -> Result<(), DragonProgramLoadError> {
+    ) -> Result<(), CocoProgramLoadError> {
         let start = usize::from(load_address);
         let end = start
             .checked_add(payload.len())
-            .ok_or(DragonProgramLoadError::RamOverflow {
+            .ok_or(CocoProgramLoadError::RamOverflow {
                 load_address,
                 len: payload.len(),
             })?;
         if end > RAM_SIZE {
-            return Err(DragonProgramLoadError::RamOverflow {
+            return Err(CocoProgramLoadError::RamOverflow {
                 load_address,
                 len: payload.len(),
             });
@@ -3508,7 +3502,7 @@ impl DragonState {
     pub fn ram(&self) -> &[u8; RAM_SIZE] {
         self.memory.ram[..RAM_SIZE]
             .try_into()
-            .expect("lower Dragon RAM page has fixed size")
+            .expect("lower CoCo RAM page has fixed size")
     }
 
     /// CPU state, for the debugger.
@@ -3570,7 +3564,7 @@ impl DragonState {
         self.memory.deck_running = running;
     }
 
-    /// Returns the live Dragon cassette output independently of mounted input.
+    /// Returns the live CoCo cassette output independently of mounted input.
     #[must_use]
     pub const fn cassette_recording(&self) -> &CassetteRecording {
         &self.cassette_recording
@@ -3611,7 +3605,7 @@ impl DragonState {
         self.memory.cassette.line_level()
     }
 
-    /// Current PIA1 CA2 level, used by the Dragon cassette relay.
+    /// Current PIA1 CA2 level, used by the CoCo cassette relay.
     #[must_use]
     pub fn pia1_ca2(&self) -> bool {
         self.memory.pia1.ca2
@@ -3732,10 +3726,10 @@ impl DragonState {
 
     /// Return the current MC6847 beam phase within the emulated PAL frame.
     #[must_use]
-    pub fn video_phase(&self) -> DragonVideoPhase {
+    pub fn video_phase(&self) -> CocoVideoPhase {
         let frame_master_tick = self.video.cycle_in_frame;
         let (visible_line, active_y, active_x) = self.video.beam_position();
-        DragonVideoPhase {
+        CocoVideoPhase {
             frame_master_tick,
             physical_line: video_line_for_cycle(frame_master_tick),
             line_master_tick: frame_master_tick % VDG_LINE_MASTER_TICKS,
@@ -3754,10 +3748,10 @@ impl DragonState {
         )
     }
 
-    /// Return the Dragon mono audio output sample rate.
+    /// Return the CoCo mono audio output sample rate.
     #[must_use]
     pub const fn audio_sample_rate(&self) -> u32 {
-        DRAGON_AUDIO_SAMPLE_RATE
+        COCO_AUDIO_SAMPLE_RATE
     }
 
     /// Drain host-bound audio samples accumulated since the last call.
@@ -3828,7 +3822,7 @@ impl DragonState {
         self.memory.advance_cassette(master_ticks);
         if !matches!(
             self.memory.model,
-            DragonHardwareModel::CoCo | DragonHardwareModel::CoCo64k
+            CocoHardwareModel::Coco | CocoHardwareModel::Coco64k
         ) {
             self.cassette_recording.sample(
                 self.memory.pia1.ca2 && self.memory.deck_running,
@@ -4375,7 +4369,7 @@ fn retain_watched_fetch(
     fetches.push(fetch);
 }
 
-fn cpu_register_trace(machine: &DragonState) -> CpuRegisterTrace {
+fn cpu_register_trace(machine: &CocoState) -> CpuRegisterTrace {
     CpuRegisterTrace {
         a: machine.cpu.regs.a,
         b: machine.cpu.regs.b,
@@ -4516,7 +4510,7 @@ mod tests {
         rom[0] = 0x20;
         rom[1] = 0xFE; // BRA $8000
         for standard in [VideoStandard::Pal, VideoStandard::Ntsc] {
-            let mut machine = DragonState::new(&rom).with_video_standard(standard);
+            let mut machine = CocoState::new(&rom).with_video_standard(standard);
             let partial = machine.run_cycles(37, 0);
             assert_eq!(partial.stop_reason, StopReason::CycleLimit);
             let start = machine.cycles();
@@ -4527,7 +4521,7 @@ mod tests {
             assert!(machine.video_phase().frame_master_tick < SLOW_CPU_MASTER_TICKS);
             assert!(report.master_ticks < standard.frame_master_ticks());
             let bytes = postcard::to_allocvec(&machine).expect("encode");
-            let mut restored: DragonState = postcard::from_bytes(&bytes).expect("restore");
+            let mut restored: CocoState = postcard::from_bytes(&bytes).expect("restore");
             assert_eq!(machine.run_frame(8), restored.run_frame(8));
         }
     }
@@ -4570,7 +4564,7 @@ mod tests {
         rom[0x3FFE] = 0x80;
         rom[0x3FFF] = 0x00;
 
-        let memory = DragonMemory::new_with_keyboard(&rom, DragonKeyboard::new());
+        let memory = CocoMemory::new_with_keyboard(&rom, CocoKeyboard::new());
 
         assert_eq!(memory.read_fetch(0x8000), 0x12);
         assert_eq!(memory.read_fetch(0xC000), NO_CARTRIDGE_BUS_VALUE);
@@ -4582,7 +4576,7 @@ mod tests {
     #[test]
     fn sam_page_select_switches_lower_thirty_two_kib_ram_page() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut memory = DragonMemory::new_with_keyboard(&rom, DragonKeyboard::new());
+        let mut memory = CocoMemory::new_with_keyboard(&rom, CocoKeyboard::new());
 
         memory.write(0x0000, 0x11);
         memory.write(0xFFD5, 0x00); // SAM P1 set: low MPU addresses select page 1.
@@ -4601,9 +4595,9 @@ mod tests {
         rom[0] = 0x12;
         rom[0x3FFE] = 0x80;
         rom[0x3FFF] = 0x00;
-        let mut memory = DragonMemory::new_with_keyboard(&rom, DragonKeyboard::new());
+        let mut memory = CocoMemory::new_with_keyboard(&rom, CocoKeyboard::new());
         let cart = vec![0x34; 0x4000];
-        memory.load_cartridge(DragonCartridgeKind::Rom, &cart, true);
+        memory.load_cartridge(CocoCartridgeKind::Rom, &cart, true);
 
         assert_eq!(memory.read_fetch(0x8000), 0x12);
         assert_eq!(memory.read_fetch(0xC000), 0x34);
@@ -4732,7 +4726,7 @@ mod tests {
     #[test]
     fn step_cycle_drives_cpu_through_complete_eq_phase_sequence() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
 
         assert_eq!(machine.cpu_clock_phase(), Mc6809ClockPhase::QHigh);
         assert_eq!(machine.bus_addr(), 0xFFFE);
@@ -4756,11 +4750,11 @@ mod tests {
         rom[0] = 0x12;
         rom[0x3FFE] = 0x80;
         rom[0x3FFF] = 0x00;
-        let mut memory = DragonMemory::new_with_keyboard(&rom, DragonKeyboard::new());
+        let mut memory = CocoMemory::new_with_keyboard(&rom, CocoKeyboard::new());
         let mut cart = vec![0xff; 0x4000];
         cart[0] = 0x34;
 
-        memory.load_cartridge(DragonCartridgeKind::Rom, &cart, true);
+        memory.load_cartridge(CocoCartridgeKind::Rom, &cart, true);
 
         assert_eq!(memory.read_fetch(0x8000), 0x12);
         assert_eq!(memory.read_fetch(0xC000), 0x34);
@@ -4775,7 +4769,7 @@ mod tests {
         cart[0] = b'D';
         cart[1] = b'K';
 
-        let mut cartridge = DragonCartridge::new(DragonCartridgeKind::Rom, &cart, true);
+        let mut cartridge = CocoCartridge::new(CocoCartridgeKind::Rom, &cart, true);
 
         assert!(!cartridge.should_signal_autorun(CART_AUTORUN_FIRQ_CYCLES));
     }
@@ -4783,12 +4777,12 @@ mod tests {
     #[test]
     fn games_master_cartridge_switches_sixteen_kib_banks() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut memory = DragonMemory::new_with_keyboard(&rom, DragonKeyboard::new());
+        let mut memory = CocoMemory::new_with_keyboard(&rom, CocoKeyboard::new());
         let mut cart = vec![0xff; 0x8000];
         cart[0] = 0x10;
         cart[0x4000] = 0x20;
 
-        memory.load_cartridge(DragonCartridgeKind::GamesMaster, &cart, true);
+        memory.load_cartridge(CocoCartridgeKind::GamesMaster, &cart, true);
 
         assert_eq!(memory.read_fetch(0xC000), 0x10);
         memory.write(0xFF40, 0x01);
@@ -4809,7 +4803,7 @@ mod tests {
     #[test]
     fn dragon_dos_controller_reads_sector_through_p2_registers() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
         let disk = test_disk(|payload| {
             payload[0] = 0x55;
             payload[255] = 0xaa;
@@ -4847,7 +4841,7 @@ mod tests {
     #[test]
     fn dragon_dos_final_byte_allows_pia_drq_ack_before_intrq() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
         machine
             .insert_disk(
                 0,
@@ -4892,7 +4886,7 @@ mod tests {
     #[test]
     fn dragon_dos_controller_writes_sector_through_p2_registers() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
         machine
             .insert_disk(0, test_disk(|_| {}))
             .expect("drive 0 insert should succeed");
@@ -4942,7 +4936,7 @@ mod tests {
     #[test]
     fn dragon_dos_type_i_status_reports_periodic_index_pulse() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
         machine
             .insert_disk(0, test_disk(|_| {}))
             .expect("drive 0 insert should succeed");
@@ -4967,7 +4961,7 @@ mod tests {
     #[test]
     fn dragon_dos_write_track_formats_current_vdk_track() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
         machine
             .insert_disk(
                 0,
@@ -5020,7 +5014,7 @@ mod tests {
     #[test]
     fn dragon_dos_write_track_respects_write_protect() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
         machine
             .insert_disk(
                 0,
@@ -5057,7 +5051,7 @@ mod tests {
     #[test]
     fn dragon_dos_write_sector_respects_write_protect() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
         machine
             .insert_disk(
                 0,
@@ -5098,7 +5092,7 @@ mod tests {
     #[test]
     fn dragon_dos_controller_reports_record_not_found() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
         machine
             .insert_disk(0, test_disk(|_| {}))
             .expect("drive 0 insert should succeed");
@@ -5113,7 +5107,7 @@ mod tests {
     #[test]
     fn pcdragon_snapshot_restores_display_peripheral_state() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
 
         machine.load_pcdragon_snapshot(
             0x2000,
@@ -5154,7 +5148,7 @@ mod tests {
         rom[0x0004] = 0x00;
         rom[0x0005] = 0x01; // Illegal opcode stop after the write.
 
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
         let report = machine.run_cycles(64, 8);
 
         assert_eq!(report.stop_reason, StopReason::CpuHalted);
@@ -5179,7 +5173,7 @@ mod tests {
         rom[0x0002] = 0x00;
         rom[0x0003] = 0x01;
 
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
         let report = machine.run_cycles(64, 8);
 
         assert_eq!(report.stop_reason, StopReason::CpuHalted);
@@ -5215,7 +5209,7 @@ mod tests {
         rom[0x0004] = 0x00;
         rom[0x0005] = 0x01;
 
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
         let report = machine.run_cycles(64, 8);
 
         assert_eq!(report.stop_reason, StopReason::CpuHalted);
@@ -5245,7 +5239,7 @@ mod tests {
         rom[0x0009] = 0x40;
         rom[0x000A] = 0x01;
 
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
         let mut options = RunOptions::new(8);
         options.write_watch = vec![
             AddressRange::new(0x0020, 0x0020),
@@ -5264,7 +5258,7 @@ mod tests {
     #[test]
     fn active_area_end_raises_pia0_cb1_frame_sync_falling_edge() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
 
         machine.memory.pia0.set_signal_level(PiaSignal::Cb1, true);
         machine.memory.pia0.write(0x03, 0x05); // PIA0 CB1 falling-edge IRQ enabled.
@@ -5282,7 +5276,7 @@ mod tests {
     #[test]
     fn sam_display_base_writes_update_vdg_on_frame_sync_fall() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
 
         machine.memory.write(0xFFC9, 0x00); // Set SAM F1, selecting $0400.
 
@@ -5300,7 +5294,7 @@ mod tests {
     #[test]
     fn sam_display_base_writes_after_frame_sync_fall_wait_for_next_fall() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
 
         machine.video.cycle_in_frame = VDG_FRAME_SYNC_FALL_TICK + SLOW_CPU_MASTER_TICKS;
         machine.video.next_line = TEXT_VISIBLE_FRAMEBUFFER_HEIGHT;
@@ -5320,7 +5314,7 @@ mod tests {
     #[test]
     fn an_ntsc_board_raises_frame_sync_a_line_before_its_262_line_frame_ends() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut machine = DragonState::new(&rom).with_video_standard(VideoStandard::Ntsc);
+        let mut machine = CocoState::new(&rom).with_video_standard(VideoStandard::Ntsc);
         assert_eq!(machine.video_standard(), VideoStandard::Ntsc);
 
         machine.memory.pia0.set_signal_level(PiaSignal::Cb1, false);
@@ -5339,9 +5333,9 @@ mod tests {
         let rom = rom_with_reset_vector(0x8000);
         for (standard, lines, cycles) in [
             (VideoStandard::Ntsc, 262, NTSC_FRAME_CYCLES),
-            (VideoStandard::Pal, 312, DRAGON_FRAME_CYCLES),
+            (VideoStandard::Pal, 312, COCO_FRAME_CYCLES),
         ] {
-            let mut machine = DragonState::new(&rom).with_video_standard(standard);
+            let mut machine = CocoState::new(&rom).with_video_standard(standard);
             let frame = lines * VDG_LINE_MASTER_TICKS;
             assert_eq!(standard.frame_cycles(), cycles);
             machine.video.cycle_in_frame = frame - 1;
@@ -5361,18 +5355,18 @@ mod tests {
         // MAME coco12.cpp: row 0 is @ A-G, row 3 X Y Z arrows SPACE,
         // row 4 the digits 0-7, row 5 8 9 : ; , - . /, row 6 ENTER..SHIFT.
         for (key, row, column) in [
-            (DragonKey::At, 0, 0),
-            (DragonKey::G, 0, 7),
-            (DragonKey::H, 1, 0),
-            (DragonKey::P, 2, 0),
-            (DragonKey::X, 3, 0),
-            (DragonKey::Space, 3, 7),
-            (DragonKey::Digit0, 4, 0),
-            (DragonKey::Digit7, 4, 7),
-            (DragonKey::Digit8, 5, 0),
-            (DragonKey::Slash, 5, 7),
-            (DragonKey::Enter, 6, 0),
-            (DragonKey::Shift, 6, 7),
+            (CocoKey::At, 0, 0),
+            (CocoKey::G, 0, 7),
+            (CocoKey::H, 1, 0),
+            (CocoKey::P, 2, 0),
+            (CocoKey::X, 3, 0),
+            (CocoKey::Space, 3, 7),
+            (CocoKey::Digit0, 4, 0),
+            (CocoKey::Digit7, 4, 7),
+            (CocoKey::Digit8, 5, 0),
+            (CocoKey::Slash, 5, 7),
+            (CocoKey::Enter, 6, 0),
+            (CocoKey::Shift, 6, 7),
         ] {
             assert_eq!(
                 MatrixKey::from_coco_key(key),
@@ -5385,9 +5379,9 @@ mod tests {
     #[test]
     fn a_64k_coco_senses_its_ram_size_through_pia0_pb6() {
         let rom = rom_with_reset_vector(0x8000);
-        let read_pb2 = |model: DragonHardwareModel, pb6_high: bool| {
+        let read_pb2 = |model: CocoHardwareModel, pb6_high: bool| {
             let mut machine =
-                DragonState::new_with_keyboard_and_model(&rom, DragonKeyboard::new(), model);
+                CocoState::new_with_keyboard_and_model(&rom, CocoKeyboard::new(), model);
             // PIA0 port B all outputs, then the data register.
             machine.memory.write(0xFF03, 0x00);
             machine.memory.write(0xFF02, 0xFF);
@@ -5401,16 +5395,16 @@ mod tests {
             machine.memory.write(0xFF23, 0x04);
             machine.memory.pia1.read(0x02) & 0x04
         };
-        assert_eq!(read_pb2(DragonHardwareModel::CoCo64k, true), 0x04);
-        assert_eq!(read_pb2(DragonHardwareModel::CoCo64k, false), 0x00);
+        assert_eq!(read_pb2(CocoHardwareModel::Coco64k, true), 0x04);
+        assert_eq!(read_pb2(CocoHardwareModel::Coco64k, false), 0x00);
         // A 16/32 KiB CoCo holds it high whatever PB6 does.
-        assert_eq!(read_pb2(DragonHardwareModel::CoCo, false), 0x04);
+        assert_eq!(read_pb2(CocoHardwareModel::Coco, false), 0x04);
     }
 
     #[test]
     fn vblank_start_raises_pia0_cb1_frame_sync_rising_edge() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
 
         machine.memory.pia0.set_signal_level(PiaSignal::Cb1, false);
         machine.memory.pia0.write(0x03, 0x07); // PIA0 CB1 rising-edge IRQ enabled.
@@ -5430,7 +5424,7 @@ mod tests {
     #[test]
     fn visible_line_start_raises_pia0_ca1_hsync_falling_edge() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
 
         machine.memory.pia0.write(0x01, 0x05); // PIA0 CA1 falling-edge IRQ enabled.
         machine.video.cycle_in_frame = line_start_cycle(1) - 1;
@@ -5447,7 +5441,7 @@ mod tests {
     #[test]
     fn visible_line_hsync_rise_raises_pia0_ca1_rising_edge() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
 
         let hsync_rise = line_start_cycle(1).saturating_add(VDG_HSYNC_TICKS);
         machine.memory.pia0.set_signal_level(PiaSignal::Ca1, false);
@@ -5465,7 +5459,7 @@ mod tests {
 
     #[test]
     fn keyboard_returns_high_when_no_columns_are_selected() {
-        let mut keyboard = DragonKeyboard::new();
+        let mut keyboard = CocoKeyboard::new();
         keyboard
             .press(MatrixKey::new(2, 3))
             .expect("matrix key should be valid");
@@ -5475,7 +5469,7 @@ mod tests {
 
     #[test]
     fn keyboard_pulls_row_low_when_selected_column_has_pressed_key() {
-        let mut keyboard = DragonKeyboard::new();
+        let mut keyboard = CocoKeyboard::new();
         keyboard
             .press(MatrixKey::new(2, 3))
             .expect("matrix key should be valid");
@@ -5486,7 +5480,7 @@ mod tests {
     #[test]
     fn keyboard_ands_multiple_selected_columns() {
         let keyboard =
-            DragonKeyboard::with_pressed_keys(&[MatrixKey::new(1, 2), MatrixKey::new(3, 5)])
+            CocoKeyboard::with_pressed_keys(&[MatrixKey::new(1, 2), MatrixKey::new(3, 5)])
                 .expect("matrix keys should be valid");
 
         assert_eq!(keyboard.port_a_input(0xDB), 0xF5);
@@ -5494,7 +5488,7 @@ mod tests {
 
     #[test]
     fn keyboard_enter_pulls_row_six_low_when_column_zero_is_selected() {
-        let keyboard = DragonKeyboard::with_pressed_keys(&[MatrixKey::new(6, 0)])
+        let keyboard = CocoKeyboard::with_pressed_keys(&[MatrixKey::new(6, 0)])
             .expect("enter matrix key should be valid");
 
         assert_eq!(keyboard.port_a_input(0xFE), 0xBF);
@@ -5503,7 +5497,7 @@ mod tests {
 
     #[test]
     fn keyboard_rejects_out_of_range_matrix_keys() {
-        let err = DragonKeyboard::with_pressed_keys(&[MatrixKey::new(8, 0)])
+        let err = CocoKeyboard::with_pressed_keys(&[MatrixKey::new(8, 0)])
             .expect_err("row 8 should be invalid");
 
         assert_eq!(err, KeyboardMatrixError { row: 8, column: 0 });
@@ -5512,9 +5506,9 @@ mod tests {
     #[test]
     fn memory_feeds_keyboard_matrix_through_pia0_port_a() {
         let rom = rom_with_reset_vector(0x8000);
-        let keyboard = DragonKeyboard::with_pressed_keys(&[MatrixKey::new(0, 1)])
+        let keyboard = CocoKeyboard::with_pressed_keys(&[MatrixKey::new(0, 1)])
             .expect("matrix key should be valid");
-        let mut memory = DragonMemory::new_with_keyboard(&rom, keyboard);
+        let mut memory = CocoMemory::new_with_keyboard(&rom, keyboard);
 
         memory.write(0xFF02, 0xFF); // PIA0 port B DDR: all column-drive bits output.
         memory.write(0xFF03, 0x04); // PIA0 port B data register selected.
@@ -5537,7 +5531,7 @@ mod tests {
     #[test]
     fn joystick_axis_comparator_drives_pia0_port_a_bit_seven() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut memory = DragonMemory::new_with_keyboard(&rom, DragonKeyboard::new());
+        let mut memory = CocoMemory::new_with_keyboard(&rom, CocoKeyboard::new());
         memory.pia0.write(0x01, 0x34); // PIA0 CA2 low: X axis, data register selected.
         memory.pia0.write(0x03, 0x34); // PIA0 CB2 low: joystick port 0, data register selected.
         memory.pia1.write(0x00, 0xFC); // PIA1 PA2-PA7 are DAC outputs.
@@ -5546,7 +5540,7 @@ mod tests {
 
         memory
             .joystick
-            .set_axis(0, DragonJoystickAxis::X, DRAGON_JOYSTICK_MIN)
+            .set_axis(0, CocoJoystickAxis::X, COCO_JOYSTICK_MIN)
             .expect("port 0 X axis should exist");
         memory.refresh_pia_inputs();
         let (low_value, _) = memory.read_bus(0xFF00);
@@ -5554,7 +5548,7 @@ mod tests {
 
         memory
             .joystick
-            .set_axis(0, DragonJoystickAxis::X, DRAGON_JOYSTICK_MAX)
+            .set_axis(0, CocoJoystickAxis::X, COCO_JOYSTICK_MAX)
             .expect("port 0 X axis should exist");
         memory.refresh_pia_inputs();
         let (high_value, _) = memory.read_bus(0xFF00);
@@ -5574,7 +5568,7 @@ mod tests {
     #[test]
     fn joystick_comparator_switches_high_at_dac_threshold() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut memory = DragonMemory::new_with_keyboard(&rom, DragonKeyboard::new());
+        let mut memory = CocoMemory::new_with_keyboard(&rom, CocoKeyboard::new());
         memory.pia0.write(0x01, 0x34); // PIA0 CA2 low: X axis, data register selected.
         memory.pia0.write(0x03, 0x34); // PIA0 CB2 low: joystick port 0, data register selected.
         memory.pia1.write(0x00, 0xFC); // PIA1 PA2-PA7 are DAC outputs.
@@ -5584,7 +5578,7 @@ mod tests {
 
         memory
             .joystick
-            .set_axis(0, DragonJoystickAxis::X, threshold - 1)
+            .set_axis(0, CocoJoystickAxis::X, threshold - 1)
             .expect("port 0 X axis should exist");
         memory.refresh_pia_inputs();
         let (below_value, _) = memory.read_bus(0xFF00);
@@ -5592,7 +5586,7 @@ mod tests {
 
         memory
             .joystick
-            .set_axis(0, DragonJoystickAxis::X, threshold)
+            .set_axis(0, CocoJoystickAxis::X, threshold)
             .expect("port 0 X axis should exist");
         memory.refresh_pia_inputs();
         let (equal_value, _) = memory.read_bus(0xFF00);
@@ -5602,7 +5596,7 @@ mod tests {
     #[test]
     fn joystick_axis_comparator_honours_pia0_axis_and_port_selects() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut memory = DragonMemory::new_with_keyboard(&rom, DragonKeyboard::new());
+        let mut memory = CocoMemory::new_with_keyboard(&rom, CocoKeyboard::new());
         memory.pia0.write(0x01, 0x3C); // PIA0 CA2 high: Y axis, data register selected.
         memory.pia0.write(0x03, 0x3C); // PIA0 CB2 high: joystick port 1, data register selected.
         memory.pia1.write(0x00, 0xFC);
@@ -5610,15 +5604,15 @@ mod tests {
         memory.pia1.write(0x00, 0x80);
         memory
             .joystick
-            .set_axis(0, DragonJoystickAxis::Y, DRAGON_JOYSTICK_MAX)
+            .set_axis(0, CocoJoystickAxis::Y, COCO_JOYSTICK_MAX)
             .expect("port 0 Y axis should exist");
         memory
             .joystick
-            .set_axis(1, DragonJoystickAxis::X, DRAGON_JOYSTICK_MAX)
+            .set_axis(1, CocoJoystickAxis::X, COCO_JOYSTICK_MAX)
             .expect("port 1 X axis should exist");
         memory
             .joystick
-            .set_axis(1, DragonJoystickAxis::Y, DRAGON_JOYSTICK_MIN)
+            .set_axis(1, CocoJoystickAxis::Y, COCO_JOYSTICK_MIN)
             .expect("port 1 Y axis should exist");
 
         memory.refresh_pia_inputs();
@@ -5630,7 +5624,7 @@ mod tests {
     #[test]
     fn joystick_buttons_pull_pia0_port_a_low_bits_low() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut memory = DragonMemory::new_with_keyboard(&rom, DragonKeyboard::new());
+        let mut memory = CocoMemory::new_with_keyboard(&rom, CocoKeyboard::new());
         memory.pia0.write(0x01, 0x04); // PIA0 port A data register selected.
         memory
             .joystick
@@ -5657,7 +5651,7 @@ mod tests {
     #[test]
     fn cassette_playback_advances_only_when_motor_relay_is_on() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut memory = DragonMemory::new_with_keyboard(&rom, DragonKeyboard::new());
+        let mut memory = CocoMemory::new_with_keyboard(&rom, CocoKeyboard::new());
         memory.cassette.load(vec![0x01]);
 
         memory.advance_cassette(SLOW_CPU_MASTER_TICKS);
@@ -5677,7 +5671,7 @@ mod tests {
     #[test]
     fn cassette_input_drives_pia1_port_a_bit_zero() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut memory = DragonMemory::new_with_keyboard(&rom, DragonKeyboard::new());
+        let mut memory = CocoMemory::new_with_keyboard(&rom, CocoKeyboard::new());
         memory.cassette.load(vec![0x01]);
         memory.pia1.write(0x01, 0x04); // PIA1 port A data register selected.
 
@@ -5694,7 +5688,7 @@ mod tests {
     #[test]
     fn cassette_playback_uses_lsb_first_zero_and_one_periods() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut memory = DragonMemory::new_with_keyboard(&rom, DragonKeyboard::new());
+        let mut memory = CocoMemory::new_with_keyboard(&rom, CocoKeyboard::new());
         memory.cassette.load(vec![0x02]);
         memory.pia1.write(0x01, 0x3C); // PIA1 CA2 high: cassette motor relay on.
 
@@ -5722,7 +5716,7 @@ mod tests {
     #[test]
     fn audio_samples_follow_pia1_dac_when_mux_selects_dac() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
         machine.memory.pia1.write(0x00, 0xFC); // PIA1 PA2-PA7 drive the DAC.
         machine.memory.pia1.write(0x01, 0x04); // PIA1 port A data selected.
         machine.memory.pia1.write(0x03, 0x3C); // PIA1 CB2 high: enable sound mux.
@@ -5746,7 +5740,7 @@ mod tests {
     #[test]
     fn audio_dac_levels_match_xroar_voltage_model() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut memory = DragonMemory::new_with_keyboard(&rom, DragonKeyboard::new());
+        let mut memory = CocoMemory::new_with_keyboard(&rom, CocoKeyboard::new());
         memory.pia1.write(0x00, 0xFC); // PIA1 PA2-PA7 drive the DAC.
         memory.pia1.write(0x01, 0x04); // PIA1 port A data selected.
         memory.pia1.write(0x03, 0x3C); // PIA1 CB2 high: enable sound mux.
@@ -5761,12 +5755,12 @@ mod tests {
     #[test]
     fn audio_mux_is_disabled_until_pia1_cb2_enables_it() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut memory = DragonMemory::new_with_keyboard(&rom, DragonKeyboard::new());
+        let mut memory = CocoMemory::new_with_keyboard(&rom, CocoKeyboard::new());
         memory.pia1.write(0x00, 0xFC); // PIA1 PA2-PA7 drive the DAC.
         memory.pia1.write(0x01, 0x04); // PIA1 port A data selected.
         memory.pia1.write(0x00, 0xFC);
 
-        assert_eq!(memory.muxed_audio_source(), (DragonAudioSource::Dac, 1.0));
+        assert_eq!(memory.muxed_audio_source(), (CocoAudioSource::Dac, 1.0));
         assert_sample_near(memory.audio_sample(), 0.0);
 
         memory.pia1.write(0x03, 0x3C); // PIA1 CB2 high: enable sound mux.
@@ -5776,7 +5770,7 @@ mod tests {
     #[test]
     fn audio_mux_source_is_selected_by_pia0_ca2_and_cb2() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut memory = DragonMemory::new_with_keyboard(&rom, DragonKeyboard::new());
+        let mut memory = CocoMemory::new_with_keyboard(&rom, CocoKeyboard::new());
         memory.pia1.write(0x00, 0xFC); // PIA1 PA2-PA7 drive the DAC.
         memory.pia1.write(0x01, 0x04); // PIA1 port A data selected.
         memory.pia1.write(0x00, 0xFC);
@@ -5784,33 +5778,33 @@ mod tests {
 
         memory.pia0.write(0x01, 0x34); // PIA0 CA2 low.
         memory.pia0.write(0x03, 0x34); // PIA0 CB2 low.
-        assert_eq!(memory.muxed_audio_source(), (DragonAudioSource::Dac, 1.0));
+        assert_eq!(memory.muxed_audio_source(), (CocoAudioSource::Dac, 1.0));
         assert_sample_near(memory.audio_sample(), ((4.50 + 0.20) / 4.70) * 0.7);
 
         memory.pia0.write(0x01, 0x3C); // PIA0 CA2 high.
         memory.pia0.write(0x03, 0x34); // PIA0 CB2 low.
-        assert_eq!(memory.muxed_audio_source(), (DragonAudioSource::Tape, 0.0));
+        assert_eq!(memory.muxed_audio_source(), (CocoAudioSource::Tape, 0.0));
         assert_sample_near(memory.audio_sample(), (2.05 / 4.70) * 0.7);
 
         memory.cassette.load(vec![0x01]);
         memory.pia1.write(0x01, 0x3C); // PIA1 CA2 high: advance cassette to high half-cycle.
         memory.advance_cassette(CASSETTE_ONE_HALF_PERIOD_TICKS);
-        assert_eq!(memory.muxed_audio_source(), (DragonAudioSource::Tape, 1.0));
+        assert_eq!(memory.muxed_audio_source(), (CocoAudioSource::Tape, 1.0));
         assert_sample_near(memory.audio_sample(), ((0.50 + 2.05) / 4.70) * 0.7);
 
         memory.pia0.write(0x01, 0x34); // PIA0 CA2 low.
         memory.pia0.write(0x03, 0x3C); // PIA0 CB2 high.
-        assert_eq!(memory.muxed_audio_source(), (DragonAudioSource::Cart, 0.0));
+        assert_eq!(memory.muxed_audio_source(), (CocoAudioSource::Cart, 0.0));
         assert_sample_near(memory.audio_sample(), 0.0);
         memory.set_cartridge_sound_level(1.0);
-        assert_eq!(memory.muxed_audio_source(), (DragonAudioSource::Cart, 1.0));
+        assert_eq!(memory.muxed_audio_source(), (CocoAudioSource::Cart, 1.0));
         assert_sample_near(memory.audio_sample(), 0.7);
 
         memory.pia0.write(0x01, 0x3C); // PIA0 CA2 high.
         memory.pia0.write(0x03, 0x3C); // PIA0 CB2 high.
         assert_eq!(
             memory.muxed_audio_source(),
-            (DragonAudioSource::UnusedMuxInput, 0.0)
+            (CocoAudioSource::UnusedMuxInput, 0.0)
         );
         assert_sample_near(memory.audio_sample(), 0.0);
 
@@ -5824,7 +5818,7 @@ mod tests {
     #[test]
     fn cartridge_snd_pin_reaches_audio_output_when_mux_selects_cartridge() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
         machine.memory.pia0.write(0x01, 0x34); // PIA0 CA2 low.
         machine.memory.pia0.write(0x03, 0x3C); // PIA0 CB2 high: cartridge source.
         machine.memory.pia1.write(0x03, 0x3C); // PIA1 CB2 high: enable sound mux.
@@ -5848,34 +5842,34 @@ mod tests {
     #[test]
     fn cartridge_snd_pin_is_normalized_before_mixing() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut memory = DragonMemory::new_with_keyboard(&rom, DragonKeyboard::new());
+        let mut memory = CocoMemory::new_with_keyboard(&rom, CocoKeyboard::new());
         memory.pia0.write(0x03, 0x3C); // PIA0 CB2 high: cartridge source with CA2 low.
         memory.pia1.write(0x03, 0x3C); // PIA1 CB2 high: enable sound mux.
 
         memory.set_cartridge_sound_level(-1.0);
-        assert_eq!(memory.muxed_audio_source(), (DragonAudioSource::Cart, 0.0));
+        assert_eq!(memory.muxed_audio_source(), (CocoAudioSource::Cart, 0.0));
         assert_sample_near(memory.audio_sample(), 0.0);
 
         memory.set_cartridge_sound_level(0.5);
-        assert_eq!(memory.muxed_audio_source(), (DragonAudioSource::Cart, 0.5));
+        assert_eq!(memory.muxed_audio_source(), (CocoAudioSource::Cart, 0.5));
         assert_sample_near(memory.audio_sample(), 0.35);
 
         memory.set_cartridge_sound_level(f32::NAN);
-        assert_eq!(memory.muxed_audio_source(), (DragonAudioSource::Cart, 0.0));
+        assert_eq!(memory.muxed_audio_source(), (CocoAudioSource::Cart, 0.0));
 
         memory.set_cartridge_sound_level(2.0);
-        assert_eq!(memory.muxed_audio_source(), (DragonAudioSource::Cart, 1.0));
+        assert_eq!(memory.muxed_audio_source(), (CocoAudioSource::Cart, 1.0));
         assert_sample_near(memory.audio_sample(), 0.7);
     }
 
     #[test]
     fn binary_program_loads_payload_and_exec_vector() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
 
         machine
             .load_binary_program(0x2800, &[0xcc, 0xfc, 0x39], 0x2801, false)
-            .expect("program should fit in Dragon RAM");
+            .expect("program should fit in CoCo RAM");
 
         assert_eq!(&machine.ram()[0x2800..0x2803], &[0xcc, 0xfc, 0x39]);
         assert_eq!(machine.ram()[0x009d], 0x28);
@@ -5892,11 +5886,11 @@ mod tests {
     #[test]
     fn binary_program_autorun_sets_program_counter() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
 
         machine
             .load_binary_program(0x2800, &[0x39], 0x2800, true)
-            .expect("program should fit in Dragon RAM");
+            .expect("program should fit in CoCo RAM");
 
         assert_eq!(machine.pc(), 0x2800);
         assert_eq!(machine.stack_pointer(), DIRECT_PROGRAM_STACK_POINTER);
@@ -5905,12 +5899,12 @@ mod tests {
     #[test]
     fn binary_program_autorun_preserves_initialized_stack_pointer() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
         machine.cpu.regs.s = 0x7000;
 
         machine
             .load_binary_program(0x2800, &[0x39], 0x2800, true)
-            .expect("program should fit in Dragon RAM");
+            .expect("program should fit in CoCo RAM");
 
         assert_eq!(machine.pc(), 0x2800);
         assert_eq!(machine.stack_pointer(), 0x7000);
@@ -5919,15 +5913,15 @@ mod tests {
     #[test]
     fn binary_program_rejects_payload_outside_ram() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
 
         let err = machine
             .load_binary_program(0x7fff, &[0x39, 0x39], 0x7fff, false)
-            .expect_err("program must not overflow Dragon 32 RAM");
+            .expect_err("program must not overflow CoCo RAM");
 
         assert_eq!(
             err,
-            DragonProgramLoadError::RamOverflow {
+            CocoProgramLoadError::RamOverflow {
                 load_address: 0x7fff,
                 len: 2,
             }
@@ -5937,7 +5931,7 @@ mod tests {
     #[test]
     fn audio_tape_mux_levels_match_xroar_voltage_model() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut memory = DragonMemory::new_with_keyboard(&rom, DragonKeyboard::new());
+        let mut memory = CocoMemory::new_with_keyboard(&rom, CocoKeyboard::new());
         memory.pia0.write(0x01, 0x3C); // PIA0 CA2 high: select tape mux source.
         memory.pia1.write(0x03, 0x3C); // PIA1 CB2 high: enable sound mux.
 
@@ -5952,7 +5946,7 @@ mod tests {
     #[test]
     fn audio_single_bit_levels_match_xroar_voltage_model() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut memory = DragonMemory::new_with_keyboard(&rom, DragonKeyboard::new());
+        let mut memory = CocoMemory::new_with_keyboard(&rom, CocoKeyboard::new());
         memory.pia1.write(0x02, 0x02); // PIA1 PB1 drives single-bit sound.
         memory.pia1.write(0x03, 0x04); // PIA1 port B data selected, sound mux disabled.
 
@@ -5968,7 +5962,7 @@ mod tests {
         let mut rom = rom_with_reset_vector(0x8000);
         rom[0x0000] = 0x01;
 
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
         let report = machine.run_cycles(16, 4);
 
         assert_eq!(report.stop_reason, StopReason::CpuHalted);
@@ -6001,7 +5995,7 @@ mod tests {
         rom[0x000C] = 0x01;
         rom[0x000D] = 0x01;
 
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
         let report = machine.run_cycles(128, 8);
         let text_screen = machine.capture_text_screen();
 
@@ -6022,7 +6016,7 @@ mod tests {
     #[test]
     fn machine_renders_pia_selected_graphics_mode() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
         machine.memory.sam.write(0xFFC9); // Display base $0400.
         machine.memory.sync_vdg_display_base_from_sam();
         machine.memory.ram[0x0400] = 0b01_10_11_00;
@@ -6040,7 +6034,7 @@ mod tests {
     #[test]
     fn beam_renderer_uses_left_border_css_pipeline_for_first_byte() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
         machine.memory.pia1.write(0x02, 0xF8); // PIA1 port B DDR.
         machine.memory.pia1.write(0x03, 0x04); // PIA1 port B data selected.
         machine.memory.pia1.write(0x02, 0x08); // Alpha mode, CSS 1.
@@ -6060,7 +6054,7 @@ mod tests {
     #[test]
     fn beam_renderer_delays_css_boundary_writes_until_prefetched_bytes_drain() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
         machine.memory.pia1.write(0x02, 0xF8); // PIA1 port B DDR.
         machine.memory.pia1.write(0x03, 0x04); // PIA1 port B data selected.
         machine.memory.pia1.write(0x02, 0xE0); // CG6, CSS 0.
@@ -6098,7 +6092,7 @@ mod tests {
         // #159, which claimed the renderer was only line-accurate.
         fn active_row(before: u8, switch_to: Option<u8>) -> Vec<u32> {
             let rom = rom_with_reset_vector(0x8000);
-            let mut machine = DragonState::new(&rom);
+            let mut machine = CocoState::new(&rom);
             machine.memory.sam.write(0xFFC9); // display base $0400
             machine.memory.sync_vdg_display_base_from_sam();
             for cell in machine.memory.ram[0x0400..0x0420].iter_mut() {
@@ -6143,7 +6137,7 @@ mod tests {
     #[test]
     fn beam_renderer_latches_vram_before_pixels_are_displayed() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
         machine.memory.pia1.write(0x02, 0xF8); // PIA1 port B DDR.
         machine.memory.pia1.write(0x03, 0x04); // PIA1 port B data selected.
         machine.memory.pia1.write(0x02, 0xE0); // CG6, CSS 0.
@@ -6174,7 +6168,7 @@ mod tests {
     #[test]
     fn beam_renderer_observes_vram_writes_before_latch_point() {
         let rom = rom_with_reset_vector(0x8000);
-        let mut machine = DragonState::new(&rom);
+        let mut machine = CocoState::new(&rom);
         machine.memory.pia1.write(0x02, 0xF8); // PIA1 port B DDR.
         machine.memory.pia1.write(0x03, 0x04); // PIA1 port B data selected.
         machine.memory.pia1.write(0x02, 0xE0); // CG6, CSS 0.
@@ -6201,33 +6195,33 @@ mod tests {
     }
 
     #[test]
-    fn dragon_key_labels_map_to_confirmed_matrix_positions() {
-        assert_eq!(DragonKey::ALL.len(), 52);
+    fn coco_key_labels_map_to_confirmed_matrix_positions() {
+        assert_eq!(CocoKey::ALL.len(), 52);
         // CoCo positions (MAME `coco12.cpp`, as `the_coco_keyboard_rotates_the_dragon_rows`
         // pins): row 0 is `@` then A-G, and row 3 is X Y Z, the arrows, then SPACE.
         assert_eq!(
-            MatrixKey::from_coco_key(DragonKey::from_label("a").expect("A should parse")),
+            MatrixKey::from_coco_key(CocoKey::from_label("a").expect("A should parse")),
             MatrixKey::new(0, 1)
         );
         assert_eq!(
-            MatrixKey::from_coco_key(DragonKey::from_label("A").expect("A should parse")),
+            MatrixKey::from_coco_key(CocoKey::from_label("A").expect("A should parse")),
             MatrixKey::new(0, 1)
         );
         assert_eq!(
-            MatrixKey::from_coco_key(DragonKey::from_label("@").expect("@ should parse")),
+            MatrixKey::from_coco_key(CocoKey::from_label("@").expect("@ should parse")),
             MatrixKey::new(0, 0)
         );
         assert_eq!(
-            MatrixKey::from_coco_key(DragonKey::from_label("space").expect("space should parse")),
+            MatrixKey::from_coco_key(CocoKey::from_label("space").expect("space should parse")),
             MatrixKey::new(3, 7)
         );
         assert_eq!(
-            MatrixKey::from_coco_key(DragonKey::from_label("right").expect("right should parse")),
+            MatrixKey::from_coco_key(CocoKey::from_label("right").expect("right should parse")),
             MatrixKey::new(3, 6)
         );
 
-        for key in DragonKey::ALL {
-            assert_eq!(DragonKey::from_label(key.label()), Some(key));
+        for key in CocoKey::ALL {
+            assert_eq!(CocoKey::from_label(key.label()), Some(key));
         }
     }
 
@@ -6235,17 +6229,17 @@ mod tests {
     fn hardware_model_keeps_the_wire_values_the_saves_were_written_with() {
         // Index 3 and 4 in the order the enum had with the Dragon models first.
         for (model, bytes) in [
-            (DragonHardwareModel::CoCo, [3]),
-            (DragonHardwareModel::CoCo64k, [4]),
+            (CocoHardwareModel::Coco, [3]),
+            (CocoHardwareModel::Coco64k, [4]),
         ] {
             assert_eq!(postcard::to_allocvec(&model).expect("encode"), bytes);
-            let restored: DragonHardwareModel = postcard::from_bytes(&bytes).expect("decode");
+            let restored: CocoHardwareModel = postcard::from_bytes(&bytes).expect("decode");
             assert_eq!(restored, model);
         }
         // Indices 0 to 2 were the Dragon 32 and the Dragon 64's two modes; 5 never existed.
         for index in [0_u8, 1, 2, 5] {
             assert!(
-                postcard::from_bytes::<DragonHardwareModel>(&[index]).is_err(),
+                postcard::from_bytes::<CocoHardwareModel>(&[index]).is_err(),
                 "index {index} must not decode"
             );
         }
@@ -6254,7 +6248,7 @@ mod tests {
     #[test]
     fn reserved_dragon64_slots_are_saved_empty_and_refuse_content() {
         let rom = rom_with_reset_vector(0x8000);
-        let machine = DragonState::new(&rom);
+        let machine = CocoState::new(&rom);
         let bytes = postcard::to_allocvec(&machine.memory).expect("encode");
         // ram and rom are length-prefixed; the compatible and mode ROM slots
         // follow, both `None`.
@@ -6275,18 +6269,18 @@ mod tests {
         let mut filled = bytes.clone();
         filled[rom_end] = 1;
         filled.insert(rom_end + 1, 0);
-        assert!(postcard::from_bytes::<DragonMemory>(&filled).is_err());
-        let restored: DragonMemory = postcard::from_bytes(&bytes).expect("decode");
+        assert!(postcard::from_bytes::<CocoMemory>(&filled).is_err());
+        let restored: CocoMemory = postcard::from_bytes(&bytes).expect("decode");
         assert_eq!(restored.model, machine.memory.model);
     }
 
     #[test]
-    fn dragon_key_parser_accepts_control_key_aliases() {
-        assert_eq!(DragonKey::from_label("return"), Some(DragonKey::Enter));
-        assert_eq!(DragonKey::from_label("clr"), Some(DragonKey::Clear));
-        assert_eq!(DragonKey::from_label("brk"), Some(DragonKey::Break));
+    fn coco_key_parser_accepts_control_key_aliases() {
+        assert_eq!(CocoKey::from_label("return"), Some(CocoKey::Enter));
+        assert_eq!(CocoKey::from_label("clr"), Some(CocoKey::Clear));
+        assert_eq!(CocoKey::from_label("brk"), Some(CocoKey::Break));
     }
 }
 
 mod board;
-pub use board::{DragonBoard, DragonCore, DragonHardware};
+pub use board::{CocoBoard, CocoCore, CocoHardware};
