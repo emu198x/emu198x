@@ -1654,9 +1654,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-commodore-paula-8364"
-version = "0.7.1"
+version = "0.7.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "05bbf12e5fce3cc7c55829a6d7222db221b5180451ff3e813a46e680666da5b3"
+checksum = "f527ca5c6c3250344fba63fc90fd8c493f8eb887ac6db6dfd02a903e4c114667"
 dependencies = [
  "serde",
 ]
