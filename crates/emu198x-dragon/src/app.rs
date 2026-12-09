@@ -224,7 +224,8 @@ impl MachineApp for Dragon {
     --autoload          type CLOAD/CLOADM, wait for load, then type RUN/EXEC (window)
     Without --video the window opens on the crt filter, not raw.
 
-Headless harness (each of these selects headless mode; --frames is not accepted):
+Headless harness (each of these selects headless mode; --frames and --script
+run the shared session in its place, as on every other machine):
     --cycles N         maximum MC6809 bus cycles [default: 100000]; direct harness is Dragon 32 only
                        (use --type-command or --script for the CoCo/Dragon 64 runtime)
     --type-command S   boot through the runtime path, type a BASIC/DragonDOS command, then run --cycles
@@ -465,21 +466,24 @@ Headless harness (each of these selects headless mode; --frames is not accepted)
     /// The `--script` report is the shared `observations` and `time` alone.
     fn report(&self, _runtime: &DragonRuntime, _report: &mut Map<String, Value>) {}
 
-    /// `--script` runs on the shared loop; anything else headless is the
-    /// bring-up harness, which has its own run budget (`--cycles`) and has
-    /// never accepted `--frames`.
+    /// `--script` and `--frames` run on the shared loop, as they do for
+    /// every other machine; anything else headless is the bring-up harness,
+    /// which has its own run budget (`--cycles`).
     fn run_script(&self, common: &CommonCli, _raw_args: &[String]) -> Result<(), LaunchError> {
-        if common.frames != 0 {
-            return Err(LaunchError::Usage("unknown argument: --frames".to_owned()));
-        }
         crate::script::validate(self).map_err(usage)?;
-        if common.script.is_some() {
+        if runs_on_shared_loop(common) {
             let report = script_report(self, common)?;
             println!("{}", serde_json::to_string(&report).unwrap_or_default());
             return Ok(());
         }
         crate::script::run(self, common)
     }
+}
+
+/// Whether a headless run belongs to the shared loop, not the harness: it
+/// names a script, or asks for a number of frames.
+fn runs_on_shared_loop(common: &CommonCli) -> bool {
+    common.script.is_some() || common.frames != 0
 }
 
 #[cfg(test)]
@@ -620,19 +624,19 @@ mod tests {
     }
 
     #[test]
-    fn frames_is_rejected_as_the_harness_always_did() {
-        let app = Dragon {
-            rom: Some(PathBuf::from("dragon32.rom")),
-            ..Dragon::default()
-        };
-        let common = CommonCli {
-            frames: 3,
-            ..CommonCli::default()
-        };
-        assert_eq!(
-            app.run_script(&common, &[]),
-            Err(LaunchError::Usage("unknown argument: --frames".to_owned()))
-        );
+    fn frames_selects_the_shared_loop() {
+        // `--frames N --screenshot P` captures a frame on every other
+        // machine. This one answered "unknown argument: --frames".
+        let (_, common, mode) = parsed(&["--rom", "dragon32.rom", "--headless", "--frames", "3"]);
+        assert_eq!(mode, Mode::Script);
+        assert_eq!(common.frames, 3);
+        assert!(runs_on_shared_loop(&common));
+    }
+
+    #[test]
+    fn a_bare_harness_run_stays_off_the_shared_loop() {
+        let (_, common, _) = parsed(&["--rom", "dragon32.rom", "--cycles", "5"]);
+        assert!(!runs_on_shared_loop(&common));
     }
 
     #[test]
