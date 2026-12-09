@@ -1,0 +1,86 @@
+# The remaining families move, quiet ones first
+
+The rest of #1999, with what is left of #1997 and #1998. Ten families'
+libraries have moved; everything below is still in this workspace. Decided
+with Steve on 2026-12-09:
+
+- **Quiet families first.** The Spectrum and Amiga crates change daily and
+  have open branches. Moving a family strands every branch that touches it,
+  so they go last, when the steps are well worn.
+- **I create each repository; Steve does the first publish.** As for the
+  CPC: a token publish from the family repository's `main`, then a trusted
+  publisher per crate.
+- **Binaries start moving now.** The shared family release workflow
+  (`workspace-shape.md`, § Amendment 2026-11-02) is built and proven on the
+  Amstrad CPC while the library moves continue
+  (`2026-12-09-family-binary-releases.md`). Until
+  it is proven, each family's binary stays in the suite release.
+
+## Order
+
+A repository holds the crates that share a `common-` crate or a runtime, as
+the Atari 7800 and the CPC already do. Each boundary is confirmed when its
+family moves.
+
+| | Family | Repository | Waits for |
+|---|---|---|---|
+| 1 | Dragon 32/64 and Tandy CoCo 1/2 | `dragon` | — |
+| 2 | ZX80, ZX81 and TS1000 | `sinclair-zx80`, `sinclair-zx81` | — |
+| 3 | MSX (nine boards) | `msx` | — |
+| 4 | Acorn Atom, BBC Micro and Electron, with the cassette and UEF crates | boundary to confirm | — |
+| 5 | Sega SG-1000, Master System and Game Gear | boundary to confirm | — |
+| 6 | Atari 2600, 5200 and 800XL/130XE | a repository each | — |
+| 7 | Commodore PET and VIC-20 | a repository each | — |
+| 8 | Nintendo Game Boy, SNES, then NES | a repository each | — |
+| 9 | Commodore C64 and C128, with the drives, IEC and the WiFi modem | boundary to confirm | — |
+| 10 | Spectrum, with Pentagon, Scorpion and Timex | `sinclair-zx-spectrum` | a freeze on open Spectrum branches |
+| 11 | The 68k cores (#1997) | `motorola-68k` | its accuracy work settling |
+| 12 | Atari ST, Sega Mega Drive, SNK Neo Geo | a repository each | 11 |
+| 13 | Amiga, with the GVP A530 | `commodore-amiga` | 11, and a freeze on open Amiga branches |
+
+About 180 crates. crates.io accepts about 20 new crates a day, so the first
+publishes alone take nine or more days, and the order above is also the
+publishing queue. We plan around that limit and don't ask for it to be
+raised.
+
+## Each family
+
+The five steps of `2026-12-02-amstrad-cpc-family.md`, unchanged:
+
+1. **Publishable names here.** Each library crate takes its `emu198x-` name
+   and its own version, starting from the workspace's, with a changelog.
+   The binary, `emu198x-fleet-web`, the workflows, the scripts and the
+   status registry follow the rename.
+2. **Extract.** A `scripts/extract-repos.toml` entry carrying the family's
+   test data, and its nightly jobs as `corpus` entries. Then the repository:
+   `--verify`, a coverage floor measured without a corpus, `--push`, and the
+   skeleton pull request merged when green.
+3. **First publish (Steve),** in dependency order, dry run first.
+4. **Switch here.** The binary and the cross-family hosts take the runtime
+   from crates.io, the crates leave the workspace, and the registry records
+   each board's `machine_repository`.
+5. **The publish hold ends.**
+
+**Gate, every family:** every package downstream gives the same named test
+results before step 1 and after step 4, and no accuracy corpus result
+changes.
+
+**Publish hold.** From a family's step 1 until its step 4, `Publish crates`
+isn't dispatched here: it would create the family's crates from this
+repository. Families overlap, so in practice the hold lasts until the last
+family has switched. A platform crate that must publish in that time is
+published by name.
+
+## What this does to CI
+
+A family in its own repository is built and tested there, on a change to it
+and nothing else. Here, a family arrives as a version bump, and the pull
+request's tests cover the crates that bump reaches: the family's binary and
+the cross-family hosts (#2620). `test-data/` and the nightly jobs leave with
+each family, which removes most of the remaining reasons a pull request
+here tests the whole workspace.
+
+When the binaries have moved too, this repository holds the platform crates
+and the cross-family hosts (`emu198x-apple`, `emu198x-fleet-web`,
+`emu198x-catalogue`, the web players), and a suite release is an assembly of
+published parts.
