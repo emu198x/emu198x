@@ -363,3 +363,169 @@ data = [
     "test-data/sega/synthetic-cart/build-synthetic-cart.py",
     "test-data/sega/synthetic-cart/sg-1000.sg",
 ]
+
+# The Acorn cassette crate publishes first, from here, because the Atom,
+# Electron and BBC Micro repositories all depend on it (the plan's Acorn
+# boundary of 2026-12-09). Its `uef` feature reads and writes UEF images over
+# format198x-acorn-uef; the family's own CI runs the default features only.
+# The two UEF tests that read a real tape stay ignored and take it from
+# ACORN_UEF; no corpus carries it.
+[[repo]]
+name = "acorn-cassette"
+crates = [
+    "emu198x-common-acorn-cassette",
+]
+summary = "The Acorn cassette crate: the Kansas City tape waveform and demodulator the Atom, Electron and BBC Micro share, with optional UEF support."
+consumers = "Used by the Acorn Atom, Electron and BBC Micro repositories."
+# 91.21% line coverage across the family's crates on 2026-12-09, measured
+# in the extracted repository without a corpus, with default features as the
+# shared CI runs them.
+coverage_floor = 91
+
+[[repo]]
+name = "acorn-atom"
+crates = [
+    "emu198x-machine-acorn-atom",
+    "emu198x-runtime-acorn-atom",
+]
+summary = "The Acorn Atom family: the Atom board and the headless runtime."
+consumers = "Used by the Emu198x Acorn Atom binary and the browser fleet."
+# 73.23% line coverage across the family's crates on 2026-12-09, measured
+# in the extracted repository without a corpus, with the cassette crate patched
+# in from this workspace because it is not on crates.io yet.
+coverage_floor = 73
+# The board's tests boot the Atom's synthetic ROMs. The script builds every
+# machine's firmware, so its `--check` will name the images this repository
+# does not carry. The cassette crate comes from crates.io, so it must be
+# published (from acorn-cassette) before this repository can build.
+data = [
+    "test-data/synthetic-firmware/acorn-atom-control.rom",
+    "test-data/synthetic-firmware/acorn-atom.rom",
+    "test-data/synthetic-firmware/build-synthetic-firmware.py",
+]
+
+[[repo]]
+name = "acorn-electron"
+crates = [
+    "emu198x-machine-acorn-electron",
+    "emu198x-runtime-acorn-electron",
+]
+summary = "The Acorn Electron family: the Electron board and the headless runtime."
+consumers = "Used by the Emu198x Acorn Electron binary and the browser fleet."
+# 85.15% line coverage across the family's crates on 2026-12-09, measured
+# in the extracted repository without a corpus, with the cassette crate patched
+# in from this workspace because it is not on crates.io yet.
+coverage_floor = 85
+# The board's tests boot the Electron's synthetic ROMs. The script builds every
+# machine's firmware, so its `--check` will name the images this repository
+# does not carry. The runtime's cassette test loads one small CSW file that
+# the BBC Micro's data owns; this repository carries a copy at the same path.
+# The cassette crate comes from crates.io, so it must be published (from
+# acorn-cassette) before this repository can build.
+data = [
+    "test-data/acorn/bbc-micro/csw/README.md",
+    "test-data/acorn/bbc-micro/csw/make-marker.py",
+    "test-data/acorn/bbc-micro/csw/marker.csw",
+    "test-data/synthetic-firmware/acorn-electron-basic.rom",
+    "test-data/synthetic-firmware/acorn-electron-control.rom",
+    "test-data/synthetic-firmware/acorn-electron.rom",
+    "test-data/synthetic-firmware/build-synthetic-firmware.py",
+]
+
+[[repo]]
+name = "acorn-bbc-micro"
+crates = [
+    "emu198x-common-acorn-bbc-micro",
+    "emu198x-machine-acorn-bbc-micro",
+    "emu198x-machine-acorn-bbc-micro-b-plus",
+    "emu198x-machine-acorn-bbc-master-128",
+    "emu198x-runtime-acorn-bbc-micro",
+]
+summary = "The Acorn BBC Micro family: shared BBC wiring, the Model B, B+ and Master 128 boards, and the headless runtime."
+consumers = "Used by the Emu198x Acorn BBC Micro binary and the browser fleet."
+# 86.04% line coverage across the family's crates on 2026-12-09, measured
+# in the extracted repository without a corpus, with the cassette crate patched
+# in from this workspace because it is not on crates.io yet.
+coverage_floor = 86
+# The boards' tests boot the BBC's synthetic ROMs, and the runtime replays
+# frozen board states and monitor observations (38 MB) and loads the marker
+# tape. The script builds every machine's firmware, so its `--check` will name
+# the images this repository does not carry. The cassette crate comes from
+# crates.io, so it must be published (from acorn-cassette) before this
+# repository can build.
+data = [
+    "test-data/acorn/bbc-micro",
+    "test-data/synthetic-firmware/acorn-bbc-micro-control.rom",
+    "test-data/synthetic-firmware/acorn-bbc-micro.rom",
+    "test-data/synthetic-firmware/build-synthetic-firmware.py",
+]
+
+[[repo]]
+name = "nintendo-game-boy"
+crates = [
+    "emu198x-common-nintendo-game-boy",
+    "emu198x-machine-nintendo-game-boy",
+    "emu198x-machine-nintendo-game-boy-pocket",
+    "emu198x-machine-nintendo-game-boy-color",
+    "emu198x-machine-nintendo-game-boy-advance",
+    "emu198x-machine-nintendo-super-game-boy",
+    "emu198x-machine-nintendo-super-game-boy-2",
+    "emu198x-runtime-nintendo-game-boy",
+]
+summary = "The Nintendo Game Boy family: shared Game Boy wiring, the Game Boy, Pocket, Color, Advance and Super Game Boy boards, and the headless runtime."
+consumers = "Used by the Emu198x Game Boy binary and the browser fleet."
+# 84.69% line coverage across the family's crates on 2026-12-09, measured
+# in the extracted repository without a corpus.
+coverage_floor = 84
+# The tests boot the synthetic cartridges and replay frozen board states and
+# snapshots. The commercial-screens directory holds only the manifest of
+# pinned screen hashes; the ROMs it names are not here. Both cartridge scripts
+# build images for other machines too (the NES among them), and their `--check`
+# will name the ones this repository does not carry. The Blargg manifest and
+# its notes travel with the nightly job that uses them.
+data = [
+    "test-data/game-boy",
+    "test-data/game-boy-blargg-oam-interrupt.md",
+    "test-data/game-boy-blargg-oam-interrupt.sha256",
+    "test-data/nintendo/synthetic-cart/README.md",
+    "test-data/nintendo/synthetic-cart/build-synthetic-cart.py",
+    "test-data/nintendo/synthetic-cart/game-boy.gb",
+    "test-data/synthetic-cartridges/build-synthetic-cartridges.py",
+    "test-data/synthetic-cartridges/nintendo-game-boy-logo.gb",
+    "test-data/synthetic-cartridges/nintendo-game-boy-plate.asm",
+]
+
+# The suite's `game-boy-blargg` job: Blargg's OAM-bug and interrupt-time ROMs
+# (retrio/gb-test-roms, pinned to c240dd7d) from the private store. Three
+# ignored gates in phase2_verification, chosen by exact name. The suite's job
+# also (a) checked each ROM against test-data/game-boy-blargg-oam-interrupt.sha256
+# and (b) failed if a gate was missing from `--list --ignored`. The generator
+# can express neither, so here the store's tarball checksum is the only
+# integrity check, and a renamed gate runs zero tests and passes. The tarball
+# carries a `game-boy-blargg/` directory of its own, so it is not `bare`.
+[[repo.corpus]]
+artifact = "game-boy-blargg"
+crate = "emu198x-runtime-nintendo-game-boy"
+test = "phase2_verification"
+env_var = "EMU198X_GB_BLARGG_ROOT"
+extra_args = "--exact blargg_oam_bug_passes_aggregate_and_all_singles blargg_interrupt_time_normal_speed_passes blargg_interrupt_time_full_rom_passes"
+timeout = 30
+
+[[repo]]
+name = "nintendo-snes"
+crates = [
+    "emu198x-common-nintendo-snes",
+    "emu198x-machine-nintendo-snes-ntsc",
+    "emu198x-machine-nintendo-snes-pal",
+    "emu198x-runtime-nintendo-snes",
+]
+summary = "The Nintendo SNES family: shared SNES wiring, the NTSC and PAL consoles, and the headless runtime."
+consumers = "Used by the Emu198x SNES binary and the browser fleet."
+# 89.23% line coverage across the family's crates on 2026-12-09, measured
+# in the extracted repository without a corpus.
+coverage_floor = 89
+# The runtime replays frozen board states and native output (38 MB) for the
+# NTSC and PAL consoles, progressive and interlaced.
+data = [
+    "test-data/nintendo-snes/board-v1",
+]
