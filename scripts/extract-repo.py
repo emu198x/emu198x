@@ -226,7 +226,11 @@ def attributes(crates: list[str], data: list[str]) -> str | None:
     stayed behind when the crate moved. Paths keep their layout in the new
     repository, so each rule carries over unchanged.
     """
-    directories = [f"crates/{crate}/" for crate in crates]
+    # A data entry may be one file or a whole directory. A rule goes with a
+    # directory when its pattern lies inside it, as it does with a crate.
+    directories = [f"crates/{crate}/" for crate in crates] + [
+        f"{path.rstrip('/')}/" for path in data
+    ]
     rules = []
     for line in (ROOT / ".gitattributes").read_text().splitlines():
         if not line.strip() or line.lstrip().startswith("#"):

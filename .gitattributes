@@ -15,6 +15,7 @@
 /test-data/tandy-coco/boards-v1/*.frames binary
 /test-data/tandy-coco/boards-v1/*.audio binary
 /test-data/tandy-coco/boards-v1/written-by-emu198x-dragon/*.state binary
+/test-data/tandy-coco/boards-v1/control.rom binary
 /test-data/dragon/board-split-v2/control.rom binary
 /test-data/synthetic-firmware/dragon-32.rom binary
 /test-data/synthetic-firmware/dragon-32-control.rom binary
