@@ -10,6 +10,10 @@ on:
         description: Package everything without uploading
         type: boolean
         default: true
+      only:
+        description: Publish only these crates (space-separated names); empty means every publishable crate
+        type: string
+        default: ""
 
 concurrency:
   group: publish-crates
@@ -38,9 +42,26 @@ jobs:
 
       - name: Discover publishable crates
         id: crates
+        env:
+          ONLY: ${{ inputs.only }}
         run: |
           set -euo pipefail
           crates=$(scripts/publishable-crates.py)
+          # While a family's crates wait to leave for their own repository
+          # they are publishable here but must not be published from here.
+          # `only` lets a platform crate go out during that hold. A name that
+          # matches nothing is an error, not an empty run.
+          if [ -n "$ONLY" ]; then
+            wanted=$(printf '%s' "$ONLY" | jq -R 'split(" ") | map(select(length > 0))')
+            missing=$(jq -n --argjson all "$crates" --argjson wanted "$wanted" \
+              '$wanted - ($all | map(.name)) | join(" ")' -r)
+            if [ -n "$missing" ]; then
+              echo "not a publishable crate: ${missing}" >&2
+              exit 1
+            fi
+            crates=$(jq -n -c --argjson all "$crates" --argjson wanted "$wanted" \
+              '$all | map(select(.name as $n | $wanted | index($n)))')
+          fi
           echo "crates=${crates}" >> "$GITHUB_OUTPUT"
           echo "$crates" | jq .
 
