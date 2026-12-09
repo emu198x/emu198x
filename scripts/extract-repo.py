@@ -259,6 +259,8 @@ def nightly_workflow(entry: dict, deps: set[str] = frozenset()) -> str | None:
     `test`, which runs every test in those crates with the ignored ones
     included. `env_var` names the unpacked corpus's root and `extra_env` paths
     inside it; a corpus whose tests read only the latter can omit `env_var`.
+    A `bare` tarball has no top-level directory of its own, so it is unpacked
+    into one named for the artifact.
     """
     corpora = entry.get("corpus", [])
     if not corpora:
@@ -270,6 +272,9 @@ def nightly_workflow(entry: dict, deps: set[str] = frozenset()) -> str | None:
             exports.append(f'echo "{corpus["env_var"]}=$(pwd)/{corpus["artifact"]}"')
         for var, relative in corpus.get("extra_env", {}).items():
             exports.append(f'echo "{var}=$(pwd)/{corpus["artifact"]}/{relative}"')
+        unpack = f"tar --zstd -xf '{corpus["artifact"]}.tar.zst'"
+        if corpus.get("bare"):
+            unpack = f"mkdir -p '{corpus["artifact"]}'\n          {unpack} -C '{corpus["artifact"]}'"
         if len(exports) == 1:
             exports = [f'{exports[0]} >> "$GITHUB_ENV"']
         else:
@@ -318,7 +323,7 @@ def nightly_workflow(entry: dict, deps: set[str] = frozenset()) -> str | None:
           gh release download "${{CORPORA_TAG}}" -R "${{CORPORA_REPO}}" \\
             -p '{corpus["artifact"]}.tar.zst' -p 'SHA256SUMS'
           grep ' {corpus["artifact"]}.tar.zst$' SHA256SUMS | sha256sum -c -
-          tar --zstd -xf '{corpus["artifact"]}.tar.zst'
+          {unpack}
 {exports}
 
       - name: Run {corpus["artifact"]}
