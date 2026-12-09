@@ -44,7 +44,7 @@
 ;
 ; Horizontally, by how long the machine takes to get from the line sync back
 ; to the first character fetch: that gap is what the beam spends left of the
-; visible area. `FIRST_CHAR_TSTATE` in machine-sinclair-zx81 is measured
+; visible area. `FIRST_CHAR_TSTATE` in emu198x-machine-sinclair-zx81 is measured
 ; against Sinclair's ROM, so this routine has to arrive at the same point in
 ; the line. PAD below is what tunes it, and it was measured, not reasoned.
 ;

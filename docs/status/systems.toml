@@ -796,7 +796,7 @@ milestone = "Spectrum 100%"
 
 [[system]]
 machine_id = "sinclair-zx80"
-machine_crate = "machine-sinclair-zx80"
+machine_crate = "emu198x-machine-sinclair-zx80"
 crate = "emu198x-sinclair-zx80"
 label = "system:zx80"
 milestone = "ZX80 100%"
@@ -804,14 +804,14 @@ milestone = "ZX80 100%"
 # Shared family backlog; qualification belongs to the concrete board.
 [[system]]
 machine_id = "sinclair-zx80-usa"
-machine_crate = "machine-sinclair-zx80-usa"
+machine_crate = "emu198x-machine-sinclair-zx80-usa"
 crate = "emu198x-sinclair-zx80"
 label = "system:zx80"
 milestone = "ZX80 100%"
 
 [[system]]
 machine_id = "sinclair-zx81"
-machine_crate = "machine-sinclair-zx81"
+machine_crate = "emu198x-machine-sinclair-zx81"
 crate = "emu198x-sinclair-zx81"
 label = "system:zx81"
 milestone = "ZX81 100%"
@@ -819,7 +819,7 @@ milestone = "ZX81 100%"
 # Shared family backlog; qualification belongs to the concrete board.
 [[system]]
 machine_id = "timex-ts1000"
-machine_crate = "machine-timex-ts1000"
+machine_crate = "emu198x-machine-timex-ts1000"
 crate = "emu198x-sinclair-zx81"
 label = "system:zx81"
 milestone = "ZX81 100%"

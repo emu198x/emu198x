@@ -100,9 +100,9 @@ pub(super) fn create(
             )
         }
         #[cfg(feature = "sinclair-zx80")]
-        "sinclair-zx80" => build::<runtime_sinclair_zx80::Zx80Runtime>(variant, firmware),
+        "sinclair-zx80" => build::<emu198x_runtime_sinclair_zx80::Zx80Runtime>(variant, firmware),
         #[cfg(feature = "sinclair-zx81")]
-        "sinclair-zx81" => build::<runtime_sinclair_zx81::Zx81Runtime>(variant, firmware),
+        "sinclair-zx81" => build::<emu198x_runtime_sinclair_zx81::Zx81Runtime>(variant, firmware),
         #[cfg(feature = "snk-neo-geo")]
         "snk-neo-geo" => build_with_queries::<runtime_snk_neo_geo::NeoGeoRuntime, _>(
             variant,
@@ -233,11 +233,11 @@ pub(super) fn catalogue() -> Vec<Value> {
         profiles::<runtime_sinclair_zx_spectrum::SpectrumRuntimeKind>("sinclair-zx-spectrum"),
     );
     #[cfg(feature = "sinclair-zx80")]
-    result.extend(profiles::<runtime_sinclair_zx80::Zx80Runtime>(
+    result.extend(profiles::<emu198x_runtime_sinclair_zx80::Zx80Runtime>(
         "sinclair-zx80",
     ));
     #[cfg(feature = "sinclair-zx81")]
-    result.extend(profiles::<runtime_sinclair_zx81::Zx81Runtime>(
+    result.extend(profiles::<emu198x_runtime_sinclair_zx81::Zx81Runtime>(
         "sinclair-zx81",
     ));
     #[cfg(feature = "snk-neo-geo")]
