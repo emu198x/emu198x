@@ -16,3 +16,45 @@
 # `corpus` entries become the repository's nightly workflow. They are the jobs
 # for these crates in .github/workflows/nightly-accuracy.yml, which leave it
 # when the crates do.
+
+[[repo]]
+name = "dragon"
+crates = [
+    "emu198x-common-dragon",
+    "emu198x-machine-dragon-32",
+    "emu198x-machine-dragon-64",
+    "emu198x-runtime-dragon",
+]
+summary = "The Dragon family: shared Dragon wiring, the Dragon 32 and 64 boards, and the headless runtime."
+consumers = "Used by the Emu198x Dragon binary and the browser fleet."
+# 80.39% line coverage across the family's crates on 2026-12-09, measured
+# in the extracted repository without a corpus.
+coverage_floor = 80
+data = [
+    "test-data/dragon",
+    "test-data/synthetic-firmware/build-synthetic-firmware.py",
+    "test-data/synthetic-firmware/dragon-32-control.rom",
+    "test-data/synthetic-firmware/dragon-32.rom",
+]
+
+[[repo]]
+name = "tandy-coco"
+crates = [
+    "emu198x-common-tandy-coco",
+    "emu198x-machine-tandy-coco-1",
+    "emu198x-machine-tandy-coco-2",
+    "emu198x-runtime-tandy-coco",
+]
+summary = "The Tandy CoCo family: shared CoCo wiring, the CoCo 1 and 2 boards, and the headless runtime."
+consumers = "Used by the Emu198x Tandy CoCo binary and the browser fleet."
+# 82.08% line coverage across the family's crates on 2026-12-09, measured
+# in the extracted repository without a corpus.
+coverage_floor = 82
+# The CoCo boards' tests boot the Dragon 32's synthetic ROMs, which were the
+# CoCo's first firmware; they keep their Dragon names here.
+data = [
+    "test-data/tandy-coco",
+    "test-data/synthetic-firmware/build-synthetic-firmware.py",
+    "test-data/synthetic-firmware/dragon-32-control.rom",
+    "test-data/synthetic-firmware/dragon-32.rom",
+]
