@@ -313,6 +313,14 @@ class CarriedAttributes(unittest.TestCase):
         self.assertIn("/test-data/moving/*.state binary", carried)
         self.assertNotIn("staying", carried)
 
+    def test_a_carried_data_directory_takes_the_rules_inside_it(self) -> None:
+        carried = self.carried(["emu198x-other"], ["test-data/moving"])
+        self.assertIn("/test-data/moving/*.state binary", carried)
+        self.assertNotIn("staying", carried)
+
+    def test_a_directory_does_not_take_a_longer_named_neighbours_rules(self) -> None:
+        self.assertIsNone(self.carried(["emu198x-other"], ["test-data/mov"]))
+
     def test_nothing_to_carry_writes_no_file(self) -> None:
         self.assertIsNone(self.carried(["emu198x-other"], ["test-data/other/x.bin"]))
 
@@ -324,6 +332,11 @@ class CarriedAttributes(unittest.TestCase):
             for crate in repo["crates"]:
                 for rule in rules:
                     if rule.lstrip("/").startswith(f"crates/{crate}/"):
+                        with self.subTest(repo=repo["name"], rule=rule):
+                            self.assertIn(rule, carried)
+            for path in repo.get("data", []):
+                for rule in rules:
+                    if rule.lstrip("/").startswith(f"{path.rstrip('/')}/"):
                         with self.subTest(repo=repo["name"], rule=rule):
                             self.assertIn(rule, carried)
 
