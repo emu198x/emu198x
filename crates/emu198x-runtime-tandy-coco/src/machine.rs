@@ -103,10 +103,6 @@ impl DragonMachine {
         dispatch!(self,m=>m.load_cartridge(kind, rom, autorun))
     }
     /// Delegate to the active fixed board.
-    pub fn install_dragon64_mode_rom(&mut self, rom: &[u8; ROM_SIZE]) {
-        dispatch!(self,m=>m.install_dragon64_mode_rom(rom))
-    }
-    /// Delegate to the active fixed board.
     pub fn clear_cartridge(&mut self) {
         dispatch!(self,m=>m.clear_cartridge())
     }
@@ -274,34 +270,6 @@ impl DragonMachine {
     /// Delegate to the active fixed board.
     pub fn drain_audio_samples(&mut self, dest: &mut Vec<f32>) {
         dispatch!(self,m=>m.drain_audio_samples(dest))
-    }
-    /// Delegate to the active fixed board.
-    pub fn has_serial_port(&self) -> bool {
-        dispatch!(self,m=>m.has_serial_port())
-    }
-    /// Delegate to the active fixed board.
-    pub fn queue_serial_input(&mut self, bytes: &[u8]) -> bool {
-        dispatch!(self,m=>m.queue_serial_input(bytes))
-    }
-    /// Delegate to the active fixed board.
-    pub fn serial_input_pending(&self) -> usize {
-        dispatch!(self,m=>m.serial_input_pending())
-    }
-    /// Delegate to the active fixed board.
-    pub fn drain_serial_output(&mut self) -> Vec<u8> {
-        dispatch!(self,m=>m.drain_serial_output())
-    }
-    /// Delegate to the active fixed board.
-    pub fn set_serial_modem_inputs(&mut self, cts: bool, dsr: bool, dcd: bool) -> bool {
-        dispatch!(self,m=>m.set_serial_modem_inputs(cts, dsr, dcd))
-    }
-    /// Delegate to the active fixed board.
-    pub fn acia_registers(&self) -> Option<Acia6551Registers> {
-        dispatch!(self,m=>m.acia_registers())
-    }
-    /// Delegate to the active fixed board.
-    pub fn acia_baud_rate(&self) -> Option<f64> {
-        dispatch!(self,m=>m.acia_baud_rate())
     }
     /// Delegate to the active fixed board.
     pub fn step_cycle(&mut self) -> Option<MemoryEvent> {

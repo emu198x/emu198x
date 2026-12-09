@@ -360,26 +360,6 @@ impl DragonRuntime {
         })
     }
 
-    /// Host side of the Dragon 64 RS-232 port: queue bytes for the far end
-    /// of the cable to send. Returns `false` on a Dragon 32, which has no
-    /// port. Like the device it stands for, the queue is not saved in
-    /// snapshots and is dropped by a reset.
-    pub fn queue_serial_input(&mut self, bytes: &[u8]) -> bool {
-        self.machine.queue_serial_input(bytes)
-    }
-
-    /// Host side of the Dragon 64 RS-232 port: drain the bytes the machine
-    /// has finished transmitting.
-    pub fn drain_serial_output(&mut self) -> Vec<u8> {
-        self.machine.drain_serial_output()
-    }
-
-    /// Host side of the Dragon 64 RS-232 port: drive `CTS`, `DSR` and `DCD`
-    /// (`true` = asserted, the default). Returns `false` on a Dragon 32.
-    pub fn set_serial_modem_inputs(&mut self, cts: bool, dsr: bool, dcd: bool) -> bool {
-        self.machine.set_serial_modem_inputs(cts, dsr, dcd)
-    }
-
     /// Serializes the current mutated VDK image from a zero-based DragonDOS drive.
     #[must_use]
     pub fn export_drive_vdk(&self, drive: usize) -> Option<Vec<u8>> {
@@ -697,9 +677,6 @@ const fn dragon_axis_value(value: i16) -> u16 {
 
 const fn hardware_model_label(model: DragonHardwareModel) -> &'static str {
     match model {
-        DragonHardwareModel::Dragon32 => "dragon32",
-        DragonHardwareModel::Dragon64Compat => "dragon64-compatible",
-        DragonHardwareModel::Dragon64Mode => "dragon64-mode",
         DragonHardwareModel::CoCo => "coco",
         DragonHardwareModel::CoCo64k => "coco-64k",
     }
@@ -1214,15 +1191,13 @@ impl SessionQueryProvider<DragonRuntime> for DragonSessionQueryProvider {
         machine: &DragonRuntime,
         path: &str,
     ) -> Result<Option<QueryResult>, QueryError> {
-        let acia = machine.machine.acia_registers();
         let value = match path {
-            "acia.baud" => json!(machine.machine.acia_baud_rate()),
-            "acia.command" => json!(acia.map(|acia| acia.command)),
-            "acia.control" => json!(acia.map(|acia| acia.control)),
-            "acia.irq" => json!(acia.map(|acia| acia.irq)),
-            "acia.status" => json!(acia.map(|acia| acia.status)),
-            "serial.present" => json!(machine.machine.has_serial_port()),
-            "serial.input_pending" => json!(machine.machine.serial_input_pending()),
+            // A CoCo has no serial port: these keep their paths and answer "absent".
+            "acia.baud" | "acia.command" | "acia.control" | "acia.irq" | "acia.status" => {
+                json!(null)
+            }
+            "serial.present" => json!(false),
+            "serial.input_pending" => json!(0),
             "boot.detected" => json!(machine.boot_status().detected),
             "boot.reason" => json!(machine.boot_status().reason),
             "screen.text.lines" => json!(machine.screen_text_lines()),

@@ -1,10 +1,8 @@
 //! Fixed physical owners over the original Dragon/CoCo state engine.
 use super::*;
-/// Physical board; Dragon 64 compatible and native modes share one owner.
+/// Physical board.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DragonHardware {
-    Dragon32,
-    Dragon64,
     CoCo1,
     CoCo2,
 }
@@ -118,10 +116,6 @@ impl<B: DragonBoard> DragonCore<B> {
     /// Delegate to the unchanged hardware state.
     pub fn load_cartridge(&mut self, kind: DragonCartridgeKind, rom: &[u8], autorun: bool) {
         self.state.load_cartridge(kind, rom, autorun)
-    }
-    /// Delegate to the unchanged hardware state.
-    pub fn install_dragon64_mode_rom(&mut self, rom: &[u8; ROM_SIZE]) {
-        self.state.install_dragon64_mode_rom(rom)
     }
     /// Delegate to the unchanged hardware state.
     pub fn clear_cartridge(&mut self) {
@@ -300,34 +294,6 @@ impl<B: DragonBoard> DragonCore<B> {
     /// Delegate to the unchanged hardware state.
     pub fn drain_audio_samples(&mut self, dest: &mut Vec<f32>) {
         self.state.drain_audio_samples(dest)
-    }
-    /// Delegate to the unchanged hardware state.
-    pub fn has_serial_port(&self) -> bool {
-        self.state.has_serial_port()
-    }
-    /// Delegate to the unchanged hardware state.
-    pub fn queue_serial_input(&mut self, bytes: &[u8]) -> bool {
-        self.state.queue_serial_input(bytes)
-    }
-    /// Delegate to the unchanged hardware state.
-    pub fn serial_input_pending(&self) -> usize {
-        self.state.serial_input_pending()
-    }
-    /// Delegate to the unchanged hardware state.
-    pub fn drain_serial_output(&mut self) -> Vec<u8> {
-        self.state.drain_serial_output()
-    }
-    /// Delegate to the unchanged hardware state.
-    pub fn set_serial_modem_inputs(&mut self, cts: bool, dsr: bool, dcd: bool) -> bool {
-        self.state.set_serial_modem_inputs(cts, dsr, dcd)
-    }
-    /// Delegate to the unchanged hardware state.
-    pub fn acia_registers(&self) -> Option<Acia6551Registers> {
-        self.state.acia_registers()
-    }
-    /// Delegate to the unchanged hardware state.
-    pub fn acia_baud_rate(&self) -> Option<f64> {
-        self.state.acia_baud_rate()
     }
     /// Delegate to the unchanged hardware state.
     pub fn step_cycle(&mut self) -> Option<MemoryEvent> {

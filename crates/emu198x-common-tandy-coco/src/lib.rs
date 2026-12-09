@@ -16,7 +16,6 @@ use std::collections::VecDeque;
 use std::error::Error;
 use std::fmt;
 
-pub use emu198x_mos_acia_6551::{Acia6551, Acia6551Registers, XTAL_HZ as ACIA_XTAL_HZ};
 pub use emu198x_motorola_6809::{Mc6809, Mc6809ClockPhase};
 use emu198x_motorola_pia_6821::{Pia6821, PiaPort, PiaSignal};
 use emu198x_motorola_sam_6883::Sam6883;
@@ -132,22 +131,71 @@ const CART_AUTORUN_FIRQ_CYCLES: u64 = DRAGON_CPU_HZ / 10;
 const DRAGON_DISK_DRIVES: usize = 4;
 const DRAGON_DOS_SIGNATURE: &[u8; 2] = b"DK";
 
-/// Dragon board-level memory decode variant.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// Board-level memory decode variant: a Tandy Color Computer.
+///
+/// A save records the model as a postcard variant index. The CoCo's common
+/// crate began as a copy of the Dragon's, whose model enum ran `Dragon32`,
+/// `Dragon64Compat`, `Dragon64Mode`, `CoCo`, `CoCo64k`; the CoCo variants
+/// stay at 3 and 4 so every existing save stays readable, and indices 0 to
+/// 2 are reserved. Until the CoCo has its own save format, each variant's
+/// wire value is fixed by [`DragonHardwareModel::wire_index`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DragonHardwareModel {
-    /// Dragon 32: 32 KiB base RAM, internal ROM at `$8000-$BFFF`, cartridge ROM at `$C000-$FEFF`.
-    Dragon32,
-    /// Dragon 64 after cold reset: Dragon 32-compatible memory map plus the onboard ACIA.
-    Dragon64Compat,
-    /// Dragon 64 64K mode: 48 KiB base RAM, system ROM at `$C000-$FEFF`, vectors in the system ROM page.
-    Dragon64Mode,
-    /// Tandy Color Computer with 16 or 32 KiB: the Dragon 32's decode, and
-    /// the RAM-size sense on PIA1 PB2 tied high.
+    /// Tandy Color Computer with 16 or 32 KiB: the RAM-size sense on PIA1 PB2
+    /// tied high.
     CoCo,
     /// Tandy Color Computer 2 with 64 KiB: the RAM-size sense on PIA1 PB2
     /// follows PIA0 PB6, which is how Extended Color BASIC finds the
     /// 64 KiB chips (MAME `coco.cpp`, `pia1_pb_r`).
     CoCo64k,
+}
+
+/// The save-file shape of [`DragonHardwareModel`]: the variant order the
+/// saves were written with. The first three held the Dragon 32 and Dragon 64
+/// models, which this crate no longer has; they hold their places until the
+/// CoCo's own save format and refuse to load.
+#[derive(Deserialize)]
+#[serde(rename = "DragonHardwareModel")]
+enum WireHardwareModel {
+    ReservedDragon32,
+    ReservedDragon64Compat,
+    ReservedDragon64Mode,
+    CoCo,
+    CoCo64k,
+}
+
+impl DragonHardwareModel {
+    /// The postcard variant index this model has always been saved with.
+    const fn wire_index(self) -> u32 {
+        match self {
+            Self::CoCo => 3,
+            Self::CoCo64k => 4,
+        }
+    }
+}
+
+impl Serialize for DragonHardwareModel {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let name = match self {
+            Self::CoCo => "CoCo",
+            Self::CoCo64k => "CoCo64k",
+        };
+        serializer.serialize_unit_variant("DragonHardwareModel", self.wire_index(), name)
+    }
+}
+
+impl<'de> Deserialize<'de> for DragonHardwareModel {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        match WireHardwareModel::deserialize(deserializer)? {
+            WireHardwareModel::CoCo => Ok(Self::CoCo),
+            WireHardwareModel::CoCo64k => Ok(Self::CoCo64k),
+            WireHardwareModel::ReservedDragon32
+            | WireHardwareModel::ReservedDragon64Compat
+            | WireHardwareModel::ReservedDragon64Mode => Err(serde::de::Error::custom(
+                "this save names a Dragon model, not a Tandy CoCo",
+            )),
+        }
+    }
 }
 
 const XROAR_AUDIO_MAX_V: f32 = 4.70;
@@ -1026,7 +1074,7 @@ impl DragonAudioSource {
     }
 }
 
-/// A raw Dragon keyboard matrix switch.
+/// A raw keyboard matrix switch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MatrixKey {
     /// Matrix row, `0..8`.
@@ -1042,85 +1090,70 @@ impl MatrixKey {
         Self { row, column }
     }
 
-    /// Return the Dragon matrix switch for a semantic key.
+    /// Return the Tandy Color Computer matrix switch for a semantic key.
+    ///
+    /// The matrix has seven rows and eight columns. Rows 0 to 3 hold the
+    /// letters (`@` and A to G, then H to O, P to W, X to Z with the arrows
+    /// and SPACE), rows 4 and 5 the digits and punctuation, and row 6 ENTER,
+    /// CLEAR, BREAK and SHIFT. MAME's `coco12.cpp` keyboard port gives the
+    /// layout.
     #[must_use]
-    pub const fn from_dragon_key(key: DragonKey) -> Self {
+    pub const fn from_coco_key(key: DragonKey) -> Self {
         let (row, column) = match key {
-            DragonKey::Digit0 => (0, 0),
-            DragonKey::Digit1 => (0, 1),
-            DragonKey::Digit2 => (0, 2),
-            DragonKey::Digit3 => (0, 3),
-            DragonKey::Digit4 => (0, 4),
-            DragonKey::Digit5 => (0, 5),
-            DragonKey::Digit6 => (0, 6),
-            DragonKey::Digit7 => (0, 7),
-            DragonKey::Digit8 => (1, 0),
-            DragonKey::Digit9 => (1, 1),
-            DragonKey::Colon => (1, 2),
-            DragonKey::Semicolon => (1, 3),
-            DragonKey::Comma => (1, 4),
-            DragonKey::Minus => (1, 5),
-            DragonKey::Period => (1, 6),
-            DragonKey::Slash => (1, 7),
-            DragonKey::At => (2, 0),
-            DragonKey::A => (2, 1),
-            DragonKey::B => (2, 2),
-            DragonKey::C => (2, 3),
-            DragonKey::D => (2, 4),
-            DragonKey::E => (2, 5),
-            DragonKey::F => (2, 6),
-            DragonKey::G => (2, 7),
-            DragonKey::H => (3, 0),
-            DragonKey::I => (3, 1),
-            DragonKey::J => (3, 2),
-            DragonKey::K => (3, 3),
-            DragonKey::L => (3, 4),
-            DragonKey::M => (3, 5),
-            DragonKey::N => (3, 6),
-            DragonKey::O => (3, 7),
-            DragonKey::P => (4, 0),
-            DragonKey::Q => (4, 1),
-            DragonKey::R => (4, 2),
-            DragonKey::S => (4, 3),
-            DragonKey::T => (4, 4),
-            DragonKey::U => (4, 5),
-            DragonKey::V => (4, 6),
-            DragonKey::W => (4, 7),
-            DragonKey::X => (5, 0),
-            DragonKey::Y => (5, 1),
-            DragonKey::Z => (5, 2),
-            DragonKey::Up => (5, 3),
-            DragonKey::Down => (5, 4),
-            DragonKey::Left => (5, 5),
-            DragonKey::Right => (5, 6),
-            DragonKey::Space => (5, 7),
+            DragonKey::Digit0 => (4, 0),
+            DragonKey::Digit1 => (4, 1),
+            DragonKey::Digit2 => (4, 2),
+            DragonKey::Digit3 => (4, 3),
+            DragonKey::Digit4 => (4, 4),
+            DragonKey::Digit5 => (4, 5),
+            DragonKey::Digit6 => (4, 6),
+            DragonKey::Digit7 => (4, 7),
+            DragonKey::Digit8 => (5, 0),
+            DragonKey::Digit9 => (5, 1),
+            DragonKey::Colon => (5, 2),
+            DragonKey::Semicolon => (5, 3),
+            DragonKey::Comma => (5, 4),
+            DragonKey::Minus => (5, 5),
+            DragonKey::Period => (5, 6),
+            DragonKey::Slash => (5, 7),
+            DragonKey::At => (0, 0),
+            DragonKey::A => (0, 1),
+            DragonKey::B => (0, 2),
+            DragonKey::C => (0, 3),
+            DragonKey::D => (0, 4),
+            DragonKey::E => (0, 5),
+            DragonKey::F => (0, 6),
+            DragonKey::G => (0, 7),
+            DragonKey::H => (1, 0),
+            DragonKey::I => (1, 1),
+            DragonKey::J => (1, 2),
+            DragonKey::K => (1, 3),
+            DragonKey::L => (1, 4),
+            DragonKey::M => (1, 5),
+            DragonKey::N => (1, 6),
+            DragonKey::O => (1, 7),
+            DragonKey::P => (2, 0),
+            DragonKey::Q => (2, 1),
+            DragonKey::R => (2, 2),
+            DragonKey::S => (2, 3),
+            DragonKey::T => (2, 4),
+            DragonKey::U => (2, 5),
+            DragonKey::V => (2, 6),
+            DragonKey::W => (2, 7),
+            DragonKey::X => (3, 0),
+            DragonKey::Y => (3, 1),
+            DragonKey::Z => (3, 2),
+            DragonKey::Up => (3, 3),
+            DragonKey::Down => (3, 4),
+            DragonKey::Left => (3, 5),
+            DragonKey::Right => (3, 6),
+            DragonKey::Space => (3, 7),
             DragonKey::Enter => (6, 0),
             DragonKey::Clear => (6, 1),
             DragonKey::Break => (6, 2),
             DragonKey::Shift => (6, 7),
         };
         Self { row, column }
-    }
-
-    /// Return the Tandy Color Computer matrix switch for a semantic key.
-    ///
-    /// The CoCo uses the same seven rows and eight columns as the Dragon,
-    /// with the rows of letters and digits wired in a different order: the
-    /// digit rows are the CoCo's rows 4 and 5, and the letter rows its rows
-    /// 0 to 3. Row 6 (ENTER, CLEAR, BREAK, SHIFT) is the same. MAME's
-    /// `coco12.cpp` and `dragon.cpp` keyboard ports give both layouts.
-    #[must_use]
-    pub const fn from_coco_key(key: DragonKey) -> Self {
-        let dragon = Self::from_dragon_key(key);
-        let row = if dragon.row < 6 {
-            (dragon.row + 4) % 6
-        } else {
-            dragon.row
-        };
-        Self {
-            row,
-            column: dragon.column,
-        }
     }
 }
 
@@ -1562,8 +1595,6 @@ pub enum DeviceRegion {
     Pia1,
     /// SAM write-only latch range.
     Sam,
-    /// Dragon 64 6551 ACIA serial interface.
-    Acia,
     /// Cartridge I/O range.
     Cartridge,
     /// DragonDOS WD2797-compatible disk-controller range.
@@ -1932,8 +1963,6 @@ pub struct RunReport {
 struct DragonMemory {
     ram: Box<[u8; FULL_RAM_SIZE]>,
     rom: Box<[u8; ROM_SIZE]>,
-    dragon64_compat_rom: Option<Box<[u8; ROM_SIZE]>>,
-    dragon64_mode_rom: Option<Box<[u8; ROM_SIZE]>>,
     model: DragonHardwareModel,
     pia0: Pia6821,
     pia1: Pia6821,
@@ -1952,18 +1981,26 @@ struct DragonMemory {
     cartridge: Option<DragonCartridge>,
     disk_controller: Option<DragonDosController>,
     cartridge_sound_level: f32,
-    /// Dragon 64 onboard R6551 ACIA; absent on the Dragon 32.
-    acia: Option<Acia6551>,
-    /// Master-clock remainder carried into the ACIA's 1.8432 MHz crystal.
-    acia_xtal_remainder: u64,
 }
+
+/// A save-layout slot that only the Dragon 64 ever filled.
+///
+/// The CoCo's save format began as the Dragon's. The Dragon 64's mode ROM,
+/// its compatible ROM and its ACIA each held a place in it. A CoCo never
+/// fills them, so they are always written as `None`. This type has no
+/// values, so a save that did fill one fails to load. It holds those places
+/// until the CoCo's own save format and nothing reads it.
+#[derive(Serialize, Deserialize)]
+enum ReservedDragon64Slot {}
 
 #[derive(Serialize, Deserialize)]
 struct DragonMemorySnapshot {
     ram: Vec<u8>,
     rom: Vec<u8>,
-    dragon64_compat_rom: Option<Vec<u8>>,
-    dragon64_mode_rom: Option<Vec<u8>>,
+    /// Reserved: the Dragon 64's compatible ROM.
+    reserved_dragon64_compat_rom: Option<ReservedDragon64Slot>,
+    /// Reserved: the Dragon 64's mode ROM.
+    reserved_dragon64_mode_rom: Option<ReservedDragon64Slot>,
     model: DragonHardwareModel,
     pia0: Pia6821,
     pia1: Pia6821,
@@ -1977,8 +2014,11 @@ struct DragonMemorySnapshot {
     cartridge: Option<DragonCartridge>,
     disk_controller: Option<DragonDosController>,
     cartridge_sound_level: f32,
-    acia: Option<Acia6551>,
-    acia_xtal_remainder: u64,
+    /// Reserved: the Dragon 64's ACIA.
+    reserved_acia: Option<ReservedDragon64Slot>,
+    /// Reserved: the ACIA crystal's remainder; always written as zero, and
+    /// ignored on load.
+    reserved_acia_xtal_remainder: u64,
 }
 
 /// A snapshot written before the deck gate existed had the deck running.
@@ -1994,8 +2034,8 @@ impl Serialize for DragonMemory {
         DragonMemorySnapshot {
             ram: self.ram.to_vec(),
             rom: self.rom.to_vec(),
-            dragon64_compat_rom: self.dragon64_compat_rom.as_ref().map(|rom| rom.to_vec()),
-            dragon64_mode_rom: self.dragon64_mode_rom.as_ref().map(|rom| rom.to_vec()),
+            reserved_dragon64_compat_rom: None,
+            reserved_dragon64_mode_rom: None,
             model: self.model,
             pia0: self.pia0.clone(),
             pia1: self.pia1.clone(),
@@ -2008,8 +2048,8 @@ impl Serialize for DragonMemory {
             cartridge: self.cartridge.clone(),
             disk_controller: self.disk_controller.clone(),
             cartridge_sound_level: self.cartridge_sound_level,
-            acia: self.acia.clone(),
-            acia_xtal_remainder: self.acia_xtal_remainder,
+            reserved_acia: None,
+            reserved_acia_xtal_remainder: 0,
         }
         .serialize(serializer)
     }
@@ -2024,14 +2064,6 @@ impl<'de> Deserialize<'de> for DragonMemory {
         Ok(Self {
             ram: boxed_array::<FULL_RAM_SIZE, D::Error>(snapshot.ram, "RAM")?,
             rom: boxed_array::<ROM_SIZE, D::Error>(snapshot.rom, "ROM")?,
-            dragon64_compat_rom: snapshot
-                .dragon64_compat_rom
-                .map(|rom| boxed_array::<ROM_SIZE, D::Error>(rom, "Dragon 64 compatible ROM"))
-                .transpose()?,
-            dragon64_mode_rom: snapshot
-                .dragon64_mode_rom
-                .map(|rom| boxed_array::<ROM_SIZE, D::Error>(rom, "Dragon 64 mode ROM"))
-                .transpose()?,
             model: snapshot.model,
             pia0: snapshot.pia0,
             pia1: snapshot.pia1,
@@ -2044,8 +2076,6 @@ impl<'de> Deserialize<'de> for DragonMemory {
             cartridge: snapshot.cartridge,
             disk_controller: snapshot.disk_controller,
             cartridge_sound_level: snapshot.cartridge_sound_level,
-            acia: snapshot.acia,
-            acia_xtal_remainder: snapshot.acia_xtal_remainder,
         })
     }
 }
@@ -2065,7 +2095,7 @@ where
 impl DragonMemory {
     #[cfg(test)]
     fn new_with_keyboard(rom: &[u8; ROM_SIZE], keyboard: DragonKeyboard) -> Self {
-        Self::new_with_keyboard_and_model(rom, keyboard, DragonHardwareModel::Dragon32)
+        Self::new_with_keyboard_and_model(rom, keyboard, DragonHardwareModel::CoCo)
     }
 
     fn new_with_keyboard_and_model(
@@ -2073,16 +2103,9 @@ impl DragonMemory {
         keyboard: DragonKeyboard,
         model: DragonHardwareModel,
     ) -> Self {
-        let dragon64 = matches!(
-            model,
-            DragonHardwareModel::Dragon64Compat | DragonHardwareModel::Dragon64Mode
-        );
-        let dragon64_compat_rom = dragon64.then(|| Box::new(*rom));
         Self {
             ram: Box::new([0; FULL_RAM_SIZE]),
             rom: Box::new(*rom),
-            dragon64_compat_rom,
-            dragon64_mode_rom: None,
             model,
             pia0: Pia6821::new(),
             pia1: Pia6821::new(),
@@ -2095,28 +2118,7 @@ impl DragonMemory {
             cartridge: None,
             disk_controller: None,
             cartridge_sound_level: 0.0,
-            acia: dragon64.then(Acia6551::new),
-            acia_xtal_remainder: 0,
         }
-    }
-
-    /// Advance the ACIA's crystal by the master-clock time one bus cycle took.
-    ///
-    /// The ACIA runs from its own 1.8432 MHz crystal, unrelated to the
-    /// SAM's clock, so the master ticks are converted with a carried
-    /// remainder rather than rounded per cycle.
-    fn advance_acia(&mut self, master_ticks: u64) {
-        let Some(acia) = &mut self.acia else {
-            return;
-        };
-        let scaled = self.acia_xtal_remainder + master_ticks * u64::from(ACIA_XTAL_HZ);
-        self.acia_xtal_remainder = scaled % DRAGON_MASTER_HZ;
-        let xtal_ticks = u32::try_from(scaled / DRAGON_MASTER_HZ).unwrap_or(u32::MAX);
-        acia.advance(xtal_ticks);
-    }
-
-    fn acia_irq(&self) -> bool {
-        self.acia.as_ref().is_some_and(Acia6551::irq)
     }
 
     fn read_fetch(&self, addr: u16) -> u8 {
@@ -2154,27 +2156,12 @@ impl DragonMemory {
     }
 
     fn read_bus(&mut self, addr: u16) -> (u8, Option<MemoryEvent>) {
-        if let Some(rs) = decode_acia(self.model, addr)
-            && let Some(acia) = &mut self.acia
-        {
-            let value = acia.read(rs);
-            return (
-                value,
-                Some(MemoryEvent::DeviceRead {
-                    device: DeviceRegion::Acia,
-                    addr,
-                    value,
-                }),
-            );
-        }
-
         if let Some((device, offset)) = decode_pia(addr) {
             self.refresh_pia_inputs();
             let value = match device {
                 DeviceRegion::Pia0 => self.pia0.read(offset),
                 DeviceRegion::Pia1 => self.pia1.read(offset),
                 DeviceRegion::Sam => unreachable!("SAM is not a PIA"),
-                DeviceRegion::Acia => unreachable!("ACIA is not a PIA"),
                 DeviceRegion::Cartridge => unreachable!("cartridge is not a PIA"),
                 DeviceRegion::DiskController => unreachable!("disk controller is not a PIA"),
             };
@@ -2219,15 +2206,6 @@ impl DragonMemory {
         if let Some(index) = self.mpu_ram_index(addr) {
             self.ram[index] = value;
             None
-        } else if let Some(rs) = decode_acia(self.model, addr)
-            && let Some(acia) = &mut self.acia
-        {
-            acia.write(rs, value);
-            Some(MemoryEvent::DeviceWrite {
-                device: DeviceRegion::Acia,
-                addr,
-                value,
-            })
         } else if let Some((device, offset)) = decode_pia(addr) {
             match device {
                 DeviceRegion::Pia0 => {
@@ -2237,10 +2215,8 @@ impl DragonMemory {
                 DeviceRegion::Pia1 => {
                     self.pia1.write(offset, value);
                     self.refresh_pia_inputs();
-                    self.sync_dragon64_rom_select();
                 }
                 DeviceRegion::Sam => unreachable!("SAM is not a PIA"),
-                DeviceRegion::Acia => unreachable!("ACIA is not a PIA"),
                 DeviceRegion::Cartridge => unreachable!("cartridge is not a PIA"),
                 DeviceRegion::DiskController => unreachable!("disk controller is not a PIA"),
             }
@@ -2283,31 +2259,6 @@ impl DragonMemory {
 
     fn load_cartridge(&mut self, kind: DragonCartridgeKind, rom: &[u8], autorun: bool) {
         self.cartridge = Some(DragonCartridge::new(kind, rom, autorun));
-    }
-
-    fn install_dragon64_mode_rom(&mut self, rom: &[u8; ROM_SIZE]) {
-        self.dragon64_mode_rom = Some(Box::new(*rom));
-        self.sync_dragon64_rom_select();
-    }
-
-    fn sync_dragon64_rom_select(&mut self) {
-        if !matches!(
-            self.model,
-            DragonHardwareModel::Dragon64Compat | DragonHardwareModel::Dragon64Mode
-        ) {
-            return;
-        }
-
-        if self.pia1.pb & 0x04 == 0 {
-            let Some(rom) = &self.dragon64_mode_rom else {
-                return;
-            };
-            self.rom = rom.clone();
-            self.model = DragonHardwareModel::Dragon64Mode;
-        } else if let Some(rom) = &self.dragon64_compat_rom {
-            self.rom = rom.clone();
-            self.model = DragonHardwareModel::Dragon64Compat;
-        }
     }
 
     fn clear_cartridge(&mut self) {
@@ -2374,7 +2325,6 @@ impl DragonMemory {
         self.pia1.write(0x03, 0x04);
         self.pia1.write(0x02, peripherals.ff22);
         self.refresh_pia_inputs();
-        self.sync_dragon64_rom_select();
     }
 
     fn tick_cartridge_autorun(&mut self, cycles: u64) {
@@ -2432,7 +2382,6 @@ impl DragonMemory {
         if self.pia1.ca2 && self.deck_running {
             self.cassette.advance_ticks(master_ticks);
             self.refresh_pia_inputs();
-            self.sync_dragon64_rom_select();
         }
     }
 
@@ -2481,18 +2430,10 @@ impl DragonMemory {
     }
 
     fn rom_read(&self, addr: u16) -> Option<u8> {
-        let index = match self.model {
-            DragonHardwareModel::Dragon32
-            | DragonHardwareModel::Dragon64Compat
-            | DragonHardwareModel::Dragon64Mode
-            | DragonHardwareModel::CoCo
-            | DragonHardwareModel::CoCo64k
-                if Self::internal_rom_window(addr) =>
-            {
-                (usize::from(addr).wrapping_sub(RAM_SIZE)) & (ROM_SIZE - 1)
-            }
-            _ => return None,
-        };
+        if !Self::internal_rom_window(addr) {
+            return None;
+        }
+        let index = (usize::from(addr).wrapping_sub(RAM_SIZE)) & (ROM_SIZE - 1);
         Some(self.rom[index])
     }
 
@@ -3216,29 +3157,21 @@ struct DiagnosticCycleTrace<'a> {
 }
 
 impl DragonState {
-    /// Build and reset a Dragon 32 around a 16 KiB BASIC ROM.
+    /// Build and reset an NTSC Color Computer (16 or 32 KiB) around a 16 KiB BASIC ROM.
     #[must_use]
     pub fn new(rom: &[u8; ROM_SIZE]) -> Self {
         Self::new_with_keyboard(rom, DragonKeyboard::new())
     }
 
-    /// Build and reset a Dragon 64 in its Dragon 32-compatible cold-boot mode.
-    #[must_use]
-    pub fn new_dragon64(rom: &[u8; ROM_SIZE]) -> Self {
-        Self::new_with_keyboard_and_model(
-            rom,
-            DragonKeyboard::new(),
-            DragonHardwareModel::Dragon64Compat,
-        )
-    }
-
-    /// Build and reset a Dragon 32 with a specific keyboard matrix state.
+    /// Build and reset an NTSC Color Computer (16 or 32 KiB) with a specific
+    /// keyboard matrix state.
     #[must_use]
     pub fn new_with_keyboard(rom: &[u8; ROM_SIZE], keyboard: DragonKeyboard) -> Self {
-        Self::new_with_keyboard_and_model(rom, keyboard, DragonHardwareModel::Dragon32)
+        Self::new_with_keyboard_and_model(rom, keyboard, DragonHardwareModel::CoCo)
+            .with_video_standard(VideoStandard::Ntsc)
     }
 
-    /// Build and reset a Dragon with a specific keyboard matrix state and hardware model.
+    /// Build and reset a Color Computer with a specific keyboard matrix state and hardware model.
     #[must_use]
     pub fn new_with_keyboard_and_model(
         rom: &[u8; ROM_SIZE],
@@ -3399,11 +3332,6 @@ impl DragonState {
     /// Load a Dragon cartridge image.
     pub fn load_cartridge(&mut self, kind: DragonCartridgeKind, rom: &[u8], autorun: bool) {
         self.memory.load_cartridge(kind, rom, autorun);
-    }
-
-    /// Install the Dragon 64 high BASIC ROM used after the 64-mode transition.
-    pub fn install_dragon64_mode_rom(&mut self, rom: &[u8; ROM_SIZE]) {
-        self.memory.install_dragon64_mode_rom(rom);
     }
 
     /// Remove any emulated cartridge.
@@ -3837,76 +3765,6 @@ impl DragonState {
         self.audio.drain_into(dest);
     }
 
-    /// Whether this machine has an RS-232 port: the Dragon 64's onboard
-    /// ACIA. The Dragon 32 has none.
-    #[must_use]
-    pub fn has_serial_port(&self) -> bool {
-        self.memory.acia.is_some()
-    }
-
-    /// Host side of the RS-232 port: queue bytes for the device at the far
-    /// end of the cable to send. Each arrives as a full frame at the ACIA's
-    /// programmed rate and format, and only while the Dragon holds `DTR`
-    /// asserted. Returns `false`, dropping nothing into the machine, when
-    /// there is no serial port.
-    pub fn queue_serial_input(&mut self, bytes: &[u8]) -> bool {
-        match &mut self.memory.acia {
-            Some(acia) => {
-                acia.queue_received(bytes);
-                true
-            }
-            None => false,
-        }
-    }
-
-    /// Host side of the RS-232 port: bytes queued by
-    /// [`Self::queue_serial_input`] that have not yet started on the line.
-    #[must_use]
-    pub fn serial_input_pending(&self) -> usize {
-        self.memory
-            .acia
-            .as_ref()
-            .map_or(0, Acia6551::pending_received)
-    }
-
-    /// Host side of the RS-232 port: drain the bytes the Dragon has finished
-    /// transmitting. Always empty on a Dragon 32.
-    pub fn drain_serial_output(&mut self) -> Vec<u8> {
-        self.memory
-            .acia
-            .as_mut()
-            .map(Acia6551::take_transmitted)
-            .unwrap_or_default()
-    }
-
-    /// Host side of the RS-232 port: drive the ACIA's modem-status inputs.
-    /// `true` means asserted (the pin pulled low by a ready device), which
-    /// is how a new machine starts. Returns `false` when there is no port.
-    pub fn set_serial_modem_inputs(&mut self, cts: bool, dsr: bool, dcd: bool) -> bool {
-        match &mut self.memory.acia {
-            Some(acia) => {
-                acia.set_cts(cts);
-                acia.set_dsr(dsr);
-                acia.set_dcd(dcd);
-                true
-            }
-            None => false,
-        }
-    }
-
-    /// Side-effect-free view of the Dragon 64 ACIA's registers.
-    #[must_use]
-    pub fn acia_registers(&self) -> Option<Acia6551Registers> {
-        self.memory.acia.as_ref().map(Acia6551::registers)
-    }
-
-    /// The Dragon 64 ACIA's programmed baud rate, or `None` when there is no
-    /// ACIA or it is set to the external clock.
-    #[must_use]
-    pub fn acia_baud_rate(&self) -> Option<f64> {
-        self.memory.acia.as_ref().and_then(Acia6551::baud_rate)
-    }
-
     /// Execute one bus cycle and return any observed memory/device event.
     pub fn step_cycle(&mut self) -> Option<MemoryEvent> {
         self.step_cycle_with_phase_windows(None)
@@ -3930,11 +3788,7 @@ impl DragonState {
         self.cpu.tick_phase();
 
         self.advance_phase_window(phase_ticks.e_high, diagnostics.as_deref_mut());
-        // The Dragon 64 ACIA shares the CPU's IRQ line with PIA0: the 64K-mode
-        // IRQ wedge at `$FE18` reads ACIA status first (MAME wires it the same
-        // way, `dragon.cpp` `m_irqs` input 2).
-        self.cpu.irq =
-            self.memory.pia0.irq_a() || self.memory.pia0.irq_b() || self.memory.acia_irq();
+        self.cpu.irq = self.memory.pia0.irq_a() || self.memory.pia0.irq_b();
         self.cpu.firq = self.memory.pia1.irq_a() || self.memory.pia1.irq_b();
         self.cpu.tick_phase();
 
@@ -3960,7 +3814,6 @@ impl DragonState {
         self.advance_phase_window(phase_ticks.e_low, diagnostics);
         self.cpu.tick_phase();
 
-        self.memory.advance_acia(master_ticks);
         self.audio.tick(&self.memory, master_ticks);
         self.cycles = self.cycles.saturating_add(1);
         self.master_ticks = self.master_ticks.saturating_add(master_ticks);
@@ -4635,19 +4488,6 @@ fn decode_pia(addr: u16) -> Option<(DeviceRegion, u8)> {
     }
 }
 
-/// Dragon 64 ACIA decode: inside PIA0's `$FF00-$FF1F` window, A2 selects
-/// the ACIA, so it answers at `$FF04-$FF07` and its mirrors `$FF0C`, `$FF14`
-/// and `$FF1C`, leaving PIA0 on the A2-low addresses. XRoar (`dragon64.c`,
-/// SAM S=4 with `A & 4`) and MAME (`dragon.cpp`, `mirror(0x18)`) agree.
-fn decode_acia(model: DragonHardwareModel, addr: u16) -> Option<u8> {
-    (matches!(
-        model,
-        DragonHardwareModel::Dragon64Compat | DragonHardwareModel::Dragon64Mode
-    ) && (0xFF00..=0xFF1F).contains(&addr)
-        && addr & 0x04 != 0)
-        .then_some((addr & 0x03) as u8)
-}
-
 fn decode_dragon_dos(addr: u16) -> Option<u8> {
     (CART_IO_START..=CART_IO_END)
         .contains(&addr)
@@ -4660,9 +4500,6 @@ fn decode_device_write(addr: u16) -> Option<DeviceRegion> {
         _ => None,
     }
 }
-
-#[cfg(test)]
-mod cassette_save_evidence;
 
 #[cfg(test)]
 mod tests {
@@ -4740,214 +4577,6 @@ mod tests {
         assert_eq!(memory.read_fetch(0xFEFF), NO_CARTRIDGE_BUS_VALUE);
         assert_eq!(memory.read_fetch(0xFFFE), 0x80);
         assert_eq!(memory.read_fetch(0xFFFF), 0x00);
-    }
-
-    #[test]
-    fn dragon64_mode_selects_internal_rom_and_leaves_cartridge_window_external() {
-        let mut rom = rom_with_reset_vector(0x8000);
-        rom[0] = 0x12;
-        rom[0x3FFE] = 0x80;
-        rom[0x3FFF] = 0x00;
-
-        let memory = DragonMemory::new_with_keyboard_and_model(
-            &rom,
-            DragonKeyboard::new(),
-            DragonHardwareModel::Dragon64Mode,
-        );
-
-        assert_eq!(memory.read_fetch(0x8000), 0x12);
-        assert_eq!(memory.read_fetch(0xC000), NO_CARTRIDGE_BUS_VALUE);
-        assert_eq!(memory.read_fetch(0xFEFF), NO_CARTRIDGE_BUS_VALUE);
-        assert_eq!(memory.read_fetch(0xFFFE), 0x80);
-        assert_eq!(memory.read_fetch(0xFFFF), 0x00);
-    }
-
-    fn dragon64_memory() -> DragonMemory {
-        DragonMemory::new_with_keyboard_and_model(
-            &rom_with_reset_vector(0xC000),
-            DragonKeyboard::new(),
-            DragonHardwareModel::Dragon64Compat,
-        )
-    }
-
-    #[test]
-    fn dragon64_decodes_acia_before_pia0_mirror() {
-        let mut memory = dragon64_memory();
-
-        let (value, event) = memory.read_bus(0xFF05);
-
-        // Hardware reset status: TDRE set, DCD/DSR asserted, no IRQ.
-        assert_eq!(value, emu198x_mos_acia_6551::status::TDRE);
-        assert_eq!(
-            event,
-            Some(MemoryEvent::DeviceRead {
-                device: DeviceRegion::Acia,
-                addr: 0xFF05,
-                value: emu198x_mos_acia_6551::status::TDRE,
-            })
-        );
-    }
-
-    #[test]
-    fn dragon64_acia_retains_command_and_control_writes() {
-        let mut memory = dragon64_memory();
-        assert_eq!(memory.read_bus(0xFF06).0, 0x02, "command reset value");
-        assert_eq!(memory.read_bus(0xFF07).0, 0x00, "control reset value");
-
-        // The Dragon 64 ROM's reset sequence: STD $FF06 with D = $0A98.
-        memory.write(0xFF06, 0x0A);
-        memory.write(0xFF07, 0x98);
-
-        assert_eq!(memory.read_bus(0xFF06).0, 0x0A);
-        assert_eq!(memory.read_bus(0xFF07).0, 0x98);
-    }
-
-    #[test]
-    fn dragon64_acia_answers_where_a2_is_set_and_pia0_where_it_is_clear() {
-        let mut memory = dragon64_memory();
-        memory.write(0xFF06, 0x0A);
-
-        for mirror in [0xFF0E, 0xFF16, 0xFF1E] {
-            let (value, event) = memory.read_bus(mirror);
-            assert_eq!(value, 0x0A, "${mirror:04X}");
-            assert!(matches!(
-                event,
-                Some(MemoryEvent::DeviceRead {
-                    device: DeviceRegion::Acia,
-                    ..
-                })
-            ));
-        }
-        for pia0 in [0xFF08, 0xFF10, 0xFF1B] {
-            let (_, event) = memory.read_bus(pia0);
-            assert!(
-                matches!(
-                    event,
-                    Some(MemoryEvent::DeviceRead {
-                        device: DeviceRegion::Pia0,
-                        ..
-                    })
-                ),
-                "${pia0:04X} should stay PIA0"
-            );
-        }
-    }
-
-    #[test]
-    fn dragon32_has_no_acia() {
-        let mut machine = DragonState::new(&rom_with_reset_vector(0x8000));
-        assert!(!machine.has_serial_port());
-        assert!(!machine.queue_serial_input(b"x"));
-        assert!(!machine.set_serial_modem_inputs(true, true, true));
-        assert!(machine.drain_serial_output().is_empty());
-        assert!(machine.acia_registers().is_none());
-
-        let (_, event) = machine.memory.read_bus(0xFF05);
-        assert!(matches!(
-            event,
-            Some(MemoryEvent::DeviceRead {
-                device: DeviceRegion::Pia0,
-                ..
-            })
-        ));
-    }
-
-    /// A Dragon 64 spinning on `BRA *` at `$8000`, with the ACIA set the way
-    /// the ROM leaves it: 1200 baud, 8N2, DTR off.
-    fn idle_dragon64() -> DragonState {
-        let mut rom = rom_with_reset_vector(0x8000);
-        rom[0] = 0x20; // BRA *
-        rom[1] = 0xFE;
-        let mut machine = DragonState::new_dragon64(&rom);
-        machine.memory.write(0xFF06, 0x0A);
-        machine.memory.write(0xFF07, 0x98);
-        machine
-    }
-
-    #[test]
-    fn dragon64_serial_byte_takes_one_frame_of_emulated_time() {
-        let mut machine = idle_dragon64();
-        machine.memory.write(0xFF04, 0x41);
-        let start = machine.master_ticks();
-
-        let mut sent = Vec::new();
-        while sent.is_empty() {
-            machine.step_cycle();
-            sent = machine.drain_serial_output();
-            assert!(
-                machine.master_ticks() - start < DRAGON_MASTER_HZ / 50,
-                "1200 baud byte never finished"
-            );
-        }
-
-        assert_eq!(sent, vec![0x41]);
-        // One start bit, eight data bits and two stop bits at 1200 baud,
-        // plus up to one 16x clock before the start bit begins.
-        let frame = 11 * DRAGON_MASTER_HZ / 1200;
-        let elapsed = machine.master_ticks() - start;
-        let bit_clock = DRAGON_MASTER_HZ / (16 * 1200);
-        assert!(
-            elapsed >= frame && elapsed <= frame + 2 * bit_clock,
-            "frame took {elapsed} master ticks, expected about {frame}"
-        );
-    }
-
-    #[test]
-    fn dragon64_acia_receive_interrupt_drives_the_cpu_irq_line() {
-        let mut machine = idle_dragon64();
-        // DTR on, receiver interrupt enabled.
-        machine.memory.write(0xFF06, 0x09);
-        assert!(machine.queue_serial_input(&[0x5A]));
-
-        let mut cycles = 0;
-        while !machine.cpu.irq {
-            machine.step_cycle();
-            cycles += 1;
-            assert!(cycles < 20_000, "ACIA never raised IRQ");
-        }
-        assert_eq!(machine.serial_input_pending(), 0);
-        let registers = machine.acia_registers().expect("Dragon 64 has an ACIA");
-        assert!(registers.irq);
-        assert_eq!(registers.receive_data, 0x5A);
-
-        // Reading status releases the line.
-        let (status, _) = machine.memory.read_bus(0xFF05);
-        assert_eq!(status & 0x88, 0x88, "IRQ and RDRF");
-        machine.step_cycle();
-        assert!(!machine.cpu.irq);
-    }
-
-    #[test]
-    fn dragon64_pia1_pb2_selects_installed_mode_rom() {
-        let mut compat_rom = rom_with_reset_vector(0x8000);
-        compat_rom[0] = 0x18;
-        let mut mode_rom = rom_with_reset_vector(0x8000);
-        mode_rom[0] = 0x42;
-        let mut memory = DragonMemory::new_with_keyboard_and_model(
-            &compat_rom,
-            DragonKeyboard::new(),
-            DragonHardwareModel::Dragon64Compat,
-        );
-        memory.install_dragon64_mode_rom(&mode_rom);
-        memory.ram[0x8000] = 0x24;
-
-        memory.write(0xFF22, 0x04); // PIA1 DDRB: PB2 drives the Dragon 64 ROM select line.
-        memory.write(0xFF23, 0x04); // PIA1 control B: select port data register.
-        memory.write(0xFF22, 0x00); // PB2 low selects the 64K BASIC ROM.
-
-        assert_eq!(memory.model, DragonHardwareModel::Dragon64Mode);
-        assert_eq!(memory.read_fetch(0x8000), 0x42);
-        assert_eq!(memory.read_fetch(0xC000), NO_CARTRIDGE_BUS_VALUE);
-        assert_eq!(memory.read_fetch(0xFFFE), 0x80);
-        assert_eq!(memory.read_fetch(0xFFFF), 0x00);
-        memory.write(0xFFDF, 0x00); // SAM TY set: selected ROM is replaced by RAM below the device page.
-        assert_eq!(memory.read_fetch(0x8000), 0x24);
-        memory.write(0xFFDE, 0x00); // SAM TY clear: expose the selected internal ROM again.
-
-        memory.write(0xFF22, 0x04); // PB2 high returns to compatible BASIC ROM.
-
-        assert_eq!(memory.model, DragonHardwareModel::Dragon64Compat);
-        assert_eq!(memory.read_fetch(0x8000), 0x18);
     }
 
     #[test]
@@ -5751,15 +5380,6 @@ mod tests {
                 "{key:?}"
             );
         }
-        // The Dragon keeps its own layout.
-        assert_eq!(
-            MatrixKey::from_dragon_key(DragonKey::Digit0),
-            MatrixKey::new(0, 0)
-        );
-        assert_eq!(
-            MatrixKey::from_dragon_key(DragonKey::At),
-            MatrixKey::new(2, 0)
-        );
     }
 
     #[test]
@@ -5783,9 +5403,8 @@ mod tests {
         };
         assert_eq!(read_pb2(DragonHardwareModel::CoCo64k, true), 0x04);
         assert_eq!(read_pb2(DragonHardwareModel::CoCo64k, false), 0x00);
-        // A 16/32 KiB CoCo and a Dragon 32 hold it high whatever PB6 does.
+        // A 16/32 KiB CoCo holds it high whatever PB6 does.
         assert_eq!(read_pb2(DragonHardwareModel::CoCo, false), 0x04);
-        assert_eq!(read_pb2(DragonHardwareModel::Dragon32, false), 0x04);
     }
 
     #[test]
@@ -5795,7 +5414,9 @@ mod tests {
 
         machine.memory.pia0.set_signal_level(PiaSignal::Cb1, false);
         machine.memory.pia0.write(0x03, 0x07); // PIA0 CB1 rising-edge IRQ enabled.
-        machine.video.cycle_in_frame = VDG_FRAME_SYNC_RISE_TICK - 1;
+        // An NTSC board raises FS at its own tick, line 261; the PAL tick (25 lines later) is
+        // past the end of an NTSC frame (`NTSC_FRAME_SYNC_RISE_TICK`, citing MAME `mc6847.cpp`).
+        machine.video.cycle_in_frame = NTSC_FRAME_SYNC_RISE_TICK - 1;
         machine.video.next_line = TEXT_VISIBLE_FRAMEBUFFER_HEIGHT;
 
         machine.step_cycle();
@@ -6582,30 +6203,81 @@ mod tests {
     #[test]
     fn dragon_key_labels_map_to_confirmed_matrix_positions() {
         assert_eq!(DragonKey::ALL.len(), 52);
+        // CoCo positions (MAME `coco12.cpp`, as `the_coco_keyboard_rotates_the_dragon_rows`
+        // pins): row 0 is `@` then A-G, and row 3 is X Y Z, the arrows, then SPACE.
         assert_eq!(
-            MatrixKey::from_dragon_key(DragonKey::from_label("a").expect("A should parse")),
-            MatrixKey::new(2, 1)
+            MatrixKey::from_coco_key(DragonKey::from_label("a").expect("A should parse")),
+            MatrixKey::new(0, 1)
         );
         assert_eq!(
-            MatrixKey::from_dragon_key(DragonKey::from_label("A").expect("A should parse")),
-            MatrixKey::new(2, 1)
+            MatrixKey::from_coco_key(DragonKey::from_label("A").expect("A should parse")),
+            MatrixKey::new(0, 1)
         );
         assert_eq!(
-            MatrixKey::from_dragon_key(DragonKey::from_label("@").expect("@ should parse")),
-            MatrixKey::new(2, 0)
+            MatrixKey::from_coco_key(DragonKey::from_label("@").expect("@ should parse")),
+            MatrixKey::new(0, 0)
         );
         assert_eq!(
-            MatrixKey::from_dragon_key(DragonKey::from_label("space").expect("space should parse")),
-            MatrixKey::new(5, 7)
+            MatrixKey::from_coco_key(DragonKey::from_label("space").expect("space should parse")),
+            MatrixKey::new(3, 7)
         );
         assert_eq!(
-            MatrixKey::from_dragon_key(DragonKey::from_label("right").expect("right should parse")),
-            MatrixKey::new(5, 6)
+            MatrixKey::from_coco_key(DragonKey::from_label("right").expect("right should parse")),
+            MatrixKey::new(3, 6)
         );
 
         for key in DragonKey::ALL {
             assert_eq!(DragonKey::from_label(key.label()), Some(key));
         }
+    }
+
+    #[test]
+    fn hardware_model_keeps_the_wire_values_the_saves_were_written_with() {
+        // Index 3 and 4 in the order the enum had with the Dragon models first.
+        for (model, bytes) in [
+            (DragonHardwareModel::CoCo, [3]),
+            (DragonHardwareModel::CoCo64k, [4]),
+        ] {
+            assert_eq!(postcard::to_allocvec(&model).expect("encode"), bytes);
+            let restored: DragonHardwareModel = postcard::from_bytes(&bytes).expect("decode");
+            assert_eq!(restored, model);
+        }
+        // Indices 0 to 2 were the Dragon 32 and the Dragon 64's two modes; 5 never existed.
+        for index in [0_u8, 1, 2, 5] {
+            assert!(
+                postcard::from_bytes::<DragonHardwareModel>(&[index]).is_err(),
+                "index {index} must not decode"
+            );
+        }
+    }
+
+    #[test]
+    fn reserved_dragon64_slots_are_saved_empty_and_refuse_content() {
+        let rom = rom_with_reset_vector(0x8000);
+        let machine = DragonState::new(&rom);
+        let bytes = postcard::to_allocvec(&machine.memory).expect("encode");
+        // ram and rom are length-prefixed; the compatible and mode ROM slots
+        // follow, both `None`.
+        let rom_end = {
+            let (ram, rest) = postcard::take_from_bytes::<Vec<u8>>(&bytes).expect("ram");
+            assert_eq!(ram.len(), FULL_RAM_SIZE);
+            let (rom, rest) = postcard::take_from_bytes::<Vec<u8>>(rest).expect("rom");
+            assert_eq!(rom.len(), ROM_SIZE);
+            bytes.len() - rest.len()
+        };
+        assert_eq!(&bytes[rom_end..rom_end + 2], [0, 0]);
+        assert!(
+            postcard::from_bytes::<Option<ReservedDragon64Slot>>(&[0])
+                .expect("empty slot")
+                .is_none()
+        );
+        assert!(postcard::from_bytes::<Option<ReservedDragon64Slot>>(&[1, 0]).is_err());
+        let mut filled = bytes.clone();
+        filled[rom_end] = 1;
+        filled.insert(rom_end + 1, 0);
+        assert!(postcard::from_bytes::<DragonMemory>(&filled).is_err());
+        let restored: DragonMemory = postcard::from_bytes(&bytes).expect("decode");
+        assert_eq!(restored.model, machine.memory.model);
     }
 
     #[test]
