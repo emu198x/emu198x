@@ -40,7 +40,6 @@ members = [
     "crates/emu198x-gtk-window",
     "crates/emu198x-pointer",
     "crates/emu198x-win-menu",
-    "crates/format-acorn-uef",
     "crates/format-snk-neo-geo-romset",
     "crates/nintendo-nes-cartridge",
     "crates/common-nintendo-snes",

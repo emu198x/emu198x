@@ -13,7 +13,7 @@ use std::env;
 use std::fs;
 use std::path::PathBuf;
 
-use format_acorn_uef::parse;
+use common_acorn_cassette::uef::parse;
 use machine_acorn_atom::{AcornAtom, AtomKey};
 
 fn home() -> PathBuf {

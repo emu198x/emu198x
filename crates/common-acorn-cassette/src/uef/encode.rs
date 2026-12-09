@@ -1,9 +1,9 @@
-//! UEF writer — the inverse of [`crate::parse`], used by cassette `SAVE`.
+//! UEF writer — the inverse of [`crate::uef::parse`], used by cassette `SAVE`.
 //!
 //! Encodes recovered tape data blocks as a plain (uncompressed) UEF image so a
 //! `SAVE` can be persisted and loaded back. Each block is a carrier-tone leader
 //! (chunk `&0110`) followed by an implicit-data block (chunk `&0100`), the two
-//! chunk types [`crate::parse`] reconstructs into the Kansas-City waveform.
+//! chunk types [`crate::uef::parse`] reconstructs into the Kansas-City waveform.
 //! `format198x-acorn-uef` lays the chunks out; this decides which to write.
 
 use format198x_acorn_uef::{Chunk, Uef};
@@ -18,10 +18,10 @@ const INTER_BLOCK_GAP_UNITS: u16 = 720;
 /// Opens with a baud-rate chunk (`&0117` = 300), then each block is a carrier-tone
 /// leader (`&0110`, `leader_cycles` 2400 Hz cycles — long enough to trip carrier
 /// detection on load), the data (`&0100`), then a silent gap (`&0112`) before the
-/// next block. The result round-trips through [`crate::parse`].
+/// next block. The result round-trips through [`crate::uef::parse`].
 ///
 /// The Atom records at **300 baud** (a `1` is 8 cycles of 2400 Hz, a `0` is 4 of
-/// 1200 Hz), so the baud chunk is essential: [`crate::parse`] defaults to 1200
+/// 1200 Hz), so the baud chunk is essential: [`crate::uef::parse`] defaults to 1200
 /// baud and would otherwise frame each byte four times too fast for the Atom COS.
 ///
 /// # Panics
@@ -141,7 +141,7 @@ mod tests {
         expected.extend_from_slice(&[0x12, 0x01, 2, 0, 0, 0, 0xD0, 0x02]);
         assert_eq!(image, expected);
     }
-    use common_acorn_cassette::{TapePulse, demodulate_blocks};
+    use crate::{TapePulse, demodulate_blocks};
 
     /// Frame bytes into a 300-baud Kansas-City waveform the way the COS bit-bangs
     /// a SAVE: a carrier leader, then each byte as start(0) + 8 data bits (LSB
@@ -195,7 +195,7 @@ mod tests {
         let saved_blocks = demodulate_blocks(captured); // the SAVE write path
         let uef = encode_blocks(&saved_blocks, 256); // the .uef writer
 
-        let reloaded = demodulate_blocks(crate::parse(&uef).expect("UEF parses").pulses);
+        let reloaded = demodulate_blocks(crate::uef::parse(&uef).expect("UEF parses").pulses);
         assert_eq!(reloaded, vec![header.to_vec(), program.to_vec()]);
     }
 
@@ -204,8 +204,8 @@ mod tests {
         // Two carrier-separated blocks survive encode -> parse -> demodulate.
         let blocks = vec![vec![0x2A, 0x41, 0x42, 0xFF], vec![0x2A, 0x99, 0x00]];
         let uef = encode_blocks(&blocks, 256);
-        let tape = crate::parse(&uef).expect("encoded UEF parses");
-        let recovered = common_acorn_cassette::demodulate_blocks(tape.pulses);
+        let tape = crate::uef::parse(&uef).expect("encoded UEF parses");
+        let recovered = crate::demodulate_blocks(tape.pulses);
         assert_eq!(recovered, blocks);
     }
 
@@ -220,7 +220,7 @@ mod tests {
         // Each block is followed by a silent gap, so the parsed waveform carries a
         // TapePulse::Gap between blocks (the timing structure a real tape has).
         let uef = encode_blocks(&[vec![0x01], vec![0x02]], 256);
-        let gaps = crate::parse(&uef)
+        let gaps = crate::uef::parse(&uef)
             .expect("parses")
             .pulses
             .iter()
