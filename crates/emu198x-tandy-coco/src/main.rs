@@ -1,13 +1,12 @@
-//! `emu198x-tandy-coco` — Tandy CoCo native binary (copied from `emu198x-dragon`).
+//! `emu198x-tandy-coco` — Tandy CoCo native binary (began as a copy of `emu198x-dragon`).
 //!
-//! One binary, three modes: UI (default), headless harness / script, and
-//! MCP. The modes themselves belong to the shared launcher in
+//! One binary, three modes: UI (default), headless typed command / script,
+//! and MCP. The modes themselves belong to the shared launcher in
 //! `emu198x-shell` and `emu198x-ui`; this crate supplies the machine
-//! (`src/app.rs`), the bring-up harness the headless mode runs
-//! (`src/script.rs`: smoke matrices, typed commands, trace watches, XRoar
-//! references), and its window (`src/ui.rs`). Building with
-//! `--no-default-features` drops the `ui` feature (winit + wgpu) for the
-//! headless smoke / trace / XRoar pipeline.
+//! (`src/app.rs`), the typed-command run the headless mode offers
+//! (`src/script.rs`), and its window (`src/ui.rs`). Building with
+//! `--no-default-features` drops the `ui` feature (winit + wgpu) for a
+//! headless-only build.
 
 mod app;
 mod script;

@@ -1,12 +1,11 @@
-//! Headless Dragon harness — every headless run that is not `--script`.
+//! Headless harness — every headless run that is not `--script`.
 //!
-//! The bring-up and verification harness: CAS/VDK/PAK smoke matrices,
-//! typed-command runs, direct DragonDOS `.BIN` loading, opcode-fetch /
-//! write trace watches, snapshot trace signatures, and optional
-//! patched-XRoar screenshot comparison. The shared launcher parses the
-//! flags into [`Dragon`] and routes here through `MachineApp::run_script`
-//! when a harness flag is present; `--script` itself runs on the shared
-//! session loop, which this module supplies the firmware loader for.
+//! The runtime-backed verification harness: CAS/VDK/PAK/BIN smoke matrices
+//! with optional patched-XRoar screenshot comparison for tapes, and
+//! typed-command runs. The shared launcher parses the flags into
+//! [`Dragon`] and routes here through `MachineApp::run_script` when a
+//! harness flag is present; `--script` itself runs on the shared session
+//! loop, which this module supplies the firmware loader for.
 
 use std::collections::BTreeMap;
 use std::env;
@@ -16,40 +15,30 @@ use std::path::{Path, PathBuf};
 use std::process::{self, Command};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use emu198x_machine_dragon_32::{
-    AddressRange, CpuInterruptAcceptTrace, CpuInterruptKind, CpuInterruptLineTrace,
-    CpuRegisterTrace, DRAGON_CPU_HZ, DRAGON_FRAME_CYCLES, DRAGON_MASTER_HZ, DeviceAccess,
-    DeviceRegion, Dragon32, DragonCartridgeKind, DragonKey, DragonKeyboard, DragonVideoPhase,
-    FetchTrace, MatrixKey, MemoryWriteTrace, PiaSignalTrace, ROM_SIZE, ReadonlyWrite, RunOptions,
-    RunReport, StopReason, VdgModeWriteTrace, VdgSampleTrace, WatchedFetchTrace,
-};
+use emu198x_common_dragon::{DRAGON_FRAME_CYCLES, ROM_SIZE, StopReason};
 use emu198x_motorola_vdg_6847::{
-    TEXT_VISIBLE_FRAMEBUFFER_HEIGHT, TEXT_VISIBLE_FRAMEBUFFER_WIDTH, TextPalette,
+    TEXT_VISIBLE_FRAMEBUFFER_HEIGHT, TEXT_VISIBLE_FRAMEBUFFER_WIDTH,
     VDG_PAL_OVERSCAN_FRAMEBUFFER_HEIGHT, VDG_PAL_OVERSCAN_FRAMEBUFFER_WIDTH,
-    VDG_PAL_OVERSCAN_VISIBLE_X, VDG_PAL_OVERSCAN_VISIBLE_Y, VdgPalette,
+    VDG_PAL_OVERSCAN_VISIBLE_X, VDG_PAL_OVERSCAN_VISIBLE_Y,
 };
 use emu198x_runtime_tandy_coco::{DragonRuntime, DragonSessionQueryProvider, Model};
 use emu198x_shell::StopReason as RuntimeStopReason;
 use emu198x_shell::launch::{CommonCli, LaunchError};
 use emu198x_shell::{
     CapturedFrame, FirmwareImage, FirmwareSet, HeadlessSession, InputEvent, MachineCore,
-    MachineError, MachineTime, MediaImage, MediaKind, MediaSet, PixelFormat, TraceEvent, TraceSink,
+    MachineError, MediaImage, MediaKind, MediaSet, PixelFormat, TraceEvent, TraceSink,
     read_media_asset,
 };
-use format198x_dragon_data_dragon_bin::{DragonBinImage, parse_dragon_bin};
+use format198x_dragon_data_dragon_bin::parse_dragon_bin;
 use format198x_dragon_data_dragon_cas::{CasFileType, CasHeader, CasImage, parse_cas_tolerant};
 use format198x_dragon_data_dragon_disk::{DragonDiskImage, parse_vdk};
-use format198x_dragon_data_dragon_pak::{
-    DragonCartridgeKind as ParsedDragonCartridgeKind, DragonPakImage, PcDragonPeripherals,
-    PcDragonSnapshot, parse_dragon_pak, parse_pcdragon_snapshot,
-};
+use format198x_dragon_data_dragon_pak::{PcDragonSnapshot, parse_pcdragon_snapshot};
 use serde::Serialize;
 use zip::ZipArchive;
 
 use crate::app::Dragon;
 
 pub(crate) const DEFAULT_CYCLES: u64 = 100_000;
-pub(crate) const DEFAULT_TRACE_LIMIT: usize = 64;
 pub(crate) const DEFAULT_SMOKE_RUN_LIMIT: usize = 8;
 pub(crate) const DEFAULT_XROAR_SETTLE_SECONDS: f32 = 3.0;
 pub(crate) const DEFAULT_XROAR_TIMEOUT_SECONDS: f32 = 45.0;
@@ -58,59 +47,12 @@ const XROAR_ZOOMED_HEIGHT: u32 = 384;
 const BOOT_FRAME_BUDGET: u32 = 100;
 const TYPED_COMMAND_BOOT_FRAME_BUDGET: u32 = 600;
 const TYPED_COMMAND_POST_BOOT_SETTLE_FRAMES: u32 = 1_000;
-const DIRECT_PROGRAM_BOOT_SETTLE_FRAMES: u64 = 30;
 const KEY_EDGE_FRAMES: u32 = 8;
-// Completed-frame screenshots are taken on CPU bus-cycle boundaries; the SAM
-// can stretch a transition cycle to 25 master ticks.
-#[cfg(test)]
-const MAX_SAM_BUS_CYCLE_MASTER_TICKS: u64 = 25;
 const SMOKE_START_SETTLE_FRAMES: u32 = 60;
 
 pub(crate) struct LoadedDragonFirmware {
     model: Model,
     rom: [u8; ROM_SIZE],
-    mode_rom: Option<[u8; ROM_SIZE]>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct HarnessReport {
-    stop_reason: StopReason,
-    cycles: u64,
-    master_ticks: u64,
-    instructions: u64,
-    pc: u16,
-    addr: u16,
-    rw: bool,
-    last_fetch: Option<FetchTrace>,
-    trace: Vec<FetchTrace>,
-    dropped_trace: usize,
-    device_accesses: Vec<DeviceAccess>,
-    dropped_device_accesses: usize,
-    readonly_writes: Vec<ReadonlyWrite>,
-    dropped_readonly_writes: usize,
-    watched_fetches: Vec<WatchedFetchTrace>,
-    dropped_watched_fetches: usize,
-    watched_writes: Vec<MemoryWriteTrace>,
-    dropped_watched_writes: usize,
-    pia_signals: Vec<PiaSignalTrace>,
-    dropped_pia_signals: usize,
-    interrupt_lines: Vec<CpuInterruptLineTrace>,
-    dropped_interrupt_lines: usize,
-    interrupt_accepts: Vec<CpuInterruptAcceptTrace>,
-    dropped_interrupt_accepts: usize,
-    vdg_samples: Vec<VdgSampleTrace>,
-    dropped_vdg_samples: usize,
-    vdg_mode_writes: Vec<VdgModeWriteTrace>,
-    dropped_vdg_mode_writes: usize,
-    text_screen_base: u16,
-    text_screen: Option<String>,
-    ram: Option<Vec<u8>>,
-    text_framebuffer: Option<Vec<u32>>,
-    framebuffer: Option<Vec<u32>>,
-    framebuffer_cycles: Option<u64>,
-    framebuffer_master_ticks: Option<u64>,
-    video_phase: DragonVideoPhase,
-    disk_vdk: Option<Vec<u8>>,
 }
 
 #[derive(Debug, Serialize)]
@@ -537,18 +479,6 @@ pub enum SmokeScreenshotFormat {
     XroarZoomed,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SmokeScreenshotPhase {
-    Immediate,
-    CompletedFrame,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ScreenshotSource {
-    Beam,
-    Static,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct SmokeJoystickStep {
     port: u8,
@@ -645,11 +575,7 @@ struct SnapshotSmokeOptions<'a> {
     run_limit: usize,
     screenshot_path: Option<&'a Path>,
     screenshot_format: SmokeScreenshotFormat,
-    screenshot_phase: SmokeScreenshotPhase,
     cycle_limit: u64,
-    trace_limit: usize,
-    xroar: Option<&'a XroarReferenceConfig>,
-    xroar_stem: Option<&'a Path>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -657,9 +583,7 @@ struct BinSmokeOptions<'a> {
     run_limit: usize,
     screenshot_path: Option<&'a Path>,
     screenshot_format: SmokeScreenshotFormat,
-    screenshot_phase: SmokeScreenshotPhase,
     cycle_limit: u64,
-    trace_limit: usize,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -670,14 +594,8 @@ struct DiskSmokeOptions<'a> {
     cycle_limit: u64,
 }
 
-/// Headless entry point: runs the bring-up and verification harness
-/// (smoke matrices, typed-command runs, XRoar comparison, direct MC6809
-/// harness). The dispatcher in `main.rs` routes here when a
-/// headless-only flag is present.
 /// Run the harness for `app`. The launcher has parsed the flags; the
-/// shared `--screenshot` is copied in so the harness's capture options
-/// (`--screenshot-format`, `--screenshot-phase`, `--screenshot-source`)
-/// keep their meaning.
+/// shared `--screenshot` is copied in so the typed-command run can write it.
 ///
 /// # Errors
 ///
@@ -687,6 +605,53 @@ pub fn run(app: &Dragon, common: &CommonCli) -> Result<(), LaunchError> {
     let mut cli = app.clone();
     cli.screenshot = common.screenshot.clone();
     run_cli(&cli).map_err(LaunchError::Run)
+}
+
+fn write_matrix_report(cli: &Dragon, report: &impl Serialize, what: &str) -> Result<(), String> {
+    let json = serde_json::to_string_pretty(report)
+        .map_err(|err| format!("failed to serialize {what} report: {err}"))?;
+    if let Some(path) = &cli.smoke_report {
+        fs::write(path, json.as_bytes())
+            .map_err(|err| format!("failed to write {}: {err}", path.display()))?;
+    } else {
+        println!("{json}");
+    }
+    Ok(())
+}
+
+fn run_cli(cli: &Dragon) -> Result<(), String> {
+    let firmware = load_dragon_firmware(cli)?;
+
+    if cli.smoke_root.is_some() {
+        let report = run_smoke_matrix(cli, &firmware)?;
+        return write_matrix_report(cli, &report, "smoke matrix");
+    }
+    if cli.bin_smoke_root.is_some() {
+        let report = run_bin_smoke_matrix(cli, &firmware)?;
+        return write_matrix_report(cli, &report, "BIN smoke");
+    }
+    if cli.snapshot_smoke_root.is_some() {
+        let report = run_snapshot_smoke_matrix(cli, &firmware)?;
+        return write_matrix_report(cli, &report, "snapshot smoke");
+    }
+    if cli.disk_smoke_root.is_some() {
+        let report = run_disk_smoke_matrix(cli, &firmware)?;
+        return write_matrix_report(cli, &report, "disk smoke");
+    }
+    let Some(command) = &cli.type_command else {
+        return Err("headless harness needs --type-command or a --*smoke-root".to_owned());
+    };
+    let report = run_typed_command(cli, &firmware, command)?;
+    print_typed_command_report(&report);
+    if let Some(path) = &cli.screenshot {
+        fs::write(path, &report.screenshot_png)
+            .map_err(|err| format!("failed to write screenshot {}: {err}", path.display()))?;
+    }
+    if let Some(path) = &cli.disk_output {
+        write_exported_disk(path, report.disk_vdk.as_deref())?;
+        println!("disk: {}", path.display());
+    }
+    Ok(())
 }
 
 /// The command-line checks the harness's parser used to make before
@@ -715,160 +680,8 @@ pub(crate) fn validate(cli: &Dragon) -> Result<(), String> {
     Ok(())
 }
 
-fn run_cli(cli: &Dragon) -> Result<(), String> {
-    let firmware = load_dragon_firmware(cli)?;
-
-    let rom = &firmware.rom;
-    let cart = cli
-        .cart
-        .as_ref()
-        .map(|path| load_cartridge(path))
-        .transpose()?;
-    let disk = cli.disk.as_ref().map(|path| load_disk(path)).transpose()?;
-    let bin = cli
-        .bin
-        .as_ref()
-        .map(|path| load_binary_program(path))
-        .transpose()?;
-    let snapshot = cli
-        .snapshot
-        .as_ref()
-        .map(|path| load_snapshot(path))
-        .transpose()?;
-    if let Some(path) = &cli.xroar_snapshot_out {
-        ensure_dragon32_harness(cli, "--xroar-snapshot-out")?;
-        let snapshot = snapshot
-            .as_ref()
-            .ok_or_else(|| "--xroar-snapshot-out requires --snapshot".to_owned())?;
-        write_xroar_snapshot_out(cli, snapshot, path)?;
-        println!("xroar snapshot: {}", path.display());
-    }
-    if cli.smoke_root.is_some() {
-        let report = run_smoke_matrix(cli, &firmware)?;
-        let json = serde_json::to_string_pretty(&report)
-            .map_err(|err| format!("failed to serialize smoke matrix report: {err}"))?;
-        if let Some(path) = &cli.smoke_report {
-            fs::write(path, json.as_bytes())
-                .map_err(|err| format!("failed to write {}: {err}", path.display()))?;
-        } else {
-            println!("{json}");
-        }
-        return Ok(());
-    }
-    if cli.bin_smoke_root.is_some() {
-        let report = run_bin_smoke_matrix(cli, &firmware)?;
-        let json = serde_json::to_string_pretty(&report)
-            .map_err(|err| format!("failed to serialize BIN smoke report: {err}"))?;
-        if let Some(path) = &cli.smoke_report {
-            fs::write(path, json.as_bytes())
-                .map_err(|err| format!("failed to write {}: {err}", path.display()))?;
-        } else {
-            println!("{json}");
-        }
-        return Ok(());
-    }
-    if cli.snapshot_smoke_root.is_some() {
-        let report = run_snapshot_smoke_matrix(cli, &firmware)?;
-        let json = serde_json::to_string_pretty(&report)
-            .map_err(|err| format!("failed to serialize snapshot smoke report: {err}"))?;
-        if let Some(path) = &cli.smoke_report {
-            fs::write(path, json.as_bytes())
-                .map_err(|err| format!("failed to write {}: {err}", path.display()))?;
-        } else {
-            println!("{json}");
-        }
-        return Ok(());
-    }
-    if cli.disk_smoke_root.is_some() {
-        let report = run_disk_smoke_matrix(cli, &firmware)?;
-        let json = serde_json::to_string_pretty(&report)
-            .map_err(|err| format!("failed to serialize disk smoke report: {err}"))?;
-        if let Some(path) = &cli.smoke_report {
-            fs::write(path, json.as_bytes())
-                .map_err(|err| format!("failed to write {}: {err}", path.display()))?;
-        } else {
-            println!("{json}");
-        }
-        return Ok(());
-    }
-    if let Some(command) = &cli.type_command {
-        let report = run_typed_command(cli, &firmware, command)?;
-        print_typed_command_report(&report);
-        if let Some(path) = &cli.screenshot {
-            fs::write(path, &report.screenshot_png)
-                .map_err(|err| format!("failed to write screenshot {}: {err}", path.display()))?;
-        }
-        if let Some(path) = &cli.disk_output {
-            write_exported_disk(path, report.disk_vdk.as_deref())?;
-            println!("disk: {}", path.display());
-        }
-        return Ok(());
-    }
-
-    ensure_dragon32_harness(cli, "direct harness mode")?;
-    let keyboard =
-        DragonKeyboard::with_pressed_keys(&cli.pressed_keys).map_err(|err| err.to_string())?;
-    let report = run_harness_with_keyboard(
-        rom,
-        keyboard,
-        HarnessRunOptions {
-            cartridge: cart.as_ref(),
-            disk: disk.as_ref(),
-            program: bin.as_ref(),
-            snapshot: snapshot.as_ref(),
-            cycle_limit: cli.cycles,
-            trace_limit: cli.trace_limit,
-            fetch_watch: cli.fetch_watch.clone(),
-            write_watch: cli.write_watch.clone(),
-            dump_text: cli.dump_text,
-            dump_ram: cli.dump_ram.is_some(),
-            export_disk: cli.disk_output.is_some(),
-            dump_text_framebuffer: cli.dump_text_png.is_some(),
-            capture_framebuffer: cli.screenshot.is_some(),
-            capture_framebuffer_phase: cli.screenshot_phase,
-            capture_framebuffer_source: cli.screenshot_source,
-        },
-    );
-    print_report(&report);
-    if let Some(path) = &cli.dump_ram {
-        let ram = report
-            .ram
-            .as_deref()
-            .ok_or_else(|| "RAM was not captured".to_owned())?;
-        fs::write(path, ram).map_err(|err| format!("failed to write {}: {err}", path.display()))?;
-        println!("ram: {}", path.display());
-    }
-    if let Some(path) = &cli.disk_output {
-        write_exported_disk(path, report.disk_vdk.as_deref())?;
-        println!("disk: {}", path.display());
-    }
-    if let Some(path) = &cli.dump_text_png {
-        let framebuffer = report
-            .text_framebuffer
-            .as_deref()
-            .ok_or_else(|| "text framebuffer was not captured".to_owned())?;
-        write_text_png(path, framebuffer)?;
-        println!("text png: {}", path.display());
-    }
-    if let Some(path) = &cli.screenshot {
-        let framebuffer = report
-            .framebuffer
-            .as_deref()
-            .ok_or_else(|| "framebuffer was not captured".to_owned())?;
-        write_screenshot_png(
-            path,
-            framebuffer,
-            cli.screenshot_format,
-            report.framebuffer_cycles.unwrap_or(report.cycles),
-        )?;
-        println!("screenshot: {}", path.display());
-    }
-    Ok(())
-}
-
 pub(crate) fn parse_model(value: &str) -> Result<Model, String> {
-    Model::from_variant_id(value)
-        .ok_or_else(|| "--model expects dragon32, dragon64, coco1 or coco2".to_owned())
+    Model::from_variant_id(value).ok_or_else(|| "--model expects coco1, coco or coco2".to_owned())
 }
 
 pub(crate) fn parse_u64(value: &str, flag: &str) -> Result<u64, String> {
@@ -894,31 +707,9 @@ fn parse_u8(value: &str, flag: &str) -> Result<u8, String> {
     u8::try_from(parsed).map_err(|err| format!("{flag} value {value} is too large: {err}"))
 }
 
-fn parse_u16(value: &str, flag: &str) -> Result<u16, String> {
-    let parsed = parse_u64(value, flag)?;
-    u16::try_from(parsed).map_err(|err| format!("{flag} value {value} is too large: {err}"))
-}
-
 pub(crate) fn parse_u32(value: &str, flag: &str) -> Result<u32, String> {
     let parsed = parse_u64(value, flag)?;
     u32::try_from(parsed).map_err(|err| format!("{flag} value {value} is too large: {err}"))
-}
-
-pub(crate) fn parse_address_range(value: &str, flag: &str) -> Result<AddressRange, String> {
-    let (start, end) = value
-        .split_once('-')
-        .map_or((value, value), |(start, end)| (start, end));
-    if start.is_empty() || end.is_empty() {
-        return Err(format!("invalid {flag} value {value}; expected A or A-B"));
-    }
-    let start = parse_u16(start, flag)?;
-    let end = parse_u16(end, flag)?;
-    if start > end {
-        return Err(format!(
-            "invalid {flag} value {value}; start must be <= end"
-        ));
-    }
-    Ok(AddressRange::new(start, end))
 }
 
 pub(crate) fn parse_f32(value: &str, flag: &str) -> Result<f32, String> {
@@ -942,29 +733,6 @@ pub(crate) fn parse_screenshot_format(
         "xroar-zoomed" => Ok(SmokeScreenshotFormat::XroarZoomed),
         _ => Err(format!(
             "invalid {flag} value {value}; expected diagnostic or xroar-zoomed"
-        )),
-    }
-}
-
-pub(crate) fn parse_screenshot_phase(
-    value: &str,
-    flag: &str,
-) -> Result<SmokeScreenshotPhase, String> {
-    match value {
-        "immediate" => Ok(SmokeScreenshotPhase::Immediate),
-        "completed-frame" => Ok(SmokeScreenshotPhase::CompletedFrame),
-        _ => Err(format!(
-            "invalid {flag} value {value}; expected immediate or completed-frame"
-        )),
-    }
-}
-
-pub(crate) fn parse_screenshot_source(value: &str, flag: &str) -> Result<ScreenshotSource, String> {
-    match value {
-        "beam" => Ok(ScreenshotSource::Beam),
-        "static" => Ok(ScreenshotSource::Static),
-        _ => Err(format!(
-            "invalid {flag} value {value}; expected beam or static"
         )),
     }
 }
@@ -1159,24 +927,6 @@ fn axis_sweep_value(sweep: SmokeJoystickAxisSweep, step: u32) -> i16 {
     (value + 0.5).floor() as i16
 }
 
-pub(crate) fn parse_matrix_key(value: &str) -> Result<MatrixKey, String> {
-    let (row, column) = value
-        .split_once(',')
-        .ok_or_else(|| format!("invalid --press-matrix value {value}; expected R,C"))?;
-    Ok(MatrixKey::new(
-        parse_usize(row, "--press-matrix row")?,
-        parse_usize(column, "--press-matrix column")?,
-    ))
-}
-
-pub(crate) fn parse_dragon_key(value: &str) -> Result<DragonKey, String> {
-    DragonKey::from_label(value).ok_or_else(|| {
-        format!(
-            "unknown Dragon key {value:?}; use a Dragon key label such as A, 1, @, enter, clear, break, shift, space, up, down, left, or right"
-        )
-    })
-}
-
 fn run_smoke_matrix(
     cli: &Dragon,
     firmware: &LoadedDragonFirmware,
@@ -1185,14 +935,6 @@ fn run_smoke_matrix(
         .smoke_root
         .as_deref()
         .ok_or_else(|| "--smoke-root is required".to_owned())?;
-    if cli.model == Model::Dragon64Pal
-        && (cli.xroar_bin.is_some() || cli.xroar_reference_dir.is_some())
-    {
-        return Err(
-            "Dragon 64 --smoke-root does not support XRoar references because the script only supplies one ROM to XRoar"
-                .to_owned(),
-        );
-    }
     let xroar = xroar_reference_config(cli)?;
     let mut tapes = Vec::new();
     collect_tape_candidates(root, &mut tapes)?;
@@ -1273,29 +1015,18 @@ fn run_snapshot_smoke_matrix(
         .snapshot_smoke_root
         .as_deref()
         .ok_or_else(|| "--snapshot-smoke-root is required".to_owned())?;
-    if cli.model == Model::Dragon64Pal
-        && (cli.xroar_bin.is_some() || cli.xroar_reference_dir.is_some())
-    {
+    if cli.xroar_bin.is_some() || cli.xroar_reference_dir.is_some() {
         return Err(
-            "Dragon 64 --snapshot-smoke-root does not support XRoar references because the script only supplies one ROM to XRoar"
+            "--snapshot-smoke-root does not support XRoar references: they need the Dragon 32 low-level machine, which this emulator does not have"
                 .to_owned(),
         );
     }
-    let xroar = xroar_reference_config(cli)?;
     let mut snapshots = Vec::new();
     collect_snapshot_candidates(root, &mut snapshots)?;
     snapshots.sort();
     if let Some(dir) = &cli.smoke_screenshot_dir {
         fs::create_dir_all(dir)
             .map_err(|err| format!("failed to create {}: {err}", dir.display()))?;
-    }
-    if let Some(config) = &xroar {
-        fs::create_dir_all(&config.output_dir).map_err(|err| {
-            format!(
-                "failed to create XRoar reference dir {}: {err}",
-                config.output_dir.display()
-            )
-        })?;
     }
 
     let mut rows = Vec::with_capacity(snapshots.len());
@@ -1305,11 +1036,6 @@ fn run_snapshot_smoke_matrix(
             .smoke_screenshot_dir
             .as_ref()
             .map(|dir| dir.join(format!("{index:04}-{}.png", safe_stem(snapshot_path))));
-        let xroar_stem = xroar.as_ref().map(|config| {
-            config
-                .output_dir
-                .join(format!("{index:04}-{}", safe_stem(snapshot_path)))
-        });
         let row = scan_snapshot_candidate(
             snapshot_path,
             firmware,
@@ -1318,11 +1044,7 @@ fn run_snapshot_smoke_matrix(
                 run_limit: cli.smoke_run_limit,
                 screenshot_path: screenshot_path.as_deref(),
                 screenshot_format: cli.smoke_screenshot_format,
-                screenshot_phase: cli.screenshot_phase,
                 cycle_limit: cli.cycles,
-                trace_limit: cli.trace_limit,
-                xroar: xroar.as_ref(),
-                xroar_stem: xroar_stem.as_deref(),
             },
         );
         rows.push(row);
@@ -1366,9 +1088,7 @@ fn run_bin_smoke_matrix(
                 run_limit: cli.smoke_run_limit,
                 screenshot_path: screenshot_path.as_deref(),
                 screenshot_format: cli.smoke_screenshot_format,
-                screenshot_phase: cli.screenshot_phase,
                 cycle_limit: cli.cycles,
-                trace_limit: cli.trace_limit,
             },
         );
         rows.push(row);
@@ -1967,7 +1687,7 @@ fn scan_bin_candidate(
 
     let runtime = if *runtime_smokes < smoke.run_limit {
         *runtime_smokes += 1;
-        Some(run_bin_smoke(firmware, &loaded.bytes, &program, smoke))
+        Some(run_bin_smoke_runtime(firmware, &loaded.bytes, smoke))
     } else {
         None
     };
@@ -2019,7 +1739,7 @@ fn scan_snapshot_candidate(
 
     let runtime = if *runtime_smokes < smoke.run_limit {
         *runtime_smokes += 1;
-        Some(run_snapshot_smoke(
+        Some(run_snapshot_smoke_runtime(
             firmware,
             &loaded.bytes,
             &snapshot,
@@ -2035,190 +1755,6 @@ fn scan_snapshot_candidate(
         parse_status: "ok".to_owned(),
         runtime,
         error: None,
-    }
-}
-
-fn run_snapshot_smoke(
-    firmware: &LoadedDragonFirmware,
-    snapshot_bytes: &[u8],
-    snapshot: &PcDragonSnapshot,
-    smoke: SnapshotSmokeOptions<'_>,
-) -> SnapshotRuntimeSmoke {
-    if firmware.model == Model::Dragon64Pal {
-        return run_snapshot_smoke_runtime(firmware, snapshot_bytes, snapshot, smoke);
-    }
-
-    let report = run_harness_with_keyboard(
-        &firmware.rom,
-        DragonKeyboard::new(),
-        HarnessRunOptions {
-            cartridge: None,
-            disk: None,
-            program: None,
-            snapshot: Some(snapshot),
-            cycle_limit: smoke.cycle_limit,
-            trace_limit: smoke.trace_limit,
-            fetch_watch: Vec::new(),
-            write_watch: Vec::new(),
-            dump_text: true,
-            dump_ram: false,
-            export_disk: false,
-            dump_text_framebuffer: false,
-            capture_framebuffer: true,
-            capture_framebuffer_phase: smoke.screenshot_phase,
-            capture_framebuffer_source: ScreenshotSource::Beam,
-        },
-    );
-    let framebuffer = report.framebuffer.as_deref().unwrap_or(&[]);
-    let (distinct_colors, non_background_pixels) = framebuffer_stats(framebuffer);
-    let screenshot = match (smoke.screenshot_path, report.framebuffer.as_deref()) {
-        (Some(path), Some(framebuffer)) => {
-            if let Err(err) = write_screenshot_png(
-                path,
-                framebuffer,
-                smoke.screenshot_format,
-                report.framebuffer_cycles.unwrap_or(report.cycles),
-            ) {
-                return failed_snapshot_smoke(
-                    snapshot,
-                    report,
-                    distinct_colors,
-                    non_background_pixels,
-                    err,
-                );
-            }
-            Some(path.display().to_string())
-        }
-        _ => None,
-    };
-    let classification =
-        classify_snapshot_smoke(report.stop_reason, distinct_colors, non_background_pixels);
-    let comparison_screenshot =
-        if matches!(smoke.screenshot_format, SmokeScreenshotFormat::XroarZoomed) {
-            screenshot.as_deref().map(Path::new)
-        } else {
-            None
-        };
-    let screenshot_cycles = report.framebuffer_cycles.unwrap_or(report.cycles);
-    let screenshot_master_ticks = report
-        .framebuffer_master_ticks
-        .unwrap_or(report.master_ticks);
-    let use_master_timed_reference =
-        matches!(smoke.screenshot_phase, SmokeScreenshotPhase::CompletedFrame)
-            && report.framebuffer_master_ticks.is_some();
-    let xroar_reference_settle_seconds =
-        xroar_snapshot_settle_seconds(screenshot_cycles, screenshot_master_ticks);
-    let xroar_reference_trap =
-        if smoke.xroar.is_some() && smoke.xroar_stem.is_some() && !use_master_timed_reference {
-            xroar_snapshot_reference_trap(
-                &firmware.rom,
-                snapshot,
-                screenshot_cycles,
-                smoke.trace_limit,
-            )
-        } else {
-            None
-        };
-    let (xroar_reference_screenshot, xroar_reference_error, xroar_reference_comparison) =
-        match (smoke.xroar, smoke.xroar_stem) {
-            (Some(config), Some(stem)) => match capture_xroar_snapshot_reference(
-                config,
-                &firmware.rom,
-                snapshot,
-                comparison_screenshot,
-                stem,
-                XroarSnapshotReferenceTiming {
-                    trap: xroar_reference_trap,
-                    settle_seconds: xroar_reference_settle_seconds,
-                    start_immediate: use_master_timed_reference,
-                },
-            ) {
-                Ok(reference) => (
-                    Some(reference.path.display().to_string()),
-                    None,
-                    reference.comparison,
-                ),
-                Err(err) => (None, Some(err), None),
-            },
-            _ => (None, None, None),
-        };
-
-    SnapshotRuntimeSmoke {
-        classification,
-        stop_reason: format_stop_reason(report.stop_reason),
-        cycles: report.cycles,
-        instructions: report.instructions,
-        pc: report.pc,
-        load_address: snapshot.load_address,
-        ram_len: snapshot.ram.len(),
-        text_screen_base: report.text_screen_base,
-        distinct_colors,
-        non_background_pixels,
-        screen_text: report
-            .text_screen
-            .as_deref()
-            .map(|text| text.lines().map(str::to_owned).collect())
-            .unwrap_or_default(),
-        screenshot,
-        screenshot_cycles: report.framebuffer_cycles,
-        screenshot_master_ticks: report.framebuffer_master_ticks,
-        screenshot_frame_phase_cycles: report
-            .framebuffer_cycles
-            .map(|_| report.video_phase.frame_master_tick),
-        video_phase: video_phase_summary(report.video_phase),
-        trace_signature: snapshot_trace_signature(&report, framebuffer),
-        xroar_reference_screenshot,
-        xroar_reference_settle_seconds: smoke.xroar.map(|_| xroar_reference_settle_seconds),
-        xroar_reference_trap_pc: xroar_reference_trap.map(|trap| trap.pc),
-        xroar_reference_trap_count: xroar_reference_trap.map(|trap| trap.count),
-        xroar_reference_error,
-        xroar_reference_comparison,
-        xroar_reference_comparison_error: None,
-        vdg_trace: vdg_trace_summary(&report),
-        error: None,
-    }
-}
-
-fn failed_snapshot_smoke(
-    snapshot: &PcDragonSnapshot,
-    report: HarnessReport,
-    distinct_colors: usize,
-    non_background_pixels: usize,
-    error: String,
-) -> SnapshotRuntimeSmoke {
-    SnapshotRuntimeSmoke {
-        classification: SnapshotSmokeClassification::Error,
-        stop_reason: format_stop_reason(report.stop_reason),
-        cycles: report.cycles,
-        instructions: report.instructions,
-        pc: report.pc,
-        load_address: snapshot.load_address,
-        ram_len: snapshot.ram.len(),
-        text_screen_base: report.text_screen_base,
-        distinct_colors,
-        non_background_pixels,
-        screen_text: report
-            .text_screen
-            .as_deref()
-            .map(|text| text.lines().map(str::to_owned).collect())
-            .unwrap_or_default(),
-        screenshot: None,
-        screenshot_cycles: report.framebuffer_cycles,
-        screenshot_master_ticks: report.framebuffer_master_ticks,
-        screenshot_frame_phase_cycles: report
-            .framebuffer_cycles
-            .map(|_| report.video_phase.frame_master_tick),
-        video_phase: video_phase_summary(report.video_phase),
-        trace_signature: snapshot_trace_signature(&report, &[]),
-        xroar_reference_screenshot: None,
-        xroar_reference_settle_seconds: None,
-        xroar_reference_trap_pc: None,
-        xroar_reference_trap_count: None,
-        xroar_reference_error: None,
-        xroar_reference_comparison: None,
-        xroar_reference_comparison_error: None,
-        vdg_trace: vdg_trace_summary(&report),
-        error: Some(error),
     }
 }
 
@@ -2288,83 +1824,6 @@ fn failed_snapshot_runtime_smoke(
         xroar_reference_comparison_error: None,
         vdg_trace: None,
         error: Some(error),
-    }
-}
-
-fn run_bin_smoke(
-    firmware: &LoadedDragonFirmware,
-    program_bytes: &[u8],
-    program: &DragonBinImage,
-    smoke: BinSmokeOptions<'_>,
-) -> BinRuntimeSmoke {
-    if firmware.model == Model::Dragon64Pal {
-        return run_bin_smoke_runtime(firmware, program_bytes, smoke);
-    }
-
-    let report = run_harness_with_keyboard(
-        &firmware.rom,
-        DragonKeyboard::new(),
-        HarnessRunOptions {
-            cartridge: None,
-            disk: None,
-            program: Some(program),
-            snapshot: None,
-            cycle_limit: smoke.cycle_limit,
-            trace_limit: smoke.trace_limit,
-            fetch_watch: Vec::new(),
-            write_watch: Vec::new(),
-            dump_text: true,
-            dump_ram: false,
-            export_disk: false,
-            dump_text_framebuffer: false,
-            capture_framebuffer: true,
-            capture_framebuffer_phase: smoke.screenshot_phase,
-            capture_framebuffer_source: ScreenshotSource::Beam,
-        },
-    );
-    let framebuffer = report.framebuffer.as_deref().unwrap_or(&[]);
-    let (distinct_colors, non_background_pixels) = framebuffer_stats(framebuffer);
-    let screenshot = match (smoke.screenshot_path, report.framebuffer.as_deref()) {
-        (Some(path), Some(framebuffer)) => {
-            if let Err(err) = write_screenshot_png(
-                path,
-                framebuffer,
-                smoke.screenshot_format,
-                report.framebuffer_cycles.unwrap_or(report.cycles),
-            ) {
-                return failed_bin_smoke(report, distinct_colors, non_background_pixels, err);
-            }
-            Some(path.display().to_string())
-        }
-        _ => None,
-    };
-    let classification =
-        classify_snapshot_smoke(report.stop_reason, distinct_colors, non_background_pixels);
-
-    BinRuntimeSmoke {
-        classification,
-        stop_reason: format_stop_reason(report.stop_reason),
-        cycles: report.cycles,
-        instructions: report.instructions,
-        pc: report.pc,
-        text_screen_base: report.text_screen_base,
-        distinct_colors,
-        non_background_pixels,
-        screen_text: report
-            .text_screen
-            .as_deref()
-            .map(|text| text.lines().map(str::to_owned).collect())
-            .unwrap_or_default(),
-        screenshot,
-        screenshot_cycles: report.framebuffer_cycles,
-        screenshot_master_ticks: report.framebuffer_master_ticks,
-        screenshot_frame_phase_cycles: report
-            .framebuffer_cycles
-            .map(|_| report.video_phase.frame_master_tick),
-        video_phase: video_phase_summary(report.video_phase),
-        trace_signature: snapshot_trace_signature(&report, framebuffer),
-        vdg_trace: vdg_trace_summary(&report),
-        error: None,
     }
 }
 
@@ -2864,308 +2323,6 @@ fn runtime_trace_signature(
         vdg_mode_writes: 0,
         framebuffer_words: framebuffer.len(),
     }
-}
-
-fn failed_bin_smoke(
-    report: HarnessReport,
-    distinct_colors: usize,
-    non_background_pixels: usize,
-    error: String,
-) -> BinRuntimeSmoke {
-    BinRuntimeSmoke {
-        classification: SnapshotSmokeClassification::Error,
-        stop_reason: format_stop_reason(report.stop_reason),
-        cycles: report.cycles,
-        instructions: report.instructions,
-        pc: report.pc,
-        text_screen_base: report.text_screen_base,
-        distinct_colors,
-        non_background_pixels,
-        screen_text: report
-            .text_screen
-            .as_deref()
-            .map(|text| text.lines().map(str::to_owned).collect())
-            .unwrap_or_default(),
-        screenshot: None,
-        screenshot_cycles: report.framebuffer_cycles,
-        screenshot_master_ticks: report.framebuffer_master_ticks,
-        screenshot_frame_phase_cycles: report
-            .framebuffer_cycles
-            .map(|_| report.video_phase.frame_master_tick),
-        video_phase: video_phase_summary(report.video_phase),
-        trace_signature: snapshot_trace_signature(&report, &[]),
-        vdg_trace: vdg_trace_summary(&report),
-        error: Some(error),
-    }
-}
-
-fn xroar_snapshot_reference_trap(
-    rom: &[u8; ROM_SIZE],
-    snapshot: &PcDragonSnapshot,
-    target_cycles: u64,
-    trace_limit: usize,
-) -> Option<XroarSnapshotTrap> {
-    let probe = run_harness_with_keyboard(
-        rom,
-        DragonKeyboard::new(),
-        HarnessRunOptions {
-            cartridge: None,
-            disk: None,
-            program: None,
-            snapshot: Some(snapshot),
-            cycle_limit: target_cycles,
-            trace_limit: 0,
-            fetch_watch: Vec::new(),
-            write_watch: Vec::new(),
-            dump_text: false,
-            dump_ram: false,
-            export_disk: false,
-            dump_text_framebuffer: false,
-            capture_framebuffer: false,
-            capture_framebuffer_phase: SmokeScreenshotPhase::Immediate,
-            capture_framebuffer_source: ScreenshotSource::Beam,
-        },
-    );
-    let fetch = probe.last_fetch?;
-    let report = run_harness_with_keyboard(
-        rom,
-        DragonKeyboard::new(),
-        HarnessRunOptions {
-            cartridge: None,
-            disk: None,
-            program: None,
-            snapshot: Some(snapshot),
-            cycle_limit: target_cycles,
-            trace_limit,
-            fetch_watch: vec![AddressRange::new(fetch.pc, fetch.pc)],
-            write_watch: Vec::new(),
-            dump_text: false,
-            dump_ram: false,
-            export_disk: false,
-            dump_text_framebuffer: false,
-            capture_framebuffer: false,
-            capture_framebuffer_phase: SmokeScreenshotPhase::Immediate,
-            capture_framebuffer_source: ScreenshotSource::Beam,
-        },
-    );
-    let count = report
-        .dropped_watched_fetches
-        .saturating_add(report.watched_fetches.len());
-    (count != 0).then_some(XroarSnapshotTrap {
-        pc: fetch.pc,
-        count,
-    })
-}
-
-const fn video_phase_summary(phase: DragonVideoPhase) -> VideoPhaseSummary {
-    VideoPhaseSummary {
-        frame_master_tick: phase.frame_master_tick,
-        physical_line: phase.physical_line,
-        line_master_tick: phase.line_master_tick,
-        visible_line: phase.visible_line,
-        active_y: phase.active_y,
-        active_x: phase.active_x,
-    }
-}
-
-fn snapshot_trace_signature(report: &HarnessReport, framebuffer: &[u32]) -> SnapshotTraceSignature {
-    let mut hasher = StableTraceHasher::new();
-    hasher.write_u8(match report.stop_reason {
-        StopReason::CycleLimit => 0,
-        StopReason::CpuHalted => 1,
-    });
-    hasher.write_u64(report.cycles);
-    hasher.write_u64(report.master_ticks);
-    hasher.write_u64(report.instructions);
-    hasher.write_u16(report.pc);
-    hasher.write_u16(report.addr);
-    hasher.write_bool(report.rw);
-    hasher.write_u16(report.text_screen_base);
-    write_video_phase_signature(&mut hasher, report.video_phase);
-    hasher.write_usize(report.dropped_trace);
-    for fetch in &report.trace {
-        hasher.write_u64(fetch.cycle);
-        hasher.write_u64(fetch.master_tick);
-        hasher.write_u16(fetch.pc);
-        hasher.write_u8(fetch.opcode);
-    }
-    hasher.write_usize(report.dropped_vdg_samples);
-    for sample in &report.vdg_samples {
-        hasher.write_u64(sample.cycle);
-        hasher.write_u64(sample.frame_master_tick);
-        hasher.write_u64(sample.fetch_frame_master_tick);
-        hasher.write_usize(sample.line);
-        hasher.write_usize(sample.active_y);
-        hasher.write_usize(sample.byte_x);
-        hasher.write_usize(sample.display_offset);
-        hasher.write_u8(sample.raw);
-        hasher.write_u16(sample.display_base);
-        hasher.write_u8(sample.sam_video_mode);
-        hasher.write_u8(sample.sam_display_offset);
-        hasher.write_u8(sample.pia1_pb);
-        hasher.write_bool(sample.graphics);
-        hasher.write_bool(sample.css);
-        hasher.write_bool(sample.int_ext);
-        hasher.write_u8(sample.gm);
-    }
-    hasher.write_usize(report.dropped_vdg_mode_writes);
-    for write in &report.vdg_mode_writes {
-        hasher.write_u64(write.cycle);
-        hasher.write_u64(write.frame_master_tick);
-        hasher.write_option_usize(write.line);
-        hasher.write_option_usize(write.active_y);
-        hasher.write_option_usize(write.active_x);
-        hasher.write_u16(write.addr);
-        hasher.write_u8(write.value);
-        hasher.write_bool(write.graphics);
-        hasher.write_bool(write.css);
-        hasher.write_bool(write.int_ext);
-        hasher.write_u8(write.gm);
-    }
-    hasher.write_usize(framebuffer.len());
-    for &pixel in framebuffer {
-        hasher.write_u32(pixel);
-    }
-    if let Some(text) = &report.text_screen {
-        hasher.write_str(text);
-    }
-
-    SnapshotTraceSignature {
-        hash: hasher.finish_hex(),
-        trace_entries: report.trace.len(),
-        vdg_samples: report.vdg_samples.len(),
-        vdg_mode_writes: report.vdg_mode_writes.len(),
-        framebuffer_words: framebuffer.len(),
-    }
-}
-
-fn write_video_phase_signature(hasher: &mut StableTraceHasher, phase: DragonVideoPhase) {
-    hasher.write_u64(phase.frame_master_tick);
-    hasher.write_usize(phase.physical_line);
-    hasher.write_u64(phase.line_master_tick);
-    hasher.write_option_usize(phase.visible_line);
-    hasher.write_option_usize(phase.active_y);
-    hasher.write_option_usize(phase.active_x);
-}
-
-#[derive(Debug, Clone, Copy)]
-struct StableTraceHasher {
-    hash: u64,
-}
-
-impl StableTraceHasher {
-    const OFFSET: u64 = 0xCBF2_9CE4_8422_2325;
-    const PRIME: u64 = 0x0000_0100_0000_01B3;
-
-    const fn new() -> Self {
-        Self { hash: Self::OFFSET }
-    }
-
-    fn write_u8(&mut self, value: u8) {
-        self.hash ^= u64::from(value);
-        self.hash = self.hash.wrapping_mul(Self::PRIME);
-    }
-
-    fn write_bool(&mut self, value: bool) {
-        self.write_u8(u8::from(value));
-    }
-
-    fn write_u16(&mut self, value: u16) {
-        for byte in value.to_le_bytes() {
-            self.write_u8(byte);
-        }
-    }
-
-    fn write_u32(&mut self, value: u32) {
-        for byte in value.to_le_bytes() {
-            self.write_u8(byte);
-        }
-    }
-
-    fn write_u64(&mut self, value: u64) {
-        for byte in value.to_le_bytes() {
-            self.write_u8(byte);
-        }
-    }
-
-    fn write_usize(&mut self, value: usize) {
-        self.write_u64(value as u64);
-    }
-
-    fn write_option_usize(&mut self, value: Option<usize>) {
-        match value {
-            Some(value) => {
-                self.write_bool(true);
-                self.write_usize(value);
-            }
-            None => self.write_bool(false),
-        }
-    }
-
-    fn write_str(&mut self, value: &str) {
-        self.write_usize(value.len());
-        for &byte in value.as_bytes() {
-            self.write_u8(byte);
-        }
-    }
-
-    fn finish_hex(self) -> String {
-        format!("{:016x}", self.hash)
-    }
-}
-
-fn vdg_trace_summary(report: &HarnessReport) -> Option<VdgTraceSummary> {
-    if report.vdg_samples.is_empty()
-        && report.dropped_vdg_samples == 0
-        && report.vdg_mode_writes.is_empty()
-        && report.dropped_vdg_mode_writes == 0
-    {
-        return None;
-    }
-
-    let mode_writes: Vec<_> = report
-        .vdg_mode_writes
-        .iter()
-        .map(|write| VdgModeWriteSummary {
-            cycle: write.cycle,
-            frame_master_tick: write.frame_master_tick,
-            line: write.line,
-            active_y: write.active_y,
-            active_x: write.active_x,
-            addr: write.addr,
-            value: write.value,
-            graphics: write.graphics,
-            css: write.css,
-            int_ext: write.int_ext,
-            gm: write.gm,
-        })
-        .collect();
-
-    Some(VdgTraceSummary {
-        dropped_samples: report.dropped_vdg_samples,
-        dropped_mode_writes: report.dropped_vdg_mode_writes,
-        dropped_device_accesses: report.dropped_device_accesses,
-        samples: report
-            .vdg_samples
-            .iter()
-            .map(|sample| VdgSampleSummary {
-                cycle: sample.cycle,
-                frame_master_tick: sample.frame_master_tick,
-                line: sample.line,
-                active_y: sample.active_y,
-                byte_x: sample.byte_x,
-                display_base: sample.display_base,
-                sam_video_mode: sample.sam_video_mode,
-                sam_display_offset: sample.sam_display_offset,
-                pia1_pb: sample.pia1_pb,
-                graphics: sample.graphics,
-                css: sample.css,
-                int_ext: sample.int_ext,
-                gm: sample.gm,
-            })
-            .collect(),
-        mode_writes,
-    })
 }
 
 fn classify_snapshot_smoke(
@@ -3919,24 +3076,18 @@ fn compare_images(emu: &DecodedImage, reference: &DecodedImage) -> ImageComparis
     }
 }
 
+/// The two ROM files XRoar's CoCo machines read.
+#[derive(Debug, Clone, Copy)]
+struct XroarRomPaths<'a> {
+    extbas: &'a Path,
+    bas: &'a Path,
+}
+
 #[derive(Debug)]
 struct XroarReferenceCapture {
     path: PathBuf,
     motoroff: usize,
     comparison: Option<ImageComparison>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct XroarSnapshotTrap {
-    pc: u16,
-    count: usize,
-}
-
-#[derive(Clone, Copy, Debug)]
-struct XroarSnapshotReferenceTiming {
-    trap: Option<XroarSnapshotTrap>,
-    settle_seconds: f32,
-    start_immediate: bool,
 }
 
 fn capture_best_xroar_reference(
@@ -3948,7 +3099,11 @@ fn capture_best_xroar_reference(
     comparison_screenshot: Option<&Path>,
     stem: &Path,
 ) -> Result<XroarReferenceCapture, String> {
-    let rom_path = write_temp_bytes("rom", "rom", rom)?;
+    // The 16 KiB image is Extended Color BASIC followed by Color BASIC;
+    // XRoar takes each half as its own ROM.
+    let (extbas, bas) = rom.split_at(ROM_SIZE / 2);
+    let extbas_path = write_temp_bytes("extbas", "rom", extbas)?;
+    let bas_path = write_temp_bytes("bas", "rom", bas)?;
     let tape_path = write_temp_bytes("tape", "cas", tape_bytes)?;
     let result = capture_best_xroar_reference_inner(
         config,
@@ -3956,114 +3111,15 @@ fn capture_best_xroar_reference(
         start_command,
         comparison_screenshot,
         stem,
-        &rom_path,
+        &XroarRomPaths {
+            extbas: &extbas_path,
+            bas: &bas_path,
+        },
         &tape_path,
     );
-    let _ = fs::remove_file(&rom_path);
+    let _ = fs::remove_file(&extbas_path);
+    let _ = fs::remove_file(&bas_path);
     let _ = fs::remove_file(&tape_path);
-    result
-}
-
-fn capture_xroar_snapshot_reference(
-    config: &XroarReferenceConfig,
-    rom: &[u8; ROM_SIZE],
-    snapshot: &PcDragonSnapshot,
-    comparison_screenshot: Option<&Path>,
-    stem: &Path,
-    timing: XroarSnapshotReferenceTiming,
-) -> Result<XroarReferenceCapture, String> {
-    let rom_path = write_temp_bytes("rom", "rom", rom)?;
-    let template_path = write_temp_path("snapshot-template", "sna")?;
-    let template_result = run_xroar_snapshot_template_command(config, &rom_path, &template_path)
-        .and_then(|()| {
-            fs::read(&template_path)
-                .map_err(|err| format!("failed to read {}: {err}", template_path.display()))
-        });
-    let snapshot_path = template_result
-        .and_then(|template| xroar_v2_snapshot_bytes(&template, snapshot))
-        .and_then(|bytes| write_temp_bytes("snapshot", "sna", &bytes));
-    let output_path = stem.with_extension("xroar.png");
-    let result = snapshot_path.and_then(|snapshot_path| {
-        let result = (if let Some(trap) = timing.trap {
-            run_xroar_snapshot_trap_reference_command(
-                config,
-                &rom_path,
-                &snapshot_path,
-                trap,
-                &output_path,
-            )
-        } else {
-            let trap_condition = if timing.start_immediate {
-                "immediate".to_owned()
-            } else {
-                xroar_snapshot_trap_condition(snapshot)
-            };
-            run_xroar_snapshot_reference_command(
-                config,
-                &rom_path,
-                &snapshot_path,
-                &trap_condition,
-                &output_path,
-                timing.settle_seconds,
-            )
-        })
-        .and_then(|path| {
-            let comparison = comparison_screenshot
-                .map(|screenshot| compare_png_files(screenshot, &path))
-                .transpose()?;
-            Ok(XroarReferenceCapture {
-                path,
-                motoroff: 0,
-                comparison,
-            })
-        });
-        let _ = fs::remove_file(&snapshot_path);
-        result
-    });
-    let _ = fs::remove_file(&rom_path);
-    let _ = fs::remove_file(&template_path);
-    result
-}
-
-fn write_xroar_snapshot_out(
-    cli: &Dragon,
-    snapshot: &PcDragonSnapshot,
-    output_path: &Path,
-) -> Result<(), String> {
-    let xroar_bin = cli
-        .xroar_bin
-        .as_ref()
-        .ok_or_else(|| "--xroar-snapshot-out requires --xroar-bin".to_owned())?;
-    if let Some(parent) = output_path.parent() {
-        fs::create_dir_all(parent)
-            .map_err(|err| format!("failed to create {}: {err}", parent.display()))?;
-    }
-    let config = XroarReferenceConfig {
-        bin: xroar_bin.clone(),
-        output_dir: output_path
-            .parent()
-            .map_or_else(|| PathBuf::from("."), Path::to_path_buf),
-        motoroff: None,
-        settle_seconds: DEFAULT_XROAR_SETTLE_SECONDS,
-        timeout_seconds: DEFAULT_XROAR_TIMEOUT_SECONDS,
-    };
-
-    let rom_path = output_path.with_extension("rom");
-    fs::write(&rom_path, load_rom(&required_rom(cli)?)?)
-        .map_err(|err| format!("failed to write {}: {err}", rom_path.display()))?;
-    let template_path = write_temp_path("snapshot-template", "sna")?;
-    let template_result = run_xroar_snapshot_template_command(&config, &rom_path, &template_path)
-        .and_then(|()| {
-            fs::read(&template_path)
-                .map_err(|err| format!("failed to read {}: {err}", template_path.display()))
-        });
-    let result = template_result
-        .and_then(|template| xroar_v2_snapshot_bytes(&template, snapshot))
-        .and_then(|bytes| {
-            fs::write(output_path, bytes)
-                .map_err(|err| format!("failed to write {}: {err}", output_path.display()))
-        });
-    let _ = fs::remove_file(&template_path);
     result
 }
 
@@ -4073,7 +3129,7 @@ fn capture_best_xroar_reference_inner(
     start_command: Option<&str>,
     comparison_screenshot: Option<&Path>,
     stem: &Path,
-    rom_path: &Path,
+    roms: &XroarRomPaths<'_>,
     tape_path: &Path,
 ) -> Result<XroarReferenceCapture, String> {
     let candidates = xroar_motoroff_candidates(config.motoroff, command, start_command);
@@ -4091,7 +3147,7 @@ fn capture_best_xroar_reference_inner(
             command,
             start_command,
             motoroff,
-            rom_path,
+            roms,
             tape_path,
             &output_path,
         ) {
@@ -4124,198 +3180,12 @@ fn capture_best_xroar_reference_inner(
     })
 }
 
-fn run_xroar_snapshot_reference_command(
-    config: &XroarReferenceConfig,
-    rom_path: &Path,
-    snapshot_path: &Path,
-    trap_condition: &str,
-    output_path: &Path,
-    settle_seconds: f32,
-) -> Result<PathBuf, String> {
-    if let Some(parent) = output_path.parent() {
-        fs::create_dir_all(parent)
-            .map_err(|err| format!("failed to create {}: {err}", parent.display()))?;
-    }
-    let _ = fs::remove_file(output_path);
-
-    let mut command = Command::new(&config.bin);
-    command
-        .arg("-ui")
-        .arg("null")
-        .arg("-ao")
-        .arg("null")
-        .arg("-no-ratelimit")
-        .arg("-vo-picture")
-        .arg("zoomed")
-        .arg("-machine")
-        .arg("dragon32");
-    append_xroar_rom_args(&mut command, rom_path)?;
-    let output = command
-        .arg("-load")
-        .arg(snapshot_path)
-        .arg("-trap")
-        .arg(trap_condition)
-        .arg("-trap-timeout")
-        .arg(format_seconds(settle_seconds))
-        .arg("-trap-timeout-screenshot")
-        .arg(output_path)
-        .arg("-timeout")
-        .arg(format_seconds(config.timeout_seconds))
-        .arg("-q")
-        .output()
-        .map_err(|err| format!("failed to run {}: {err}", config.bin.display()))?;
-
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(format!(
-            "XRoar exited with status {}: {}",
-            output.status,
-            stderr.trim()
-        ));
-    }
-    if !output_path.is_file() {
-        return Err(format!(
-            "XRoar did not write reference screenshot {}",
-            output_path.display()
-        ));
-    }
-    Ok(output_path.to_owned())
-}
-
-fn run_xroar_snapshot_trap_reference_command(
-    config: &XroarReferenceConfig,
-    rom_path: &Path,
-    snapshot_path: &Path,
-    trap: XroarSnapshotTrap,
-    output_path: &Path,
-) -> Result<PathBuf, String> {
-    if trap.count == 0 {
-        return Err("XRoar snapshot trap count must be greater than zero".to_owned());
-    }
-    if let Some(parent) = output_path.parent() {
-        fs::create_dir_all(parent)
-            .map_err(|err| format!("failed to create {}: {err}", parent.display()))?;
-    }
-    let _ = fs::remove_file(output_path);
-
-    let trap_condition = format!("pc=0x{:04x}", trap.pc);
-    let trap_range = format!("{}-{}", trap.count, trap.count);
-    let mut command = Command::new(&config.bin);
-    command
-        .arg("-ui")
-        .arg("null")
-        .arg("-ao")
-        .arg("null")
-        .arg("-no-ratelimit")
-        .arg("-vo-picture")
-        .arg("zoomed")
-        .arg("-machine")
-        .arg("dragon32");
-    append_xroar_rom_args(&mut command, rom_path)?;
-    let output = command
-        .arg("-load")
-        .arg(snapshot_path)
-        .arg("-trap")
-        .arg(trap_condition)
-        .arg("-trap-range")
-        .arg(trap_range)
-        .arg("-trap-screenshot")
-        .arg(output_path)
-        .arg("-timeout")
-        .arg(format_seconds(config.timeout_seconds))
-        .arg("-q")
-        .output()
-        .map_err(|err| format!("failed to run {}: {err}", config.bin.display()))?;
-
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(format!(
-            "XRoar exited with status {}: {}",
-            output.status,
-            stderr.trim()
-        ));
-    }
-    if !output_path.is_file() {
-        return Err(format!(
-            "XRoar did not write reference screenshot {}",
-            output_path.display()
-        ));
-    }
-    Ok(output_path.to_owned())
-}
-
-fn run_xroar_snapshot_template_command(
-    config: &XroarReferenceConfig,
-    rom_path: &Path,
-    output_path: &Path,
-) -> Result<(), String> {
-    let _ = fs::remove_file(output_path);
-
-    let mut command = Command::new(&config.bin);
-    command
-        .arg("-ui")
-        .arg("null")
-        .arg("-ao")
-        .arg("null")
-        .arg("-no-ratelimit")
-        .arg("-machine")
-        .arg("dragon32");
-    append_xroar_rom_args(&mut command, rom_path)?;
-    let output = command
-        .arg("-trap")
-        .arg("immediate")
-        .arg("-trap-snap")
-        .arg(output_path)
-        .arg("-trap-timeout")
-        .arg("0.01")
-        .arg("-timeout")
-        .arg(format_seconds(config.timeout_seconds))
-        .arg("-q")
-        .output()
-        .map_err(|err| format!("failed to run {}: {err}", config.bin.display()))?;
-
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(format!(
-            "XRoar exited with status {} while creating v2 snapshot template: {}",
-            output.status,
-            stderr.trim()
-        ));
-    }
-    if !output_path.is_file() {
-        return Err(format!(
-            "XRoar did not write v2 snapshot template {}",
-            output_path.display()
-        ));
-    }
-    Ok(())
-}
-
-fn append_xroar_rom_args(command: &mut Command, rom_path: &Path) -> Result<(), String> {
-    let parent = rom_path
-        .parent()
-        .ok_or_else(|| format!("XRoar ROM path {} has no parent", rom_path.display()))?;
-    let filename = rom_path
-        .file_name()
-        .ok_or_else(|| format!("XRoar ROM path {} has no filename", rom_path.display()))?;
-    command
-        .arg("-rompath")
-        .arg(parent)
-        .arg("-extbas")
-        .arg(filename);
-    Ok(())
-}
-
-fn xroar_snapshot_trap_condition(snapshot: &PcDragonSnapshot) -> String {
-    format!("pc=0x{:04x}", snapshot.registers.pc)
-}
-
 fn run_xroar_reference_command(
     config: &XroarReferenceConfig,
     command: &str,
     start_command: Option<&str>,
     motoroff: usize,
-    rom_path: &Path,
+    roms: &XroarRomPaths<'_>,
     tape_path: &Path,
     output_path: &Path,
 ) -> Result<PathBuf, String> {
@@ -4339,9 +3209,11 @@ fn run_xroar_reference_command(
         .arg("-vo-picture")
         .arg("zoomed")
         .arg("-machine")
-        .arg("dragon32")
+        .arg("cocous")
         .arg("-extbas")
-        .arg(rom_path)
+        .arg(roms.extbas)
+        .arg("-bas")
+        .arg(roms.bas)
         .arg("-load-tape")
         .arg(tape_path)
         .arg("-type")
@@ -4393,732 +3265,6 @@ fn write_temp_path(kind: &str, extension: &str) -> Result<PathBuf, String> {
         process::id()
     ));
     Ok(path)
-}
-
-fn xroar_v2_snapshot_bytes(
-    template: &[u8],
-    snapshot: &PcDragonSnapshot,
-) -> Result<Vec<u8>, String> {
-    let mut bytes = template.to_vec();
-    let ram = xroar_snapshot_ram(snapshot);
-    patch_xroar_v2_ram(&mut bytes, &ram)?;
-    patch_xroar_v2_pias(&mut bytes, snapshot)?;
-    patch_xroar_v2_vdg(&mut bytes, snapshot)?;
-    patch_xroar_v2_cpu(&mut bytes, snapshot)?;
-    patch_xroar_v2_sam(&mut bytes, snapshot)?;
-    Ok(bytes)
-}
-
-fn patch_xroar_v2_ram(bytes: &mut [u8], ram: &[u8]) -> Result<(), String> {
-    let range = xroar_v2_component_range(bytes, b"RAM", Some(b"VDG"))?;
-    let bank = xroar_v2_find_tag_payload(bytes, range.start, range.end, 7)
-        .ok_or_else(|| "XRoar v2 RAM bank tag not found".to_owned())?;
-    let data = xroar_v2_find_tag_payload(bytes, bank.payload_start, range.end, 1)
-        .ok_or_else(|| "XRoar v2 RAM payload tag not found".to_owned())?;
-    if data.payload_end - data.payload_start != ram.len() {
-        return Err(format!(
-            "XRoar v2 RAM payload size mismatch: template has {}, snapshot has {}",
-            data.payload_end - data.payload_start,
-            ram.len()
-        ));
-    }
-    bytes[data.payload_start..data.payload_end].copy_from_slice(ram);
-    Ok(())
-}
-
-fn patch_xroar_v2_pias(bytes: &mut Vec<u8>, snapshot: &PcDragonSnapshot) -> Result<(), String> {
-    let peripherals = snapshot.peripherals.unwrap_or(PcDragonPeripherals {
-        ff02: 0,
-        ff03: 0,
-        ff22: 0,
-    });
-
-    patch_xroar_v2_pia(
-        bytes,
-        b"PIA0",
-        Some(b"CPU"),
-        XroarV2PiaPortB {
-            control: peripherals.ff03,
-            ddr: 0xff,
-            output: peripherals.ff02,
-            irq1: peripherals.ff03 & 0x80,
-            irq2: peripherals.ff03 & 0x40,
-        },
-    )?;
-    patch_xroar_v2_pia(
-        bytes,
-        b"PIA1",
-        Some(b"PIA0"),
-        XroarV2PiaPortB {
-            control: 0x04,
-            ddr: 0xff,
-            output: peripherals.ff22,
-            irq1: 0,
-            irq2: 0,
-        },
-    )
-}
-
-#[derive(Clone, Copy)]
-struct XroarV2PiaPortB {
-    control: u8,
-    ddr: u8,
-    output: u8,
-    irq1: u8,
-    irq2: u8,
-}
-
-fn patch_xroar_v2_pia(
-    bytes: &mut Vec<u8>,
-    component: &[u8],
-    next_component: Option<&[u8]>,
-    port_b: XroarV2PiaPortB,
-) -> Result<(), String> {
-    let range = xroar_v2_component_range(bytes, component, next_component)?;
-    let part_start = find_bytes_from_until(bytes, b"MC6821", range.start, range.end)
-        .map(|offset| offset + b"MC6821".len())
-        .ok_or_else(|| {
-            format!(
-                "XRoar v2 {} MC6821 part payload not found",
-                String::from_utf8_lossy(component)
-            )
-        })?;
-    let side_a_marker =
-        find_bytes_from_until(bytes, &[1, 0], part_start, range.end).ok_or_else(|| {
-            format!(
-                "XRoar v2 {} port A tag not found",
-                String::from_utf8_lossy(component)
-            )
-        })?;
-    let side_b_marker = find_bytes_from_until(bytes, &[2, 0], side_a_marker + 2, range.end)
-        .ok_or_else(|| {
-            format!(
-                "XRoar v2 {} port B tag not found",
-                String::from_utf8_lossy(component)
-            )
-        })?;
-    let side_a = side_a_marker + 2;
-    let mut side_a_end = side_b_marker;
-    patch_xroar_v2_pia_side_a(bytes, side_a, &mut side_a_end)?;
-    let side_b_delta = side_a_end
-        .checked_sub(side_b_marker)
-        .ok_or_else(|| "XRoar v2 PIA side range underflowed".to_owned())?;
-    let side_b = side_b_marker + side_b_delta + 2;
-    let mut side_b_end = range.end + side_b_delta;
-    patch_xroar_v2_pia_side_b(bytes, side_b, &mut side_b_end, port_b)
-}
-
-fn patch_xroar_v2_pia_side_a(
-    bytes: &mut Vec<u8>,
-    side_a: usize,
-    side_end: &mut usize,
-) -> Result<(), String> {
-    patch_xroar_v2_vuint_field_in_range(bytes, side_a, side_end, 1, 0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, side_a, side_end, 2, 0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, side_a, side_end, 3, 0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, side_a, side_end, 5, 0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, side_a, side_end, 13, 0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, side_a, side_end, 6, 0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, side_a, side_end, 8, 0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, side_a, side_end, 9, 0xff)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, side_a, side_end, 10, 0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, side_a, side_end, 11, 0xff)?;
-    Ok(())
-}
-
-fn patch_xroar_v2_pia_side_b(
-    bytes: &mut Vec<u8>,
-    side_b: usize,
-    side_end: &mut usize,
-    port_b: XroarV2PiaPortB,
-) -> Result<(), String> {
-    if side_b >= *side_end {
-        return Err(format!(
-            "XRoar v2 PIA port B range is empty: {side_b}..{}",
-            *side_end
-        ));
-    }
-    let out_source = port_b.output & port_b.ddr;
-    let out_sink = port_b.output | !port_b.ddr;
-    let irq = xroar_v2_pia_irq(port_b.control, port_b.irq1, port_b.irq2);
-
-    patch_xroar_v2_vuint_field_in_range(
-        bytes,
-        side_b,
-        side_end,
-        1,
-        u32::from(port_b.control & 0x3f),
-    )?;
-    patch_xroar_v2_vuint_field_in_range(bytes, side_b, side_end, 2, u32::from(port_b.ddr))?;
-    patch_xroar_v2_vuint_field_in_range(bytes, side_b, side_end, 3, u32::from(port_b.output))?;
-    patch_xroar_v2_vuint_field_in_range(bytes, side_b, side_end, 5, u32::from(port_b.irq1))?;
-    patch_xroar_v2_vuint_field_in_range(bytes, side_b, side_end, 13, u32::from(port_b.irq2))?;
-    patch_xroar_v2_vuint_field_in_range(bytes, side_b, side_end, 6, u32::from(irq))?;
-    patch_xroar_v2_vuint_field_in_range(bytes, side_b, side_end, 8, u32::from(out_source))?;
-    patch_xroar_v2_vuint_field_in_range(bytes, side_b, side_end, 9, u32::from(out_sink))?;
-    Ok(())
-}
-
-fn xroar_v2_pia_irq(control: u8, irq1: u8, irq2: u8) -> u8 {
-    let irq1_active = if control & 0x01 != 0 { irq1 } else { 0 };
-    let irq2_active = if control & 0x28 == 0x08 { irq2 } else { 0 };
-    irq1_active | irq2_active
-}
-
-fn patch_xroar_v2_vdg(bytes: &mut Vec<u8>, snapshot: &PcDragonSnapshot) -> Result<(), String> {
-    const VDG_GREEN: u32 = 0;
-    const VDG_WHITE: u32 = 4;
-    const VDG_BLACK: u32 = 8;
-    const VDG_DARK_GREEN: u32 = 9;
-    const VDG_RENDER_CG: u32 = 1;
-    const VDG_RENDER_RG: u32 = 2;
-    const VDG_TLB: u32 = 120;
-    const VDG_TRB: u32 = 112;
-    const VDG_HS_RISING_EDGE_DELTA: u32 = 64;
-    const VDG_LINE_DURATION: u32 = 912;
-    const VDG_LEFT_BORDER_START: u32 = 134;
-    const VDG_INITIAL_SCANLINE: u32 = 0;
-    const GM_NLPR: [u32; 8] = [3, 3, 3, 2, 2, 1, 1, 1];
-
-    let range = xroar_v2_component_range(bytes, b"VDG", Some(b"PIA1"))?;
-    let start = find_bytes_from_until(bytes, b"MC6847", range.start, range.end)
-        .map(|offset| offset + b"MC6847".len())
-        .ok_or_else(|| "XRoar v2 VDG part payload not found".to_owned())?;
-    let mut end = range.end;
-    let mode = snapshot
-        .peripherals
-        .map(|peripherals| peripherals.ff22 & 0xf8)
-        .unwrap_or(0);
-    let gm = u32::from((mode >> 4) & 0x07);
-    let gm0 = gm & 1;
-    let css = u32::from(mode & 0x08 != 0);
-    let graphics = u32::from(mode & 0x80 != 0);
-    let is_32byte = u32::from(graphics == 0 || !(gm == 0 || (gm0 != 0 && gm != 7)));
-    let cg_colours = if css != 0 { VDG_WHITE } else { VDG_GREEN };
-    let fg_colour = if css != 0 { VDG_WHITE } else { VDG_GREEN };
-    let bg_colour = if css != 0 { VDG_BLACK } else { VDG_DARK_GREEN };
-    let render_mode = if gm0 != 0 {
-        VDG_RENDER_RG
-    } else {
-        VDG_RENDER_CG
-    };
-
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 6, gm)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 8, graphics)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 9, gm0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 10, css)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 11, css)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 12, css)?;
-    upsert_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 14, VDG_LINE_DURATION)?;
-    upsert_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 15, VDG_HS_RISING_EDGE_DELTA)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 16, 0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 17, VDG_LEFT_BORDER_START)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 18, VDG_INITIAL_SCANLINE)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 21, is_32byte)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 22, gm0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 25, fg_colour)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 26, bg_colour)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 27, cg_colours)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 28, cg_colours)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 30, 0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 31, render_mode)?;
-    patch_xroar_v2_vuint_field_in_range(
-        bytes,
-        start,
-        &mut end,
-        33,
-        u32::from(!(graphics != 0 && css != 0 && gm0 != 0)),
-    )?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 35, 0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 36, 0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 37, VDG_TLB)?;
-    patch_xroar_v2_vuint_field_in_range(
-        bytes,
-        start,
-        &mut end,
-        38,
-        if is_32byte != 0 { 32 } else { 16 },
-    )?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 39, VDG_TRB)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 40, GM_NLPR[gm as usize])
-}
-
-fn patch_xroar_v2_cpu(bytes: &mut Vec<u8>, snapshot: &PcDragonSnapshot) -> Result<(), String> {
-    let range = xroar_v2_component_range(bytes, b"CPU", Some(b"SAM"))?;
-    let start = find_bytes_from_until(bytes, b"MC6809", range.start, range.end)
-        .map(|offset| offset + b"MC6809".len())
-        .ok_or_else(|| "XRoar v2 CPU part payload not found".to_owned())?;
-    let mut end = range.end;
-    let registers = &snapshot.registers;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 1, 0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 2, 0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 3, 0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 4, 0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 5, 0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 6, 0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 7, 1)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 8, 0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 9, u32::from(registers.cc))?;
-    patch_xroar_v2_vuint_field_in_range(
-        bytes,
-        start,
-        &mut end,
-        10,
-        u32::from(u16::from_be_bytes([registers.a, registers.b])),
-    )?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 11, u32::from(registers.dp))?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 12, u32::from(registers.x))?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 13, u32::from(registers.y))?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 14, u32::from(registers.u))?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 15, u32::from(registers.s))?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 16, u32::from(registers.pc))?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 17, 0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 18, 0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 19, 0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 20, 0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 21, 0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 22, 0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 23, 0)
-}
-
-fn patch_xroar_v2_sam(bytes: &mut Vec<u8>, snapshot: &PcDragonSnapshot) -> Result<(), String> {
-    let range = xroar_v2_component_range(bytes, b"SAM", None)?;
-    let start = find_bytes_from_until(bytes, b"SN74LS783", range.start, range.end)
-        .map(|offset| offset + b"SN74LS783".len())
-        .ok_or_else(|| "XRoar v2 SAM part payload not found".to_owned())?;
-    let mut end = range.end;
-    let sam = u16::from_be_bytes(xroar_snapshot_sam(snapshot));
-    upsert_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 5, u32::from(sam))?;
-    let v = u32::from(sam & 0x0007);
-    let f = u32::from((sam << 6) & 0xfe00);
-    let p = u32::from((sam >> 10) & 0x0001);
-    let r = u32::from((sam >> 11) & 0x0003);
-    let m = u32::from((sam >> 13) & 0x0003);
-    let ty = u32::from((sam >> 15) & 0x0001);
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 6, ty)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 13, 0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 14, 0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 15, 0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 16, 0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 17, v)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 18, f)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 19, xroar_v2_sam_clr_mode(v))?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 28, p)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 29, r)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 30, m)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, start, &mut end, 36, v)?;
-    patch_xroar_v2_sam_vcounters(bytes, start, end, f >> 5)
-}
-
-fn patch_xroar_v2_sam_vcounters(
-    bytes: &mut Vec<u8>,
-    start: usize,
-    end: usize,
-    b15_5: u32,
-) -> Result<(), String> {
-    for tag in 20..=27 {
-        let value = if tag == 20 { b15_5 } else { 0 };
-        patch_xroar_v2_sam_vcounter(bytes, start, end, tag, value)?;
-    }
-    Ok(())
-}
-
-fn patch_xroar_v2_sam_vcounter(
-    bytes: &mut Vec<u8>,
-    start: usize,
-    component_end: usize,
-    tag: u32,
-    value: u32,
-) -> Result<(), String> {
-    let vcounter = xroar_v2_find_tag_payload(bytes, start, component_end, tag)
-        .ok_or_else(|| format!("XRoar v2 SAM video counter {tag} not found"))?;
-    let mut end = xroar_v2_find_tag_payload(bytes, vcounter.payload_end, component_end, tag + 1)
-        .map_or(component_end, |next| next.tag_start);
-    patch_xroar_v2_vuint_field_in_range(bytes, vcounter.payload_end, &mut end, 1, 0)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, vcounter.payload_end, &mut end, 2, value)?;
-    patch_xroar_v2_vuint_field_in_range(bytes, vcounter.payload_end, &mut end, 3, 0)
-}
-
-fn xroar_v2_sam_clr_mode(video_mode: u32) -> u32 {
-    const CLR_N: u32 = 0;
-    const CLR_3: u32 = 1;
-    const CLR_4: u32 = 2;
-    match video_mode {
-        1 | 3 | 5 => CLR_3,
-        7 => CLR_N,
-        _ => CLR_4,
-    }
-}
-
-fn patch_xroar_v2_vuint_field_in_range(
-    bytes: &mut Vec<u8>,
-    start: usize,
-    end: &mut usize,
-    tag: u32,
-    value: u32,
-) -> Result<(), String> {
-    let delta = patch_xroar_v2_vuint_field(bytes, start, *end, tag, value)?;
-    if delta.is_negative() {
-        *end = end
-            .checked_sub(delta.unsigned_abs())
-            .ok_or_else(|| "XRoar v2 component range underflowed while patching".to_owned())?;
-    } else {
-        *end = end
-            .checked_add(delta as usize)
-            .ok_or_else(|| "XRoar v2 component range overflowed while patching".to_owned())?;
-    }
-    Ok(())
-}
-
-fn upsert_xroar_v2_vuint_field_in_range(
-    bytes: &mut Vec<u8>,
-    start: usize,
-    end: &mut usize,
-    tag: u32,
-    value: u32,
-) -> Result<(), String> {
-    if xroar_v2_find_tag_payload(bytes, start, *end, tag).is_some() {
-        patch_xroar_v2_vuint_field_in_range(bytes, start, end, tag, value)
-    } else {
-        let delta = insert_xroar_v2_vuint_field(bytes, start, tag, value);
-        *end = end
-            .checked_add(delta)
-            .ok_or_else(|| "XRoar v2 component range overflowed while inserting".to_owned())?;
-        Ok(())
-    }
-}
-
-fn insert_xroar_v2_vuint_field(bytes: &mut Vec<u8>, offset: usize, tag: u32, value: u32) -> usize {
-    let mut field = xroar_v2_vuint(tag);
-    field.extend_from_slice(&xroar_v2_vuint(xroar_v2_vuint(value).len() as u32));
-    field.extend_from_slice(&xroar_v2_vuint(value));
-    field.push(0);
-    let len = field.len();
-    bytes.splice(offset..offset, field);
-    len
-}
-
-fn patch_xroar_v2_vuint_field(
-    bytes: &mut Vec<u8>,
-    start: usize,
-    end: usize,
-    tag: u32,
-    value: u32,
-) -> Result<isize, String> {
-    let field = xroar_v2_find_tag_payload(bytes, start, end, tag)
-        .ok_or_else(|| format!("XRoar v2 tag {tag} not found"))?;
-    let original_len = field.payload_end - field.tag_start;
-    let mut replacement = xroar_v2_vuint(tag);
-    replacement.extend_from_slice(&xroar_v2_vuint(xroar_v2_vuint(value).len() as u32));
-    replacement.extend_from_slice(&xroar_v2_vuint(value));
-    let replacement_len = replacement.len();
-    bytes.splice(field.tag_start..field.payload_end, replacement);
-    Ok(replacement_len as isize - original_len as isize)
-}
-
-#[derive(Clone, Copy)]
-struct XroarV2Field {
-    tag_start: usize,
-    payload_start: usize,
-    payload_end: usize,
-}
-
-fn xroar_v2_find_tag_payload(
-    bytes: &[u8],
-    start: usize,
-    end: usize,
-    expected_tag: u32,
-) -> Option<XroarV2Field> {
-    let mut offset = start;
-    while offset < end {
-        if bytes[offset] == 0 {
-            offset += 1;
-            continue;
-        }
-        let tag_start = offset;
-        let (tag, next) = xroar_v2_read_vuint(bytes, offset)?;
-        offset = next;
-        let (len, next) = xroar_v2_read_vuint(bytes, offset)?;
-        offset = next;
-        let len = usize::try_from(len).ok()?;
-        let payload_end = offset.checked_add(len)?;
-        if payload_end > end || payload_end > bytes.len() {
-            return None;
-        }
-        if tag == expected_tag {
-            return Some(XroarV2Field {
-                tag_start,
-                payload_start: offset,
-                payload_end,
-            });
-        }
-        offset = payload_end;
-    }
-    None
-}
-
-fn xroar_v2_read_vuint(bytes: &[u8], start: usize) -> Option<(u32, usize)> {
-    let mut offset = start;
-    let byte0 = *bytes.get(offset)?;
-    offset += 1;
-    let mut value = u32::from(byte0);
-    let mut mask = 0x7f;
-    let mut marker = byte0;
-    for _ in 1..5 {
-        if marker & 0x80 == 0 {
-            break;
-        }
-        marker <<= 1;
-        let byte = *bytes.get(offset)?;
-        offset += 1;
-        mask = (mask << 7) | 0x7f;
-        value = (value << 8) | u32::from(byte);
-    }
-    Some((value & mask, offset))
-}
-
-fn xroar_v2_vuint(value: u32) -> Vec<u8> {
-    if value <= 0x7f {
-        vec![value as u8]
-    } else if value <= 0x3fff {
-        ((value | 0x8000) as u16).to_be_bytes().to_vec()
-    } else if value <= 0x1f_ffff {
-        let mut bytes = Vec::with_capacity(3);
-        bytes.push(0xc0 | ((value >> 16) as u8));
-        bytes.extend_from_slice(&(value as u16).to_be_bytes());
-        bytes
-    } else if value <= 0x0fff_ffff {
-        let mut bytes = Vec::with_capacity(4);
-        bytes.extend_from_slice(&((0xe000 | (value >> 16)) as u16).to_be_bytes());
-        bytes.extend_from_slice(&(value as u16).to_be_bytes());
-        bytes
-    } else {
-        let mut bytes = Vec::with_capacity(5);
-        bytes.push(0xf0);
-        bytes.extend_from_slice(&((value >> 16) as u16).to_be_bytes());
-        bytes.extend_from_slice(&(value as u16).to_be_bytes());
-        bytes
-    }
-}
-
-fn xroar_v2_component_range(
-    bytes: &[u8],
-    component: &[u8],
-    next_component: Option<&[u8]>,
-) -> Result<std::ops::Range<usize>, String> {
-    let marker = xroar_v2_component_marker(component);
-    let start = find_bytes(bytes, &marker).ok_or_else(|| {
-        format!(
-            "XRoar v2 component {} not found",
-            String::from_utf8_lossy(component)
-        )
-    })?;
-    let structural_end = xroar_v2_open_tag_end(bytes, start + marker.len(), bytes.len())
-        .ok_or_else(|| {
-            format!(
-                "XRoar v2 component {} terminator not found",
-                String::from_utf8_lossy(component)
-            )
-        })?;
-    let end = match next_component {
-        Some(next) => {
-            let next_marker = xroar_v2_component_marker(next);
-            let next_start = find_bytes_from(bytes, &next_marker, start + marker.len())
-                .ok_or_else(|| {
-                    format!(
-                        "XRoar v2 component {} terminator {} not found",
-                        String::from_utf8_lossy(component),
-                        String::from_utf8_lossy(next)
-                    )
-                })?;
-            if next_start > structural_end {
-                return Err(format!(
-                    "XRoar v2 component {} terminator {} is outside the component tree",
-                    String::from_utf8_lossy(component),
-                    String::from_utf8_lossy(next)
-                ));
-            }
-            next_start
-        }
-        None => structural_end,
-    };
-    Ok(start..end)
-}
-
-fn xroar_v2_open_tag_end(bytes: &[u8], mut offset: usize, end: usize) -> Option<usize> {
-    let mut open_tags = 1usize;
-    let mut tag_open = false;
-    while offset < end {
-        let (tag, next) = xroar_v2_read_vuint(bytes, offset)?;
-        offset = next;
-        if tag == 0 {
-            if tag_open {
-                tag_open = false;
-                continue;
-            }
-            open_tags = open_tags.checked_sub(1)?;
-            if open_tags == 0 {
-                return Some(offset);
-            }
-            continue;
-        }
-        if tag_open {
-            open_tags = open_tags.checked_add(1)?;
-        }
-        tag_open = true;
-        let (len, next) = xroar_v2_read_vuint(bytes, offset)?;
-        offset = next;
-        let len = usize::try_from(len).ok()?;
-        offset = offset.checked_add(len)?;
-        if offset > end || offset > bytes.len() {
-            return None;
-        }
-    }
-    None
-}
-
-fn xroar_v2_component_marker(component: &[u8]) -> Vec<u8> {
-    let mut marker = xroar_v2_vuint(1);
-    marker.extend_from_slice(&xroar_v2_vuint(component.len() as u32));
-    marker.extend_from_slice(component);
-    marker
-}
-
-fn find_bytes(haystack: &[u8], needle: &[u8]) -> Option<usize> {
-    find_bytes_from(haystack, needle, 0)
-}
-
-fn find_bytes_from(haystack: &[u8], needle: &[u8], start: usize) -> Option<usize> {
-    find_bytes_from_until(haystack, needle, start, haystack.len())
-}
-
-fn find_bytes_from_until(
-    haystack: &[u8],
-    needle: &[u8],
-    start: usize,
-    end: usize,
-) -> Option<usize> {
-    if needle.is_empty() || start >= end || end > haystack.len() {
-        return None;
-    }
-    haystack[start..end]
-        .windows(needle.len())
-        .position(|window| window == needle)
-        .map(|offset| start + offset)
-}
-
-#[cfg(test)]
-fn xroar_v1_snapshot_bytes(snapshot: &PcDragonSnapshot) -> Vec<u8> {
-    const ID_RAM_PAGE0: u8 = 1;
-    const ID_PIA_REGISTERS: u8 = 2;
-    const ID_SAM_REGISTERS: u8 = 3;
-    const ID_MC6809_STATE: u8 = 4;
-    const ID_MACHINECONFIG: u8 = 8;
-    const ID_SNAPVERSION: u8 = 9;
-
-    let mut bytes = Vec::new();
-    bytes.extend_from_slice(b"XRoar snapshot.\n\0");
-    push_xroar_v1_chunk(&mut bytes, ID_SNAPVERSION, &[1, 0, 8]);
-    push_xroar_v1_chunk(&mut bytes, ID_MACHINECONFIG, &[0, 0, 0, 0, 0, 32, 0, 0]);
-    push_xroar_v1_chunk(&mut bytes, ID_RAM_PAGE0, &xroar_snapshot_ram(snapshot));
-    push_xroar_v1_chunk(&mut bytes, ID_PIA_REGISTERS, &xroar_snapshot_pias(snapshot));
-    push_xroar_v1_chunk(&mut bytes, ID_SAM_REGISTERS, &xroar_snapshot_sam(snapshot));
-    push_xroar_v1_chunk(&mut bytes, ID_MC6809_STATE, &xroar_snapshot_cpu(snapshot));
-    bytes
-}
-
-#[cfg(test)]
-fn push_xroar_v1_chunk(bytes: &mut Vec<u8>, section: u8, payload: &[u8]) {
-    bytes.push(section);
-    push_be_u16(bytes, payload.len() as u16);
-    bytes.extend_from_slice(payload);
-}
-
-fn xroar_snapshot_ram(snapshot: &PcDragonSnapshot) -> Vec<u8> {
-    let mut ram = vec![0; 0x8000];
-    let start = usize::from(snapshot.load_address);
-    if start < ram.len() {
-        let len = snapshot.ram.len().min(ram.len() - start);
-        ram[start..start + len].copy_from_slice(&snapshot.ram[..len]);
-    }
-    ram
-}
-
-#[cfg(test)]
-fn xroar_snapshot_pias(snapshot: &PcDragonSnapshot) -> [u8; 12] {
-    let peripherals = snapshot.peripherals.unwrap_or(PcDragonPeripherals {
-        ff02: 0,
-        ff03: 0,
-        ff22: 0,
-    });
-    [
-        0,
-        0,
-        0,
-        0xff,
-        peripherals.ff02,
-        peripherals.ff03,
-        0,
-        0,
-        0,
-        0xff,
-        peripherals.ff22,
-        0x04,
-    ]
-}
-
-fn xroar_snapshot_sam(snapshot: &PcDragonSnapshot) -> [u8; 2] {
-    const DRAGON32_MEMORY_SIZE_BITS: u16 = 2 << 13;
-
-    let display_register = snapshot
-        .display_base
-        .map(|base| (base >> 6) & 0x03f8)
-        .unwrap_or(0);
-    let video_mode = xroar_snapshot_sam_video_mode(
-        snapshot
-            .peripherals
-            .map(|peripherals| peripherals.ff22 & 0xf8)
-            .unwrap_or(0),
-    );
-    let register = DRAGON32_MEMORY_SIZE_BITS | display_register | video_mode;
-    register.to_be_bytes()
-}
-
-fn xroar_snapshot_sam_video_mode(vdg_mode: u8) -> u16 {
-    if vdg_mode & 0x80 == 0 {
-        return 0;
-    }
-
-    match (vdg_mode >> 4) & 0x07 {
-        0 | 1 => 1,
-        2 => 2,
-        3 => 3,
-        4 => 4,
-        5 => 5,
-        6 | 7 => 6,
-        _ => unreachable!("masked VDG GM bits are always 0..=7"),
-    }
-}
-
-#[cfg(test)]
-fn xroar_snapshot_cpu(snapshot: &PcDragonSnapshot) -> Vec<u8> {
-    let mut cpu = Vec::with_capacity(20);
-    cpu.push(snapshot.registers.cc);
-    cpu.push(snapshot.registers.a);
-    cpu.push(snapshot.registers.b);
-    cpu.push(snapshot.registers.dp);
-    push_be_u16(&mut cpu, snapshot.registers.x);
-    push_be_u16(&mut cpu, snapshot.registers.y);
-    push_be_u16(&mut cpu, snapshot.registers.u);
-    push_be_u16(&mut cpu, snapshot.registers.s);
-    push_be_u16(&mut cpu, snapshot.registers.pc);
-    cpu.extend_from_slice(&[0, 0, 0, 0, 0, 0]);
-    cpu
-}
-
-#[cfg(test)]
-fn push_be_u16(bytes: &mut Vec<u8>, value: u16) {
-    bytes.extend_from_slice(&value.to_be_bytes());
 }
 
 fn xroar_start_command(smoke: &CasRuntimeSmoke) -> Option<&str> {
@@ -5190,14 +3336,6 @@ fn format_seconds(seconds: f32) -> String {
         format!("{seconds:.0}")
     } else {
         seconds.to_string()
-    }
-}
-
-fn xroar_snapshot_settle_seconds(cycles: u64, master_ticks: u64) -> f32 {
-    if master_ticks != 0 {
-        master_ticks as f32 / DRAGON_MASTER_HZ as f32
-    } else {
-        cycles as f32 / DRAGON_CPU_HZ as f32
     }
 }
 
@@ -5289,47 +3427,31 @@ fn wait_for_tape_load_stop(
 ///
 /// # Errors
 ///
-/// Returns a message when a Dragon 64 has no mode ROM or the runtime
-/// cannot be built.
+/// Returns a message when the runtime cannot be built.
 pub(crate) fn runtime_from_firmware(
     firmware: &LoadedDragonFirmware,
 ) -> Result<DragonRuntime, String> {
     let mut firmware_set = FirmwareSet::new();
-    match firmware.model {
-        Model::Dragon32Pal => {
-            firmware_set.push(FirmwareImage::new("dragon32-basic-rom", &firmware.rom));
-        }
-        Model::Dragon64Pal => {
-            let mode_rom = firmware
-                .mode_rom
-                .as_ref()
-                .ok_or_else(|| "Dragon 64 runtime requires --rom64 PATH".to_owned())?;
-            firmware_set.push(FirmwareImage::new("dragon64-compatible-rom", &firmware.rom));
-            firmware_set.push(FirmwareImage::new("dragon64-basic-rom", mode_rom));
-        }
-        // A CoCo's --rom is Color BASIC alone (8 KiB) or Extended Color
-        // BASIC followed by Color BASIC (16 KiB), the image at $8000.
-        Model::CoCo1Ntsc | Model::CoCo2Ntsc => {
-            let half = firmware.rom.len() / 2;
-            if firmware.rom.len() == 0x4000 {
-                firmware_set.push(FirmwareImage::new(
-                    emu198x_runtime_tandy_coco::COCO_EXTENDED_BASIC_ROM_ID,
-                    &firmware.rom[..half],
-                ));
-                firmware_set.push(FirmwareImage::new(
-                    emu198x_runtime_tandy_coco::COCO_COLOR_BASIC_ROM_ID,
-                    &firmware.rom[half..],
-                ));
-            } else {
-                firmware_set.push(FirmwareImage::new(
-                    emu198x_runtime_tandy_coco::COCO_COLOR_BASIC_ROM_ID,
-                    &firmware.rom,
-                ));
-            }
-        }
+    // A CoCo's --rom is Color BASIC alone (8 KiB) or Extended Color
+    // BASIC followed by Color BASIC (16 KiB), the image at $8000.
+    let half = firmware.rom.len() / 2;
+    if firmware.rom.len() == 0x4000 {
+        firmware_set.push(FirmwareImage::new(
+            emu198x_runtime_tandy_coco::COCO_EXTENDED_BASIC_ROM_ID,
+            &firmware.rom[..half],
+        ));
+        firmware_set.push(FirmwareImage::new(
+            emu198x_runtime_tandy_coco::COCO_COLOR_BASIC_ROM_ID,
+            &firmware.rom[half..],
+        ));
+    } else {
+        firmware_set.push(FirmwareImage::new(
+            emu198x_runtime_tandy_coco::COCO_COLOR_BASIC_ROM_ID,
+            &firmware.rom,
+        ));
     }
     DragonRuntime::from_firmware(firmware.model, &firmware_set)
-        .map_err(|err| format!("failed to build Dragon runtime: {err}"))
+        .map_err(|err| format!("failed to build CoCo runtime: {err}"))
 }
 
 fn runtime_session(
@@ -5784,15 +3906,6 @@ fn load_rom(path: &Path) -> Result<[u8; ROM_SIZE], String> {
     exact_rom_from_bytes(path, bytes)
 }
 
-/// Resolve catalogue paths while preserving the smoke harness's ZIP selection.
-fn required_rom(cli: &Dragon) -> Result<PathBuf, String> {
-    cli.firmware_paths()?
-        .into_iter()
-        .find(|(id, _)| *id == cli.model.firmware_id())
-        .map(|(_, path)| path)
-        .ok_or_else(|| "missing BASIC ROM".to_owned())
-}
-
 pub(crate) fn load_dragon_firmware(cli: &Dragon) -> Result<LoadedDragonFirmware, String> {
     let paths = cli.firmware_paths()?;
     let rom_path = paths
@@ -5800,10 +3913,9 @@ pub(crate) fn load_dragon_firmware(cli: &Dragon) -> Result<LoadedDragonFirmware,
         .find(|(id, _)| *id == cli.model.firmware_id())
         .map(|(_, path)| path)
         .ok_or_else(|| "missing BASIC ROM".to_owned())?;
-    let rom = if cli.model.is_coco()
-        && !rom_path
-            .extension()
-            .is_some_and(|ext| ext.eq_ignore_ascii_case("zip"))
+    let rom = if !rom_path
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("zip"))
     {
         let basic = fs::read(rom_path)
             .map_err(|err| format!("failed to read {}: {err}", rom_path.display()))?;
@@ -5823,26 +3935,10 @@ pub(crate) fn load_dragon_firmware(cli: &Dragon) -> Result<LoadedDragonFirmware,
     } else {
         load_rom(rom_path)?
     };
-    let mode_rom = paths
-        .iter()
-        .find(|(id, _)| *id == "dragon64-basic-rom")
-        .map(|(_, path)| load_rom(path))
-        .transpose()?;
     Ok(LoadedDragonFirmware {
         model: cli.model,
         rom,
-        mode_rom,
     })
-}
-
-fn ensure_dragon32_harness(cli: &Dragon, feature: &str) -> Result<(), String> {
-    if cli.model == Model::Dragon32Pal {
-        return Ok(());
-    }
-
-    Err(format!(
-        "{feature} currently uses the low-level Dragon 32 harness; use --model dragon64 with --smoke-root for runtime-backed CAS smoke"
-    ))
 }
 
 fn load_rom_from_zip(path: &Path) -> Result<[u8; ROM_SIZE], String> {
@@ -5910,20 +4006,6 @@ fn exact_rom_from_bytes(path: &Path, bytes: Vec<u8>) -> Result<[u8; ROM_SIZE], S
     })
 }
 
-fn load_cartridge(path: &Path) -> Result<DragonPakImage, String> {
-    let loaded = read_media_asset(path, MediaKind::Cartridge)
-        .map_err(|err| format!("failed to load Dragon cartridge {}: {err}", path.display()))?;
-    parse_dragon_pak(&loaded.bytes)
-        .map_err(|err| format!("failed to parse Dragon cartridge {}: {err}", path.display()))
-}
-
-fn load_disk(path: &Path) -> Result<DragonDiskImage, String> {
-    let loaded = read_media_asset(path, MediaKind::Disk)
-        .map_err(|err| format!("failed to load Dragon disk {}: {err}", path.display()))?;
-    parse_vdk(&loaded.bytes)
-        .map_err(|err| format!("failed to parse Dragon disk {}: {err}", path.display()))
-}
-
 fn write_exported_disk(path: &Path, bytes: Option<&[u8]>) -> Result<(), String> {
     let bytes = bytes.ok_or_else(|| {
         format!(
@@ -5934,607 +4016,55 @@ fn write_exported_disk(path: &Path, bytes: Option<&[u8]>) -> Result<(), String> 
     fs::write(path, bytes).map_err(|err| format!("failed to write {}: {err}", path.display()))
 }
 
-fn load_binary_program(path: &Path) -> Result<DragonBinImage, String> {
-    let loaded = read_media_asset(path, MediaKind::Program).map_err(|err| {
-        format!(
-            "failed to load Dragon binary program {}: {err}",
-            path.display()
-        )
-    })?;
-    parse_dragon_bin(&loaded.bytes).map_err(|err| {
-        format!(
-            "failed to parse Dragon binary program {}: {err}",
-            path.display()
-        )
-    })
+#[derive(Debug, Clone, Copy)]
+struct StableTraceHasher {
+    hash: u64,
 }
 
-fn load_snapshot(path: &Path) -> Result<PcDragonSnapshot, String> {
-    let loaded = read_media_asset(path, MediaKind::Snapshot)
-        .map_err(|err| format!("failed to load Dragon snapshot {}: {err}", path.display()))?;
-    parse_pcdragon_snapshot(&loaded.bytes)
-        .map_err(|err| format!("failed to parse Dragon snapshot {}: {err}", path.display()))
-}
+impl StableTraceHasher {
+    const OFFSET: u64 = 0xCBF2_9CE4_8422_2325;
+    const PRIME: u64 = 0x0000_0100_0000_01B3;
 
-const fn machine_cartridge_kind(kind: ParsedDragonCartridgeKind) -> DragonCartridgeKind {
-    match kind {
-        ParsedDragonCartridgeKind::Rom => DragonCartridgeKind::Rom,
-        ParsedDragonCartridgeKind::GamesMaster => DragonCartridgeKind::GamesMaster,
-    }
-}
-
-#[derive(Clone, Debug)]
-struct HarnessRunOptions<'a> {
-    cartridge: Option<&'a DragonPakImage>,
-    disk: Option<&'a DragonDiskImage>,
-    program: Option<&'a DragonBinImage>,
-    snapshot: Option<&'a PcDragonSnapshot>,
-    cycle_limit: u64,
-    trace_limit: usize,
-    fetch_watch: Vec<AddressRange>,
-    write_watch: Vec<AddressRange>,
-    dump_text: bool,
-    dump_ram: bool,
-    export_disk: bool,
-    dump_text_framebuffer: bool,
-    capture_framebuffer: bool,
-    capture_framebuffer_phase: SmokeScreenshotPhase,
-    capture_framebuffer_source: ScreenshotSource,
-}
-
-struct HarnessCaptures {
-    text_screen: Option<String>,
-    ram: Option<Vec<u8>>,
-    text_framebuffer: Option<Vec<u32>>,
-    framebuffer: Option<Vec<u32>>,
-    framebuffer_cycles: Option<u64>,
-    framebuffer_master_ticks: Option<u64>,
-    video_phase: DragonVideoPhase,
-    disk_vdk: Option<Vec<u8>>,
-}
-
-fn run_harness_with_keyboard(
-    rom: &[u8; ROM_SIZE],
-    keyboard: DragonKeyboard,
-    options: HarnessRunOptions<'_>,
-) -> HarnessReport {
-    let mut machine = Dragon32::new_with_keyboard(rom, keyboard);
-    if let Some(cartridge) = options.cartridge {
-        machine.load_cartridge(machine_cartridge_kind(cartridge.kind), &cartridge.rom, true);
-    }
-    if let Some(disk) = options.disk {
-        let result = machine.insert_disk(0, disk.clone());
-        debug_assert!(result.is_ok());
-    }
-    if let Some(snapshot) = options.snapshot {
-        machine.load_pcdragon_snapshot(
-            snapshot.load_address,
-            &snapshot.ram,
-            emu198x_machine_dragon_32::DragonSnapshotRegisters {
-                pc: snapshot.registers.pc,
-                x: snapshot.registers.x,
-                y: snapshot.registers.y,
-                u: snapshot.registers.u,
-                s: snapshot.registers.s,
-                dp: snapshot.registers.dp,
-                b: snapshot.registers.b,
-                a: snapshot.registers.a,
-                cc: snapshot.registers.cc,
-            },
-            snapshot.peripherals.map(|peripherals| {
-                emu198x_machine_dragon_32::DragonSnapshotPeripherals {
-                    ff02: peripherals.ff02,
-                    ff03: peripherals.ff03,
-                    ff22: peripherals.ff22,
-                }
-            }),
-            snapshot.display_base,
-        );
-    }
-    if let Some(program) = options.program {
-        if options.snapshot.is_none() && options.cartridge.is_none() {
-            boot_machine_to_basic_idle(&mut machine);
-        }
-        let result = machine.load_binary_program(
-            program.load_address,
-            &program.payload,
-            program.exec_address,
-            true,
-        );
-        debug_assert!(result.is_ok());
-    }
-    let mut run_options = RunOptions::new(options.trace_limit);
-    run_options.fetch_watch = options.fetch_watch;
-    run_options.write_watch = options.write_watch;
-    let report = machine.run_cycles_with_options(options.cycle_limit, run_options);
-    let mut framebuffer_cycles = None;
-    let mut framebuffer_master_ticks = None;
-    if options.capture_framebuffer
-        && matches!(report.stop_reason, StopReason::CycleLimit)
-        && matches!(
-            options.capture_framebuffer_phase,
-            SmokeScreenshotPhase::CompletedFrame
-        )
-    {
-        run_to_completed_video_frame(&mut machine);
-    }
-    let text_screen =
-        (options.dump_text || options.dump_text_framebuffer).then(|| machine.capture_text_screen());
-    let text_screen_text = text_screen
-        .as_ref()
-        .filter(|_| options.dump_text)
-        .map(|screen| screen.to_plain_text());
-    let text_framebuffer = options
-        .dump_text_framebuffer
-        .then(|| machine.render_visible_text_argb(TextPalette::default()));
-    let ram = options.dump_ram.then(|| machine.ram().to_vec());
-    let disk_vdk = options
-        .export_disk
-        .then(|| machine.disk_image(0).map(DragonDiskImage::to_vdk_bytes))
-        .flatten();
-    let framebuffer = options.capture_framebuffer.then(|| {
-        framebuffer_cycles = Some(machine.cycles());
-        framebuffer_master_ticks = Some(machine.master_ticks());
-        match options.capture_framebuffer_source {
-            ScreenshotSource::Beam => machine.beam_visible_argb().to_vec(),
-            ScreenshotSource::Static => machine.render_visible_argb(VdgPalette::default()),
-        }
-    });
-
-    report.into_harness_report(HarnessCaptures {
-        text_screen: text_screen_text,
-        ram,
-        text_framebuffer,
-        framebuffer,
-        framebuffer_cycles,
-        framebuffer_master_ticks,
-        video_phase: machine.video_phase(),
-        disk_vdk,
-    })
-}
-
-fn boot_machine_to_basic_idle(machine: &mut Dragon32) {
-    if screen_has_basic_prompt(machine) {
-        return;
+    const fn new() -> Self {
+        Self { hash: Self::OFFSET }
     }
 
-    for _ in 0..BOOT_FRAME_BUDGET {
-        let report = machine.run_cycles(DRAGON_FRAME_CYCLES, 0);
-        if matches!(report.stop_reason, StopReason::CpuHalted) {
-            return;
-        }
-        if screen_has_basic_prompt(machine) {
-            let _ = machine.run_cycles(
-                DRAGON_FRAME_CYCLES.saturating_mul(DIRECT_PROGRAM_BOOT_SETTLE_FRAMES),
-                0,
-            );
-            return;
+    fn write_u8(&mut self, value: u8) {
+        self.hash ^= u64::from(value);
+        self.hash = self.hash.wrapping_mul(Self::PRIME);
+    }
+
+    fn write_u16(&mut self, value: u16) {
+        for byte in value.to_le_bytes() {
+            self.write_u8(byte);
         }
     }
-}
 
-fn screen_has_basic_prompt(machine: &Dragon32) -> bool {
-    machine
-        .capture_text_screen()
-        .to_plain_text()
-        .lines()
-        .any(|line| line.trim() == "OK")
-}
-
-fn run_to_completed_video_frame(machine: &mut Dragon32) {
-    if machine.video_phase().frame_master_tick == 0 {
-        return;
-    }
-
-    let max_cycles = DRAGON_FRAME_CYCLES.saturating_mul(3);
-    for _ in 0..max_cycles {
-        let previous = machine.video_phase().frame_master_tick;
-        let _ = machine.run_cycles(1, 0);
-        let current = machine.video_phase().frame_master_tick;
-        if current == 0 || current < previous {
-            return;
+    fn write_u32(&mut self, value: u32) {
+        for byte in value.to_le_bytes() {
+            self.write_u8(byte);
         }
     }
-}
 
-trait IntoHarnessReport {
-    fn into_harness_report(self, captures: HarnessCaptures) -> HarnessReport;
-}
-
-impl IntoHarnessReport for RunReport {
-    fn into_harness_report(self, captures: HarnessCaptures) -> HarnessReport {
-        HarnessReport {
-            stop_reason: self.stop_reason,
-            cycles: self.cycles,
-            master_ticks: self.master_ticks,
-            instructions: self.instructions,
-            pc: self.pc,
-            addr: self.addr,
-            rw: self.rw,
-            last_fetch: self.last_fetch,
-            trace: self.trace,
-            dropped_trace: self.dropped_trace,
-            device_accesses: self.device_accesses,
-            dropped_device_accesses: self.dropped_device_accesses,
-            readonly_writes: self.readonly_writes,
-            dropped_readonly_writes: self.dropped_readonly_writes,
-            watched_fetches: self.watched_fetches,
-            dropped_watched_fetches: self.dropped_watched_fetches,
-            watched_writes: self.watched_writes,
-            dropped_watched_writes: self.dropped_watched_writes,
-            pia_signals: self.pia_signals,
-            dropped_pia_signals: self.dropped_pia_signals,
-            interrupt_lines: self.interrupt_lines,
-            dropped_interrupt_lines: self.dropped_interrupt_lines,
-            interrupt_accepts: self.interrupt_accepts,
-            dropped_interrupt_accepts: self.dropped_interrupt_accepts,
-            vdg_samples: self.vdg_samples,
-            dropped_vdg_samples: self.dropped_vdg_samples,
-            vdg_mode_writes: self.vdg_mode_writes,
-            dropped_vdg_mode_writes: self.dropped_vdg_mode_writes,
-            text_screen_base: self.text_screen_base,
-            text_screen: captures.text_screen,
-            ram: captures.ram,
-            text_framebuffer: captures.text_framebuffer,
-            framebuffer: captures.framebuffer,
-            framebuffer_cycles: captures.framebuffer_cycles,
-            framebuffer_master_ticks: captures.framebuffer_master_ticks,
-            video_phase: captures.video_phase,
-            disk_vdk: captures.disk_vdk,
+    fn write_u64(&mut self, value: u64) {
+        for byte in value.to_le_bytes() {
+            self.write_u8(byte);
         }
     }
-}
 
-fn print_report(report: &HarnessReport) {
-    println!("dragon harness summary");
-    println!("status: {}", format_stop_reason(report.stop_reason));
-    println!("cycles: {}", report.cycles);
-    println!("master ticks: {}", report.master_ticks);
-    println!("instructions: {}", report.instructions);
-    println!("pc: ${:04X}", report.pc);
-    println!("text screen base: ${:04X}", report.text_screen_base);
-    println!(
-        "video phase: frame_tick={} physical_line={} line_tick={} visible_line={:?} active_y={:?} active_x={:?}",
-        report.video_phase.frame_master_tick,
-        report.video_phase.physical_line,
-        report.video_phase.line_master_tick,
-        report.video_phase.visible_line,
-        report.video_phase.active_y,
-        report.video_phase.active_x
-    );
-    println!(
-        "bus: addr=${:04X} rw={}",
-        report.addr,
-        if report.rw { "read" } else { "write" }
-    );
-    if let Some(fetch) = report.last_fetch {
-        println!(
-            "last fetch: cycle={} master_tick={} pc=${:04X} opcode=${:02X}",
-            fetch.cycle, fetch.master_tick, fetch.pc, fetch.opcode
-        );
+    fn write_usize(&mut self, value: usize) {
+        self.write_u64(value as u64);
     }
-    if report.dropped_trace != 0 {
-        println!("trace dropped: {}", report.dropped_trace);
-    }
-    if report.dropped_device_accesses != 0 {
-        println!(
-            "device accesses dropped: {}",
-            report.dropped_device_accesses
-        );
-    }
-    println!("device accesses:");
-    for access in &report.device_accesses {
-        println!(
-            "  cycle={} {} {} addr=${:04X} value=${:02X}",
-            access.cycle,
-            if access.rw { "read" } else { "write" },
-            format_device_region(access.device),
-            access.addr,
-            access.value
-        );
-    }
-    if report.dropped_readonly_writes != 0 {
-        println!(
-            "readonly writes dropped: {}",
-            report.dropped_readonly_writes
-        );
-    }
-    println!("readonly writes:");
-    for write in &report.readonly_writes {
-        println!(
-            "  cycle={} addr=${:04X} value=${:02X}",
-            write.cycle, write.addr, write.value
-        );
-    }
-    if report.dropped_watched_fetches != 0 {
-        println!(
-            "watched fetches dropped: {}",
-            report.dropped_watched_fetches
-        );
-    }
-    println!("watched fetches:");
-    for fetch in &report.watched_fetches {
-        println!(
-            "  cycle={} master_tick={} pc=${:04X} opcode=${:02X} {}",
-            fetch.cycle,
-            fetch.master_tick,
-            fetch.pc,
-            fetch.opcode,
-            format_cpu_registers(fetch.regs)
-        );
-    }
-    if report.dropped_watched_writes != 0 {
-        println!("watched writes dropped: {}", report.dropped_watched_writes);
-    }
-    println!("watched writes:");
-    for write in &report.watched_writes {
-        let instruction_pc = write
-            .instruction_pc
-            .map_or("????".to_owned(), |pc| format!("{pc:04X}"));
-        println!(
-            "  cycle={} frame_tick={} line={:?} active_y={:?} active_x={:?} instr=${} addr=${:04X} value=${:02X} {}",
-            write.cycle,
-            write.frame_master_tick,
-            write.line,
-            write.active_y,
-            write.active_x,
-            instruction_pc,
-            write.addr,
-            write.value,
-            format_cpu_registers(write.regs)
-        );
-    }
-    if report.dropped_pia_signals != 0 {
-        println!("pia signals dropped: {}", report.dropped_pia_signals);
-    }
-    println!("pia signals:");
-    for signal in &report.pia_signals {
-        println!(
-            "  cycle={} {} {:?} level={} cra=${:02X} crb=${:02X} irq_a={} irq_b={}",
-            signal.cycle,
-            format_device_region(signal.device),
-            signal.signal,
-            signal.level,
-            signal.control_a,
-            signal.control_b,
-            signal.irq_a,
-            signal.irq_b
-        );
-    }
-    if report.dropped_interrupt_lines != 0 {
-        println!(
-            "interrupt lines dropped: {}",
-            report.dropped_interrupt_lines
-        );
-    }
-    println!("interrupt lines:");
-    for line in &report.interrupt_lines {
-        println!(
-            "  cycle={} {} level={} pc=${:04X} cc=${:02X}",
-            line.cycle,
-            format_interrupt_kind(line.kind),
-            line.level,
-            line.pc,
-            line.cc
-        );
-    }
-    if report.dropped_interrupt_accepts != 0 {
-        println!(
-            "interrupt accepts dropped: {}",
-            report.dropped_interrupt_accepts
-        );
-    }
-    println!("interrupt accepts:");
-    for accept in &report.interrupt_accepts {
-        println!(
-            "  cycle={} {} pc=${:04X} cc=${:02X}",
-            accept.cycle,
-            format_interrupt_kind(accept.kind),
-            accept.pc,
-            accept.cc
-        );
-    }
-    if report.dropped_vdg_samples != 0 {
-        println!("vdg samples dropped: {}", report.dropped_vdg_samples);
-    }
-    println!("vdg samples:");
-    for sample in &report.vdg_samples {
-        println!(
-            "  cycle={} frame_tick={} fetch_tick={} line={} active_y={} byte={} offset=${:04X} raw=${:02X} base=${:04X} sam_mode=${:02X} sam_offset=${:02X} pb=${:02X} ag={} css={} int_ext={} gm={}",
-            sample.cycle,
-            sample.frame_master_tick,
-            sample.fetch_frame_master_tick,
-            sample.line,
-            sample.active_y,
-            sample.byte_x,
-            sample.display_offset,
-            sample.raw,
-            sample.display_base,
-            sample.sam_video_mode,
-            sample.sam_display_offset,
-            sample.pia1_pb,
-            sample.graphics,
-            sample.css,
-            sample.int_ext,
-            sample.gm
-        );
-    }
-    if report.dropped_vdg_mode_writes != 0 {
-        println!(
-            "vdg mode writes dropped: {}",
-            report.dropped_vdg_mode_writes
-        );
-    }
-    println!("vdg mode writes:");
-    for write in &report.vdg_mode_writes {
-        println!(
-            "  cycle={} frame_tick={} line={:?} active_y={:?} active_x={:?} addr=${:04X} value=${:02X} ag={} css={} int_ext={} gm={}",
-            write.cycle,
-            write.frame_master_tick,
-            write.line,
-            write.active_y,
-            write.active_x,
-            write.addr,
-            write.value,
-            write.graphics,
-            write.css,
-            write.int_ext,
-            write.gm
-        );
-    }
-    if let Some(text_screen) = &report.text_screen {
-        println!("text screen:");
-        for line in text_screen.lines() {
-            println!("  |{line}|");
+
+    fn write_str(&mut self, value: &str) {
+        self.write_usize(value.len());
+        for &byte in value.as_bytes() {
+            self.write_u8(byte);
         }
     }
-    if let Some(framebuffer) = &report.text_framebuffer {
-        let foreground_pixels = framebuffer
-            .iter()
-            .filter(|&&pixel| pixel == TextPalette::default().foreground)
-            .count();
-        println!(
-            "text framebuffer: {}x{} foreground-pixels={}",
-            TEXT_VISIBLE_FRAMEBUFFER_WIDTH, TEXT_VISIBLE_FRAMEBUFFER_HEIGHT, foreground_pixels
-        );
-    }
-    if let Some(framebuffer) = &report.framebuffer {
-        println!(
-            "framebuffer: {}x{} pixels={}",
-            TEXT_VISIBLE_FRAMEBUFFER_WIDTH,
-            TEXT_VISIBLE_FRAMEBUFFER_HEIGHT,
-            framebuffer.len()
-        );
-        if let Some(master_ticks) = report.framebuffer_master_ticks {
-            println!("framebuffer master ticks: {master_ticks}");
-        }
-    }
-    println!("trace:");
-    for fetch in &report.trace {
-        println!(
-            "  cycle={} master_tick={} pc=${:04X} opcode=${:02X}",
-            fetch.cycle, fetch.master_tick, fetch.pc, fetch.opcode
-        );
-    }
-}
 
-fn format_interrupt_kind(kind: CpuInterruptKind) -> &'static str {
-    match kind {
-        CpuInterruptKind::Nmi => "nmi",
-        CpuInterruptKind::Irq => "irq",
-        CpuInterruptKind::Firq => "firq",
-    }
-}
-
-fn format_cpu_registers(regs: CpuRegisterTrace) -> String {
-    format!(
-        "pc=${:04X} a=${:02X} b=${:02X} dp=${:02X} x=${:04X} y=${:04X} u=${:04X} s=${:04X} cc=${:02X}",
-        regs.pc, regs.a, regs.b, regs.dp, regs.x, regs.y, regs.u, regs.s, regs.cc
-    )
-}
-
-fn write_text_png(path: &Path, framebuffer: &[u32]) -> Result<(), String> {
-    if framebuffer.len() != TEXT_VISIBLE_FRAMEBUFFER_WIDTH * TEXT_VISIBLE_FRAMEBUFFER_HEIGHT {
-        return Err(format!(
-            "text framebuffer has {} pixels; expected {}",
-            framebuffer.len(),
-            TEXT_VISIBLE_FRAMEBUFFER_WIDTH * TEXT_VISIBLE_FRAMEBUFFER_HEIGHT
-        ));
-    }
-
-    let file = fs::File::create(path)
-        .map_err(|err| format!("failed to create {}: {err}", path.display()))?;
-    let writer = std::io::BufWriter::new(file);
-    let mut encoder = png::Encoder::new(
-        writer,
-        TEXT_VISIBLE_FRAMEBUFFER_WIDTH as u32,
-        TEXT_VISIBLE_FRAMEBUFFER_HEIGHT as u32,
-    );
-    encoder.set_color(png::ColorType::Rgba);
-    encoder.set_depth(png::BitDepth::Eight);
-    let mut png_writer = encoder
-        .write_header()
-        .map_err(|err| format!("failed to write PNG header for {}: {err}", path.display()))?;
-
-    let mut rgba = Vec::with_capacity(framebuffer.len() * 4);
-    for &argb in framebuffer {
-        rgba.push(((argb >> 16) & 0xFF) as u8);
-        rgba.push(((argb >> 8) & 0xFF) as u8);
-        rgba.push((argb & 0xFF) as u8);
-        rgba.push(((argb >> 24) & 0xFF) as u8);
-    }
-    png_writer
-        .write_image_data(&rgba)
-        .map_err(|err| format!("failed to write PNG data for {}: {err}", path.display()))?;
-    png_writer
-        .finish()
-        .map_err(|err| format!("failed to finish PNG {}: {err}", path.display()))?;
-    Ok(())
-}
-
-fn write_screenshot_png(
-    path: &Path,
-    framebuffer: &[u32],
-    format: SmokeScreenshotFormat,
-    cycles: u64,
-) -> Result<(), String> {
-    let rgba = argb_to_rgba(framebuffer)?;
-    let png = match format {
-        SmokeScreenshotFormat::Diagnostic => encode_rgba_png(
-            TEXT_VISIBLE_FRAMEBUFFER_WIDTH as u32,
-            TEXT_VISIBLE_FRAMEBUFFER_HEIGHT as u32,
-            &rgba,
-        )?,
-        SmokeScreenshotFormat::XroarZoomed => {
-            let frame = CapturedFrame {
-                signal: None,
-                timestamp: MachineTime::new(cycles),
-                format: PixelFormat::Rgba8888,
-                width: TEXT_VISIBLE_FRAMEBUFFER_WIDTH as u32,
-                height: TEXT_VISIBLE_FRAMEBUFFER_HEIGHT as u32,
-                palette: None,
-                pixels: rgba,
-            };
-            xroar_zoomed_png_bytes(&frame)?
-        }
-    };
-    fs::write(path, png).map_err(|err| format!("failed to write {}: {err}", path.display()))
-}
-
-fn argb_to_rgba(framebuffer: &[u32]) -> Result<Vec<u8>, String> {
-    if framebuffer.len() != TEXT_VISIBLE_FRAMEBUFFER_WIDTH * TEXT_VISIBLE_FRAMEBUFFER_HEIGHT {
-        return Err(format!(
-            "framebuffer has {} pixels; expected {}",
-            framebuffer.len(),
-            TEXT_VISIBLE_FRAMEBUFFER_WIDTH * TEXT_VISIBLE_FRAMEBUFFER_HEIGHT
-        ));
-    }
-
-    let mut rgba = Vec::with_capacity(framebuffer.len() * 4);
-    for &argb in framebuffer {
-        rgba.push(((argb >> 16) & 0xFF) as u8);
-        rgba.push(((argb >> 8) & 0xFF) as u8);
-        rgba.push((argb & 0xFF) as u8);
-        rgba.push(((argb >> 24) & 0xFF) as u8);
-    }
-    Ok(rgba)
-}
-
-fn format_stop_reason(reason: StopReason) -> String {
-    match reason {
-        StopReason::CycleLimit => "cycle-limit".to_owned(),
-        StopReason::CpuHalted => "cpu-halted".to_owned(),
-    }
-}
-
-fn format_device_region(device: DeviceRegion) -> &'static str {
-    match device {
-        DeviceRegion::Pia0 => "pia0",
-        DeviceRegion::Pia1 => "pia1",
-        DeviceRegion::Sam => "sam",
-        DeviceRegion::Acia => "acia",
-        DeviceRegion::Cartridge => "cartridge",
-        DeviceRegion::DiskController => "disk-controller",
+    fn finish_hex(self) -> String {
+        format!("{:016x}", self.hash)
     }
 }
 
@@ -6569,295 +4099,39 @@ mod tests {
     }
 
     #[test]
-    fn harness_can_dump_sam_selected_text_screen() {
-        let mut rom = rom_with_reset_vector(0x8000);
-        rom[0x0000] = 0x86; // LDA #$01
-        rom[0x0001] = 0x01;
-        rom[0x0002] = 0xB7; // STA $FFC9: set SAM F1, selecting text base $0400.
-        rom[0x0003] = 0xFF;
-        rom[0x0004] = 0xC9;
-        rom[0x0005] = 0xB7; // STA $0400: MC6847 diagnostic 'A'.
-        rom[0x0006] = 0x04;
-        rom[0x0007] = 0x00;
-        rom[0x0008] = 0x86; // LDA #$02
-        rom[0x0009] = 0x02;
-        rom[0x000A] = 0xB7; // STA $0401: MC6847 diagnostic 'B'.
-        rom[0x000B] = 0x04;
-        rom[0x000C] = 0x01;
-        rom[0x000D] = 0x01;
-
-        let report = run_harness_with_keyboard(
-            &rom,
-            DragonKeyboard::new(),
-            HarnessRunOptions {
-                cartridge: None,
-                disk: None,
-                program: None,
-                snapshot: None,
-                cycle_limit: 128,
-                trace_limit: 8,
-                fetch_watch: Vec::new(),
-                write_watch: Vec::new(),
-                dump_text: true,
-                dump_ram: false,
-                export_disk: false,
-                dump_text_framebuffer: true,
-                capture_framebuffer: true,
-                capture_framebuffer_phase: SmokeScreenshotPhase::Immediate,
-                capture_framebuffer_source: ScreenshotSource::Beam,
-            },
-        );
-
-        assert_eq!(report.stop_reason, StopReason::CpuHalted);
-        assert_eq!(report.text_screen_base, 0x0400);
-        assert_eq!(
-            report
-                .text_screen
-                .as_deref()
-                .expect("text dump should be captured")
-                .lines()
-                .next(),
-            Some("AB@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@")
-        );
-        assert_eq!(
-            report
-                .text_framebuffer
-                .as_ref()
-                .expect("text framebuffer should be captured")
-                .len(),
-            TEXT_VISIBLE_FRAMEBUFFER_WIDTH * TEXT_VISIBLE_FRAMEBUFFER_HEIGHT
-        );
-        assert_eq!(
-            report
-                .framebuffer
-                .as_ref()
-                .expect("framebuffer should be captured")
-                .len(),
-            TEXT_VISIBLE_FRAMEBUFFER_WIDTH * TEXT_VISIBLE_FRAMEBUFFER_HEIGHT
-        );
-    }
-
-    #[test]
-    fn completed_frame_screenshot_phase_advances_to_video_frame_boundary() {
-        let mut rom = rom_with_reset_vector(0x8000);
-        rom[0x0000] = 0x20; // BRA -2.
-        rom[0x0001] = 0xFE;
-
-        let report = run_harness_with_keyboard(
-            &rom,
-            DragonKeyboard::new(),
-            HarnessRunOptions {
-                cartridge: None,
-                disk: None,
-                program: None,
-                snapshot: None,
-                cycle_limit: 1,
-                trace_limit: 0,
-                fetch_watch: Vec::new(),
-                write_watch: Vec::new(),
-                dump_text: false,
-                dump_ram: false,
-                export_disk: false,
-                dump_text_framebuffer: false,
-                capture_framebuffer: true,
-                capture_framebuffer_phase: SmokeScreenshotPhase::CompletedFrame,
-                capture_framebuffer_source: ScreenshotSource::Beam,
-            },
-        );
-
-        assert_eq!(report.stop_reason, StopReason::CycleLimit);
-        assert_eq!(report.cycles, 1);
-        assert_eq!(report.framebuffer_cycles, Some(DRAGON_FRAME_CYCLES));
-        assert_eq!(report.video_phase.frame_master_tick, 0);
-    }
-
-    #[test]
-    fn completed_frame_screenshot_phase_uses_actual_video_phase_for_fast_sam_cycles() {
-        let mut rom = rom_with_reset_vector(0x8000);
-        rom[0x0000] = 0x86; // LDA #$00.
-        rom[0x0001] = 0x00;
-        rom[0x0002] = 0xB7; // STA $FFD9: set SAM R1, selecting fast CPU cycles.
-        rom[0x0003] = 0xFF;
-        rom[0x0004] = 0xD9;
-        rom[0x0005] = 0x20; // BRA -2.
-        rom[0x0006] = 0xFE;
-
-        let report = run_harness_with_keyboard(
-            &rom,
-            DragonKeyboard::new(),
-            HarnessRunOptions {
-                cartridge: None,
-                disk: None,
-                program: None,
-                snapshot: None,
-                cycle_limit: 16,
-                trace_limit: 0,
-                fetch_watch: Vec::new(),
-                write_watch: Vec::new(),
-                dump_text: false,
-                dump_ram: false,
-                export_disk: false,
-                dump_text_framebuffer: false,
-                capture_framebuffer: true,
-                capture_framebuffer_phase: SmokeScreenshotPhase::CompletedFrame,
-                capture_framebuffer_source: ScreenshotSource::Beam,
-            },
-        );
-
-        let framebuffer_cycles = report
-            .framebuffer_cycles
-            .expect("completed-frame capture should report its cycle");
-        assert_eq!(report.stop_reason, StopReason::CycleLimit);
-        assert!(
-            report.video_phase.frame_master_tick < MAX_SAM_BUS_CYCLE_MASTER_TICKS,
-            "completed-frame capture should stop at the first bus-cycle boundary after frame wrap, got frame tick {}",
-            report.video_phase.frame_master_tick
-        );
-        assert_ne!(
-            framebuffer_cycles % DRAGON_FRAME_CYCLES,
-            0,
-            "fast SAM timing must not use nominal slow-cycle frame modulo"
-        );
-    }
-
-    #[test]
-    fn harness_exports_mounted_disk_as_vdk() {
-        let rom = rom_with_reset_vector(0x8000);
-        let mut disk_bytes = vec![0; 12 + 40 * 18 * 256];
-        disk_bytes[0] = b'd';
-        disk_bytes[1] = b'k';
-        disk_bytes[2] = 12;
-        disk_bytes[8] = 40;
-        disk_bytes[9] = 1;
-        disk_bytes[12] = 0x5a;
-        let disk = parse_vdk(&disk_bytes).expect("test VDK should parse");
-
-        let report = run_harness_with_keyboard(
-            &rom,
-            DragonKeyboard::new(),
-            HarnessRunOptions {
-                cartridge: None,
-                disk: Some(&disk),
-                program: None,
-                snapshot: None,
-                cycle_limit: 0,
-                trace_limit: 0,
-                fetch_watch: Vec::new(),
-                write_watch: Vec::new(),
-                dump_text: false,
-                dump_ram: false,
-                export_disk: true,
-                dump_text_framebuffer: false,
-                capture_framebuffer: false,
-                capture_framebuffer_phase: SmokeScreenshotPhase::Immediate,
-                capture_framebuffer_source: ScreenshotSource::Beam,
-            },
-        );
-        let exported = report.disk_vdk.expect("disk export should be captured");
-        let reparsed = parse_vdk(&exported).expect("exported VDK should parse");
-
-        assert_eq!(reparsed.sector(0, 0, 1).expect("sector 1")[0], 0x5a);
-    }
-
-    #[test]
     fn cli_allows_conventional_firmware() {
         let cli =
             parse_cli(Vec::<String>::new()).expect("default firmware resolves at construction");
         assert!(cli.rom.is_none());
-        assert_eq!(cli.model, Model::Dragon32Pal);
-    }
-
-    #[test]
-    fn cli_parses_dragon64_firmware_paths() {
-        let cli = parse_cli([
-            "--model".to_owned(),
-            "dragon64".to_owned(),
-            "--rom".to_owned(),
-            "dragon64-compat.rom".to_owned(),
-            "--rom64".to_owned(),
-            "dragon64.rom".to_owned(),
-            "--smoke-root".to_owned(),
-            "tapes".to_owned(),
-        ])
-        .expect("Dragon 64 CLI should parse");
-
-        assert_eq!(cli.model, Model::Dragon64Pal);
-        assert_eq!(cli.rom, Some(PathBuf::from("dragon64-compat.rom")));
-        assert_eq!(cli.mode_rom, Some(PathBuf::from("dragon64.rom")));
-        assert_eq!(cli.smoke_root, Some(PathBuf::from("tapes")));
-    }
-
-    #[test]
-    fn dragon32_rejects_mode_rom_argument() {
-        let cli = parse_cli([
-            "--rom".to_owned(),
-            "dragon32.rom".to_owned(),
-            "--rom64".to_owned(),
-            "dragon64.rom".to_owned(),
-        ])
-        .expect("CLI parsing should accept syntax before firmware validation");
-
-        let err = match load_dragon_firmware(&cli) {
-            Ok(_) => panic!("Dragon 32 should reject --rom64"),
-            Err(err) => err,
-        };
-        assert!(err.contains("--rom64 requires --model dragon64"));
-    }
-
-    #[test]
-    fn load_dragon_firmware_accepts_dragon64_pair() {
-        let compat_rom = rom_with_reset_vector(0x8000);
-        let mut mode_rom = rom_with_reset_vector(0x8000);
-        mode_rom[0] = 0x12;
-        let stem = format!("emu198x-dragon64-firmware-test-{}", std::process::id());
-        let compat_path = env::temp_dir().join(format!("{stem}-compat.rom"));
-        let mode_path = env::temp_dir().join(format!("{stem}-mode.rom"));
-        fs::write(&compat_path, compat_rom).expect("compatible ROM fixture should be writable");
-        fs::write(&mode_path, mode_rom).expect("mode ROM fixture should be writable");
-
-        let cli = parse_cli([
-            "--model".to_owned(),
-            "dragon64".to_owned(),
-            "--rom".to_owned(),
-            compat_path.display().to_string(),
-            "--rom64".to_owned(),
-            mode_path.display().to_string(),
-        ])
-        .expect("Dragon 64 CLI should parse");
-        let firmware = load_dragon_firmware(&cli).expect("Dragon 64 firmware should load");
-
-        fs::remove_file(&compat_path).expect("compatible ROM fixture should be removable");
-        fs::remove_file(&mode_path).expect("mode ROM fixture should be removable");
-        assert_eq!(firmware.model, Model::Dragon64Pal);
-        assert_eq!(firmware.rom, compat_rom);
-        assert_eq!(firmware.mode_rom, Some(mode_rom));
+        assert_eq!(cli.model, Model::CoCo2Ntsc);
     }
 
     #[test]
     fn cli_parses_hex_cycles_and_trace_limit() {
         let cli = parse_cli([
             "--rom".to_owned(),
-            "dragon32.rom".to_owned(),
+            "coco2.rom".to_owned(),
             "--cycles".to_owned(),
             "0x20".to_owned(),
-            "--trace-limit".to_owned(),
-            "3".to_owned(),
-            "--dump-ram".to_owned(),
-            "ram.bin".to_owned(),
-            "--dump-text".to_owned(),
         ])
         .expect("valid CLI should parse");
 
-        assert_eq!(cli.rom, Some(PathBuf::from("dragon32.rom")));
-        assert_eq!(cli.model, Model::Dragon32Pal);
-        assert_eq!(cli.mode_rom, None);
+        assert_eq!(cli.rom, Some(PathBuf::from("coco2.rom")));
+        assert_eq!(cli.model, Model::CoCo2Ntsc);
         assert_eq!(cli.cycles, 32);
-        assert_eq!(cli.trace_limit, 3);
-        assert!(cli.fetch_watch.is_empty());
-        assert!(cli.write_watch.is_empty());
-        assert_eq!(cli.pressed_keys, Vec::new());
-        assert_eq!(cli.dump_ram, Some(PathBuf::from("ram.bin")));
-        assert!(cli.dump_text);
+    }
+
+    #[test]
+    fn cli_parses_direct_screenshot_options() {
+        let cli = parse_cli([
+            "--rom".to_owned(),
+            "coco2.rom".to_owned(),
+            "--screenshot".to_owned(),
+            "screen.png".to_owned(),
+        ])
+        .expect("valid CLI should parse");
+
+        assert_eq!(cli.screenshot, Some(PathBuf::from("screen.png")));
     }
 
     #[test]
@@ -6875,7 +4149,7 @@ mod tests {
 
     #[test]
     fn typed_command_uses_the_runtime_keyboard_legends() {
-        for model in [Model::Dragon32Pal, Model::CoCo1Ntsc, Model::CoCo2Ntsc] {
+        for model in [Model::CoCo1Ntsc, Model::CoCo2Ntsc] {
             let session = HeadlessSession::new_with_query_provider(
                 DragonRuntime::blank(model),
                 DRAGON_FRAME_CYCLES,
@@ -6954,164 +4228,6 @@ mod tests {
     }
 
     #[test]
-    fn dragon_dos_dir_command_lists_vdk_directory() {
-        let Some(rom_path) = test_required_env_path("EMU198X_DRAGON32_ROM") else {
-            emu198x_test_skip::skip!("Dragon ROM not staged (EMU198X_DRAGON32_ROM)");
-        };
-        let Some(dos_rom_path) = test_required_env_path("EMU198X_DRAGON_DOS_ROM") else {
-            return;
-        };
-        let Some(disk_path) = test_required_env_path("EMU198X_DRAGON_DOS_DIR_VDK") else {
-            return;
-        };
-
-        let cli = parse_cli([
-            "--rom".to_owned(),
-            rom_path.display().to_string(),
-            "--cart".to_owned(),
-            dos_rom_path.display().to_string(),
-            "--disk".to_owned(),
-            disk_path.display().to_string(),
-            "--type-command".to_owned(),
-            "DIR".to_owned(),
-            "--cycles".to_owned(),
-            "3000000".to_owned(),
-        ])
-        .expect("valid DragonDOS DIR CLI should parse");
-        let firmware = load_dragon_firmware(&cli).unwrap_or_else(|err| {
-            panic!("load Dragon 32 firmware from {}: {err}", rom_path.display())
-        });
-
-        let report =
-            run_typed_command(&cli, &firmware, "DIR").expect("DragonDOS DIR should complete");
-
-        assert_screen_contains(&report.screen_text, "DRAGONDOS 1.0");
-        assert_screen_contains(&report.screen_text, "DOCTOR  .BAS  270");
-        assert_screen_contains(&report.screen_text, "LINK    .BIN  94");
-        assert_screen_contains(&report.screen_text, "FILE    .BIN  18");
-        assert_screen_contains(&report.screen_text, "PROGLINK.BIN  21");
-        assert_screen_contains(&report.screen_text, "VERIFY  .BAS  177");
-        assert_screen_contains(&report.screen_text, "76800 FREE BYTES");
-        assert_ne!(
-            report.pc, 0xC7B5,
-            "DragonDOS DIR should not end in the previous FIRQ storm path"
-        );
-        assert!(
-            report
-                .disk_traces
-                .iter()
-                .any(|trace| trace.contains(r#""device":"DiskController""#)),
-            "DragonDOS DIR should exercise the FDC register path; screen:\n{}",
-            report.screen_text.join("\n")
-        );
-    }
-
-    #[test]
-    fn dragon_dos_save_command_exports_persisted_vdk_entry() {
-        let Some(rom_path) = test_required_env_path("EMU198X_DRAGON32_ROM") else {
-            emu198x_test_skip::skip!("Dragon ROM not staged (EMU198X_DRAGON32_ROM)");
-        };
-        let Some(dos_rom_path) = test_required_env_path("EMU198X_DRAGON_DOS_ROM") else {
-            return;
-        };
-        let Some(disk_path) = test_required_env_path("EMU198X_DRAGON_DOS_SAVE_VDK") else {
-            return;
-        };
-
-        let cli = parse_cli([
-            "--rom".to_owned(),
-            rom_path.display().to_string(),
-            "--cart".to_owned(),
-            dos_rom_path.display().to_string(),
-            "--disk".to_owned(),
-            disk_path.display().to_string(),
-            "--type-command".to_owned(),
-            "SAVE\"CODX\"".to_owned(),
-            "--cycles".to_owned(),
-            "5000000".to_owned(),
-            "--disk-output".to_owned(),
-            "saved.vdk".to_owned(),
-        ])
-        .expect("valid DragonDOS SAVE CLI should parse");
-        let firmware = load_dragon_firmware(&cli).unwrap_or_else(|err| {
-            panic!("load Dragon 32 firmware from {}: {err}", rom_path.display())
-        });
-
-        let report = run_typed_command(&cli, &firmware, "SAVE\"CODX\"")
-            .expect("DragonDOS SAVE should complete");
-
-        assert_screen_contains(&report.screen_text, "DRAGONDOS 1.0");
-        assert_screen_contains(&report.screen_text, "SAVE\"CODX\"");
-        assert!(
-            report
-                .screen_text
-                .iter()
-                .any(|line| line.trim_end() == "OK"),
-            "DragonDOS SAVE should return to OK prompt; screen:\n{}",
-            report.screen_text.join("\n")
-        );
-        assert!(
-            !report.screen_text.iter().any(|line| line.contains("ERROR")),
-            "DragonDOS SAVE should not report an error; screen:\n{}",
-            report.screen_text.join("\n")
-        );
-        assert!(
-            report
-                .disk_traces
-                .iter()
-                .any(|trace| trace.contains(r#""rw":"write""#)),
-            "DragonDOS SAVE should exercise disk-controller writes; screen:\n{}",
-            report.screen_text.join("\n")
-        );
-        let exported = report
-            .disk_vdk
-            .as_deref()
-            .expect("DragonDOS SAVE should capture an exported VDK image");
-        let reparsed = parse_vdk(exported).expect("exported DragonDOS VDK should reparse");
-        assert!(
-            reparsed.contains_directory_entry(b"CODX", b"BAS"),
-            "exported VDK should contain CODX.BAS in a DragonDOS directory entry"
-        );
-    }
-
-    #[test]
-    fn cli_parses_write_watch_range() {
-        let cli = parse_cli([
-            "--rom".to_owned(),
-            "dragon32.rom".to_owned(),
-            "--watch-fetch".to_owned(),
-            "0x1c00".to_owned(),
-            "--watch-write".to_owned(),
-            "0x2c00-0x2cff".to_owned(),
-        ])
-        .expect("valid CLI should parse");
-
-        assert_eq!(cli.fetch_watch, vec![AddressRange::new(0x1C00, 0x1C00)]);
-        assert_eq!(cli.write_watch, vec![AddressRange::new(0x2C00, 0x2CFF)]);
-    }
-
-    #[test]
-    fn cli_accumulates_repeated_watch_ranges() {
-        let cli = parse_cli([
-            "--rom".to_owned(),
-            "dragon32.rom".to_owned(),
-            "--watch-write".to_owned(),
-            "0x88-0x89".to_owned(),
-            "--watch-write".to_owned(),
-            "0x1fed".to_owned(),
-        ])
-        .expect("valid CLI should parse");
-
-        assert_eq!(
-            cli.write_watch,
-            vec![
-                AddressRange::new(0x0088, 0x0089),
-                AddressRange::new(0x1FED, 0x1FED)
-            ]
-        );
-    }
-
-    #[test]
     fn cli_parses_cartridge_path() {
         let cli = parse_cli([
             "--rom".to_owned(),
@@ -7174,46 +4290,6 @@ mod tests {
         .expect("valid CLI should parse");
 
         assert_eq!(cli.snapshot, Some(PathBuf::from("game.pak")));
-    }
-
-    #[test]
-    fn cli_parses_direct_screenshot_options() {
-        let cli = parse_cli([
-            "--rom".to_owned(),
-            "dragon32.rom".to_owned(),
-            "--screenshot".to_owned(),
-            "screen.png".to_owned(),
-            "--screenshot-format".to_owned(),
-            "xroar-zoomed".to_owned(),
-            "--screenshot-phase".to_owned(),
-            "completed-frame".to_owned(),
-            "--screenshot-source".to_owned(),
-            "static".to_owned(),
-        ])
-        .expect("valid CLI should parse");
-
-        assert_eq!(cli.screenshot, Some(PathBuf::from("screen.png")));
-        assert_eq!(cli.screenshot_format, SmokeScreenshotFormat::XroarZoomed);
-        assert_eq!(cli.screenshot_phase, SmokeScreenshotPhase::CompletedFrame);
-        assert_eq!(cli.screenshot_source, ScreenshotSource::Static);
-    }
-
-    #[test]
-    fn cli_parses_raw_matrix_key_presses() {
-        let cli = parse_cli([
-            "--rom".to_owned(),
-            "dragon32.rom".to_owned(),
-            "--press-matrix".to_owned(),
-            "2,3".to_owned(),
-            "--press-matrix".to_owned(),
-            "4,5".to_owned(),
-        ])
-        .expect("valid CLI should parse");
-
-        assert_eq!(
-            cli.pressed_keys,
-            vec![MatrixKey::new(2, 3), MatrixKey::new(4, 5),]
-        );
     }
 
     #[test]
@@ -7306,8 +4382,6 @@ mod tests {
             "screens".to_owned(),
             "--smoke-screenshot-format".to_owned(),
             "xroar-zoomed".to_owned(),
-            "--screenshot-phase".to_owned(),
-            "completed-frame".to_owned(),
         ])
         .expect("valid CLI should parse");
 
@@ -7318,7 +4392,6 @@ mod tests {
             cli.smoke_screenshot_format,
             SmokeScreenshotFormat::XroarZoomed
         );
-        assert_eq!(cli.screenshot_phase, SmokeScreenshotPhase::CompletedFrame);
     }
 
     #[test]
@@ -7332,15 +4405,12 @@ mod tests {
             "4".to_owned(),
             "--smoke-screenshot-dir".to_owned(),
             "screens".to_owned(),
-            "--screenshot-phase".to_owned(),
-            "completed-frame".to_owned(),
         ])
         .expect("valid CLI should parse");
 
         assert_eq!(cli.bin_smoke_root, Some(PathBuf::from("bins")));
         assert_eq!(cli.smoke_run_limit, 4);
         assert_eq!(cli.smoke_screenshot_dir, Some(PathBuf::from("screens")));
-        assert_eq!(cli.screenshot_phase, SmokeScreenshotPhase::CompletedFrame);
     }
 
     #[test]
@@ -7436,12 +4506,12 @@ mod tests {
 
     #[test]
     fn bin_smoke_matrix_runs_synthetic_program_when_dragon_rom_available() {
-        let Some(rom_path) = test_dragon32_rom_path() else {
-            emu198x_test_skip::skip!("Dragon BIN smoke regression: set EMU198X_DRAGON32_ROM");
+        let Some(rom_path) = existing_env_path("EMU198X_COCO_EXTBASIC_ROM") else {
+            emu198x_test_skip::skip!("CoCo BIN smoke regression: set EMU198X_COCO_EXTBASIC_ROM");
         };
         let rom = load_rom(&rom_path)
-            .unwrap_or_else(|err| panic!("read Dragon 32 ROM at {}: {err}", rom_path.display()));
-        let root = temp_test_dir("emu198x-dragon-bin-smoke");
+            .unwrap_or_else(|err| panic!("read CoCo ROM at {}: {err}", rom_path.display()));
+        let root = temp_test_dir("emu198x-tandy-coco-bin-smoke");
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root)
             .unwrap_or_else(|err| panic!("create test dir {}: {err}", root.display()));
@@ -7458,15 +4528,12 @@ mod tests {
             "1".to_owned(),
             "--cycles".to_owned(),
             "20000".to_owned(),
-            "--screenshot-phase".to_owned(),
-            "completed-frame".to_owned(),
         ])
         .expect("valid BIN smoke CLI should parse");
 
         let firmware = LoadedDragonFirmware {
-            model: Model::Dragon32Pal,
+            model: Model::CoCo2Ntsc,
             rom,
-            mode_rom: None,
         };
         let report =
             run_bin_smoke_matrix(&cli, &firmware).expect("synthetic BIN smoke matrix should run");
@@ -7529,246 +4596,6 @@ mod tests {
             framebuffer_stats(&[0xff00_0000, 0xff00_0000, 0xffff_ffff]),
             (2, 1)
         );
-    }
-
-    #[test]
-    fn pcdragon_snapshot_can_be_converted_to_xroar_v1_snapshot() {
-        let snapshot = PcDragonSnapshot {
-            ram: vec![0xaa, 0xbb].into_boxed_slice(),
-            load_address: 0x2000,
-            registers: format198x_dragon_data_dragon_pak::PcDragonRegisters {
-                pc: 0x1234,
-                x: 0x5678,
-                y: 0x9abc,
-                u: 0xdef0,
-                s: 0x2468,
-                dp: 0x12,
-                b: 0x34,
-                a: 0x56,
-                cc: 0x87,
-            },
-            peripherals: Some(PcDragonPeripherals {
-                ff02: 0xde,
-                ff03: 0xb5,
-                ff22: 0xfc,
-            }),
-            display_base: Some(0x0600),
-        };
-
-        let bytes = xroar_v1_snapshot_bytes(&snapshot);
-
-        assert!(bytes.starts_with(b"XRoar snapshot.\n\0"));
-        assert_eq!(xroar_v1_chunk(&bytes, 3), Some(&[0x40, 0x1e][..]));
-        assert_eq!(
-            xroar_v1_chunk(&bytes, 4).map(|chunk| &chunk[..14]),
-            Some(
-                &[
-                    0x87, 0x56, 0x34, 0x12, 0x56, 0x78, 0x9a, 0xbc, 0xde, 0xf0, 0x24, 0x68, 0x12,
-                    0x34,
-                ][..]
-            )
-        );
-        let ram = xroar_v1_chunk(&bytes, 1).expect("RAM chunk should exist");
-        assert_eq!(ram[0x2000], 0xaa);
-        assert_eq!(ram[0x2001], 0xbb);
-    }
-
-    #[test]
-    fn xroar_sam_video_mode_uses_sam_counter_modes_not_vdg_gm_bits() {
-        assert_eq!(xroar_snapshot_sam_video_mode(0x00), 0);
-        assert_eq!(xroar_snapshot_sam_video_mode(0x80), 1);
-        assert_eq!(xroar_snapshot_sam_video_mode(0x90), 1);
-        assert_eq!(xroar_snapshot_sam_video_mode(0xa0), 2);
-        assert_eq!(xroar_snapshot_sam_video_mode(0xb0), 3);
-        assert_eq!(xroar_snapshot_sam_video_mode(0xc0), 4);
-        assert_eq!(xroar_snapshot_sam_video_mode(0xd0), 5);
-        assert_eq!(xroar_snapshot_sam_video_mode(0xe0), 6);
-        assert_eq!(xroar_snapshot_sam_video_mode(0xf0), 6);
-    }
-
-    #[test]
-    fn xroar_v2_vuint_round_trips_boundary_values() {
-        for value in [
-            0,
-            0x7f,
-            0x80,
-            0x3fff,
-            0x4000,
-            0x1f_ffff,
-            0x20_0000,
-            0x0fff_ffff,
-            0x1000_0000,
-            0x7fff_ffff,
-        ] {
-            let encoded = xroar_v2_vuint(value);
-            assert_eq!(
-                xroar_v2_read_vuint(&encoded, 0),
-                Some((value, encoded.len()))
-            );
-        }
-    }
-
-    #[test]
-    fn xroar_v2_vuint_fields_can_be_patched_and_upserted() {
-        let mut bytes = xroar_v2_vuint(1);
-        bytes.extend_from_slice(&xroar_v2_vuint(1));
-        bytes.extend_from_slice(&xroar_v2_vuint(5));
-        let mut end = bytes.len();
-
-        patch_xroar_v2_vuint_field_in_range(&mut bytes, 0, &mut end, 1, 0x4000)
-            .expect("existing field should be patchable");
-        let field = xroar_v2_find_tag_payload(&bytes, 0, end, 1).expect("field should remain");
-        assert_eq!(
-            xroar_v2_read_vuint(&bytes, field.payload_start),
-            Some((0x4000, field.payload_end))
-        );
-
-        upsert_xroar_v2_vuint_field_in_range(&mut bytes, 0, &mut end, 2, 7)
-            .expect("missing field should be inserted");
-        let field = xroar_v2_find_tag_payload(&bytes, 0, end, 2).expect("field should be added");
-        assert_eq!(
-            xroar_v2_read_vuint(&bytes, field.payload_start),
-            Some((7, field.payload_end))
-        );
-    }
-
-    #[test]
-    fn xroar_v2_component_range_stops_at_structural_close_tag() {
-        let mut bytes = xroar_v2_component_marker(b"SAM");
-        push_xroar_v2_test_field(&mut bytes, 5, 0x1234);
-        bytes.push(0);
-        let vdrive_start = bytes.len();
-        bytes.extend_from_slice(&xroar_v2_component_marker(b"vdrive"));
-        push_xroar_v2_test_field(&mut bytes, 5, 0x56);
-        bytes.push(0);
-
-        let range = xroar_v2_component_range(&bytes, b"SAM", None)
-            .expect("SAM component should be structurally bounded");
-        assert_eq!(range.end, vdrive_start);
-
-        let field = xroar_v2_find_tag_payload(&bytes, range.start, range.end, 5)
-            .expect("SAM tag 5 should remain findable");
-        assert_eq!(
-            xroar_v2_read_vuint(&bytes, field.payload_start),
-            Some((0x1234, field.payload_end))
-        );
-    }
-
-    #[test]
-    fn xroar_v2_pia_side_a_is_patched_to_inactive_input_state() {
-        let mut bytes = Vec::new();
-        for tag in [1, 2, 3, 5, 13, 6, 8, 9, 10, 11] {
-            push_xroar_v2_test_field(&mut bytes, tag, 1);
-        }
-        let mut end = bytes.len();
-
-        patch_xroar_v2_pia_side_a(&mut bytes, 0, &mut end).expect("PIA side A should be patchable");
-
-        for (tag, expected) in [
-            (1, 0),
-            (2, 0),
-            (3, 0),
-            (5, 0),
-            (13, 0),
-            (6, 0),
-            (8, 0),
-            (9, 0xff),
-            (10, 0),
-            (11, 0xff),
-        ] {
-            let field =
-                xroar_v2_find_tag_payload(&bytes, 0, end, tag).expect("field should remain");
-            assert_eq!(
-                xroar_v2_read_vuint(&bytes, field.payload_start),
-                Some((expected, field.payload_end))
-            );
-        }
-    }
-
-    #[test]
-    fn xroar_v2_vdg_patch_starts_references_at_clean_scanline_phase() {
-        let mut bytes = xroar_v2_component_marker(b"VDG");
-        bytes.extend_from_slice(&xroar_v2_component_marker(b"MC6847"));
-        for tag in [
-            6, 8, 9, 10, 11, 12, 16, 17, 18, 21, 22, 25, 26, 27, 28, 30, 31, 33, 35, 36, 37, 38,
-            39, 40,
-        ] {
-            push_xroar_v2_test_field(&mut bytes, tag, 1);
-        }
-        bytes.push(0);
-        bytes.extend_from_slice(&xroar_v2_component_marker(b"PIA1"));
-        bytes.push(0);
-        bytes.push(0);
-        let snapshot = PcDragonSnapshot {
-            ram: Box::new([]),
-            load_address: 0,
-            registers: format198x_dragon_data_dragon_pak::PcDragonRegisters {
-                pc: 0,
-                x: 0,
-                y: 0,
-                u: 0,
-                s: 0,
-                dp: 0,
-                b: 0,
-                a: 0,
-                cc: 0,
-            },
-            peripherals: Some(format198x_dragon_data_dragon_pak::PcDragonPeripherals {
-                ff02: 0,
-                ff03: 0,
-                ff22: 0xec,
-            }),
-            display_base: Some(0x0800),
-        };
-
-        patch_xroar_v2_vdg(&mut bytes, &snapshot).expect("VDG phase should be patchable");
-        let range =
-            xroar_v2_component_range(&bytes, b"VDG", Some(b"PIA1")).expect("VDG should exist");
-        let start = find_bytes_from_until(&bytes, b"MC6847", range.start, range.end)
-            .map(|offset| offset + b"MC6847".len())
-            .expect("MC6847 payload should exist");
-
-        assert_eq!(xroar_v2_test_field(&bytes, start, range.end, 14), Some(912));
-        assert_eq!(xroar_v2_test_field(&bytes, start, range.end, 15), Some(64));
-        assert_eq!(xroar_v2_test_field(&bytes, start, range.end, 16), Some(0));
-        assert_eq!(xroar_v2_test_field(&bytes, start, range.end, 17), Some(134));
-        assert_eq!(xroar_v2_test_field(&bytes, start, range.end, 18), Some(0));
-    }
-
-    fn push_xroar_v2_test_field(bytes: &mut Vec<u8>, tag: u32, value: u32) {
-        let payload = xroar_v2_vuint(value);
-        bytes.extend_from_slice(&xroar_v2_vuint(tag));
-        bytes.extend_from_slice(&xroar_v2_vuint(payload.len() as u32));
-        bytes.extend_from_slice(&payload);
-        bytes.push(0);
-    }
-
-    fn xroar_v2_test_field(bytes: &[u8], start: usize, end: usize, tag: u32) -> Option<u32> {
-        let field = xroar_v2_find_tag_payload(bytes, start, end, tag)?;
-        xroar_v2_read_vuint(bytes, field.payload_start).map(|(value, _)| value)
-    }
-
-    #[test]
-    fn xroar_snapshot_reference_traps_at_snapshot_pc() {
-        let snapshot = PcDragonSnapshot {
-            ram: Box::new([]),
-            load_address: 0,
-            registers: format198x_dragon_data_dragon_pak::PcDragonRegisters {
-                pc: 0x1234,
-                x: 0,
-                y: 0,
-                u: 0,
-                s: 0,
-                dp: 0,
-                b: 0,
-                a: 0,
-                cc: 0,
-            },
-            peripherals: None,
-            display_base: None,
-        };
-
-        assert_eq!(xroar_snapshot_trap_condition(&snapshot), "pc=0x1234");
     }
 
     #[test]
@@ -7853,8 +4680,6 @@ mod tests {
             "xroar/src/xroar".to_owned(),
             "--xroar-reference-dir".to_owned(),
             "refs".to_owned(),
-            "--xroar-snapshot-out".to_owned(),
-            "snapshot.sna".to_owned(),
             "--xroar-motoroff".to_owned(),
             "2".to_owned(),
             "--xroar-settle-seconds".to_owned(),
@@ -7866,7 +4691,6 @@ mod tests {
 
         assert_eq!(cli.xroar_bin, Some(PathBuf::from("xroar/src/xroar")));
         assert_eq!(cli.xroar_reference_dir, Some(PathBuf::from("refs")));
-        assert_eq!(cli.xroar_snapshot_out, Some(PathBuf::from("snapshot.sna")));
         assert_eq!(cli.xroar_motoroff, Some(2));
         assert_eq!(cli.xroar_settle_seconds, 2.5);
         assert_eq!(cli.xroar_timeout_seconds, 30.0);
@@ -8069,61 +4893,6 @@ mod tests {
     }
 
     #[test]
-    fn dragon_key_labels_map_to_confirmed_matrix_positions() {
-        assert_eq!(
-            MatrixKey::from_dragon_key(parse_dragon_key("a").expect("A should parse")),
-            MatrixKey::new(2, 1)
-        );
-        assert_eq!(
-            MatrixKey::from_dragon_key(parse_dragon_key("A").expect("A should parse")),
-            MatrixKey::new(2, 1)
-        );
-        assert_eq!(
-            MatrixKey::from_dragon_key(parse_dragon_key("@").expect("@ should parse")),
-            MatrixKey::new(2, 0)
-        );
-        assert_eq!(
-            MatrixKey::from_dragon_key(parse_dragon_key("space").expect("space should parse")),
-            MatrixKey::new(5, 7)
-        );
-        assert_eq!(
-            MatrixKey::from_dragon_key(parse_dragon_key("right").expect("right should parse")),
-            MatrixKey::new(5, 6)
-        );
-    }
-
-    #[test]
-    fn dragon_key_parser_accepts_control_key_aliases() {
-        assert_eq!(parse_dragon_key("return"), Ok(DragonKey::Enter));
-        assert_eq!(parse_dragon_key("clr"), Ok(DragonKey::Clear));
-        assert_eq!(parse_dragon_key("brk"), Ok(DragonKey::Break));
-    }
-
-    #[test]
-    fn cli_parses_named_dragon_key_presses_semantically() {
-        let cli = parse_cli([
-            "--rom".to_owned(),
-            "dragon32.rom".to_owned(),
-            "--press".to_owned(),
-            "A".to_owned(),
-            "--press".to_owned(),
-            "@".to_owned(),
-            "--press".to_owned(),
-            "enter".to_owned(),
-        ])
-        .expect("valid CLI should parse");
-
-        assert_eq!(
-            cli.pressed_keys,
-            vec![
-                MatrixKey::new(2, 1),
-                MatrixKey::new(2, 0),
-                MatrixKey::new(6, 0),
-            ]
-        );
-    }
-
-    #[test]
     fn load_rom_accepts_zip_archives() {
         let rom = rom_with_reset_vector(0x8000);
         let path = env::temp_dir().join(format!(
@@ -8171,71 +4940,8 @@ mod tests {
         env::temp_dir().join(format!("{prefix}-{}-{nanos}", std::process::id()))
     }
 
-    fn test_dragon32_rom_path() -> Option<PathBuf> {
-        if let Some(path) = existing_env_path("EMU198X_DRAGON32_ROM") {
-            return Some(path);
-        }
-
-        if let Some(path) = home_path(".emu198x/roms/dragon/dragon32.rom") {
-            return Some(path);
-        }
-
-        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .and_then(Path::parent)?;
-        let sibling_archive = repo_root
-            .parent()?
-            .join("Emu198x-docs-archive-2026-04-19/Reference/dragon/Dragon/Firmware/Dragon Data Dragon 32 BIOS (1982)(Dragon Data).zip");
-        if sibling_archive.exists() {
-            return Some(sibling_archive);
-        }
-
-        None
-    }
-
-    fn test_required_env_path(var: &str) -> Option<PathBuf> {
-        match existing_env_path(var) {
-            Some(path) => Some(path),
-            None => {
-                emu198x_test_skip::record("skipping DragonDOS DIR regression: set {var}");
-                None
-            }
-        }
-    }
-
-    fn assert_screen_contains(lines: &[String], expected: &str) {
-        assert!(
-            lines.iter().any(|line| line.contains(expected)),
-            "screen text missing {expected:?}:\n{}",
-            lines.join("\n")
-        );
-    }
-
     fn existing_env_path(var: &str) -> Option<PathBuf> {
         let path = PathBuf::from(env::var_os(var)?);
         if path.exists() { Some(path) } else { None }
-    }
-
-    fn home_path(relative: &str) -> Option<PathBuf> {
-        let path = PathBuf::from(env::var_os("HOME")?).join(relative);
-        if path.exists() { Some(path) } else { None }
-    }
-
-    fn xroar_v1_chunk(bytes: &[u8], section: u8) -> Option<&[u8]> {
-        let mut offset = b"XRoar snapshot.\n\0".len();
-        while offset + 3 <= bytes.len() {
-            let chunk_section = bytes[offset];
-            let len = u16::from_be_bytes([bytes[offset + 1], bytes[offset + 2]]) as usize;
-            offset += 3;
-            let end = offset.checked_add(len)?;
-            if end > bytes.len() {
-                return None;
-            }
-            if chunk_section == section {
-                return Some(&bytes[offset..end]);
-            }
-            offset = end;
-        }
-        None
     }
 }

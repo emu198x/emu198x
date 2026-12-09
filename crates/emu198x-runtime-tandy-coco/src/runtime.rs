@@ -1,4 +1,4 @@
-//! Runtime wrapper for the Dragon family.
+//! Runtime wrapper for the Tandy CoCo.
 
 use crate::machine::DragonMachine as Dragon32;
 use std::borrow::Cow;
@@ -32,12 +32,6 @@ use emu198x_shell::display::Display;
 
 /// Version 2 records the board's video standard, for the NTSC CoCo.
 const SNAPSHOT_VERSION: u32 = 2;
-/// Version 3 appends Dragon cassette output to the version-2 payload.
-const RECORDING_SNAPSHOT_VERSION: u32 = 3;
-const DRAGON64_COMPATIBLE_ROM_ID: &str = "dragon64-compatible-rom";
-const DRAGON64_MODE_ROM_ID: &str = "dragon64-basic-rom";
-const DRAGON64_COMPATIBLE_ROM_CRC32S: &[u32] = &[0x60A4_634C, 0x84F6_8BF9];
-const DRAGON64_MODE_ROM_CRC32S: &[u32] = &[0x1789_3A42];
 const RUNTIME_TRACE_LIMIT: usize = 8_192;
 
 const DRAGON_QUERY_PATHS: &[&str] = &[
@@ -178,7 +172,6 @@ pub struct DragonRuntime {
     profile: MachineProfile,
     model: Model,
     firmware_rom: [u8; ROM_SIZE],
-    dragon64_mode_rom: Option<[u8; ROM_SIZE]>,
     machine: Dragon32,
     joystick: DragonJoystickInputState,
     time: MachineTime,
@@ -244,7 +237,7 @@ impl DragonRuntime {
     /// # Errors
     ///
     /// Returns an error if required firmware is missing, a ROM is not exactly
-    /// 16 KiB, or a Dragon 64 firmware pair is obviously swapped/duplicated.
+    /// 16 KiB.
     pub fn from_firmware(model: Model, firmware: &FirmwareSet<'_>) -> Result<Self, MachineError> {
         let profile = profile_for(model);
         let rom_id = model.firmware_id();
@@ -254,29 +247,17 @@ impl DragonRuntime {
             .ok_or_else(|| MachineError::MissingFirmware {
                 id: rom_id.to_owned(),
             })?;
-        if model.is_coco() {
-            let image = coco_rom_image(
-                rom,
-                firmware.bytes(crate::profiles::COCO_EXTENDED_BASIC_ROM_ID),
-            )
-            .map_err(|reason| MachineError::InvalidFirmware {
-                id: rom_id.to_owned(),
-                reason,
-            })?;
-            return Self::with_roms(model, &image, None).map_err(|reason| {
-                MachineError::InvalidFirmware {
-                    id: rom_id.to_owned(),
-                    reason,
-                }
-            });
-        }
-        let dragon64_mode_rom = dragon64_mode_rom_from_firmware(model, firmware)?;
-        validate_dragon64_rom_pair(model, rom, dragon64_mode_rom.as_ref())?;
-        Self::with_roms(model, rom, dragon64_mode_rom).map_err(|reason| {
-            MachineError::InvalidFirmware {
-                id: rom_id.to_owned(),
-                reason,
-            }
+        let image = coco_rom_image(
+            rom,
+            firmware.bytes(crate::profiles::COCO_EXTENDED_BASIC_ROM_ID),
+        )
+        .map_err(|reason| MachineError::InvalidFirmware {
+            id: rom_id.to_owned(),
+            reason,
+        })?;
+        Self::with_roms(model, &image).map_err(|reason| MachineError::InvalidFirmware {
+            id: rom_id.to_owned(),
+            reason,
         })
     }
 
@@ -286,26 +267,21 @@ impl DragonRuntime {
     ///
     /// Returns an error if the supplied ROM is not exactly 16 KiB.
     pub fn new(model: Model, rom: &[u8]) -> Result<Self, String> {
-        Self::with_roms(model, rom, None)
+        Self::with_roms(model, rom)
     }
 
-    fn with_roms(
-        model: Model,
-        rom: &[u8],
-        dragon64_mode_rom: Option<[u8; ROM_SIZE]>,
-    ) -> Result<Self, String> {
+    fn with_roms(model: Model, rom: &[u8]) -> Result<Self, String> {
         let firmware_rom: [u8; ROM_SIZE] = rom.try_into().map_err(|_| {
             format!(
                 "{} ROM must be exactly {ROM_SIZE} bytes",
                 model.display_name()
             )
         })?;
-        let machine = machine_for_model(model, &firmware_rom, dragon64_mode_rom.as_ref());
+        let machine = machine_for_model(model, &firmware_rom);
         Ok(Self {
             profile: profile_for(model),
             model,
             firmware_rom,
-            dragon64_mode_rom,
             machine,
             joystick: DragonJoystickInputState::default(),
             time: MachineTime::default(),
@@ -330,8 +306,7 @@ impl DragonRuntime {
             profile: profile_for(model),
             model,
             firmware_rom,
-            dragon64_mode_rom: None,
-            machine: machine_for_model(model, &firmware_rom, None),
+            machine: machine_for_model(model, &firmware_rom),
             joystick: DragonJoystickInputState::default(),
             time: MachineTime::default(),
             rgba_framebuffer: Vec::with_capacity(
@@ -419,7 +394,9 @@ impl DragonRuntime {
             profile_id: self.profile.profile_id.as_str().to_owned(),
             model: self.model,
             firmware_rom: self.firmware_rom.to_vec(),
-            dragon64_mode_rom: self.dragon64_mode_rom.map(|rom| rom.to_vec()),
+            // The save layout keeps the Dragon 64's mode ROM slot; a CoCo
+            // never fills it.
+            dragon64_mode_rom: None,
             machine: &self.machine,
             joystick: self.joystick.clone(),
             time: self.time,
@@ -437,16 +414,10 @@ impl DragonRuntime {
     }
 
     fn encode_snapshot(&self) -> Result<Vec<u8>, MachineError> {
-        let encoded = if self.model.is_coco() {
-            postcard::to_allocvec(&self.snapshot_payload(SNAPSHOT_VERSION))
-        } else {
-            postcard::to_allocvec(&(
-                self.snapshot_payload(RECORDING_SNAPSHOT_VERSION),
-                self.machine.cassette_recording(),
-            ))
-        };
-        encoded.map_err(|reason| MachineError::InvalidSnapshot {
-            reason: format!("encode failed: {reason}"),
+        postcard::to_allocvec(&self.snapshot_payload(SNAPSHOT_VERSION)).map_err(|reason| {
+            MachineError::InvalidSnapshot {
+                reason: format!("encode failed: {reason}"),
+            }
         })
     }
 
@@ -454,26 +425,15 @@ impl DragonRuntime {
         let invalid = |reason: postcard::Error| MachineError::InvalidSnapshot {
             reason: format!("decode failed: {reason}"),
         };
-        let (snapshot, rest) =
+        let (snapshot, _) =
             postcard::take_from_bytes::<DragonRuntimeSnapshotV1>(bytes).map_err(invalid)?;
 
-        let recording = match snapshot.version {
-            SNAPSHOT_VERSION => None,
-            RECORDING_SNAPSHOT_VERSION if !self.model.is_coco() => {
-                let (recording, rest) = postcard::take_from_bytes(rest).map_err(invalid)?;
-                if !rest.is_empty() {
-                    return Err(MachineError::InvalidSnapshot {
-                        reason: "unexpected bytes after cassette recording".into(),
-                    });
-                }
-                Some(recording)
-            }
-            version => {
-                return Err(MachineError::InvalidSnapshot {
-                    reason: format!("unsupported snapshot version {version}"),
-                });
-            }
-        };
+        // Version 3 is the Dragon's, which appends its cassette recording.
+        if snapshot.version != SNAPSHOT_VERSION {
+            return Err(MachineError::InvalidSnapshot {
+                reason: format!("unsupported snapshot version {}", snapshot.version),
+            });
+        }
         if snapshot.profile_id != self.profile.profile_id.as_str() {
             return Err(MachineError::InvalidSnapshot {
                 reason: format!(
@@ -490,20 +450,6 @@ impl DragonRuntime {
                     reason: format!("firmware ROM is {} bytes, expected {ROM_SIZE}", bytes.len()),
                 }
             })?;
-        let dragon64_mode_rom = snapshot
-            .dragon64_mode_rom
-            .map(|bytes| {
-                bytes
-                    .try_into()
-                    .map_err(|bytes: Vec<u8>| MachineError::InvalidSnapshot {
-                        reason: format!(
-                            "Dragon 64 mode ROM is {} bytes, expected {ROM_SIZE}",
-                            bytes.len()
-                        ),
-                    })
-            })
-            .transpose()?;
-
         if snapshot.model != self.model
             || snapshot.profile_id != profile_for(snapshot.model).profile_id.as_str()
         {
@@ -511,15 +457,11 @@ impl DragonRuntime {
                 reason: "snapshot profile and physical model disagree".into(),
             });
         }
-        let mut machine = Dragon32::from_state(snapshot.model, snapshot.machine)
+        let machine = Dragon32::from_state(snapshot.model, snapshot.machine)
             .map_err(|reason| MachineError::InvalidSnapshot { reason })?;
-        if let Some(recording) = recording {
-            machine.restore_cassette_recording(recording);
-        }
         self.profile = profile_for(snapshot.model);
         self.model = snapshot.model;
         self.firmware_rom = firmware_rom;
-        self.dragon64_mode_rom = dragon64_mode_rom;
         self.machine = machine;
         self.joystick = snapshot.joystick;
         self.time = snapshot.time;
@@ -535,11 +477,7 @@ impl DragonRuntime {
     }
 
     fn rebuild_machine(&mut self) {
-        self.machine = machine_for_model(
-            self.model,
-            &self.firmware_rom,
-            self.dragon64_mode_rom.as_ref(),
-        );
+        self.machine = machine_for_model(self.model, &self.firmware_rom);
         self.joystick = DragonJoystickInputState::default();
         if !self.tape_bytes.is_empty() {
             self.machine.load_cassette_bytes(self.tape_bytes.clone());
@@ -592,11 +530,7 @@ impl DragonRuntime {
         let Some(key) = DragonKey::from_label(name) else {
             return Ok(());
         };
-        let key = if self.model.is_coco() {
-            MatrixKey::from_coco_key(key)
-        } else {
-            MatrixKey::from_dragon_key(key)
-        };
+        let key = MatrixKey::from_coco_key(key);
         let result = if pressed {
             self.machine.keyboard_mut().press(key)
         } else {
@@ -821,97 +755,8 @@ const fn machine_cartridge_kind(kind: ParsedDragonCartridgeKind) -> DragonCartri
     }
 }
 
-fn dragon64_mode_rom_from_firmware(
-    model: Model,
-    firmware: &FirmwareSet<'_>,
-) -> Result<Option<[u8; ROM_SIZE]>, MachineError> {
-    if model != Model::Dragon64Pal {
-        return Ok(None);
-    }
-
-    let bytes =
-        firmware
-            .bytes(DRAGON64_MODE_ROM_ID)
-            .ok_or_else(|| MachineError::MissingFirmware {
-                id: DRAGON64_MODE_ROM_ID.to_owned(),
-            })?;
-    let rom = bytes
-        .try_into()
-        .map_err(|_| MachineError::InvalidFirmware {
-            id: DRAGON64_MODE_ROM_ID.to_owned(),
-            reason: format!("Dragon 64 BASIC ROM must be exactly {ROM_SIZE} bytes"),
-        })?;
-    Ok(Some(rom))
-}
-
-fn validate_dragon64_rom_pair(
-    model: Model,
-    compatible_rom: &[u8],
-    mode_rom: Option<&[u8; ROM_SIZE]>,
-) -> Result<(), MachineError> {
-    let Some(mode_rom) = mode_rom else {
-        return Ok(());
-    };
-    if model != Model::Dragon64Pal {
-        return Ok(());
-    }
-
-    if compatible_rom == mode_rom {
-        return Err(MachineError::InvalidFirmware {
-            id: DRAGON64_MODE_ROM_ID.to_owned(),
-            reason: format!(
-                "Dragon 64 mode ROM is identical to {DRAGON64_COMPATIBLE_ROM_ID}; expected the separate 64-mode BASIC ROM"
-            ),
-        });
-    }
-
-    if dragon64_known_rom_role(compatible_rom) == Some(Dragon64KnownRomRole::Mode) {
-        return Err(MachineError::InvalidFirmware {
-            id: DRAGON64_COMPATIBLE_ROM_ID.to_owned(),
-            reason: format!(
-                "{DRAGON64_COMPATIBLE_ROM_ID} has CRC32 {}, which matches a known 64-mode BASIC ROM; expected a compatible-mode ROM",
-                hex_crc32(crc32(compatible_rom))
-            ),
-        });
-    }
-
-    if dragon64_known_rom_role(mode_rom) == Some(Dragon64KnownRomRole::Compatible) {
-        return Err(MachineError::InvalidFirmware {
-            id: DRAGON64_MODE_ROM_ID.to_owned(),
-            reason: format!(
-                "{DRAGON64_MODE_ROM_ID} has CRC32 {}, which matches a known compatible-mode ROM; expected the separate 64-mode BASIC ROM",
-                hex_crc32(crc32(mode_rom))
-            ),
-        });
-    }
-
-    Ok(())
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Dragon64KnownRomRole {
-    Compatible,
-    Mode,
-}
-
-fn dragon64_known_rom_role(bytes: &[u8]) -> Option<Dragon64KnownRomRole> {
-    if bytes.len() != ROM_SIZE {
-        return None;
-    }
-
-    dragon64_known_rom_role_from_crc(crc32(bytes))
-}
-
-fn dragon64_known_rom_role_from_crc(crc: u32) -> Option<Dragon64KnownRomRole> {
-    if DRAGON64_COMPATIBLE_ROM_CRC32S.contains(&crc) {
-        return Some(Dragon64KnownRomRole::Compatible);
-    }
-    if DRAGON64_MODE_ROM_CRC32S.contains(&crc) {
-        return Some(Dragon64KnownRomRole::Mode);
-    }
-    None
-}
-
+/// CRC-32 (IEEE), for the boot tests to identify the real ROMs they find.
+#[cfg(test)]
 fn crc32(bytes: &[u8]) -> u32 {
     let mut crc = 0xFFFF_FFFF;
     for byte in bytes {
@@ -924,20 +769,8 @@ fn crc32(bytes: &[u8]) -> u32 {
     !crc
 }
 
-fn hex_crc32(crc: u32) -> String {
-    format!("0x{crc:08X}")
-}
-
-fn machine_for_model(
-    model: Model,
-    rom: &[u8; ROM_SIZE],
-    dragon64_mode_rom: Option<&[u8; ROM_SIZE]>,
-) -> Dragon32 {
-    let mut machine = Dragon32::new(model, rom);
-    if let Some(rom) = dragon64_mode_rom {
-        machine.install_dragon64_mode_rom(rom);
-    }
-    machine
+fn machine_for_model(model: Model, rom: &[u8; ROM_SIZE]) -> Dragon32 {
+    Dragon32::new(model, rom)
 }
 
 fn load_snapshot_into_machine(machine: &mut Dragon32, snapshot: &PcDragonSnapshot) {
@@ -1004,8 +837,8 @@ impl emu198x_shell::FamilyRuntime for DragonRuntime {
     }
     fn rom_convention() -> emu198x_shell::RomConvention {
         emu198x_shell::RomConvention {
-            env_var: Some("EMU198X_DRAGON_ROM_DIR"),
-            dirs: &["dragon"],
+            env_var: Some("EMU198X_TANDY_COCO_ROM_DIR"),
+            dirs: &["tandy-coco"],
         }
     }
     fn from_firmware(model: Model, firmware: &FirmwareSet<'_>) -> Result<Self, MachineError> {
@@ -1275,23 +1108,10 @@ impl MachineCore for DragonRuntime {
         }
     }
 
-    fn export_media(&self, slot: &str, format: &str) -> Result<Vec<u8>, MachineError> {
-        if self.model.is_coco() {
-            return Err(MachineError::UnsupportedOperation {
-                operation: "export_media",
-            });
-        }
-        if slot != "tape-1" {
-            return Err(MachineError::UnknownMediaSlot { slot: slot.into() });
-        }
-        let invalid = |reason| MachineError::InvalidMedia {
-            slot: slot.into(),
-            reason,
-        };
-        if format != "cas" {
-            return Err(invalid("cassette recordings export as cas".into()));
-        }
-        crate::cassette_recording::export_cas(self.machine.cassette_recording()).map_err(invalid)
+    fn export_media(&self, _slot: &str, _format: &str) -> Result<Vec<u8>, MachineError> {
+        Err(MachineError::UnsupportedOperation {
+            operation: "export_media",
+        })
     }
 
     fn run_frame(&mut self, host: &mut HostIo<'_>) -> Result<RunResult, MachineError> {
@@ -1743,73 +1563,14 @@ mod tests {
         }
     }
 
-    fn rom_with_reset_vector(pc: u16) -> [u8; ROM_SIZE] {
-        let mut rom = [0; ROM_SIZE];
-        let [hi, lo] = pc.to_be_bytes();
-        rom[0x3FFE] = hi;
-        rom[0x3FFF] = lo;
-        rom
-    }
-
-    #[test]
-    fn runtime_builds_from_declared_firmware() {
-        let rom = rom_with_reset_vector(0x8000);
-        let mut firmware = FirmwareSet::new();
-        firmware.push(FirmwareImage::new("dragon32-basic-rom", &rom));
-
-        let runtime = DragonRuntime::from_firmware(Model::Dragon32Pal, &firmware)
-            .expect("declared firmware should build runtime");
-
-        assert_eq!(runtime.profile().profile_id.as_str(), "dragon-32-pal");
-    }
-
-    #[test]
-    fn dragon64_runtime_rejects_identical_firmware_pair() {
-        let rom = rom_with_reset_vector(0x8000);
-        let mut firmware = FirmwareSet::new();
-        firmware.push(FirmwareImage::new(DRAGON64_COMPATIBLE_ROM_ID, &rom));
-        firmware.push(FirmwareImage::new(DRAGON64_MODE_ROM_ID, &rom));
-
-        let err = match DragonRuntime::from_firmware(Model::Dragon64Pal, &firmware) {
-            Ok(_) => panic!("duplicated Dragon 64 ROM pair should be rejected"),
-            Err(err) => err,
-        };
-
-        assert!(
-            matches!(
-                err,
-                MachineError::InvalidFirmware { ref id, ref reason }
-                    if id == DRAGON64_MODE_ROM_ID && reason.contains("identical")
-            ),
-            "unexpected firmware error: {err:?}"
-        );
-    }
-
     #[test]
     fn crc32_matches_standard_check_vector() {
         assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
     }
 
     #[test]
-    fn dragon64_known_rom_role_classifies_catalogued_crcs() {
-        assert_eq!(
-            dragon64_known_rom_role_from_crc(0x60A4_634C),
-            Some(Dragon64KnownRomRole::Compatible)
-        );
-        assert_eq!(
-            dragon64_known_rom_role_from_crc(0x84F6_8BF9),
-            Some(Dragon64KnownRomRole::Compatible)
-        );
-        assert_eq!(
-            dragon64_known_rom_role_from_crc(0x1789_3A42),
-            Some(Dragon64KnownRomRole::Mode)
-        );
-        assert_eq!(dragon64_known_rom_role_from_crc(0), None);
-    }
-
-    #[test]
     fn runtime_emits_text_framebuffer() {
-        let mut runtime = DragonRuntime::blank(Model::Dragon32Pal);
+        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
         let mut frame_sink = CaptureFrameSink::default();
         let mut audio_sink = NullAudioSink;
         let mut trace_sink = NullTraceSink;
@@ -1838,7 +1599,7 @@ mod tests {
 
     #[test]
     fn runtime_maps_button_events_to_dragon_joystick_hardware() {
-        let mut runtime = DragonRuntime::blank(Model::Dragon32Pal);
+        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
 
         runtime
             .apply_input_event(&InputEvent::Button {
@@ -1887,7 +1648,7 @@ mod tests {
 
     #[test]
     fn runtime_maps_axis_events_to_dragon_analogue_joystick_values() {
-        let mut runtime = DragonRuntime::blank(Model::Dragon32Pal);
+        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
 
         runtime
             .apply_input_event(&InputEvent::Axis {
@@ -1922,7 +1683,7 @@ mod tests {
 
     #[test]
     fn dragon_digital_joystick_buttons_temporarily_override_analogue_axis() {
-        let mut runtime = DragonRuntime::blank(Model::Dragon32Pal);
+        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
 
         runtime
             .apply_input_event(&InputEvent::Axis {
@@ -1971,7 +1732,7 @@ mod tests {
 
     #[test]
     fn runtime_emits_mono_audio() {
-        let mut runtime = DragonRuntime::blank(Model::Dragon32Pal);
+        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
         let mut frame_sink = CaptureFrameSink::default();
         let mut audio_sink = AudioCapture::default();
         let mut trace_sink = NullTraceSink;
@@ -1994,7 +1755,7 @@ mod tests {
 
     #[test]
     fn query_provider_reports_machine_state() {
-        let runtime = DragonRuntime::blank(Model::Dragon32Pal);
+        let runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
         let provider = DragonSessionQueryProvider;
 
         let query = provider
@@ -2012,7 +1773,7 @@ mod tests {
 
     #[test]
     fn boot_query_reports_pending_without_basic_prompt() {
-        let runtime = DragonRuntime::blank(Model::Dragon32Pal);
+        let runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
         let provider = DragonSessionQueryProvider;
 
         let detected = provider
@@ -2039,24 +1800,14 @@ mod tests {
                 .value
         };
 
-        let dragon32 = DragonRuntime::blank(Model::Dragon32Pal);
-        assert_eq!(value(&dragon32, "serial.present"), json!(false));
-        assert_eq!(value(&dragon32, "acia.status"), json!(null));
-
-        let mut dragon64 = DragonRuntime::blank(Model::Dragon64Pal);
-        assert_eq!(value(&dragon64, "serial.present"), json!(true));
-        assert_eq!(value(&dragon64, "acia.status"), json!(0x10));
-        assert_eq!(value(&dragon64, "acia.command"), json!(0x02));
-        assert_eq!(value(&dragon64, "acia.control"), json!(0x00));
-        assert_eq!(value(&dragon64, "acia.irq"), json!(false));
-        assert_eq!(value(&dragon64, "acia.baud"), json!(null));
-        assert!(dragon64.queue_serial_input(b"AB"));
-        assert_eq!(value(&dragon64, "serial.input_pending"), json!(2));
+        let coco = DragonRuntime::blank(Model::CoCo2Ntsc);
+        assert_eq!(value(&coco, "serial.present"), json!(false));
+        assert_eq!(value(&coco, "acia.status"), json!(null));
     }
 
     #[test]
     fn query_provider_reports_screen_text_lines() {
-        let runtime = DragonRuntime::blank(Model::Dragon32Pal);
+        let runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
         let provider = DragonSessionQueryProvider;
 
         let lines = provider
@@ -2104,7 +1855,7 @@ mod tests {
 
     #[test]
     fn load_media_accepts_dragon_cas_tape() {
-        let mut runtime = DragonRuntime::blank(Model::Dragon32Pal);
+        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
         let cas = cas_with_header(b"TEST    ", 0x02);
         let mut media = MediaSet::new();
         media.push(MediaImage::new("tape-1", MediaKind::Tape, &cas));
@@ -2154,7 +1905,7 @@ mod tests {
 
     #[test]
     fn load_media_rejects_unknown_tape_slot() {
-        let mut runtime = DragonRuntime::blank(Model::Dragon32Pal);
+        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
         let cas = cas_with_header(b"TEST    ", 0x00);
         let mut media = MediaSet::new();
         media.push(MediaImage::new("tape-2", MediaKind::Tape, &cas));
@@ -2169,7 +1920,7 @@ mod tests {
 
     #[test]
     fn load_media_accepts_dragon_cartridge() {
-        let mut runtime = DragonRuntime::blank(Model::Dragon32Pal);
+        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
         let cart = vec![0x42; 0x4000];
         let mut media = MediaSet::new();
         media.push(MediaImage::new("cartridge-1", MediaKind::Cartridge, &cart));
@@ -2197,7 +1948,7 @@ mod tests {
 
     #[test]
     fn load_media_accepts_dragon_disk() {
-        let mut runtime = DragonRuntime::blank(Model::Dragon32Pal);
+        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
         let disk = dragon_vdk();
         let mut media = MediaSet::new();
         media.push(MediaImage::new("drive-1", MediaKind::Disk, &disk));
@@ -2225,7 +1976,7 @@ mod tests {
 
     #[test]
     fn export_drive_vdk_returns_live_machine_disk_image() {
-        let mut runtime = DragonRuntime::blank(Model::Dragon32Pal);
+        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
         let disk = dragon_vdk();
         let mut media = MediaSet::new();
         media.push(MediaImage::new("drive-1", MediaKind::Disk, &disk));
@@ -2247,7 +1998,7 @@ mod tests {
 
     #[test]
     fn export_drive_vdk_preserves_dragon_dos_directory_entries() {
-        let mut runtime = DragonRuntime::blank(Model::Dragon32Pal);
+        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
         let disk = dragon_vdk_with_directory_entry(b"CODX", b"BAS");
         let mut media = MediaSet::new();
         media.push(MediaImage::new("drive-1", MediaKind::Disk, &disk));
@@ -2264,7 +2015,7 @@ mod tests {
 
     #[test]
     fn snapshot_then_restore_then_snapshot_is_a_fixed_point() {
-        let mut runtime = DragonRuntime::blank(Model::Dragon32Pal);
+        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
         runtime
             .apply_input_event(&InputEvent::Button {
                 port: 1,
@@ -2274,7 +2025,7 @@ mod tests {
             .expect("joystick input should apply before snapshot");
         let snapshot = runtime.snapshot().expect("snapshot should encode");
 
-        let mut restored = DragonRuntime::blank(Model::Dragon32Pal);
+        let mut restored = DragonRuntime::blank(Model::CoCo2Ntsc);
         restored
             .restore(&snapshot)
             .expect("snapshot should restore into same profile");
@@ -2294,7 +2045,7 @@ mod tests {
 
     #[test]
     fn restore_rejects_corrupt_snapshot_bytes() {
-        let mut runtime = DragonRuntime::blank(Model::Dragon32Pal);
+        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
 
         let err = runtime
             .restore(&[0xff, 0xff, 0xff, 0xff])
@@ -2305,10 +2056,10 @@ mod tests {
 
     #[test]
     fn restore_rejects_snapshot_from_different_profile() {
-        let snapshot = DragonRuntime::blank(Model::Dragon32Pal)
+        let snapshot = DragonRuntime::blank(Model::CoCo1Ntsc)
             .snapshot()
             .expect("snapshot should encode");
-        let mut runtime = DragonRuntime::blank(Model::Dragon64Pal);
+        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
 
         let err = runtime
             .restore(&snapshot)
@@ -2318,15 +2069,48 @@ mod tests {
     }
 
     #[test]
+    fn runtime_builds_from_declared_firmware() {
+        let rom = [0x13_u8; 0x2000];
+        let mut firmware = FirmwareSet::new();
+        firmware.push(FirmwareImage::new("coco-color-basic-rom", &rom));
+
+        let runtime = DragonRuntime::from_firmware(Model::CoCo2Ntsc, &firmware)
+            .expect("declared firmware should build runtime");
+
+        assert_eq!(runtime.profile().profile_id.as_str(), "tandy-coco-2-ntsc");
+    }
+
+    #[test]
+    fn restore_rejects_the_dragon_cassette_recording_save_version() {
+        let mut snapshot = DragonRuntime::blank(Model::CoCo2Ntsc)
+            .snapshot()
+            .expect("snapshot should encode");
+        // The first field is the version, a one-byte varint.
+        assert_eq!(snapshot[0], 2);
+        snapshot[0] = 3;
+        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
+
+        let err = runtime
+            .restore(&snapshot)
+            .expect_err("a version-3 save is the Dragon's");
+
+        assert!(matches!(
+            err,
+            MachineError::InvalidSnapshot { ref reason }
+                if reason == "unsupported snapshot version 3"
+        ));
+    }
+
+    #[test]
     fn restore_remounts_persisted_dragon_dos_disk_image() {
-        let mut runtime = DragonRuntime::blank(Model::Dragon32Pal);
+        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
         let disk = dragon_vdk_with_directory_entry(b"CODX", b"BAS");
         let mut media = MediaSet::new();
         media.push(MediaImage::new("drive-1", MediaKind::Disk, &disk));
         runtime.load_media(&media).expect("disk should load");
         let snapshot = runtime.snapshot().expect("snapshot should encode");
 
-        let mut restored = DragonRuntime::blank(Model::Dragon32Pal);
+        let mut restored = DragonRuntime::blank(Model::CoCo2Ntsc);
         restored
             .restore(&snapshot)
             .expect("snapshot should restore");
@@ -2338,7 +2122,7 @@ mod tests {
 
     #[test]
     fn load_media_accepts_pcdragon_snapshot() {
-        let mut runtime = DragonRuntime::blank(Model::Dragon32Pal);
+        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
         let snapshot = pcdragon_snapshot_with_pc(0x1234);
         let mut media = MediaSet::new();
         media.push(MediaImage::new(
@@ -2364,7 +2148,7 @@ mod tests {
 
     #[test]
     fn load_media_accepts_dragon_binary_program() {
-        let mut runtime = DragonRuntime::blank(Model::Dragon32Pal);
+        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
         let program = dragon_bin(0x2800, 0x2801, &[0xcc, 0xfc, 0x39]);
         let mut media = MediaSet::new();
         media.push(MediaImage::new("program-1", MediaKind::Program, &program));
@@ -2409,7 +2193,7 @@ mod tests {
 
     #[test]
     fn load_media_rejects_malformed_cas() {
-        let mut runtime = DragonRuntime::blank(Model::Dragon32Pal);
+        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
         let mut media = MediaSet::new();
         media.push(MediaImage::new("tape-1", MediaKind::Tape, &[0x00]));
 

@@ -1,4 +1,4 @@
-//! Interactive UI mode — the Dragon 32/64 on the shared `emu198x-ui` harness.
+//! Interactive UI mode — the Tandy CoCo 1 and 2 on the shared `emu198x-ui` harness.
 //!
 //! This replaces the former bespoke winit + wgpu runner with a thin
 //! [`UiSystem`] descriptor over [`DragonRuntime`]. The harness owns the window,
@@ -12,7 +12,7 @@
 //!   Shift + the base key).
 //! - **Gamepad**: the left analogue stick / d-pad drives Dragon joystick 1, and
 //!   South/East fire — lifted verbatim from the bespoke runner.
-//! - **Variants**: Dragon 32 and Dragon 64 as the Machine-menu radio;
+//! - **Variants**: the CoCo 1 and CoCo 2 as the Machine-menu radio;
 //!   [`switch_variant`](UiSystem::switch_variant) rebuilds the runtime from the
 //!   staged ROM bundle via `from_firmware`.
 //! - **Tape**: F9/F10 transport + F11 turbo come free from the harness, gated on
@@ -207,7 +207,7 @@ impl UiSystem for DragonSystem {
         variant: &str,
     ) -> Result<(), MachineError> {
         let model = Model::from_variant_id(variant).ok_or(MachineError::UnsupportedOperation {
-            operation: "unknown Dragon variant",
+            operation: "unknown CoCo variant",
         })?;
         *runtime =
             build_variant::<DragonRuntime>(model, &FirmwareOverrides::none()).map_err(|err| {

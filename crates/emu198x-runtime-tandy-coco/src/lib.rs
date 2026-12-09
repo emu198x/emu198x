@@ -1,11 +1,10 @@
-//! Dragon family runtime.
+//! Tandy CoCo runtime.
 //!
-//! This crate is the first host-boundary wrapper for the fresh Dragon 32 path.
-//! It owns profile metadata and bridges `emu198x-machine-dragon-32` to the shared
+//! This crate is the host-boundary wrapper for the Tandy Color Computer 1 and
+//! 2. It owns profile metadata and bridges the CoCo board crates to the shared
 //! `emu198x-shell` `MachineCore` trait. It runs bounded MC6809 cycles and emits
 //! the current MC6847 framebuffer as RGBA8888.
 
-mod cassette_recording;
 mod machine;
 mod media_serde;
 pub use machine::DragonMachine;

@@ -44,19 +44,13 @@ fn continued(r: &mut DragonRuntime) -> Output {
         audio.0,
     )
 }
-fn prepared(model: Model, native: bool) -> DragonRuntime {
+fn prepared(model: Model) -> DragonRuntime {
     let rom = std::fs::read(
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../test-data/dragon/board-split-v2/control.rom"),
     )
     .expect("own firmware");
     let mut r = DragonRuntime::new(model, &rom).expect("own ROM");
-    if native {
-        let mut mode: [u8; ROM_SIZE] = rom.clone().try_into().expect("ROM size");
-        mode[0x1000] ^= 1;
-        r.dragon64_mode_rom = Some(mode);
-        r.machine.install_dragon64_mode_rom(&mode);
-    }
     let tape = format198x_dragon_data_dragon_cas::encode_cas(&[
         format198x_dragon_data_dragon_cas::CasBlock::new(1, vec![0x55, 0xAA, 0x33], 128),
         format198x_dragon_data_dragon_cas::CasBlock::new(0xFF, Vec::new(), 128),
@@ -106,7 +100,7 @@ fn prepared(model: Model, native: bool) -> DragonRuntime {
         (0xFF23, 0),
         (0xFF22, 0xFF),
         (0xFF23, 0x3C),
-        (0xFF22, if native { 0xF8 } else { 0xFC }),
+        (0xFF22, 0xFC),
         (0xFF03, 0),
         (0xFF02, 0xFF),
         (0xFF03, 4),
@@ -123,14 +117,11 @@ fn prepared(model: Model, native: bool) -> DragonRuntime {
     for a in 0..6144_u16 {
         r.machine.poke(a, if a & 1 == 0 { 0x55 } else { 0xAA });
     }
-    let mut keyboard = emu198x_machine_dragon_32::DragonKeyboard::new();
+    let mut keyboard = emu198x_common_dragon::DragonKeyboard::new();
     keyboard
-        .press(emu198x_machine_dragon_32::MatrixKey::new(1, 2))
+        .press(emu198x_common_dragon::MatrixKey::new(1, 2))
         .expect("press");
     r.machine.set_keyboard(keyboard);
-    if model == Model::Dragon64Pal {
-        assert!(r.queue_serial_input(b"board-state"));
-    }
     let _ = continued(&mut r);
     for _ in 0..37 {
         r.machine.step_cycle();
@@ -138,12 +129,6 @@ fn prepared(model: Model, native: bool) -> DragonRuntime {
     let mut previous = Vec::new();
     r.machine.drain_audio_samples(&mut previous);
     r.audio_buffer.clear();
-    if native {
-        assert_eq!(
-            r.machine.hardware_model(),
-            DragonHardwareModel::Dragon64Mode
-        );
-    }
     r
 }
 fn legacy_snapshot(runtime: &DragonRuntime) -> Vec<u8> {
@@ -151,17 +136,9 @@ fn legacy_snapshot(runtime: &DragonRuntime) -> Vec<u8> {
 }
 
 fn exercise(root: &Path, capture: bool) {
-    for (model, native) in Model::ALL
-        .into_iter()
-        .map(|m| (m, false))
-        .chain(std::iter::once((Model::Dragon64Pal, true)))
-    {
-        let id = format!(
-            "{}{}",
-            model.variant_id(),
-            if native { "-native" } else { "" }
-        );
-        let mut r = prepared(model, native);
+    for model in Model::ALL {
+        let id = model.variant_id();
+        let mut r = prepared(model);
         let initial = legacy_snapshot(&r);
         let (after, frames, audio) = continued(&mut r);
         for (suffix, value) in ["state", "after.state", "frames", "audio"]
@@ -253,11 +230,7 @@ fn wrong_profile_embedded_board_and_video_reject_atomically() {
             postcard::from_bytes(&initial).expect("owning envelope");
         wrong_video.machine = wrong_video
             .machine
-            .with_video_standard(if target.is_coco() {
-                emu198x_common_dragon::VideoStandard::Pal
-            } else {
-                emu198x_common_dragon::VideoStandard::Ntsc
-            });
+            .with_video_standard(emu198x_common_dragon::VideoStandard::Pal);
         assert!(
             r.restore(&postcard::to_allocvec(&wrong_video).expect("wrong video"))
                 .is_err()

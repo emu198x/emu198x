@@ -11,7 +11,7 @@ use emu198x_shell::{
     HostIo, MachineCore, MachineTime, NullAudioSink, NullFrameSink, NullTraceSink,
 };
 
-const MODEL: Model = Model::Dragon32Pal;
+const MODEL: Model = Model::CoCo2Ntsc;
 const WARMUP: u64 = 50_000;
 const LOCKSTEP: u64 = 100_000;
 

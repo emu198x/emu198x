@@ -2814,18 +2814,14 @@ name = "emu198x-runtime-tandy-coco"
 version = "0.53.3"
 dependencies = [
  "emu198x-common-dragon",
- "emu198x-machine-dragon-32",
- "emu198x-machine-dragon-64",
  "emu198x-machine-tandy-coco-1",
  "emu198x-machine-tandy-coco-2",
  "emu198x-motorola-vdg-6847",
  "emu198x-shell",
- "emu198x-test-skip",
  "format198x-dragon-data-dragon-bin",
  "format198x-dragon-data-dragon-cas",
  "format198x-dragon-data-dragon-disk",
  "format198x-dragon-data-dragon-pak",
- "png",
  "postcard",
  "serde",
  "serde_json",
@@ -3142,7 +3138,7 @@ name = "emu198x-tandy-coco"
 version = "0.53.3"
 dependencies = [
  "emu198x-app-icon",
- "emu198x-machine-dragon-32",
+ "emu198x-common-dragon",
  "emu198x-motorola-vdg-6847",
  "emu198x-runtime-tandy-coco",
  "emu198x-shell",

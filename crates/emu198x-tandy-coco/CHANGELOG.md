@@ -7,23 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.2.0](https://github.com/emu198x/emu198x/releases/tag/emu198x-dragon-v0.2.0) - 2026-06-04
+### Added
 
-### Other
-
-- *(release)* independent per-machine versioning, baseline 0.2.0
-- consolidate Dragon into one emu198x-dragon binary (UI/script/MCP)
-- Open Emu198x for public release
-- Add native Dragon 64 launch support
-- Add DragonDOS BIN program loading
-- Add continuous Dragon gamepad axes
-- Fix Dragon raster timing diagnostics
-- Expose Dragon PAL overscan framebuffer
-- Add Dragon cartridge and PAK snapshot media
-- Add Dragon joystick hardware input
-- Add Dragon PIA audio output
-- Add Dragon native CAS autoload
-- Implement Dragon cassette playback
-- Align Dragon shifted symbols with keyboard legends
-- Fix Dragon keyboard matrix and host mapping
-- Add Dragon machine runtime and native shell
+- Begin as a copy of `emu198x-dragon` 0.53.3. It runs the Tandy CoCo 1 and
+  CoCo 2 only, defaults to the CoCo 2, and reads its ROMs from
+  `EMU198X_TANDY_COCO_ROM_DIR` or `~/.emu198x/roms/tandy-coco`, with no
+  fallback to the Dragon's directory.

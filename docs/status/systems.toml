@@ -408,14 +408,14 @@ milestone = "Dragon 64 100%"
 [[system]]
 machine_id = "tandy-coco"
 machine_crate = "emu198x-machine-tandy-coco-1"
-crate = "emu198x-dragon"
+crate = "emu198x-tandy-coco"
 label = "system:coco"
 milestone = "CoCo 100%"
 
 [[system]]
 machine_id = "tandy-coco-2"
 machine_crate = "emu198x-machine-tandy-coco-2"
-crate = "emu198x-dragon"
+crate = "emu198x-tandy-coco"
 # The family backlog applies to both CoCo boards, not a qualification claim.
 label = "system:coco"
 milestone = "CoCo 100%"

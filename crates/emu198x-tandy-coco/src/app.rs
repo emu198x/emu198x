@@ -1,19 +1,17 @@
-//! The Dragon 32/64 as a [`MachineApp`]: its flags, runtime, and the
-//! routing between the shared script loop and the bring-up harness.
+//! The Tandy CoCo 1 and 2 as a [`MachineApp`]: its flags, runtime, and the
+//! routing between the shared script loop and the typed-command run.
 //!
-//! The flag set is the union of what the window and the harness each
-//! parsed for themselves: firmware and media (`--model`, `--rom`, `--rom64`,
-//! `--tape`, `--cart`, `--disk`, `--bin`, `--snapshot`, `--autoload`) and
-//! the harness's own surface (`--cycles`, `--type-command`, the trace
-//! watches, the `--smoke-*` matrices, the `--xroar-*` references). The
-//! harness flags select script mode on their own through
-//! [`MachineApp::SCRIPT_FLAGS`], so `--rom dragon32.rom --smoke-root tapes`
-//! runs headlessly without `--headless`, as the smoke pipeline has always
-//! invoked it.
+//! The flag set is what the window and the headless modes each parse:
+//! firmware and media (`--model`, `--rom`, `--tape`, `--cart`, `--disk`,
+//! `--bin`, `--snapshot`, `--autoload`) and the typed-command run's own
+//! surface (`--cycles`, `--type-command`, `--disk-output`). Those last
+//! flags select script mode on their own through
+//! [`MachineApp::SCRIPT_FLAGS`], so `--rom coco2.rom --type-command DIR`
+//! runs headlessly without `--headless`.
 
 use std::path::PathBuf;
 
-use emu198x_machine_dragon_32::{AddressRange, DRAGON_FRAME_CYCLES, MatrixKey};
+use emu198x_common_dragon::DRAGON_FRAME_CYCLES;
 use emu198x_runtime_tandy_coco::{DragonRuntime, DragonSessionQueryProvider, Model};
 use emu198x_shell::launch::{Args, CommonCli, LaunchError, MachineApp, script_report};
 use emu198x_shell::{
@@ -22,24 +20,21 @@ use emu198x_shell::{
 use serde_json::{Map, Value};
 
 use crate::script::{
-    DEFAULT_CYCLES, DEFAULT_SMOKE_RUN_LIMIT, DEFAULT_TRACE_LIMIT, DEFAULT_XROAR_SETTLE_SECONDS,
-    DEFAULT_XROAR_TIMEOUT_SECONDS, ScreenshotSource, SmokeJoystickAxisStep, SmokeJoystickAxisSweep,
-    SmokeJoystickStep, SmokeScreenshotFormat, SmokeScreenshotPhase, parse_address_range,
-    parse_dragon_key, parse_f32, parse_matrix_key, parse_model, parse_screenshot_format,
-    parse_screenshot_phase, parse_screenshot_source, parse_smoke_joystick_axis_step,
-    parse_smoke_joystick_axis_sweep, parse_smoke_joystick_step, parse_u32, parse_u64, parse_usize,
+    DEFAULT_CYCLES, DEFAULT_SMOKE_RUN_LIMIT, DEFAULT_XROAR_SETTLE_SECONDS,
+    DEFAULT_XROAR_TIMEOUT_SECONDS, SmokeJoystickAxisStep, SmokeJoystickAxisSweep,
+    SmokeJoystickStep, SmokeScreenshotFormat, parse_f32, parse_model, parse_screenshot_format,
+    parse_smoke_joystick_axis_step, parse_smoke_joystick_axis_sweep, parse_smoke_joystick_step,
+    parse_u32, parse_u64, parse_usize,
 };
 
 /// The machine configuration the flags build up. Every field is a flag;
 /// `screenshot` is the shared `--screenshot`, copied in from the launcher
-/// when the harness runs so its capture options keep their meaning.
+/// when the typed-command run executes so it can write its capture.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Dragon {
     pub model: Model,
     pub firmware: FirmwareOverrides,
     pub rom: Option<PathBuf>,
-    /// `--rom64`: the Dragon 64's 64-mode BASIC ROM.
-    pub mode_rom: Option<PathBuf>,
     pub tape: Option<PathBuf>,
     pub cart: Option<PathBuf>,
     pub disk: Option<PathBuf>,
@@ -48,18 +43,8 @@ pub struct Dragon {
     pub autoload: bool,
     pub cycles: u64,
     pub type_command: Option<String>,
-    pub trace_limit: usize,
-    pub fetch_watch: Vec<AddressRange>,
-    pub write_watch: Vec<AddressRange>,
-    pub pressed_keys: Vec<MatrixKey>,
-    pub dump_ram: Option<PathBuf>,
     pub disk_output: Option<PathBuf>,
-    pub dump_text: bool,
-    pub dump_text_png: Option<PathBuf>,
     pub screenshot: Option<PathBuf>,
-    pub screenshot_format: SmokeScreenshotFormat,
-    pub screenshot_phase: SmokeScreenshotPhase,
-    pub screenshot_source: ScreenshotSource,
     pub smoke_root: Option<PathBuf>,
     pub bin_smoke_root: Option<PathBuf>,
     pub snapshot_smoke_root: Option<PathBuf>,
@@ -76,7 +61,6 @@ pub struct Dragon {
     pub smoke_idle_after_start: u32,
     pub xroar_bin: Option<PathBuf>,
     pub xroar_reference_dir: Option<PathBuf>,
-    pub xroar_snapshot_out: Option<PathBuf>,
     pub xroar_motoroff: Option<usize>,
     pub xroar_settle_seconds: f32,
     pub xroar_timeout_seconds: f32,
@@ -85,10 +69,9 @@ pub struct Dragon {
 impl Default for Dragon {
     fn default() -> Self {
         Self {
-            model: Model::Dragon32Pal,
+            model: Model::CoCo2Ntsc,
             firmware: FirmwareOverrides::none(),
             rom: None,
-            mode_rom: None,
             tape: None,
             cart: None,
             disk: None,
@@ -97,18 +80,8 @@ impl Default for Dragon {
             autoload: false,
             cycles: DEFAULT_CYCLES,
             type_command: None,
-            trace_limit: DEFAULT_TRACE_LIMIT,
-            fetch_watch: Vec::new(),
-            write_watch: Vec::new(),
-            pressed_keys: Vec::new(),
-            dump_ram: None,
             disk_output: None,
-            dump_text: false,
-            dump_text_png: None,
             screenshot: None,
-            screenshot_format: SmokeScreenshotFormat::Diagnostic,
-            screenshot_phase: SmokeScreenshotPhase::Immediate,
-            screenshot_source: ScreenshotSource::Beam,
             smoke_root: None,
             bin_smoke_root: None,
             snapshot_smoke_root: None,
@@ -125,7 +98,6 @@ impl Default for Dragon {
             smoke_idle_after_start: 0,
             xroar_bin: None,
             xroar_reference_dir: None,
-            xroar_snapshot_out: None,
             xroar_motoroff: None,
             xroar_settle_seconds: DEFAULT_XROAR_SETTLE_SECONDS,
             xroar_timeout_seconds: DEFAULT_XROAR_TIMEOUT_SECONDS,
@@ -133,7 +105,7 @@ impl Default for Dragon {
     }
 }
 
-/// The harness parsers report a malformed value as a plain string; on the
+/// The parsers report a malformed value as a plain string; on the
 /// command line that is a usage error.
 fn usage(message: String) -> LaunchError {
     LaunchError::Usage(message)
@@ -141,15 +113,9 @@ fn usage(message: String) -> LaunchError {
 
 impl Dragon {
     fn firmware_overrides(&self) -> Result<FirmwareOverrides, String> {
-        if self.model == Model::Dragon32Pal && self.mode_rom.is_some() {
-            return Err("--rom64 requires --model dragon64".to_owned());
-        }
         let mut overrides = self.firmware.clone();
         if let Some(path) = &self.rom {
             overrides.pin(self.model.firmware_id(), path);
-        }
-        if let Some(path) = &self.mode_rom {
-            overrides.pin("dragon64-basic-rom", path);
         }
         Ok(overrides)
     }
@@ -177,18 +143,7 @@ impl MachineApp for Dragon {
     const SCRIPT_FLAGS: &'static [&'static str] = &[
         "--cycles",
         "--type-command",
-        "--trace-limit",
-        "--watch-fetch",
-        "--watch-write",
-        "--press",
-        "--press-matrix",
-        "--dump-ram",
         "--disk-output",
-        "--dump-text",
-        "--dump-text-png",
-        "--screenshot-format",
-        "--screenshot-phase",
-        "--screenshot-source",
         "--smoke-root",
         "--bin-smoke-root",
         "--snapshot-smoke-root",
@@ -205,19 +160,17 @@ impl MachineApp for Dragon {
         "--smoke-idle-after-start",
         "--xroar-bin",
         "--xroar-reference-dir",
-        "--xroar-snapshot-out",
         "--xroar-motoroff",
         "--xroar-settle-seconds",
         "--xroar-timeout-seconds",
         "--disk",
     ];
-    const MACHINE_OPTIONS: &'static str = "    --model MODEL       dragon32 | dragon64 | coco1 | coco2 [default: dragon32]
-    --rom PATH          Dragon 32 BASIC ROM, Dragon 64 compatible-mode ROM, or CoCo Color BASIC (16K: Extended + Color BASIC); .zip archives are accepted
-    --rom ID=PATH       pin a catalogue firmware image (bare PATH still names compatible BASIC)
-    --rom-dir DIR       firmware directory (or EMU198X_DRAGON_ROM_DIR)
-    --rom64 PATH        Dragon 64 64-mode BASIC ROM; otherwise resolved conventionally
-    --tape PATH         Dragon CAS tape image, or zip containing one .cas member (window)
-    --cart PATH         Dragon cartridge ROM/DGN image; .zip archives are accepted
+    const MACHINE_OPTIONS: &'static str = "    --model MODEL       coco1 | coco | coco2 [default: coco2]; coco is coco1
+    --rom PATH          Color BASIC (8K), or Extended + Color BASIC (16K); .zip archives are accepted
+    --rom ID=PATH       pin a catalogue firmware image (bare PATH still names Color BASIC)
+    --rom-dir DIR       firmware directory (or EMU198X_TANDY_COCO_ROM_DIR)
+    --tape PATH         CAS tape image, or zip containing one .cas member (window)
+    --cart PATH         cartridge ROM image; .zip archives are accepted
     --disk PATH         DragonDOS VDK disk image; .zip archives are accepted (headless)
     --bin PATH          DragonDOS .BIN program image; .zip archives are accepted
     --snapshot PATH     PC-Dragon PAK snapshot; .zip archives are accepted
@@ -225,26 +178,9 @@ impl MachineApp for Dragon {
     Without --video the window opens on the crt filter, not raw.
 
 Headless harness (each of these selects headless mode; --frames is not accepted):
-    --cycles N         maximum MC6809 bus cycles [default: 100000]; direct harness is Dragon 32 only
-                       (use --type-command or --script for the CoCo/Dragon 64 runtime)
-    --type-command S   boot through the runtime path, type a BASIC/DragonDOS command, then run --cycles
-    --trace-limit N    number of recent instruction fetches to retain [default: 64]
-    --watch-fetch A[-B]
-                       retain opcode fetches in inclusive hex/decimal address range A..B; may be repeated
-    --watch-write A[-B]
-                       retain bus writes to inclusive hex/decimal address range A..B; may be repeated
-    --press KEY        hold a named Dragon key closed; may be repeated
-    --press-matrix R,C hold a raw keyboard matrix switch closed; may be repeated
-    --dump-ram P       write the current 32 KiB RAM image as raw bytes
+    --cycles N         bus cycles to run after --type-command [default: 100000]; rounded up to whole frames
+    --type-command S   boot through the runtime path, type a BASIC command, then run --cycles
     --disk-output P    write the current mutated drive-1 VDK image to PATH
-    --dump-text        print the current 32x16 MC6847 text snapshot
-    --dump-text-png P  write the current border-inclusive MC6847 text framebuffer as a PNG
-    --screenshot-format FORMAT
-                       screenshot format: diagnostic | xroar-zoomed [default: diagnostic]
-    --screenshot-phase PHASE
-                       screenshot capture phase: immediate | completed-frame [default: immediate]
-    --screenshot-source SOURCE
-                       screenshot source: beam | static [default: beam]
     --smoke-root PATH  recursively scan .cas/.zip Dragon tape images
     --bin-smoke-root PATH
                        recursively scan .bin/.zip DragonDOS binary images
@@ -277,12 +213,9 @@ Headless harness (each of these selects headless mode; --frames is not accepted)
     --xroar-bin PATH   patched XRoar binary used to write reference PNGs
     --xroar-reference-dir PATH
                        write patched-XRoar reference PNGs for runtime-smoked media
-    --xroar-snapshot-out PATH
-                       write the synthetic XRoar v2 snapshot used for reference comparison
     --xroar-motoroff N capture CAS reference on the Nth tape motor-off [default: auto]
     --xroar-settle-seconds N
-                       wait N emulated seconds after CAS reference trigger before capture [default: 3];
-                       snapshot references instead use the local screenshot cycle count
+                       wait N emulated seconds after CAS reference trigger before capture [default: 3]
     --xroar-timeout-seconds N
                        hard XRoar run timeout in emulated seconds [default: 45]";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
@@ -291,16 +224,16 @@ Headless harness (each of these selects headless mode; --frames is not accepted)
     Cmd/Ctrl+Shift+R  hard reset
     Cmd/Ctrl+P       pause / resume
     Cmd/Ctrl+S / +L  quick save / load state
-    A-Z, 0-9         Dragon keyboard keys
-    @ : ; , - . /    Dragon punctuation keys (shifted symbols via host Shift)
-    Arrows           Dragon arrow keys
-    Enter            Dragon Enter
-    Space            Dragon Space
-    Shift            Dragon Shift
-    Backspace        Dragon Clear
-    F1               Dragon Break
-    Gamepad          left stick / d-pad drives Dragon joystick 1; South/East fire
-    Machine menu     switch between Dragon 32 and Dragon 64 live";
+    A-Z, 0-9         CoCo keyboard keys
+    @ : ; , - . /    CoCo punctuation keys (shifted symbols via host Shift)
+    Arrows           CoCo arrow keys
+    Enter            CoCo Enter
+    Space            CoCo Space
+    Shift            CoCo Shift
+    Backspace        CoCo Clear
+    F1               CoCo Break
+    Gamepad          left stick / d-pad drives CoCo joystick 1; South/East fire
+    Machine menu     switch between the CoCo 1 and CoCo 2 live";
 
     fn parse_flag(&mut self, flag: &str, args: &mut Args) -> Result<bool, LaunchError> {
         match flag {
@@ -320,7 +253,6 @@ Headless harness (each of these selects headless mode; --frames is not accepted)
                 }
             }
             "--rom-dir" => self.firmware.dir = Some(args.path(flag)?),
-            "--rom64" => self.mode_rom = Some(args.path(flag)?),
             "--tape" => self.tape = Some(args.path(flag)?),
             "--cart" => self.cart = Some(args.path(flag)?),
             "--disk" => self.disk = Some(args.path(flag)?),
@@ -329,38 +261,7 @@ Headless harness (each of these selects headless mode; --frames is not accepted)
             "--autoload" => self.autoload = true,
             "--cycles" => self.cycles = parse_u64(&args.value(flag)?, flag).map_err(usage)?,
             "--type-command" => self.type_command = Some(args.value(flag)?),
-            "--trace-limit" => {
-                self.trace_limit = parse_usize(&args.value(flag)?, flag).map_err(usage)?;
-            }
-            "--watch-fetch" => self
-                .fetch_watch
-                .push(parse_address_range(&args.value(flag)?, flag).map_err(usage)?),
-            "--watch-write" => self
-                .write_watch
-                .push(parse_address_range(&args.value(flag)?, flag).map_err(usage)?),
-            "--press" => {
-                let key = parse_dragon_key(&args.value(flag)?).map_err(usage)?;
-                self.pressed_keys.push(MatrixKey::from_dragon_key(key));
-            }
-            "--press-matrix" => self
-                .pressed_keys
-                .push(parse_matrix_key(&args.value(flag)?).map_err(usage)?),
-            "--dump-ram" => self.dump_ram = Some(args.path(flag)?),
             "--disk-output" => self.disk_output = Some(args.path(flag)?),
-            "--dump-text" => self.dump_text = true,
-            "--dump-text-png" => self.dump_text_png = Some(args.path(flag)?),
-            "--screenshot-format" => {
-                self.screenshot_format =
-                    parse_screenshot_format(&args.value(flag)?, flag).map_err(usage)?;
-            }
-            "--screenshot-phase" => {
-                self.screenshot_phase =
-                    parse_screenshot_phase(&args.value(flag)?, flag).map_err(usage)?;
-            }
-            "--screenshot-source" => {
-                self.screenshot_source =
-                    parse_screenshot_source(&args.value(flag)?, flag).map_err(usage)?;
-            }
             "--smoke-root" => self.smoke_root = Some(args.path(flag)?),
             "--bin-smoke-root" => self.bin_smoke_root = Some(args.path(flag)?),
             "--snapshot-smoke-root" => self.snapshot_smoke_root = Some(args.path(flag)?),
@@ -390,7 +291,6 @@ Headless harness (each of these selects headless mode; --frames is not accepted)
             }
             "--xroar-bin" => self.xroar_bin = Some(args.path(flag)?),
             "--xroar-reference-dir" => self.xroar_reference_dir = Some(args.path(flag)?),
-            "--xroar-snapshot-out" => self.xroar_snapshot_out = Some(args.path(flag)?),
             "--xroar-motoroff" => {
                 self.xroar_motoroff = Some(parse_usize(&args.value(flag)?, flag).map_err(usage)?);
             }
@@ -415,7 +315,7 @@ Headless harness (each of these selects headless mode; --frames is not accepted)
     }
 
     /// One PAL VDG frame in MC6809 bus cycles — the machine's own constant,
-    /// which the harness and the shared script loop already ran on.
+    /// which the typed-command run and the shared script loop already ran on.
     fn frame_ticks(&self) -> u64 {
         DRAGON_FRAME_CYCLES
     }
@@ -424,9 +324,8 @@ Headless harness (each of these selects headless mode; --frames is not accepted)
         DragonSessionQueryProvider
     }
 
-    /// The headless runtime: the harness's firmware loader (`--rom`
-    /// required, exact ROM size, `.zip` accepted, `--rom64` with
-    /// `--model dragon64`).
+    /// The headless runtime: the typed-command run's firmware loader (`--rom`
+    /// required, exact ROM size, `.zip` accepted).
     fn build_runtime(&self) -> Result<DragonRuntime, LaunchError> {
         let firmware = crate::script::load_dragon_firmware(self)?;
         Ok(crate::script::runtime_from_firmware(&firmware)?)
@@ -465,20 +364,26 @@ Headless harness (each of these selects headless mode; --frames is not accepted)
     /// The `--script` report is the shared `observations` and `time` alone.
     fn report(&self, _runtime: &DragonRuntime, _report: &mut Map<String, Value>) {}
 
-    /// `--script` runs on the shared loop; anything else headless is the
-    /// bring-up harness, which has its own run budget (`--cycles`) and has
-    /// never accepted `--frames`.
+    /// `--script` and a bare `--headless` run on the shared loop; the
+    /// smoke matrices and `--type-command` are their own runs, with their
+    /// own budgets. None has ever accepted `--frames`.
     fn run_script(&self, common: &CommonCli, _raw_args: &[String]) -> Result<(), LaunchError> {
         if common.frames != 0 {
             return Err(LaunchError::Usage("unknown argument: --frames".to_owned()));
         }
-        crate::script::validate(self).map_err(usage)?;
-        if common.script.is_some() {
-            let report = script_report(self, common)?;
-            println!("{}", serde_json::to_string(&report).unwrap_or_default());
-            return Ok(());
+        if common.script.is_none()
+            && (self.type_command.is_some()
+                || self.smoke_root.is_some()
+                || self.bin_smoke_root.is_some()
+                || self.snapshot_smoke_root.is_some()
+                || self.disk_smoke_root.is_some())
+        {
+            crate::script::validate(self).map_err(usage)?;
+            return crate::script::run(self, common);
         }
-        crate::script::run(self, common)
+        let report = script_report(self, common)?;
+        println!("{}", serde_json::to_string(&report).unwrap_or_default());
+        Ok(())
     }
 }
 
@@ -502,9 +407,9 @@ mod tests {
     fn a_bare_rom_and_the_shared_media_flags_open_the_window() {
         let (app, common, mode) = parsed(&[
             "--rom",
-            "dragon32.rom",
+            "coco2.rom",
             "--model",
-            "dragon32",
+            "coco2",
             "--tape",
             "program.cas",
             "--autoload",
@@ -513,8 +418,8 @@ mod tests {
             "--video",
             "raw",
         ]);
-        assert_eq!(app.rom, Some(PathBuf::from("dragon32.rom")));
-        assert_eq!(app.model, Model::Dragon32Pal);
+        assert_eq!(app.rom, Some(PathBuf::from("coco2.rom")));
+        assert_eq!(app.model, Model::CoCo2Ntsc);
         assert_eq!(app.tape, Some(PathBuf::from("program.cas")));
         assert!(app.autoload);
         assert_eq!(common.scale, Some(3));
@@ -524,8 +429,8 @@ mod tests {
 
     #[test]
     fn a_positional_rom_opens_the_window() {
-        let (app, _, mode) = parsed(&["dragon32.rom"]);
-        assert_eq!(app.rom, Some(PathBuf::from("dragon32.rom")));
+        let (app, _, mode) = parsed(&["coco2.rom"]);
+        assert_eq!(app.rom, Some(PathBuf::from("coco2.rom")));
         assert_eq!(mode, Mode::Ui);
 
         let err = parse::<Dragon>(&args(&["a.rom", "b.rom"])).expect_err("rejects");
@@ -536,25 +441,10 @@ mod tests {
     }
 
     #[test]
-    fn dragon64_takes_its_mode_rom() {
-        let (app, ..) = parsed(&[
-            "--model",
-            "dragon64",
-            "--rom",
-            "dragon64-compat.rom",
-            "--rom64",
-            "dragon64.rom",
-        ]);
-        assert_eq!(app.model, Model::Dragon64Pal);
-        assert_eq!(app.rom, Some(PathBuf::from("dragon64-compat.rom")));
-        assert_eq!(app.mode_rom, Some(PathBuf::from("dragon64.rom")));
-    }
-
-    #[test]
     fn media_flags_parse_in_every_mode() {
         let (app, ..) = parsed(&[
             "--rom",
-            "dragon32.rom",
+            "coco2.rom",
             "--cart",
             "game.dgn",
             "--bin",
@@ -573,14 +463,13 @@ mod tests {
     #[test]
     fn harness_flags_route_to_script_mode_without_headless() {
         for flags in [
-            &["--rom", "dragon32.rom", "--smoke-root", "tapes"][..],
-            &["--rom", "dragon32.rom", "--type-command", "PRINT 1"],
-            &["--rom", "dragon32.rom", "--cycles", "0x20"],
-            &["--rom", "dragon32.rom", "--dump-text"],
-            &["--rom", "dragon32.rom", "--xroar-bin", "xroar"],
-            &["--rom", "dragon32.rom", "--disk", "game.vdk"],
-            &["--rom", "dragon32.rom", "--script", "steps.json"],
-            &["--rom", "dragon32.rom", "--headless"],
+            &["--rom", "coco2.rom", "--smoke-root", "tapes"][..],
+            &["--rom", "coco2.rom", "--type-command", "PRINT 1"],
+            &["--rom", "coco2.rom", "--cycles", "0x20"],
+            &["--rom", "coco2.rom", "--xroar-bin", "xroar"],
+            &["--rom", "coco2.rom", "--disk", "game.vdk"],
+            &["--rom", "coco2.rom", "--script", "steps.json"],
+            &["--rom", "coco2.rom", "--headless"],
         ] {
             let (.., mode) = parsed(flags);
             assert_eq!(mode, Mode::Script, "{flags:?} should be script");
@@ -593,7 +482,7 @@ mod tests {
         // parser once rejected it — so the flag selected the headless lane
         // and then died in it with "unknown argument". The Dragon was the
         // one frontend of thirty outside the shared session surface (#1073).
-        let (_, common, mode) = parsed(&["--rom", "dragon32.rom", "--script", "steps.json"]);
+        let (_, common, mode) = parsed(&["--rom", "coco2.rom", "--script", "steps.json"]);
         assert_eq!(common.script, Some(PathBuf::from("steps.json")));
         assert_eq!(mode, Mode::Script);
     }
@@ -609,7 +498,7 @@ mod tests {
         let err = parse::<Dragon>(&args(&["--model", "trs80"])).expect_err("rejects");
         assert_eq!(
             err,
-            LaunchError::Usage("--model expects dragon32, dragon64, coco1 or coco2".to_owned())
+            LaunchError::Usage("--model expects coco1, coco or coco2".to_owned())
         );
     }
 
@@ -622,7 +511,7 @@ mod tests {
     #[test]
     fn frames_is_rejected_as_the_harness_always_did() {
         let app = Dragon {
-            rom: Some(PathBuf::from("dragon32.rom")),
+            rom: Some(PathBuf::from("coco2.rom")),
             ..Dragon::default()
         };
         let common = CommonCli {
@@ -639,7 +528,7 @@ mod tests {
     fn defaults_match_the_harness() {
         let app = Dragon::default();
         assert_eq!(app.cycles, 100_000);
-        assert_eq!(app.trace_limit, 64);
+        assert_eq!(app.model, Model::CoCo2Ntsc);
         assert_eq!(app.smoke_run_limit, 8);
         assert_eq!(app.xroar_settle_seconds, 3.0);
         assert_eq!(app.xroar_timeout_seconds, 45.0);
