@@ -36,7 +36,7 @@ the cartridge: reset vector fetched, instructions run, I/O ports decoded,
 VDP registers written, a frame emitted. A machine that hangs, never
 fetches, or ignores its ports paints black instead.
 
-`crates/machine-sega-master-system/tests/synthetic_cart_boot.rs` also
+`crates/emu198x-machine-sega-master-system/tests/synthetic_cart_boot.rs` also
 asserts that an **empty** cartridge fails that check, because an assertion
 nobody has watched fail is not evidence of anything — see
 [a gate nobody runs is a silent gate](../../../decisions/a-gate-nobody-runs-is-a-silent-gate.md).
@@ -93,7 +93,7 @@ be derived. From the counter underflowing to the backdrop changing, the Z80
 spends up to twelve T-states finishing the `jr $` it was in, thirteen
 accepting the interrupt, and fifty-eight running the handler as far as the
 register write. Three dots to every two T-states turns that into a range of
-screen positions, and `crates/machine-sega-master-system/tests/raster_split.rs`
+screen positions, and `crates/emu198x-machine-sega-master-system/tests/raster_split.rs`
 checks the split falls in it.
 
 The handler's cost is stated in the build script beside the instructions it

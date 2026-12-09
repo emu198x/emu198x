@@ -15,16 +15,16 @@ use emu198x_shell::{
 use std::borrow::Cow;
 use std::time::Duration;
 
+use emu198x_runtime_sega_sg_1000::{Model, Sg1000Runtime};
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, UiSystem, VariantInfo};
-use runtime_sega_sg_1000::{Model, Sg1000Runtime};
 
 use crate::app::Sg1000;
 
 const DEFAULT_SCALE: u32 = 3;
 
 /// Player-1 control pad: directions plus the two face buttons. `south`/`east`
-/// are the names `runtime-sega-sg-1000`'s `apply_button` maps to the pad's
+/// are the names `emu198x-runtime-sega-sg-1000`'s `apply_button` maps to the pad's
 /// button 1 / button 2. A real gamepad reaches these through the same map; the
 /// keyboard does via [`UiSystem::map_key`].
 const SG1000_BUTTON_MAP: ButtonInputMap = ButtonInputMap::new(&[
