@@ -1,12 +1,10 @@
-//! Fixed physical owners over the original Dragon/CoCo state engine.
+//! Fixed physical owners over the original Dragon state engine.
 use super::*;
 /// Physical board; Dragon 64 compatible and native modes share one owner.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DragonHardware {
     Dragon32,
     Dragon64,
-    CoCo1,
-    CoCo2,
 }
 /// Static construction and restore policy supplied by a concrete owner.
 pub trait DragonBoard {
@@ -44,7 +42,7 @@ impl<B: DragonBoard> DragonCore<B> {
     /// Bind legacy state without resetting any hardware or pending phase.
     pub fn from_state(state: DragonState) -> Result<Self, String> {
         if !B::accepts(state.hardware_model()) || state.video_standard() != B::VIDEO {
-            return Err("snapshot state belongs to another Dragon/CoCo board".into());
+            return Err("snapshot state belongs to another Dragon board".into());
         }
         Ok(Self {
             state,

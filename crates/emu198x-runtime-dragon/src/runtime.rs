@@ -742,8 +742,6 @@ const fn hardware_model_label(model: DragonHardwareModel) -> &'static str {
         DragonHardwareModel::Dragon32 => "dragon32",
         DragonHardwareModel::Dragon64Compat => "dragon64-compatible",
         DragonHardwareModel::Dragon64Mode => "dragon64-mode",
-        DragonHardwareModel::CoCo => "coco",
-        DragonHardwareModel::CoCo64k => "coco-64k",
     }
 }
 

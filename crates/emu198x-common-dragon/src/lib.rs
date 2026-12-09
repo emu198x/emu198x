@@ -68,7 +68,7 @@ const VDG_FRAME_SYNC_RISE_TICK: u64 =
 pub const DRAGON_FRAME_CYCLES: u64 = DRAGON_FRAME_MASTER_TICKS / SLOW_CPU_MASTER_TICKS;
 /// An NTSC frame: the MC6847's own 262 lines, with no PAL padding.
 const NTSC_FRAME_MASTER_TICKS: u64 = VDG_LINE_MASTER_TICKS * VDG_NTSC_LOGICAL_FRAME_LINES;
-/// Number of MC6809 bus cycles in one NTSC VDG video frame (a CoCo).
+/// Number of MC6809 bus cycles in one NTSC VDG video frame.
 pub const NTSC_FRAME_CYCLES: u64 = NTSC_FRAME_MASTER_TICKS / SLOW_CPU_MASTER_TICKS;
 /// FS rises on an NTSC machine one line before the frame ends.
 ///
@@ -82,8 +82,8 @@ const NTSC_FRAME_SYNC_RISE_TICK: u64 = (VDG_NTSC_LOGICAL_FRAME_LINES - 1) * VDG_
 /// The television standard the board's video runs to.
 ///
 /// The MC6847 is an NTSC part. PAL boards — the Dragon's — insert padding
-/// lines around its 262-line frame to make 312; NTSC boards — the CoCo's —
-/// run its frame as it is.
+/// lines around its 262-line frame to make 312; NTSC boards run its frame as
+/// it is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum VideoStandard {
     /// 312 lines at 50 Hz, the VDG frame padded out.
@@ -141,13 +141,6 @@ pub enum DragonHardwareModel {
     Dragon64Compat,
     /// Dragon 64 64K mode: 48 KiB base RAM, system ROM at `$C000-$FEFF`, vectors in the system ROM page.
     Dragon64Mode,
-    /// Tandy Color Computer with 16 or 32 KiB: the Dragon 32's decode, and
-    /// the RAM-size sense on PIA1 PB2 tied high.
-    CoCo,
-    /// Tandy Color Computer 2 with 64 KiB: the RAM-size sense on PIA1 PB2
-    /// follows PIA0 PB6, which is how Extended Color BASIC finds the
-    /// 64 KiB chips (MAME `coco.cpp`, `pia1_pb_r`).
-    CoCo64k,
 }
 
 const XROAR_AUDIO_MAX_V: f32 = 4.70;
@@ -1100,27 +1093,6 @@ impl MatrixKey {
             DragonKey::Shift => (6, 7),
         };
         Self { row, column }
-    }
-
-    /// Return the Tandy Color Computer matrix switch for a semantic key.
-    ///
-    /// The CoCo uses the same seven rows and eight columns as the Dragon,
-    /// with the rows of letters and digits wired in a different order: the
-    /// digit rows are the CoCo's rows 4 and 5, and the letter rows its rows
-    /// 0 to 3. Row 6 (ENTER, CLEAR, BREAK, SHIFT) is the same. MAME's
-    /// `coco12.cpp` and `dragon.cpp` keyboard ports give both layouts.
-    #[must_use]
-    pub const fn from_coco_key(key: DragonKey) -> Self {
-        let dragon = Self::from_dragon_key(key);
-        let row = if dragon.row < 6 {
-            (dragon.row + 4) % 6
-        } else {
-            dragon.row
-        };
-        Self {
-            row,
-            column: dragon.column,
-        }
     }
 }
 
@@ -2402,19 +2374,7 @@ impl DragonMemory {
             0xFE
         };
         self.pia1.set_input(PiaPort::A, pia1_pa);
-        self.pia1.set_input(PiaPort::B, self.pia1_port_b_input());
-    }
-
-    /// PIA1 port B's inputs. Everything floats high except, on a 64 KiB
-    /// CoCo, PB2: the RAM-size sense, wired to PIA0 PB6.
-    fn pia1_port_b_input(&self) -> u8 {
-        match self.model {
-            DragonHardwareModel::CoCo64k => {
-                let pia0_pb = self.pia0.output_latch(PiaPort::B) | !self.pia0.ddr(PiaPort::B);
-                if pia0_pb & 0x40 == 0 { 0xFB } else { 0xFF }
-            }
-            _ => 0xFF,
-        }
+        self.pia1.set_input(PiaPort::B, 0xFF);
     }
 
     fn joystick_comparator_high(&self) -> bool {
@@ -2485,8 +2445,6 @@ impl DragonMemory {
             DragonHardwareModel::Dragon32
             | DragonHardwareModel::Dragon64Compat
             | DragonHardwareModel::Dragon64Mode
-            | DragonHardwareModel::CoCo
-            | DragonHardwareModel::CoCo64k
                 if Self::internal_rom_window(addr) =>
             {
                 (usize::from(addr).wrapping_sub(RAM_SIZE)) & (ROM_SIZE - 1)
@@ -3275,7 +3233,7 @@ impl DragonState {
         self.memory.model
     }
 
-    /// Run the video to `standard`: PAL for a Dragon, NTSC for a CoCo. Call
+    /// Run the video to `standard`: PAL for a standard Dragon, NTSC for an NTSC board. Call
     /// before running; the beam restarts at the top of a frame.
     #[must_use]
     pub fn with_video_standard(mut self, standard: VideoStandard) -> Self {
@@ -3973,16 +3931,11 @@ impl DragonState {
         mut diagnostics: Option<&mut DiagnosticCycleTrace<'_>>,
     ) {
         self.memory.advance_cassette(master_ticks);
-        if !matches!(
-            self.memory.model,
-            DragonHardwareModel::CoCo | DragonHardwareModel::CoCo64k
-        ) {
-            self.cassette_recording.sample(
-                self.memory.pia1.ca2 && self.memory.deck_running,
-                self.memory.pia1.pa & 0xfc,
-                master_ticks,
-            );
-        }
+        self.cassette_recording.sample(
+            self.memory.pia1.ca2 && self.memory.deck_running,
+            self.memory.pia1.pa & 0xfc,
+            master_ticks,
+        );
         let bus_cycle = diagnostics
             .as_ref()
             .and_then(|diagnostics| (diagnostics.trace_limit != 0).then_some(diagnostics.cycle));
@@ -5728,30 +5681,7 @@ mod tests {
     }
 
     #[test]
-    fn the_coco_keyboard_rotates_the_dragon_rows() {
-        // MAME coco12.cpp: row 0 is @ A-G, row 3 X Y Z arrows SPACE,
-        // row 4 the digits 0-7, row 5 8 9 : ; , - . /, row 6 ENTER..SHIFT.
-        for (key, row, column) in [
-            (DragonKey::At, 0, 0),
-            (DragonKey::G, 0, 7),
-            (DragonKey::H, 1, 0),
-            (DragonKey::P, 2, 0),
-            (DragonKey::X, 3, 0),
-            (DragonKey::Space, 3, 7),
-            (DragonKey::Digit0, 4, 0),
-            (DragonKey::Digit7, 4, 7),
-            (DragonKey::Digit8, 5, 0),
-            (DragonKey::Slash, 5, 7),
-            (DragonKey::Enter, 6, 0),
-            (DragonKey::Shift, 6, 7),
-        ] {
-            assert_eq!(
-                MatrixKey::from_coco_key(key),
-                MatrixKey::new(row, column),
-                "{key:?}"
-            );
-        }
-        // The Dragon keeps its own layout.
+    fn the_dragon_keyboard_puts_digit_0_at_row_0_and_at_at_row_2() {
         assert_eq!(
             MatrixKey::from_dragon_key(DragonKey::Digit0),
             MatrixKey::new(0, 0)
@@ -5763,29 +5693,23 @@ mod tests {
     }
 
     #[test]
-    fn a_64k_coco_senses_its_ram_size_through_pia0_pb6() {
-        let rom = rom_with_reset_vector(0x8000);
-        let read_pb2 = |model: DragonHardwareModel, pb6_high: bool| {
-            let mut machine =
-                DragonState::new_with_keyboard_and_model(&rom, DragonKeyboard::new(), model);
-            // PIA0 port B all outputs, then the data register.
-            machine.memory.write(0xFF03, 0x00);
-            machine.memory.write(0xFF02, 0xFF);
-            machine.memory.write(0xFF03, 0x04);
-            machine
-                .memory
-                .write(0xFF02, if pb6_high { 0xFF } else { 0xBF });
-            // PIA1 port B data register, all inputs.
-            machine.memory.write(0xFF23, 0x00);
-            machine.memory.write(0xFF22, 0x00);
-            machine.memory.write(0xFF23, 0x04);
-            machine.memory.pia1.read(0x02) & 0x04
-        };
-        assert_eq!(read_pb2(DragonHardwareModel::CoCo64k, true), 0x04);
-        assert_eq!(read_pb2(DragonHardwareModel::CoCo64k, false), 0x00);
-        // A 16/32 KiB CoCo and a Dragon 32 hold it high whatever PB6 does.
-        assert_eq!(read_pb2(DragonHardwareModel::CoCo, false), 0x04);
-        assert_eq!(read_pb2(DragonHardwareModel::Dragon32, false), 0x04);
+    fn the_hardware_model_wire_values_are_pinned() {
+        // Saves are positional postcard; a variant's index is its wire value.
+        for (model, wire) in [
+            (DragonHardwareModel::Dragon32, 0u8),
+            (DragonHardwareModel::Dragon64Compat, 1),
+            (DragonHardwareModel::Dragon64Mode, 2),
+        ] {
+            assert_eq!(postcard::to_allocvec(&model).expect("encode"), [wire]);
+            assert_eq!(
+                postcard::from_bytes::<DragonHardwareModel>(&[wire]).expect("decode"),
+                model
+            );
+        }
+        // The indices the CoCo models held no longer decode.
+        for wire in [3u8, 4] {
+            assert!(postcard::from_bytes::<DragonHardwareModel>(&[wire]).is_err());
+        }
     }
 
     #[test]

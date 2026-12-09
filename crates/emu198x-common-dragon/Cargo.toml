@@ -1,6 +1,6 @@
 [package]
 name = "emu198x-common-dragon"
-description = "Shared Dragon/CoCo hardware substrate: MC6809, RAM/ROM map, PIA, SAM, keyboard, and VDG text capture"
+description = "Shared Dragon hardware substrate: MC6809, RAM/ROM map, PIA, SAM, keyboard, and VDG text capture"
 edition.workspace = true
 # Published, and versioned on its own, since 2026-12-09, when its family
 # moved to its own repository
