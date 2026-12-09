@@ -92,10 +92,10 @@ pub mod option {
 /// A `with` module for the disks in the DragonDOS controller's drives.
 pub(crate) mod drives {
     use super::*;
-    use crate::DRAGON_DISK_DRIVES;
+    use crate::COCO_DISK_DRIVES;
 
     pub(crate) fn serialize<S: Serializer>(
-        value: &[Option<DragonDiskImage>; DRAGON_DISK_DRIVES],
+        value: &[Option<DragonDiskImage>; COCO_DISK_DRIVES],
         serializer: S,
     ) -> Result<S::Ok, S::Error> {
         value
@@ -106,8 +106,8 @@ pub(crate) mod drives {
 
     pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
         deserializer: D,
-    ) -> Result<[Option<DragonDiskImage>; DRAGON_DISK_DRIVES], D::Error> {
-        let [a, b, c, d] = <[Option<Owned>; DRAGON_DISK_DRIVES]>::deserialize(deserializer)?
+    ) -> Result<[Option<DragonDiskImage>; COCO_DISK_DRIVES], D::Error> {
+        let [a, b, c, d] = <[Option<Owned>; COCO_DISK_DRIVES]>::deserialize(deserializer)?
             .map(|disk| disk.map(Owned::into_image::<D::Error>).transpose());
         Ok([a?, b?, c?, d?])
     }
@@ -122,7 +122,7 @@ mod tests {
         #[serde(with = "option")]
         mounted: Option<DragonDiskImage>,
         #[serde(with = "drives")]
-        drives: [Option<DragonDiskImage>; crate::DRAGON_DISK_DRIVES],
+        drives: [Option<DragonDiskImage>; crate::COCO_DISK_DRIVES],
     }
 
     fn image(tracks: u8, fill: &[u8]) -> DragonDiskImage {

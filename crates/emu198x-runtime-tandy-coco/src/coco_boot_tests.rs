@@ -6,7 +6,7 @@ fn run(
     model: Model,
     name: &str,
     expected_crc: u32,
-    hardware: emu198x_common_tandy_coco::DragonHardware,
+    hardware: emu198x_common_tandy_coco::CocoHardware,
 ) {
     let dir = PathBuf::from(
         std::env::var_os("EMU198X_COCO_BOARD_ROM_DIR")
@@ -36,17 +36,17 @@ fn run(
         crate::COCO_EXTENDED_BASIC_ROM_ID,
         &extended,
     ));
-    let runtime = DragonRuntime::from_firmware(model, &firmware).expect("matched original ROMs");
+    let runtime = CocoRuntime::from_firmware(model, &firmware).expect("matched original ROMs");
     assert_eq!(runtime.machine().hardware(), hardware);
     let mut session = HeadlessSession::new_with_query_provider(
         runtime,
         model.frame_ticks(),
-        DragonSessionQueryProvider,
+        CocoSessionQueryProvider,
     );
     session
         .wait_for_boot(100)
         .expect("real firmware reaches OK");
-    // As in the existing Dragon ROM tests: the visible prompt precedes keyboard readiness.
+    // As in the existing CoCo ROM tests: the visible prompt precedes keyboard readiness.
     session
         .run_frames(30)
         .expect("firmware settles at its input loop");
@@ -79,19 +79,19 @@ fn run(
 #[ignore = "FIXTURE: needs Color BASIC 1.2 and Extended Color BASIC 1.1 in EMU198X_COCO_BOARD_ROM_DIR"]
 fn coco1_real_basic_boots_and_evaluates_typed_print() {
     run(
-        Model::CoCo1Ntsc,
+        Model::Coco1Ntsc,
         "bas12.rom",
         0x5436_8805,
-        emu198x_common_tandy_coco::DragonHardware::CoCo1,
+        emu198x_common_tandy_coco::CocoHardware::Coco1,
     );
 }
 #[test]
 #[ignore = "FIXTURE: needs Color BASIC 1.3 and Extended Color BASIC 1.1 in EMU198X_COCO_BOARD_ROM_DIR"]
 fn coco2_real_basic_boots_and_evaluates_typed_print() {
     run(
-        Model::CoCo2Ntsc,
+        Model::Coco2Ntsc,
         "bas13.rom",
         0xD8F4_D15E,
-        emu198x_common_tandy_coco::DragonHardware::CoCo2,
+        emu198x_common_tandy_coco::CocoHardware::Coco2,
     );
 }

@@ -1,4 +1,4 @@
-//! The save-state encoding of the Dragon runtime's mounted media.
+//! The save-state encoding of the CoCo runtime's mounted media.
 //!
 //! The Dragon Data format crates have no dependencies, so they carry no serde
 //! derives; Format198x leaves save states to the emulator. These remote
@@ -235,7 +235,7 @@ option_with!(snapshot, PcDragonSnapshot, PcDragonSnapshotDef);
 mod tests {
     use super::*;
 
-    /// The four media fields as `DragonRuntimeSnapshotV1` declares them.
+    /// The four media fields as `CocoRuntimeSnapshotV1` declares them.
     #[derive(Debug, PartialEq, Serialize, Deserialize)]
     struct Media {
         #[serde(with = "tape")]

@@ -161,7 +161,7 @@
   },
   {
     "family": "tandy-coco",
-    "runtime": "DragonRuntime",
+    "runtime": "CocoRuntime",
     "alias": "tandy-coco"
   },
   {

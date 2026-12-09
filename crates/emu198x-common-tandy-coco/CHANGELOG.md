@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Types take CoCo names: `DragonState` is `CocoState`, `DragonCore` is `CocoCore`,
+  `DragonHardwareModel` is `CocoHardwareModel` (variants `Coco` and `Coco64k`),
+  `DragonKey`, `DragonKeyboard`, `DragonBoard` and `DragonHardware` likewise, and
+  the `DRAGON_*` constants are `COCO_*`. The DragonDOS controller and the
+  PC-Dragon snapshot types keep their Dragon names. Saves are unchanged.
+
 ### Added
 
 - Begin as a copy of `emu198x-common-dragon` 0.53.3, still carrying the Dragon

@@ -1,12 +1,11 @@
 //! Runtime wrapper for the Tandy CoCo.
 
-use crate::machine::DragonMachine as Dragon32;
 use std::borrow::Cow;
 
 use emu198x_common_tandy_coco::{
-    DRAGON_AUDIO_SAMPLE_RATE, DRAGON_JOYSTICK_CENTER, DRAGON_JOYSTICK_MAX, DRAGON_JOYSTICK_MIN,
-    DragonCartridgeKind, DragonHardwareModel, DragonJoystickAxis, DragonKey,
-    DragonSnapshotPeripherals, DragonSnapshotRegisters, MatrixKey, ROM_SIZE,
+    COCO_AUDIO_SAMPLE_RATE, COCO_JOYSTICK_CENTER, COCO_JOYSTICK_MAX, COCO_JOYSTICK_MIN,
+    CocoCartridgeKind, CocoHardwareModel, CocoJoystickAxis, CocoKey, DragonSnapshotPeripherals,
+    DragonSnapshotRegisters, MatrixKey, ROM_SIZE,
 };
 use emu198x_motorola_vdg_6847::{
     VDG_PAL_OVERSCAN_FRAMEBUFFER_HEIGHT, VDG_PAL_OVERSCAN_FRAMEBUFFER_WIDTH,
@@ -27,6 +26,7 @@ use format198x_dragon_data_dragon_pak::{
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
+use crate::machine::CocoMachine;
 use crate::{Model, profile_for};
 use emu198x_shell::display::Display;
 
@@ -34,7 +34,7 @@ use emu198x_shell::display::Display;
 const SNAPSHOT_VERSION: u32 = 2;
 const RUNTIME_TRACE_LIMIT: usize = 8_192;
 
-const DRAGON_QUERY_PATHS: &[&str] = &[
+const COCO_QUERY_PATHS: &[&str] = &[
     "acia.baud",
     "acia.command",
     "acia.control",
@@ -95,18 +95,18 @@ const PROGRAM_BOOT_SETTLE_FRAMES: u64 = 30;
 /// initialises to `$0080`. See [`cassette_bytes_from_cas`].
 const MIN_INITIAL_LEADER_BYTES: usize = 128;
 
-/// Whether the Dragon's input layer can deliver `name` — the same lookup
-/// [`DragonRuntime::apply_input_event`] performs before injecting a
+/// Whether the CoCo\x27s input layer can deliver `name` — the same lookup
+/// [`CocoRuntime::apply_input_event`] performs before injecting a
 /// keystroke, so the shared keyboard refuses a character the machine cannot
 /// type instead of counting one it silently dropped (#1196).
 fn knows_key_name(name: &str) -> bool {
-    DragonKey::from_label(name).is_some()
+    CocoKey::from_label(name).is_some()
 }
 
-/// The character each Dragon keycap carries above its own, read off the
+/// The character each CoCo keycap carries above its own, read off the
 /// machine: hold SHIFT with every key in turn and let BASIC echo the result.
 ///
-/// SHIFT-0 is not in the table because it is not a symbol — the Dragon uses
+/// SHIFT-0 is not in the table because it is not a symbol — the CoCo uses
 /// it to toggle the case lock, and the screen shows a block glyph. SHIFT-@
 /// produces nothing. Both were assumptions worth not making (#1206).
 const SHIFTED_LEGENDS: &[(char, &str)] = &[
@@ -127,7 +127,7 @@ const SHIFTED_LEGENDS: &[(char, &str)] = &[
     ('?', "/"),
 ];
 
-/// The Dragon's keyboard for the shared `press_key` / `type_string` tools.
+/// The CoCo\x27s keyboard for the shared `press_key` / `type_string` tools.
 static KEYBOARD: emu198x_shell::StandardKeyboard = emu198x_shell::StandardKeyboard::with_legends(
     emu198x_shell::STANDARD_KEY_TIMING,
     knows_key_name,
@@ -135,9 +135,9 @@ static KEYBOARD: emu198x_shell::StandardKeyboard = emu198x_shell::StandardKeyboa
     SHIFTED_LEGENDS,
 );
 
-/// Summary of the currently mounted Dragon cassette image.
+/// Summary of the currently mounted CoCo cassette image.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct DragonTapeSummary {
+pub struct CocoTapeSummary {
     /// Number of parsed CAS blocks.
     pub blocks: usize,
     /// `true` when every block checksum matches.
@@ -152,9 +152,9 @@ pub struct DragonTapeSummary {
     pub header_file_type: Option<&'static str>,
 }
 
-/// Summary of the currently mounted direct Dragon binary program.
+/// Summary of the currently mounted direct CoCo binary program.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct DragonProgramSummary {
+pub struct CocoProgramSummary {
     /// Target load address.
     pub load_address: u16,
     /// Execution address.
@@ -163,17 +163,17 @@ pub struct DragonProgramSummary {
     pub len: usize,
 }
 
-/// Dragon-family query provider layered above the shared shell surface.
+/// CoCo-family query provider layered above the shared shell surface.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct DragonSessionQueryProvider;
+pub struct CocoSessionQueryProvider;
 
-/// Dragon family runtime.
-pub struct DragonRuntime {
+/// CoCo family runtime.
+pub struct CocoRuntime {
     profile: MachineProfile,
     model: Model,
     firmware_rom: [u8; ROM_SIZE],
-    machine: Dragon32,
-    joystick: DragonJoystickInputState,
+    machine: CocoMachine,
+    joystick: CocoJoystickInputState,
     time: MachineTime,
     rgba_framebuffer: Vec<u8>,
     audio_buffer: Vec<f32>,
@@ -186,14 +186,14 @@ pub struct DragonRuntime {
 }
 
 #[derive(Serialize, Deserialize)]
-struct DragonRuntimeSnapshotV1 {
+struct CocoRuntimeSnapshotV1 {
     version: u32,
     profile_id: String,
     model: Model,
     firmware_rom: Vec<u8>,
     dragon64_mode_rom: Option<Vec<u8>>,
-    machine: emu198x_common_tandy_coco::DragonState,
-    joystick: DragonJoystickInputState,
+    machine: emu198x_common_tandy_coco::CocoState,
+    joystick: CocoJoystickInputState,
     time: MachineTime,
     #[serde(with = "crate::media_serde::tape")]
     tape: Option<CasImage>,
@@ -209,14 +209,14 @@ struct DragonRuntimeSnapshotV1 {
 }
 
 #[derive(Serialize)]
-struct DragonRuntimeSnapshotRefV1<'a> {
+struct CocoRuntimeSnapshotRefV1<'a> {
     version: u32,
     profile_id: String,
     model: Model,
     firmware_rom: Vec<u8>,
     dragon64_mode_rom: Option<Vec<u8>>,
-    machine: &'a Dragon32,
-    joystick: DragonJoystickInputState,
+    machine: &'a CocoMachine,
+    joystick: CocoJoystickInputState,
     time: MachineTime,
     #[serde(with = "crate::media_serde::tape")]
     tape: Option<CasImage>,
@@ -231,8 +231,8 @@ struct DragonRuntimeSnapshotRefV1<'a> {
     snapshot: Option<PcDragonSnapshot>,
 }
 
-impl DragonRuntime {
-    /// Build a Dragon runtime from profile-declared firmware.
+impl CocoRuntime {
+    /// Build a CoCo runtime from profile-declared firmware.
     ///
     /// # Errors
     ///
@@ -261,7 +261,7 @@ impl DragonRuntime {
         })
     }
 
-    /// Build a Dragon runtime from raw ROM bytes.
+    /// Build a CoCo runtime from raw ROM bytes.
     ///
     /// # Errors
     ///
@@ -283,12 +283,12 @@ impl DragonRuntime {
             model,
             firmware_rom,
             machine,
-            joystick: DragonJoystickInputState::default(),
+            joystick: CocoJoystickInputState::default(),
             time: MachineTime::default(),
             rgba_framebuffer: Vec::with_capacity(
                 VDG_PAL_OVERSCAN_FRAMEBUFFER_WIDTH * VDG_PAL_OVERSCAN_FRAMEBUFFER_HEIGHT * 4,
             ),
-            audio_buffer: Vec::with_capacity(DRAGON_AUDIO_SAMPLE_RATE as usize / 50),
+            audio_buffer: Vec::with_capacity(COCO_AUDIO_SAMPLE_RATE as usize / 50),
             tape: None,
             tape_bytes: Vec::new(),
             cartridge: None,
@@ -307,12 +307,12 @@ impl DragonRuntime {
             model,
             firmware_rom,
             machine: machine_for_model(model, &firmware_rom),
-            joystick: DragonJoystickInputState::default(),
+            joystick: CocoJoystickInputState::default(),
             time: MachineTime::default(),
             rgba_framebuffer: Vec::with_capacity(
                 VDG_PAL_OVERSCAN_FRAMEBUFFER_WIDTH * VDG_PAL_OVERSCAN_FRAMEBUFFER_HEIGHT * 4,
             ),
-            audio_buffer: Vec::with_capacity(DRAGON_AUDIO_SAMPLE_RATE as usize / 50),
+            audio_buffer: Vec::with_capacity(COCO_AUDIO_SAMPLE_RATE as usize / 50),
             tape: None,
             tape_bytes: Vec::new(),
             cartridge: None,
@@ -330,16 +330,16 @@ impl DragonRuntime {
 
     /// Returns the current machine.
     #[must_use]
-    pub fn machine(&self) -> &Dragon32 {
+    pub fn machine(&self) -> &CocoMachine {
         &self.machine
     }
 
     /// Returns a summary of the currently mounted cassette image.
     #[must_use]
-    pub fn tape_summary(&self) -> Option<DragonTapeSummary> {
+    pub fn tape_summary(&self) -> Option<CocoTapeSummary> {
         self.tape.as_ref().map(|tape| {
             let header = tape.first_header();
-            DragonTapeSummary {
+            CocoTapeSummary {
                 blocks: tape.blocks.len(),
                 checksums_valid: tape.checksums_valid(),
                 ignored_segments: tape.ignored_ranges.len(),
@@ -352,8 +352,8 @@ impl DragonRuntime {
 
     /// Returns a summary of the currently mounted direct binary program.
     #[must_use]
-    pub fn program_summary(&self) -> Option<DragonProgramSummary> {
-        self.program.as_ref().map(|program| DragonProgramSummary {
+    pub fn program_summary(&self) -> Option<CocoProgramSummary> {
+        self.program.as_ref().map(|program| CocoProgramSummary {
             load_address: program.load_address,
             exec_address: program.exec_address,
             len: program.payload.len(),
@@ -368,8 +368,8 @@ impl DragonRuntime {
             .map(DragonDiskImage::to_vdk_bytes)
     }
 
-    fn snapshot_payload(&self, version: u32) -> DragonRuntimeSnapshotRefV1<'_> {
-        DragonRuntimeSnapshotRefV1 {
+    fn snapshot_payload(&self, version: u32) -> CocoRuntimeSnapshotRefV1<'_> {
+        CocoRuntimeSnapshotRefV1 {
             version,
             profile_id: self.profile.profile_id.as_str().to_owned(),
             model: self.model,
@@ -406,7 +406,7 @@ impl DragonRuntime {
             reason: format!("decode failed: {reason}"),
         };
         let (snapshot, _) =
-            postcard::take_from_bytes::<DragonRuntimeSnapshotV1>(bytes).map_err(invalid)?;
+            postcard::take_from_bytes::<CocoRuntimeSnapshotV1>(bytes).map_err(invalid)?;
 
         // Version 3 is the Dragon's, which appends its cassette recording.
         if snapshot.version != SNAPSHOT_VERSION {
@@ -437,7 +437,7 @@ impl DragonRuntime {
                 reason: "snapshot profile and physical model disagree".into(),
             });
         }
-        let machine = Dragon32::from_state(snapshot.model, snapshot.machine)
+        let machine = CocoMachine::from_state(snapshot.model, snapshot.machine)
             .map_err(|reason| MachineError::InvalidSnapshot { reason })?;
         self.profile = profile_for(snapshot.model);
         self.model = snapshot.model;
@@ -458,7 +458,7 @@ impl DragonRuntime {
 
     fn rebuild_machine(&mut self) {
         self.machine = machine_for_model(self.model, &self.firmware_rom);
-        self.joystick = DragonJoystickInputState::default();
+        self.joystick = CocoJoystickInputState::default();
         if !self.tape_bytes.is_empty() {
             self.machine.load_cassette_bytes(self.tape_bytes.clone());
         }
@@ -507,7 +507,7 @@ impl DragonRuntime {
             }
             _ => return Ok(()),
         };
-        let Some(key) = DragonKey::from_label(name) else {
+        let Some(key) = CocoKey::from_label(name) else {
             return Ok(());
         };
         let key = MatrixKey::from_coco_key(key);
@@ -535,22 +535,22 @@ impl DragonRuntime {
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-struct DragonJoystickInputState {
-    ports: [DragonJoystickPortState; 2],
+struct CocoJoystickInputState {
+    ports: [CocoJoystickPortState; 2],
 }
 
-impl DragonJoystickInputState {
+impl CocoJoystickInputState {
     fn apply_button(
         &mut self,
         port: u8,
         name: &str,
         pressed: bool,
-        machine: &mut Dragon32,
+        machine: &mut CocoMachine,
     ) -> Result<bool, MachineError> {
-        let Some(dragon_port) = dragon_joystick_port(port) else {
+        let Some(coco_port) = coco_joystick_port(port) else {
             return Ok(false);
         };
-        let state = &mut self.ports[usize::from(dragon_port)];
+        let state = &mut self.ports[usize::from(coco_port)];
         let handled = match name {
             "left" => {
                 state.left = pressed;
@@ -578,7 +578,7 @@ impl DragonJoystickInputState {
             return Ok(false);
         }
 
-        apply_joystick_port_state(machine, dragon_port, *state)?;
+        apply_joystick_port_state(machine, coco_port, *state)?;
         Ok(true)
     }
 
@@ -587,13 +587,13 @@ impl DragonJoystickInputState {
         port: u8,
         name: &str,
         value: i16,
-        machine: &mut Dragon32,
+        machine: &mut CocoMachine,
     ) -> Result<bool, MachineError> {
-        let Some(dragon_port) = dragon_joystick_port(port) else {
+        let Some(coco_port) = coco_joystick_port(port) else {
             return Ok(false);
         };
-        let state = &mut self.ports[usize::from(dragon_port)];
-        let value = dragon_axis_value(value);
+        let state = &mut self.ports[usize::from(coco_port)];
+        let value = coco_axis_value(value);
         let handled = match name {
             "x" => {
                 state.x_axis = Some(value);
@@ -609,13 +609,13 @@ impl DragonJoystickInputState {
             return Ok(false);
         }
 
-        apply_joystick_port_state(machine, dragon_port, *state)?;
+        apply_joystick_port_state(machine, coco_port, *state)?;
         Ok(true)
     }
 }
 
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
-struct DragonJoystickPortState {
+struct CocoJoystickPortState {
     left: bool,
     right: bool,
     up: bool,
@@ -625,60 +625,60 @@ struct DragonJoystickPortState {
     y_axis: Option<u16>,
 }
 
-impl DragonJoystickPortState {
+impl CocoJoystickPortState {
     const fn x_value(self) -> u16 {
         match (self.left, self.right) {
-            (true, false) => DRAGON_JOYSTICK_MIN,
-            (false, true) => DRAGON_JOYSTICK_MAX,
+            (true, false) => COCO_JOYSTICK_MIN,
+            (false, true) => COCO_JOYSTICK_MAX,
             _ => match self.x_axis {
                 Some(value) => value,
-                None => DRAGON_JOYSTICK_CENTER,
+                None => COCO_JOYSTICK_CENTER,
             },
         }
     }
 
     const fn y_value(self) -> u16 {
         match (self.up, self.down) {
-            (true, false) => DRAGON_JOYSTICK_MIN,
-            (false, true) => DRAGON_JOYSTICK_MAX,
+            (true, false) => COCO_JOYSTICK_MIN,
+            (false, true) => COCO_JOYSTICK_MAX,
             _ => match self.y_axis {
                 Some(value) => value,
-                None => DRAGON_JOYSTICK_CENTER,
+                None => COCO_JOYSTICK_CENTER,
             },
         }
     }
 }
 
 fn apply_joystick_port_state(
-    machine: &mut Dragon32,
-    dragon_port: u8,
-    state: DragonJoystickPortState,
+    machine: &mut CocoMachine,
+    coco_port: u8,
+    state: CocoJoystickPortState,
 ) -> Result<(), MachineError> {
     machine
-        .set_joystick_axis(dragon_port, DragonJoystickAxis::X, state.x_value())
+        .set_joystick_axis(coco_port, CocoJoystickAxis::X, state.x_value())
         .map_err(|reason| MachineError::InvalidRequest {
             reason: reason.to_string(),
         })?;
     machine
-        .set_joystick_axis(dragon_port, DragonJoystickAxis::Y, state.y_value())
+        .set_joystick_axis(coco_port, CocoJoystickAxis::Y, state.y_value())
         .map_err(|reason| MachineError::InvalidRequest {
             reason: reason.to_string(),
         })?;
     machine
-        .set_joystick_button(dragon_port, state.fire)
+        .set_joystick_button(coco_port, state.fire)
         .map_err(|reason| MachineError::InvalidRequest {
             reason: reason.to_string(),
         })
 }
 
-const fn dragon_axis_value(value: i16) -> u16 {
+const fn coco_axis_value(value: i16) -> u16 {
     (value as i32 + 32_768) as u16
 }
 
-const fn hardware_model_label(model: DragonHardwareModel) -> &'static str {
+const fn hardware_model_label(model: CocoHardwareModel) -> &'static str {
     match model {
-        DragonHardwareModel::CoCo => "coco",
-        DragonHardwareModel::CoCo64k => "coco-64k",
+        CocoHardwareModel::Coco => "coco",
+        CocoHardwareModel::Coco64k => "coco-64k",
     }
 }
 
@@ -717,7 +717,7 @@ pub fn coco_rom_image(
     Ok(image)
 }
 
-const fn dragon_joystick_port(port: u8) -> Option<u8> {
+const fn coco_joystick_port(port: u8) -> Option<u8> {
     match port {
         1 => Some(0),
         2 => Some(1),
@@ -725,10 +725,10 @@ const fn dragon_joystick_port(port: u8) -> Option<u8> {
     }
 }
 
-const fn machine_cartridge_kind(kind: ParsedDragonCartridgeKind) -> DragonCartridgeKind {
+const fn machine_cartridge_kind(kind: ParsedDragonCartridgeKind) -> CocoCartridgeKind {
     match kind {
-        ParsedDragonCartridgeKind::Rom => DragonCartridgeKind::Rom,
-        ParsedDragonCartridgeKind::GamesMaster => DragonCartridgeKind::GamesMaster,
+        ParsedDragonCartridgeKind::Rom => CocoCartridgeKind::Rom,
+        ParsedDragonCartridgeKind::GamesMaster => CocoCartridgeKind::GamesMaster,
     }
 }
 
@@ -746,11 +746,11 @@ fn crc32(bytes: &[u8]) -> u32 {
     !crc
 }
 
-fn machine_for_model(model: Model, rom: &[u8; ROM_SIZE]) -> Dragon32 {
-    Dragon32::new(model, rom)
+fn machine_for_model(model: Model, rom: &[u8; ROM_SIZE]) -> CocoMachine {
+    CocoMachine::new(model, rom)
 }
 
-fn load_snapshot_into_machine(machine: &mut Dragon32, snapshot: &PcDragonSnapshot) {
+fn load_snapshot_into_machine(machine: &mut CocoMachine, snapshot: &PcDragonSnapshot) {
     let registers = DragonSnapshotRegisters {
         pc: snapshot.registers.pc,
         x: snapshot.registers.x,
@@ -777,7 +777,7 @@ fn load_snapshot_into_machine(machine: &mut Dragon32, snapshot: &PcDragonSnapsho
     );
 }
 
-fn load_program_into_machine(machine: &mut Dragon32, program: &DragonBinImage) {
+fn load_program_into_machine(machine: &mut CocoMachine, program: &DragonBinImage) {
     let result = machine.load_binary_program(
         program.load_address,
         &program.payload,
@@ -787,7 +787,7 @@ fn load_program_into_machine(machine: &mut Dragon32, program: &DragonBinImage) {
     debug_assert!(result.is_ok());
 }
 
-fn screen_has_basic_prompt(machine: &Dragon32) -> bool {
+fn screen_has_basic_prompt(machine: &CocoMachine) -> bool {
     machine
         .capture_text_screen()
         .to_plain_text()
@@ -795,7 +795,7 @@ fn screen_has_basic_prompt(machine: &Dragon32) -> bool {
         .any(|line| line.trim() == "OK")
 }
 
-impl emu198x_shell::FamilyRuntime for DragonRuntime {
+impl emu198x_shell::FamilyRuntime for CocoRuntime {
     type Model = Model;
     fn variant_ids() -> &'static [&'static str] {
         &Model::VARIANT_IDS
@@ -826,7 +826,7 @@ impl emu198x_shell::FamilyRuntime for DragonRuntime {
     }
 }
 
-impl DragonRuntime {
+impl CocoRuntime {
     fn run_window(
         &mut self,
         target: MachineTime,
@@ -860,7 +860,7 @@ impl DragonRuntime {
                 "value": access.value,
             }))
             .map_err(|reason| MachineError::Host {
-                reason: format!("failed to encode Dragon device trace: {reason}"),
+                reason: format!("failed to encode CoCo device trace: {reason}"),
             })?;
             host.trace_sink.push_trace(TraceEvent {
                 timestamp: self.time,
@@ -876,7 +876,7 @@ impl DragonRuntime {
                 "cc": accept.cc,
             }))
             .map_err(|reason| MachineError::Host {
-                reason: format!("failed to encode Dragon interrupt trace: {reason}"),
+                reason: format!("failed to encode CoCo interrupt trace: {reason}"),
             })?;
             host.trace_sink.push_trace(TraceEvent {
                 timestamp: self.time,
@@ -893,7 +893,7 @@ impl DragonRuntime {
                 "cc": line.cc,
             }))
             .map_err(|reason| MachineError::Host {
-                reason: format!("failed to encode Dragon interrupt line trace: {reason}"),
+                reason: format!("failed to encode CoCo interrupt line trace: {reason}"),
             })?;
             host.trace_sink.push_trace(TraceEvent {
                 timestamp: self.time,
@@ -934,7 +934,7 @@ impl DragonRuntime {
     }
 }
 
-impl MachineCore for DragonRuntime {
+impl MachineCore for CocoRuntime {
     fn set_machine<Q: emu198x_shell::SessionQueryProvider<Self>>(
         session: &mut emu198x_shell::HeadlessSession<Self, Q>,
         machine: &str,
@@ -1072,7 +1072,7 @@ impl MachineCore for DragonRuntime {
                 self.disk = None;
                 Ok(())
             }
-            // The cassette and cartridge ports have no eject path on the Dragon
+            // The cassette and cartridge ports have no eject path on the CoCo
             // machine (they load but don't surface a remove), so eject there
             // stays unsupported until a core eject exists to surface.
             "tape-1" | "cartridge-1" | "snapshot-1" | "program-1" => {
@@ -1171,14 +1171,14 @@ impl MachineCore for DragonRuntime {
     }
 }
 
-// 6809 debug target via the shared macro (`direct`: `machine: Dragon32` is
+// 6809 debug target via the shared macro (`direct`: `machine: CocoMachine` is
 // eager, not `Option`) — the first 6809 consumer of the Asm198x spec
 // disassembler. See 198x/decisions/rung1-wiring.md.
-emu198x_shell::impl_6809_debug_primitives!(DragonRuntime, direct);
+emu198x_shell::impl_6809_debug_primitives!(CocoRuntime, direct);
 
-impl SessionQueryProvider<DragonRuntime> for DragonSessionQueryProvider {
-    fn query_paths(&self, _machine: &DragonRuntime, prefix: Option<&str>) -> Vec<String> {
-        DRAGON_QUERY_PATHS
+impl SessionQueryProvider<CocoRuntime> for CocoSessionQueryProvider {
+    fn query_paths(&self, _machine: &CocoRuntime, prefix: Option<&str>) -> Vec<String> {
+        COCO_QUERY_PATHS
             .iter()
             .copied()
             .filter(|path| prefix.is_none_or(|prefix| path.starts_with(prefix)))
@@ -1186,11 +1186,7 @@ impl SessionQueryProvider<DragonRuntime> for DragonSessionQueryProvider {
             .collect()
     }
 
-    fn query(
-        &self,
-        machine: &DragonRuntime,
-        path: &str,
-    ) -> Result<Option<QueryResult>, QueryError> {
+    fn query(&self, machine: &CocoRuntime, path: &str) -> Result<Option<QueryResult>, QueryError> {
         let value = match path {
             // A CoCo has no serial port: these keep their paths and answer "absent".
             "acia.baud" | "acia.command" | "acia.control" | "acia.irq" | "acia.status" => {
@@ -1385,7 +1381,7 @@ struct BootStatus {
     reason: &'static str,
 }
 
-impl DragonRuntime {
+impl CocoRuntime {
     fn prepare_for_program_load(&mut self, slot: &str) -> Result<(), MachineError> {
         if self.snapshot.is_some()
             || self.cartridge.is_some()
@@ -1403,7 +1399,7 @@ impl DragonRuntime {
             if report.stop_reason == emu198x_common_tandy_coco::StopReason::CpuHalted {
                 return Err(MachineError::InvalidMedia {
                     slot: slot.to_owned(),
-                    reason: "Dragon BASIC halted before direct program load".to_owned(),
+                    reason: "Color BASIC halted before direct program load".to_owned(),
                 });
             }
             if screen_has_basic_prompt(&self.machine) {
@@ -1419,7 +1415,7 @@ impl DragonRuntime {
 
         Err(MachineError::InvalidMedia {
             slot: slot.to_owned(),
-            reason: "Dragon BASIC did not reach OK prompt before direct program load".to_owned(),
+            reason: "Color BASIC did not reach OK prompt before direct program load".to_owned(),
         })
     }
 
@@ -1546,7 +1542,7 @@ mod tests {
 
     #[test]
     fn runtime_emits_text_framebuffer() {
-        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
+        let mut runtime = CocoRuntime::blank(Model::Coco2Ntsc);
         let mut frame_sink = CaptureFrameSink::default();
         let mut audio_sink = NullAudioSink;
         let mut trace_sink = NullTraceSink;
@@ -1574,8 +1570,8 @@ mod tests {
     }
 
     #[test]
-    fn runtime_maps_button_events_to_dragon_joystick_hardware() {
-        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
+    fn runtime_maps_button_events_to_coco_joystick_hardware() {
+        let mut runtime = CocoRuntime::blank(Model::Coco2Ntsc);
 
         runtime
             .apply_input_event(&InputEvent::Button {
@@ -1587,9 +1583,9 @@ mod tests {
         assert_eq!(
             runtime
                 .machine()
-                .joystick_axis(0, DragonJoystickAxis::X)
+                .joystick_axis(0, CocoJoystickAxis::X)
                 .expect("joystick port 0 X should exist"),
-            DRAGON_JOYSTICK_MAX
+            COCO_JOYSTICK_MAX
         );
 
         runtime
@@ -1602,9 +1598,9 @@ mod tests {
         assert_eq!(
             runtime
                 .machine()
-                .joystick_axis(0, DragonJoystickAxis::X)
+                .joystick_axis(0, CocoJoystickAxis::X)
                 .expect("joystick port 0 X should exist"),
-            DRAGON_JOYSTICK_CENTER
+            COCO_JOYSTICK_CENTER
         );
 
         runtime
@@ -1623,8 +1619,8 @@ mod tests {
     }
 
     #[test]
-    fn runtime_maps_axis_events_to_dragon_analogue_joystick_values() {
-        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
+    fn runtime_maps_axis_events_to_coco_analogue_joystick_values() {
+        let mut runtime = CocoRuntime::blank(Model::Coco2Ntsc);
 
         runtime
             .apply_input_event(&InputEvent::Axis {
@@ -1636,7 +1632,7 @@ mod tests {
         assert_eq!(
             runtime
                 .machine()
-                .joystick_axis(0, DragonJoystickAxis::X)
+                .joystick_axis(0, CocoJoystickAxis::X)
                 .expect("joystick port 0 X should exist"),
             16_384
         );
@@ -1651,15 +1647,15 @@ mod tests {
         assert_eq!(
             runtime
                 .machine()
-                .joystick_axis(0, DragonJoystickAxis::Y)
+                .joystick_axis(0, CocoJoystickAxis::Y)
                 .expect("joystick port 0 Y should exist"),
-            DRAGON_JOYSTICK_MAX
+            COCO_JOYSTICK_MAX
         );
     }
 
     #[test]
-    fn dragon_digital_joystick_buttons_temporarily_override_analogue_axis() {
-        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
+    fn coco_digital_joystick_buttons_temporarily_override_analogue_axis() {
+        let mut runtime = CocoRuntime::blank(Model::Coco2Ntsc);
 
         runtime
             .apply_input_event(&InputEvent::Axis {
@@ -1678,9 +1674,9 @@ mod tests {
         assert_eq!(
             runtime
                 .machine()
-                .joystick_axis(0, DragonJoystickAxis::X)
+                .joystick_axis(0, CocoJoystickAxis::X)
                 .expect("joystick port 0 X should exist"),
-            DRAGON_JOYSTICK_MAX
+            COCO_JOYSTICK_MAX
         );
 
         runtime
@@ -1693,22 +1689,22 @@ mod tests {
         assert_eq!(
             runtime
                 .machine()
-                .joystick_axis(0, DragonJoystickAxis::X)
+                .joystick_axis(0, CocoJoystickAxis::X)
                 .expect("joystick port 0 X should exist"),
             16_384
         );
     }
 
     #[test]
-    fn dragon_axis_value_maps_signed_host_range_to_comparator_range() {
-        assert_eq!(dragon_axis_value(i16::MIN), DRAGON_JOYSTICK_MIN);
-        assert_eq!(dragon_axis_value(0), DRAGON_JOYSTICK_CENTER);
-        assert_eq!(dragon_axis_value(i16::MAX), DRAGON_JOYSTICK_MAX);
+    fn coco_axis_value_maps_signed_host_range_to_comparator_range() {
+        assert_eq!(coco_axis_value(i16::MIN), COCO_JOYSTICK_MIN);
+        assert_eq!(coco_axis_value(0), COCO_JOYSTICK_CENTER);
+        assert_eq!(coco_axis_value(i16::MAX), COCO_JOYSTICK_MAX);
     }
 
     #[test]
     fn runtime_emits_mono_audio() {
-        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
+        let mut runtime = CocoRuntime::blank(Model::Coco2Ntsc);
         let mut frame_sink = CaptureFrameSink::default();
         let mut audio_sink = AudioCapture::default();
         let mut trace_sink = NullTraceSink;
@@ -1724,15 +1720,15 @@ mod tests {
             .expect("runtime should run");
 
         let audio = audio_sink.audio().expect("audio should be captured");
-        assert_eq!(audio.sample_rate, DRAGON_AUDIO_SAMPLE_RATE);
+        assert_eq!(audio.sample_rate, COCO_AUDIO_SAMPLE_RATE);
         assert_eq!(audio.channels, 1);
         assert!(!audio.samples.is_empty());
     }
 
     #[test]
     fn query_provider_reports_machine_state() {
-        let runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
-        let provider = DragonSessionQueryProvider;
+        let runtime = CocoRuntime::blank(Model::Coco2Ntsc);
+        let provider = CocoSessionQueryProvider;
 
         let query = provider
             .query(&runtime, "video.display_base")
@@ -1749,8 +1745,8 @@ mod tests {
 
     #[test]
     fn boot_query_reports_pending_without_basic_prompt() {
-        let runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
-        let provider = DragonSessionQueryProvider;
+        let runtime = CocoRuntime::blank(Model::Coco2Ntsc);
+        let provider = CocoSessionQueryProvider;
 
         let detected = provider
             .query(&runtime, "boot.detected")
@@ -1766,9 +1762,9 @@ mod tests {
     }
 
     #[test]
-    fn serial_queries_report_the_dragon64_acia_and_its_absence_on_the_dragon32() {
-        let provider = DragonSessionQueryProvider;
-        let value = |runtime: &DragonRuntime, path: &str| {
+    fn serial_queries_report_no_acia_on_the_coco() {
+        let provider = CocoSessionQueryProvider;
+        let value = |runtime: &CocoRuntime, path: &str| {
             provider
                 .query(runtime, path)
                 .expect("query should not fail")
@@ -1776,15 +1772,15 @@ mod tests {
                 .value
         };
 
-        let coco = DragonRuntime::blank(Model::CoCo2Ntsc);
+        let coco = CocoRuntime::blank(Model::Coco2Ntsc);
         assert_eq!(value(&coco, "serial.present"), json!(false));
         assert_eq!(value(&coco, "acia.status"), json!(null));
     }
 
     #[test]
     fn query_provider_reports_screen_text_lines() {
-        let runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
-        let provider = DragonSessionQueryProvider;
+        let runtime = CocoRuntime::blank(Model::Coco2Ntsc);
+        let provider = CocoSessionQueryProvider;
 
         let lines = provider
             .query(&runtime, "screen.text.lines")
@@ -1830,8 +1826,8 @@ mod tests {
     }
 
     #[test]
-    fn load_media_accepts_dragon_cas_tape() {
-        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
+    fn load_media_accepts_cas_tape() {
+        let mut runtime = CocoRuntime::blank(Model::Coco2Ntsc);
         let cas = cas_with_header(b"TEST    ", 0x02);
         let mut media = MediaSet::new();
         media.push(MediaImage::new("tape-1", MediaKind::Tape, &cas));
@@ -1844,7 +1840,7 @@ mod tests {
         assert_eq!(summary.header_name.as_deref(), Some("TEST"));
         assert_eq!(summary.header_file_type, Some("machine-code"));
 
-        let provider = DragonSessionQueryProvider;
+        let provider = CocoSessionQueryProvider;
         assert_eq!(
             provider
                 .query(&runtime, "tape.header.name")
@@ -1881,7 +1877,7 @@ mod tests {
 
     #[test]
     fn load_media_rejects_unknown_tape_slot() {
-        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
+        let mut runtime = CocoRuntime::blank(Model::Coco2Ntsc);
         let cas = cas_with_header(b"TEST    ", 0x00);
         let mut media = MediaSet::new();
         media.push(MediaImage::new("tape-2", MediaKind::Tape, &cas));
@@ -1895,8 +1891,8 @@ mod tests {
     }
 
     #[test]
-    fn load_media_accepts_dragon_cartridge() {
-        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
+    fn load_media_accepts_cartridge() {
+        let mut runtime = CocoRuntime::blank(Model::Coco2Ntsc);
         let cart = vec![0x42; 0x4000];
         let mut media = MediaSet::new();
         media.push(MediaImage::new("cartridge-1", MediaKind::Cartridge, &cart));
@@ -1923,15 +1919,15 @@ mod tests {
     }
 
     #[test]
-    fn load_media_accepts_dragon_disk() {
-        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
+    fn load_media_accepts_vdk_disk() {
+        let mut runtime = CocoRuntime::blank(Model::Coco2Ntsc);
         let disk = dragon_vdk();
         let mut media = MediaSet::new();
         media.push(MediaImage::new("drive-1", MediaKind::Disk, &disk));
 
         runtime.load_media(&media).expect("disk should load");
 
-        let provider = DragonSessionQueryProvider;
+        let provider = CocoSessionQueryProvider;
         assert_eq!(
             provider
                 .query(&runtime, "disk.drive1.inserted")
@@ -1952,7 +1948,7 @@ mod tests {
 
     #[test]
     fn export_drive_vdk_returns_live_machine_disk_image() {
-        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
+        let mut runtime = CocoRuntime::blank(Model::Coco2Ntsc);
         let disk = dragon_vdk();
         let mut media = MediaSet::new();
         media.push(MediaImage::new("drive-1", MediaKind::Disk, &disk));
@@ -1974,7 +1970,7 @@ mod tests {
 
     #[test]
     fn export_drive_vdk_preserves_dragon_dos_directory_entries() {
-        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
+        let mut runtime = CocoRuntime::blank(Model::Coco2Ntsc);
         let disk = dragon_vdk_with_directory_entry(b"CODX", b"BAS");
         let mut media = MediaSet::new();
         media.push(MediaImage::new("drive-1", MediaKind::Disk, &disk));
@@ -1991,7 +1987,7 @@ mod tests {
 
     #[test]
     fn snapshot_then_restore_then_snapshot_is_a_fixed_point() {
-        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
+        let mut runtime = CocoRuntime::blank(Model::Coco2Ntsc);
         runtime
             .apply_input_event(&InputEvent::Button {
                 port: 1,
@@ -2001,7 +1997,7 @@ mod tests {
             .expect("joystick input should apply before snapshot");
         let snapshot = runtime.snapshot().expect("snapshot should encode");
 
-        let mut restored = DragonRuntime::blank(Model::CoCo2Ntsc);
+        let mut restored = CocoRuntime::blank(Model::Coco2Ntsc);
         restored
             .restore(&snapshot)
             .expect("snapshot should restore into same profile");
@@ -2013,15 +2009,15 @@ mod tests {
         assert_eq!(
             restored
                 .machine()
-                .joystick_axis(0, DragonJoystickAxis::X)
+                .joystick_axis(0, CocoJoystickAxis::X)
                 .expect("restored joystick axis should exist"),
-            DRAGON_JOYSTICK_MAX
+            COCO_JOYSTICK_MAX
         );
     }
 
     #[test]
     fn restore_rejects_corrupt_snapshot_bytes() {
-        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
+        let mut runtime = CocoRuntime::blank(Model::Coco2Ntsc);
 
         let err = runtime
             .restore(&[0xff, 0xff, 0xff, 0xff])
@@ -2032,10 +2028,10 @@ mod tests {
 
     #[test]
     fn restore_rejects_snapshot_from_different_profile() {
-        let snapshot = DragonRuntime::blank(Model::CoCo1Ntsc)
+        let snapshot = CocoRuntime::blank(Model::Coco1Ntsc)
             .snapshot()
             .expect("snapshot should encode");
-        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
+        let mut runtime = CocoRuntime::blank(Model::Coco2Ntsc);
 
         let err = runtime
             .restore(&snapshot)
@@ -2050,7 +2046,7 @@ mod tests {
         let mut firmware = FirmwareSet::new();
         firmware.push(FirmwareImage::new("coco-color-basic-rom", &rom));
 
-        let runtime = DragonRuntime::from_firmware(Model::CoCo2Ntsc, &firmware)
+        let runtime = CocoRuntime::from_firmware(Model::Coco2Ntsc, &firmware)
             .expect("declared firmware should build runtime");
 
         assert_eq!(runtime.profile().profile_id.as_str(), "tandy-coco-2-ntsc");
@@ -2058,13 +2054,13 @@ mod tests {
 
     #[test]
     fn restore_rejects_the_dragon_cassette_recording_save_version() {
-        let mut snapshot = DragonRuntime::blank(Model::CoCo2Ntsc)
+        let mut snapshot = CocoRuntime::blank(Model::Coco2Ntsc)
             .snapshot()
             .expect("snapshot should encode");
         // The first field is the version, a one-byte varint.
         assert_eq!(snapshot[0], 2);
         snapshot[0] = 3;
-        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
+        let mut runtime = CocoRuntime::blank(Model::Coco2Ntsc);
 
         let err = runtime
             .restore(&snapshot)
@@ -2079,14 +2075,14 @@ mod tests {
 
     #[test]
     fn restore_remounts_persisted_dragon_dos_disk_image() {
-        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
+        let mut runtime = CocoRuntime::blank(Model::Coco2Ntsc);
         let disk = dragon_vdk_with_directory_entry(b"CODX", b"BAS");
         let mut media = MediaSet::new();
         media.push(MediaImage::new("drive-1", MediaKind::Disk, &disk));
         runtime.load_media(&media).expect("disk should load");
         let snapshot = runtime.snapshot().expect("snapshot should encode");
 
-        let mut restored = DragonRuntime::blank(Model::CoCo2Ntsc);
+        let mut restored = CocoRuntime::blank(Model::Coco2Ntsc);
         restored
             .restore(&snapshot)
             .expect("snapshot should restore");
@@ -2098,7 +2094,7 @@ mod tests {
 
     #[test]
     fn load_media_accepts_pcdragon_snapshot() {
-        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
+        let mut runtime = CocoRuntime::blank(Model::Coco2Ntsc);
         let snapshot = pcdragon_snapshot_with_pc(0x1234);
         let mut media = MediaSet::new();
         media.push(MediaImage::new(
@@ -2123,8 +2119,8 @@ mod tests {
     }
 
     #[test]
-    fn load_media_accepts_dragon_binary_program() {
-        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
+    fn load_media_accepts_binary_program() {
+        let mut runtime = CocoRuntime::blank(Model::Coco2Ntsc);
         let program = dragon_bin(0x2800, 0x2801, &[0xcc, 0xfc, 0x39]);
         let mut media = MediaSet::new();
         media.push(MediaImage::new("program-1", MediaKind::Program, &program));
@@ -2140,7 +2136,7 @@ mod tests {
         assert_eq!(&runtime.machine.ram()[0x2800..0x2803], &[0xcc, 0xfc, 0x39]);
         assert_eq!(runtime.machine.pc(), 0x2801);
 
-        let provider = DragonSessionQueryProvider;
+        let provider = CocoSessionQueryProvider;
         assert_eq!(
             provider
                 .query(&runtime, "program.loaded")
@@ -2169,7 +2165,7 @@ mod tests {
 
     #[test]
     fn load_media_rejects_malformed_cas() {
-        let mut runtime = DragonRuntime::blank(Model::CoCo2Ntsc);
+        let mut runtime = CocoRuntime::blank(Model::Coco2Ntsc);
         let mut media = MediaSet::new();
         media.push(MediaImage::new("tape-1", MediaKind::Tape, &[0x00]));
 

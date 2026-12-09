@@ -16,13 +16,14 @@ use serde::{Deserialize, Serialize};
 pub enum Model {
     /// Tandy Color Computer (1980), NTSC: 16 or 32 KiB, Color BASIC with
     /// Extended Color BASIC if fitted.
-    CoCo1Ntsc,
+    Coco1Ntsc,
     /// Tandy Color Computer 2 (1983), NTSC, with 64 KiB.
-    CoCo2Ntsc,
+    Coco2Ntsc,
 }
 
 /// The save-file shape of [`Model`]: the variant order the saves were
 /// written with, Dragon slots included. Only used to read them back.
+/// Its variant names are the JSON wire names, so `CoCo1Ntsc` and `CoCo2Ntsc` keep their spelling.
 #[derive(Deserialize)]
 #[serde(rename = "Model")]
 enum WireModel {
@@ -35,8 +36,8 @@ enum WireModel {
 impl Serialize for Model {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let name = match self {
-            Self::CoCo1Ntsc => "CoCo1Ntsc",
-            Self::CoCo2Ntsc => "CoCo2Ntsc",
+            Self::Coco1Ntsc => "CoCo1Ntsc",
+            Self::Coco2Ntsc => "CoCo2Ntsc",
         };
         serializer.serialize_unit_variant("Model", self.wire_index(), name)
     }
@@ -45,8 +46,8 @@ impl Serialize for Model {
 impl<'de> Deserialize<'de> for Model {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         match WireModel::deserialize(deserializer)? {
-            WireModel::CoCo1Ntsc => Ok(Self::CoCo1Ntsc),
-            WireModel::CoCo2Ntsc => Ok(Self::CoCo2Ntsc),
+            WireModel::CoCo1Ntsc => Ok(Self::Coco1Ntsc),
+            WireModel::CoCo2Ntsc => Ok(Self::Coco2Ntsc),
             WireModel::Dragon32Pal | WireModel::Dragon64Pal => Err(serde::de::Error::custom(
                 "this save names a Dragon model, not a Tandy CoCo",
             )),
@@ -55,14 +56,14 @@ impl<'de> Deserialize<'de> for Model {
 }
 
 impl Model {
-    pub const ALL: [Self; 2] = [Self::CoCo1Ntsc, Self::CoCo2Ntsc];
+    pub const ALL: [Self; 2] = [Self::Coco1Ntsc, Self::Coco2Ntsc];
     pub const VARIANT_IDS: [&'static str; 2] = ["coco1", "coco2"];
 
     /// The variant index a save records for this model.
     const fn wire_index(self) -> u32 {
         match self {
-            Self::CoCo1Ntsc => 2,
-            Self::CoCo2Ntsc => 3,
+            Self::Coco1Ntsc => 2,
+            Self::Coco2Ntsc => 3,
         }
     }
 
@@ -75,16 +76,16 @@ impl Model {
     #[must_use]
     pub const fn variant_id(self) -> &'static str {
         match self {
-            Self::CoCo1Ntsc => "coco1",
-            Self::CoCo2Ntsc => "coco2",
+            Self::Coco1Ntsc => "coco1",
+            Self::Coco2Ntsc => "coco2",
         }
     }
 
     #[must_use]
     pub fn from_variant_id(id: &str) -> Option<Self> {
         match id {
-            "coco1" | "coco" | "tandy-coco-1-ntsc" => Some(Self::CoCo1Ntsc),
-            "coco2" | "tandy-coco-2-ntsc" => Some(Self::CoCo2Ntsc),
+            "coco1" | "coco" | "tandy-coco-1-ntsc" => Some(Self::Coco1Ntsc),
+            "coco2" | "tandy-coco-2-ntsc" => Some(Self::Coco2Ntsc),
             _ => None,
         }
     }
@@ -94,7 +95,7 @@ impl Model {
         use emu198x_shell::FirmwareSource;
         match self {
             // XRoar's and MAME's file names, newest revision first.
-            Self::CoCo1Ntsc | Self::CoCo2Ntsc => vec![
+            Self::Coco1Ntsc | Self::Coco2Ntsc => vec![
                 FirmwareSource::required(
                     COCO_COLOR_BASIC_ROM_ID,
                     &["bas13.rom", "bas12.rom", "bas11.rom", "bas10.rom"],
@@ -125,8 +126,8 @@ impl Model {
     #[must_use]
     pub const fn profile_id(self) -> &'static str {
         match self {
-            Self::CoCo1Ntsc => "tandy-coco-1-ntsc",
-            Self::CoCo2Ntsc => "tandy-coco-2-ntsc",
+            Self::Coco1Ntsc => "tandy-coco-1-ntsc",
+            Self::Coco2Ntsc => "tandy-coco-2-ntsc",
         }
     }
 
@@ -134,8 +135,8 @@ impl Model {
     #[must_use]
     pub const fn display_name(self) -> &'static str {
         match self {
-            Self::CoCo1Ntsc => "Tandy Color Computer (NTSC)",
-            Self::CoCo2Ntsc => "Tandy Color Computer 2 (NTSC)",
+            Self::Coco1Ntsc => "Tandy Color Computer (NTSC)",
+            Self::Coco2Ntsc => "Tandy Color Computer 2 (NTSC)",
         }
     }
 
@@ -143,13 +144,13 @@ impl Model {
     #[must_use]
     pub const fn firmware_id(self) -> &'static str {
         match self {
-            Self::CoCo1Ntsc | Self::CoCo2Ntsc => COCO_COLOR_BASIC_ROM_ID,
+            Self::Coco1Ntsc | Self::Coco2Ntsc => COCO_COLOR_BASIC_ROM_ID,
         }
     }
 
     const fn firmware_label(self) -> &'static str {
         match self {
-            Self::CoCo1Ntsc | Self::CoCo2Ntsc => "Color BASIC ROM (8 KB)",
+            Self::Coco1Ntsc | Self::Coco2Ntsc => "Color BASIC ROM (8 KB)",
         }
     }
 }
@@ -168,19 +169,19 @@ pub const COCO_EXTENDED_BASIC_ROM_ID: &str = "coco-extended-basic-rom";
 fn coco_profile(model: Model) -> MachineProfile {
     MachineProfile {
         machine_id: match model {
-            Model::CoCo1Ntsc => MachineId::from("tandy-coco"),
-            Model::CoCo2Ntsc => MachineId::from("tandy-coco-2"),
+            Model::Coco1Ntsc => MachineId::from("tandy-coco"),
+            Model::Coco2Ntsc => MachineId::from("tandy-coco-2"),
         },
         profile_id: ProfileId::from(model.profile_id()),
         display_name: model.display_name().into(),
         family: Family::TandyCoco,
         region: Region::Ntsc,
         release_year: match model {
-            Model::CoCo2Ntsc => 1983,
+            Model::Coco2Ntsc => 1983,
             _ => 1980,
         },
         summary: match model {
-            Model::CoCo2Ntsc => "Tandy Color Computer 2 (NTSC) — the Dragon's MC6809E, SAM, MC6847 and two PIAs on Tandy's 64 KiB board: Color BASIC with Extended Color BASIC if fitted, the CoCo keyboard wiring, the 262-line NTSC frame, cassette and ROM cartridges.",
+            Model::Coco2Ntsc => "Tandy Color Computer 2 (NTSC) — the Dragon's MC6809E, SAM, MC6847 and two PIAs on Tandy's 64 KiB board: Color BASIC with Extended Color BASIC if fitted, the CoCo keyboard wiring, the 262-line NTSC frame, cassette and ROM cartridges.",
             _ => "Tandy Color Computer (NTSC) — the Dragon's chips on Tandy's original board with 16 or 32 KiB: Color BASIC with Extended Color BASIC if fitted, the CoCo keyboard wiring, the 262-line NTSC frame, cassette and ROM cartridges.",
         }
         .into(),
@@ -252,11 +253,11 @@ mod tests {
 
     #[test]
     fn coco_profiles_are_ntsc_with_color_basic_and_optional_extended_basic() {
-        for model in [Model::CoCo1Ntsc, Model::CoCo2Ntsc] {
+        for model in [Model::Coco1Ntsc, Model::Coco2Ntsc] {
             let profile = profile_for(model);
             assert_eq!(
                 profile.machine_id.as_str(),
-                if model == Model::CoCo1Ntsc {
+                if model == Model::Coco1Ntsc {
                     "tandy-coco"
                 } else {
                     "tandy-coco-2"
@@ -285,20 +286,20 @@ mod tests {
         // Saves are positional postcard, so the variant index is the save
         // format. The Dragon 32 and 64 held 0 and 1.
         assert_eq!(
-            postcard::to_allocvec(&Model::CoCo1Ntsc).expect("encodes"),
+            postcard::to_allocvec(&Model::Coco1Ntsc).expect("encodes"),
             [2]
         );
         assert_eq!(
-            postcard::to_allocvec(&Model::CoCo2Ntsc).expect("encodes"),
+            postcard::to_allocvec(&Model::Coco2Ntsc).expect("encodes"),
             [3]
         );
         assert_eq!(
             postcard::from_bytes::<Model>(&[2]).expect("decodes"),
-            Model::CoCo1Ntsc
+            Model::Coco1Ntsc
         );
         assert_eq!(
             postcard::from_bytes::<Model>(&[3]).expect("decodes"),
-            Model::CoCo2Ntsc
+            Model::Coco2Ntsc
         );
         assert!(postcard::from_bytes::<Model>(&[0]).is_err());
         assert!(postcard::from_bytes::<Model>(&[1]).is_err());

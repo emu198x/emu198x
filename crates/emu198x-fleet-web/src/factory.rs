@@ -116,7 +116,7 @@ pub(super) fn create(
             build::<emu198x_runtime_spectravideo_svi_328::Svi328Runtime>(variant, firmware)
         }
         #[cfg(feature = "tandy-coco")]
-        "tandy-coco" => build::<emu198x_runtime_tandy_coco::DragonRuntime>(variant, firmware),
+        "tandy-coco" => build::<emu198x_runtime_tandy_coco::CocoRuntime>(variant, firmware),
         #[cfg(feature = "tatung-einstein")]
         "tatung-einstein" => {
             build::<emu198x_runtime_tatung_einstein::EinsteinRuntime>(variant, firmware)
@@ -251,7 +251,7 @@ pub(super) fn catalogue() -> Vec<Value> {
         emu198x_runtime_spectravideo_svi_328::Svi328Runtime,
     >("spectravideo-svi-328"));
     #[cfg(feature = "tandy-coco")]
-    result.extend(profiles::<emu198x_runtime_tandy_coco::DragonRuntime>(
+    result.extend(profiles::<emu198x_runtime_tandy_coco::CocoRuntime>(
         "tandy-coco",
     ));
     #[cfg(feature = "tatung-einstein")]

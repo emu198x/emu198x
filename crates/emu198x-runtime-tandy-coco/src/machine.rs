@@ -1,41 +1,41 @@
 //! Static selection between the fixed CoCo 1 and CoCo 2 boards.
 use crate::Model;
-use emu198x_common_tandy_coco::DragonState;
+use emu198x_common_tandy_coco::CocoState;
 use emu198x_common_tandy_coco::*;
-use emu198x_machine_tandy_coco_1::Dragon32 as CoCo1;
-use emu198x_machine_tandy_coco_2::Dragon32 as CoCo2;
+use emu198x_machine_tandy_coco_1::Coco1;
+use emu198x_machine_tandy_coco_2::Coco2;
 use emu198x_motorola_vdg_6847::{TextPalette, TextScreen, VdgPalette};
 /// Physical board selected by the existing runtime profile.
 #[derive(Debug, Clone)]
-pub enum DragonMachine {
-    CoCo1(CoCo1),
-    CoCo2(CoCo2),
+pub enum CocoMachine {
+    Coco1(Coco1),
+    Coco2(Coco2),
 }
 macro_rules! dispatch {
     ($s:expr,$m:ident=>$body:expr) => {
         match $s {
-            DragonMachine::CoCo1($m) => $body,
-            DragonMachine::CoCo2($m) => $body,
+            CocoMachine::Coco1($m) => $body,
+            CocoMachine::Coco2($m) => $body,
         }
     };
 }
-impl DragonMachine {
+impl CocoMachine {
     /// Cold boot a fixed board selected by its family profile.
     pub(crate) fn new(model: Model, rom: &[u8; ROM_SIZE]) -> Self {
         match model {
-            Model::CoCo1Ntsc => Self::CoCo1(CoCo1::new(rom)),
-            Model::CoCo2Ntsc => Self::CoCo2(CoCo2::new(rom)),
+            Model::Coco1Ntsc => Self::Coco1(Coco1::new(rom)),
+            Model::Coco2Ntsc => Self::Coco2(Coco2::new(rom)),
         }
     }
     /// Validate and bind an original payload, retaining operating mode and native phases.
-    pub(crate) fn from_state(model: Model, state: DragonState) -> Result<Self, String> {
+    pub(crate) fn from_state(model: Model, state: CocoState) -> Result<Self, String> {
         match model {
-            Model::CoCo1Ntsc => CoCo1::from_state(state).map(Self::CoCo1),
-            Model::CoCo2Ntsc => CoCo2::from_state(state).map(Self::CoCo2),
+            Model::Coco1Ntsc => Coco1::from_state(state).map(Self::Coco1),
+            Model::Coco2Ntsc => Coco2::from_state(state).map(Self::Coco2),
         }
     }
     /// Active physical owner.
-    pub const fn hardware(&self) -> DragonHardware {
+    pub const fn hardware(&self) -> CocoHardware {
         dispatch!(self,m=>m.hardware())
     }
     /// Delegate to the active fixed board.
@@ -43,7 +43,7 @@ impl DragonMachine {
         dispatch!(self,m=>m.pc())
     }
     /// Delegate to the active fixed board.
-    pub const fn hardware_model(&self) -> DragonHardwareModel {
+    pub const fn hardware_model(&self) -> CocoHardwareModel {
         dispatch!(self,m=>m.hardware_model())
     }
     /// Delegate to the active fixed board.
@@ -83,15 +83,15 @@ impl DragonMachine {
         dispatch!(self,m=>m.stack_pointer())
     }
     /// Delegate to the active fixed board.
-    pub fn set_keyboard(&mut self, keyboard: DragonKeyboard) {
+    pub fn set_keyboard(&mut self, keyboard: CocoKeyboard) {
         dispatch!(self,m=>m.set_keyboard(keyboard))
     }
     /// Delegate to the active fixed board.
-    pub fn keyboard_mut(&mut self) -> &mut DragonKeyboard {
+    pub fn keyboard_mut(&mut self) -> &mut CocoKeyboard {
         dispatch!(self,m=>m.keyboard_mut())
     }
     /// Delegate to the active fixed board.
-    pub fn joystick_button(&self, button: u8) -> Result<bool, DragonJoystickError> {
+    pub fn joystick_button(&self, button: u8) -> Result<bool, CocoJoystickError> {
         dispatch!(self,m=>m.joystick_button(button))
     }
     /// Delegate to the active fixed board.
@@ -99,7 +99,7 @@ impl DragonMachine {
         dispatch!(self,m=>m.load_cassette_bytes(bytes))
     }
     /// Delegate to the active fixed board.
-    pub fn load_cartridge(&mut self, kind: DragonCartridgeKind, rom: &[u8], autorun: bool) {
+    pub fn load_cartridge(&mut self, kind: CocoCartridgeKind, rom: &[u8], autorun: bool) {
         dispatch!(self,m=>m.load_cartridge(kind, rom, autorun))
     }
     /// Delegate to the active fixed board.
@@ -107,11 +107,11 @@ impl DragonMachine {
         dispatch!(self,m=>m.clear_cartridge())
     }
     /// Delegate to the active fixed board.
-    pub fn eject_disk(&mut self, drive: usize) -> Result<(), DragonDiskError> {
+    pub fn eject_disk(&mut self, drive: usize) -> Result<(), CocoDiskError> {
         dispatch!(self,m=>m.eject_disk(drive))
     }
     /// Delegate to the active fixed board.
-    pub fn disk_summary(&self, drive: usize) -> Option<DragonDiskSummary> {
+    pub fn disk_summary(&self, drive: usize) -> Option<CocoDiskSummary> {
         dispatch!(self,m=>m.disk_summary(drive))
     }
     /// Delegate to the active fixed board.
@@ -256,7 +256,7 @@ impl DragonMachine {
         dispatch!(self,m=>m.beam_visible_argb())
     }
     /// Delegate to the active fixed board.
-    pub fn video_phase(&self) -> DragonVideoPhase {
+    pub fn video_phase(&self) -> CocoVideoPhase {
         dispatch!(self,m=>m.video_phase())
     }
     /// Delegate to the active fixed board.
@@ -288,20 +288,20 @@ impl DragonMachine {
         dispatch!(self,m=>m.run_frame(trace_limit))
     }
 }
-impl serde::Serialize for DragonMachine {
+impl serde::Serialize for CocoMachine {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         dispatch!(self,m=>m.serialize(s))
     }
 }
 
-impl DragonMachine {
+impl CocoMachine {
     /// Delegate to the active fixed board.
     pub fn set_joystick_axis(
         &mut self,
         port: u8,
-        axis: DragonJoystickAxis,
+        axis: CocoJoystickAxis,
         value: u16,
-    ) -> Result<(), DragonJoystickError> {
+    ) -> Result<(), CocoJoystickError> {
         dispatch!(self,m=>m.set_joystick_axis(port, axis, value))
     }
     /// Delegate to the active fixed board.
@@ -309,15 +309,15 @@ impl DragonMachine {
         &mut self,
         button: u8,
         pressed: bool,
-    ) -> Result<(), DragonJoystickError> {
+    ) -> Result<(), CocoJoystickError> {
         dispatch!(self,m=>m.set_joystick_button(button, pressed))
     }
     /// Delegate to the active fixed board.
     pub fn joystick_axis(
         &self,
         port: u8,
-        axis: DragonJoystickAxis,
-    ) -> Result<u16, DragonJoystickError> {
+        axis: CocoJoystickAxis,
+    ) -> Result<u16, CocoJoystickError> {
         dispatch!(self,m=>m.joystick_axis(port, axis))
     }
     /// Delegate to the active fixed board.
@@ -325,7 +325,7 @@ impl DragonMachine {
         &mut self,
         drive: usize,
         image: DragonDiskImage,
-    ) -> Result<(), DragonDiskError> {
+    ) -> Result<(), CocoDiskError> {
         dispatch!(self,m=>m.insert_disk(drive, image))
     }
     /// Delegate to the active fixed board.
@@ -333,7 +333,7 @@ impl DragonMachine {
         &mut self,
         drive: usize,
         protected: bool,
-    ) -> Result<(), DragonDiskError> {
+    ) -> Result<(), CocoDiskError> {
         dispatch!(self,m=>m.set_disk_write_protected(drive, protected))
     }
     /// Delegate to the active fixed board.
@@ -343,7 +343,7 @@ impl DragonMachine {
         payload: &[u8],
         exec_address: u16,
         autorun: bool,
-    ) -> Result<(), DragonProgramLoadError> {
+    ) -> Result<(), CocoProgramLoadError> {
         dispatch!(self,m=>m.load_binary_program(load_address, payload, exec_address, autorun))
     }
     /// Delegate to the active fixed board.

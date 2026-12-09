@@ -21,7 +21,7 @@ impl AudioSink for Audio {
     }
 }
 type Output = (Vec<u8>, Vec<u8>, Vec<u8>);
-fn continued(r: &mut DragonRuntime) -> Output {
+fn continued(r: &mut CocoRuntime) -> Output {
     let mut frames = Frames::default();
     let mut audio = Audio::default();
     let mut trace = NullTraceSink;
@@ -44,13 +44,13 @@ fn continued(r: &mut DragonRuntime) -> Output {
         audio.0,
     )
 }
-fn prepared(model: Model) -> DragonRuntime {
+fn prepared(model: Model) -> CocoRuntime {
     let rom = std::fs::read(
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../test-data/dragon/board-split-v2/control.rom"),
     )
     .expect("own firmware");
-    let mut r = DragonRuntime::new(model, &rom).expect("own ROM");
+    let mut r = CocoRuntime::new(model, &rom).expect("own ROM");
     let tape = format198x_dragon_data_dragon_cas::encode_cas(&[
         format198x_dragon_data_dragon_cas::CasBlock::new(1, vec![0x55, 0xAA, 0x33], 128),
         format198x_dragon_data_dragon_cas::CasBlock::new(0xFF, Vec::new(), 128),
@@ -117,7 +117,7 @@ fn prepared(model: Model) -> DragonRuntime {
     for a in 0..6144_u16 {
         r.machine.poke(a, if a & 1 == 0 { 0x55 } else { 0xAA });
     }
-    let mut keyboard = emu198x_common_tandy_coco::DragonKeyboard::new();
+    let mut keyboard = emu198x_common_tandy_coco::CocoKeyboard::new();
     keyboard
         .press(emu198x_common_tandy_coco::MatrixKey::new(1, 2))
         .expect("press");
@@ -131,7 +131,7 @@ fn prepared(model: Model) -> DragonRuntime {
     r.audio_buffer.clear();
     r
 }
-fn legacy_snapshot(runtime: &DragonRuntime) -> Vec<u8> {
+fn legacy_snapshot(runtime: &CocoRuntime) -> Vec<u8> {
     postcard::to_allocvec(&runtime.snapshot_payload(SNAPSHOT_VERSION)).expect("version-2 payload")
 }
 
@@ -155,7 +155,7 @@ fn exercise(root: &Path, capture: bool) {
                 );
             }
         }
-        let mut restored = DragonRuntime::blank(model);
+        let mut restored = CocoRuntime::blank(model);
         restored.restore(&initial).expect("restore original state");
         assert!(
             legacy_snapshot(&restored) == initial,
@@ -204,14 +204,14 @@ fn original(id: &str) -> Vec<u8> {
 fn wrong_profile_embedded_board_and_video_reject_atomically() {
     for target in Model::ALL {
         let initial = original(target.variant_id());
-        let mut r = DragonRuntime::blank(target);
+        let mut r = CocoRuntime::blank(target);
         r.restore(&initial).expect("occupied receiver");
         let occupied = r.snapshot().expect("occupied receiver snapshot");
         for source in Model::ALL.into_iter().filter(|&m| m != target) {
             let bytes = original(source.variant_id());
             assert!(r.restore(&bytes).is_err());
             assert_eq!(r.snapshot().expect("unchanged"), occupied);
-            let mut forged: DragonRuntimeSnapshotV1 =
+            let mut forged: CocoRuntimeSnapshotV1 =
                 postcard::from_bytes(&bytes).expect("owning envelope");
             forged.profile_id = profile_for(target).profile_id.as_str().to_owned();
             assert!(
@@ -226,7 +226,7 @@ fn wrong_profile_embedded_board_and_video_reject_atomically() {
             );
             assert_eq!(r.snapshot().expect("unchanged"), occupied);
         }
-        let mut wrong_video: DragonRuntimeSnapshotV1 =
+        let mut wrong_video: CocoRuntimeSnapshotV1 =
             postcard::from_bytes(&initial).expect("owning envelope");
         wrong_video.machine = wrong_video
             .machine

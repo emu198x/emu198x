@@ -3,7 +3,7 @@
 //! The runtime-backed verification harness: CAS/VDK/PAK/BIN smoke matrices
 //! with optional patched-XRoar screenshot comparison for tapes, and
 //! typed-command runs. The shared launcher parses the flags into
-//! [`Dragon`] and routes here through `MachineApp::run_script` when a
+//! [`Coco`] and routes here through `MachineApp::run_script` when a
 //! harness flag is present; `--script` itself runs on the shared session
 //! loop, which this module supplies the firmware loader for.
 
@@ -15,13 +15,13 @@ use std::path::{Path, PathBuf};
 use std::process::{self, Command};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use emu198x_common_tandy_coco::{DRAGON_FRAME_CYCLES, ROM_SIZE, StopReason};
+use emu198x_common_tandy_coco::{COCO_FRAME_CYCLES, ROM_SIZE, StopReason};
 use emu198x_motorola_vdg_6847::{
     TEXT_VISIBLE_FRAMEBUFFER_HEIGHT, TEXT_VISIBLE_FRAMEBUFFER_WIDTH,
     VDG_PAL_OVERSCAN_FRAMEBUFFER_HEIGHT, VDG_PAL_OVERSCAN_FRAMEBUFFER_WIDTH,
     VDG_PAL_OVERSCAN_VISIBLE_X, VDG_PAL_OVERSCAN_VISIBLE_Y,
 };
-use emu198x_runtime_tandy_coco::{DragonRuntime, DragonSessionQueryProvider, Model};
+use emu198x_runtime_tandy_coco::{CocoRuntime, CocoSessionQueryProvider, Model};
 use emu198x_shell::StopReason as RuntimeStopReason;
 use emu198x_shell::launch::{CommonCli, LaunchError};
 use emu198x_shell::{
@@ -36,7 +36,7 @@ use format198x_dragon_data_dragon_pak::{PcDragonSnapshot, parse_pcdragon_snapsho
 use serde::Serialize;
 use zip::ZipArchive;
 
-use crate::app::Dragon;
+use crate::app::Coco;
 
 pub(crate) const DEFAULT_CYCLES: u64 = 100_000;
 pub(crate) const DEFAULT_SMOKE_RUN_LIMIT: usize = 8;
@@ -50,7 +50,7 @@ const TYPED_COMMAND_POST_BOOT_SETTLE_FRAMES: u32 = 1_000;
 const KEY_EDGE_FRAMES: u32 = 8;
 const SMOKE_START_SETTLE_FRAMES: u32 = 60;
 
-pub(crate) struct LoadedDragonFirmware {
+pub(crate) struct LoadedCocoFirmware {
     model: Model,
     rom: [u8; ROM_SIZE],
 }
@@ -371,8 +371,8 @@ struct CasRuntimeSmoke {
     load_pc_before: u16,
     load_pc_after: u16,
     start_pc_after: u16,
-    load_video: DragonVideoState,
-    start_video: DragonVideoState,
+    load_video: CocoVideoState,
+    start_video: CocoVideoState,
     tape_position_bits: u64,
     tape_length_bits: u64,
     tape_finished: bool,
@@ -454,7 +454,7 @@ enum RuntimeSmokeClassification {
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
-struct DragonVideoState {
+struct CocoVideoState {
     sam_video_mode: u8,
     sam_display_offset: u8,
     display_base: u16,
@@ -601,13 +601,13 @@ struct DiskSmokeOptions<'a> {
 ///
 /// Returns the harness's failure: unreadable firmware or media, a flag
 /// that needs another, or a run or capture that fails.
-pub fn run(app: &Dragon, common: &CommonCli) -> Result<(), LaunchError> {
+pub fn run(app: &Coco, common: &CommonCli) -> Result<(), LaunchError> {
     let mut cli = app.clone();
     cli.screenshot = common.screenshot.clone();
     run_cli(&cli).map_err(LaunchError::Run)
 }
 
-fn write_matrix_report(cli: &Dragon, report: &impl Serialize, what: &str) -> Result<(), String> {
+fn write_matrix_report(cli: &Coco, report: &impl Serialize, what: &str) -> Result<(), String> {
     let json = serde_json::to_string_pretty(report)
         .map_err(|err| format!("failed to serialize {what} report: {err}"))?;
     if let Some(path) = &cli.smoke_report {
@@ -619,8 +619,8 @@ fn write_matrix_report(cli: &Dragon, report: &impl Serialize, what: &str) -> Res
     Ok(())
 }
 
-fn run_cli(cli: &Dragon) -> Result<(), String> {
-    let firmware = load_dragon_firmware(cli)?;
+fn run_cli(cli: &Coco) -> Result<(), String> {
+    let firmware = load_coco_firmware(cli)?;
 
     if cli.smoke_root.is_some() {
         let report = run_smoke_matrix(cli, &firmware)?;
@@ -661,7 +661,7 @@ fn run_cli(cli: &Dragon) -> Result<(), String> {
 /// # Errors
 ///
 /// Returns the usage message for the first check that fails.
-pub(crate) fn validate(cli: &Dragon) -> Result<(), String> {
+pub(crate) fn validate(cli: &Coco) -> Result<(), String> {
     let smoke_modes = [
         cli.smoke_root.is_some(),
         cli.bin_smoke_root.is_some(),
@@ -928,8 +928,8 @@ fn axis_sweep_value(sweep: SmokeJoystickAxisSweep, step: u32) -> i16 {
 }
 
 fn run_smoke_matrix(
-    cli: &Dragon,
-    firmware: &LoadedDragonFirmware,
+    cli: &Coco,
+    firmware: &LoadedCocoFirmware,
 ) -> Result<SmokeMatrixReport, String> {
     let root = cli
         .smoke_root
@@ -1008,8 +1008,8 @@ fn run_smoke_matrix(
 }
 
 fn run_snapshot_smoke_matrix(
-    cli: &Dragon,
-    firmware: &LoadedDragonFirmware,
+    cli: &Coco,
+    firmware: &LoadedCocoFirmware,
 ) -> Result<SnapshotSmokeMatrixReport, String> {
     let root = cli
         .snapshot_smoke_root
@@ -1058,8 +1058,8 @@ fn run_snapshot_smoke_matrix(
 }
 
 fn run_bin_smoke_matrix(
-    cli: &Dragon,
-    firmware: &LoadedDragonFirmware,
+    cli: &Coco,
+    firmware: &LoadedCocoFirmware,
 ) -> Result<BinSmokeMatrixReport, String> {
     let root = cli
         .bin_smoke_root
@@ -1102,8 +1102,8 @@ fn run_bin_smoke_matrix(
 }
 
 fn run_disk_smoke_matrix(
-    cli: &Dragon,
-    firmware: &LoadedDragonFirmware,
+    cli: &Coco,
+    firmware: &LoadedCocoFirmware,
 ) -> Result<DiskSmokeMatrixReport, String> {
     let root = cli
         .disk_smoke_root
@@ -1146,7 +1146,7 @@ fn run_disk_smoke_matrix(
     })
 }
 
-fn xroar_reference_config(cli: &Dragon) -> Result<Option<XroarReferenceConfig>, String> {
+fn xroar_reference_config(cli: &Coco) -> Result<Option<XroarReferenceConfig>, String> {
     match (&cli.xroar_bin, &cli.xroar_reference_dir) {
         (None, None) => Ok(None),
         (Some(bin), Some(output_dir)) => Ok(Some(XroarReferenceConfig {
@@ -1259,8 +1259,8 @@ fn is_disk_candidate_path(path: &Path) -> bool {
 
 fn scan_disk_candidate(
     path: &Path,
-    cli: &Dragon,
-    firmware: &LoadedDragonFirmware,
+    cli: &Coco,
+    firmware: &LoadedCocoFirmware,
     runtime_smokes: &mut usize,
     smoke: DiskSmokeOptions<'_>,
 ) -> DiskSmokeRow {
@@ -1339,8 +1339,8 @@ fn scan_disk_candidate(
 }
 
 fn run_disk_command_smoke(
-    cli: &Dragon,
-    firmware: &LoadedDragonFirmware,
+    cli: &Coco,
+    firmware: &LoadedCocoFirmware,
     disk_bytes: &[u8],
     command: &str,
     launch: bool,
@@ -1355,8 +1355,8 @@ fn run_disk_command_smoke(
 }
 
 fn run_disk_command_smoke_inner(
-    cli: &Dragon,
-    firmware: &LoadedDragonFirmware,
+    cli: &Coco,
+    firmware: &LoadedCocoFirmware,
     disk_bytes: &[u8],
     command: &str,
     launch: bool,
@@ -1647,7 +1647,7 @@ fn is_dragon_dos_name_byte(byte: u8) -> bool {
 
 fn scan_bin_candidate(
     path: &Path,
-    firmware: &LoadedDragonFirmware,
+    firmware: &LoadedCocoFirmware,
     runtime_smokes: &mut usize,
     smoke: BinSmokeOptions<'_>,
 ) -> BinSmokeRow {
@@ -1707,7 +1707,7 @@ fn scan_bin_candidate(
 
 fn scan_snapshot_candidate(
     path: &Path,
-    firmware: &LoadedDragonFirmware,
+    firmware: &LoadedCocoFirmware,
     runtime_smokes: &mut usize,
     smoke: SnapshotSmokeOptions<'_>,
 ) -> SnapshotSmokeRow {
@@ -1759,7 +1759,7 @@ fn scan_snapshot_candidate(
 }
 
 fn run_snapshot_smoke_runtime(
-    firmware: &LoadedDragonFirmware,
+    firmware: &LoadedCocoFirmware,
     snapshot_bytes: &[u8],
     snapshot: &PcDragonSnapshot,
     smoke: SnapshotSmokeOptions<'_>,
@@ -1771,7 +1771,7 @@ fn run_snapshot_smoke_runtime(
 }
 
 fn run_snapshot_smoke_runtime_inner(
-    firmware: &LoadedDragonFirmware,
+    firmware: &LoadedCocoFirmware,
     snapshot_bytes: &[u8],
     snapshot: &PcDragonSnapshot,
     smoke: SnapshotSmokeOptions<'_>,
@@ -1828,7 +1828,7 @@ fn failed_snapshot_runtime_smoke(
 }
 
 fn run_bin_smoke_runtime(
-    firmware: &LoadedDragonFirmware,
+    firmware: &LoadedCocoFirmware,
     program_bytes: &[u8],
     smoke: BinSmokeOptions<'_>,
 ) -> BinRuntimeSmoke {
@@ -1839,7 +1839,7 @@ fn run_bin_smoke_runtime(
 }
 
 fn run_bin_smoke_runtime_inner(
-    firmware: &LoadedDragonFirmware,
+    firmware: &LoadedCocoFirmware,
     program_bytes: &[u8],
     smoke: BinSmokeOptions<'_>,
 ) -> Result<BinRuntimeSmoke, String> {
@@ -1883,7 +1883,7 @@ fn failed_bin_runtime_smoke(error: String) -> BinRuntimeSmoke {
 }
 
 fn runtime_snapshot_smoke_from_session(
-    session: &HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
     stop_reason: RuntimeStopReason,
     snapshot: &PcDragonSnapshot,
     smoke: SnapshotSmokeOptions<'_>,
@@ -1937,7 +1937,7 @@ fn runtime_snapshot_smoke_from_session(
 }
 
 fn runtime_bin_smoke_from_session(
-    session: &HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
     stop_reason: RuntimeStopReason,
     smoke: BinSmokeOptions<'_>,
 ) -> Result<BinRuntimeSmoke, String> {
@@ -2064,8 +2064,8 @@ impl TraceSink for RecentTraceCollector {
 }
 
 fn run_typed_command(
-    cli: &Dragon,
-    firmware: &LoadedDragonFirmware,
+    cli: &Coco,
+    firmware: &LoadedCocoFirmware,
     command: &str,
 ) -> Result<TypedCommandReport, String> {
     let mut session = runtime_session(firmware)?;
@@ -2077,23 +2077,21 @@ fn run_typed_command(
     if let Some(path) = &cli.cart {
         cart_bytes = Some(
             read_media_asset(path, MediaKind::Cartridge)
-                .map_err(|err| {
-                    format!("failed to load Dragon cartridge {}: {err}", path.display())
-                })?
+                .map_err(|err| format!("failed to load CoCo cartridge {}: {err}", path.display()))?
                 .bytes,
         );
     }
     if let Some(path) = &cli.disk {
         disk_bytes = Some(
             read_media_asset(path, MediaKind::Disk)
-                .map_err(|err| format!("failed to load Dragon disk {}: {err}", path.display()))?
+                .map_err(|err| format!("failed to load DragonDOS disk {}: {err}", path.display()))?
                 .bytes,
         );
     }
     if let Some(path) = &cli.bin {
         program_bytes = Some(
             read_media_asset(path, MediaKind::Program)
-                .map_err(|err| format!("failed to load Dragon program {}: {err}", path.display()))?
+                .map_err(|err| format!("failed to load CoCo program {}: {err}", path.display()))?
                 .bytes,
         );
     }
@@ -2126,10 +2124,10 @@ fn run_typed_command(
 
     let boot = session
         .wait_for_boot(TYPED_COMMAND_BOOT_FRAME_BUDGET)
-        .map_err(|err| format!("Dragon runtime did not report boot after media load: {err}"))?;
+        .map_err(|err| format!("CoCo runtime did not report boot after media load: {err}"))?;
     session
         .run_frames(TYPED_COMMAND_POST_BOOT_SETTLE_FRAMES)
-        .map_err(|err| format!("Dragon runtime did not idle after boot: {err}"))?;
+        .map_err(|err| format!("CoCo runtime did not idle after boot: {err}"))?;
     let frames_after_command = frames_for_cycles(cli.cycles);
     let mut trace_collector = RecentTraceCollector::new(64, 512);
     type_basic_command_with_trace(&mut session, command, &mut trace_collector)?;
@@ -2164,7 +2162,7 @@ fn run_typed_command(
 }
 
 fn print_typed_command_report(report: &TypedCommandReport) {
-    println!("dragon typed-command summary");
+    println!("coco typed-command summary");
     println!("command: {}", report.command);
     println!(
         "boot: reason={} frames={}",
@@ -2200,12 +2198,12 @@ fn print_typed_command_report(report: &TypedCommandReport) {
 }
 
 fn frames_for_cycles(cycles: u64) -> u32 {
-    let frames = cycles.div_ceil(DRAGON_FRAME_CYCLES);
+    let frames = cycles.div_ceil(COCO_FRAME_CYCLES);
     u32::try_from(frames.max(1)).unwrap_or(u32::MAX)
 }
 
 fn runtime_smoke_state(
-    session: &HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
 ) -> Result<RuntimeSmokeState, String> {
     let framebuffer = runtime_framebuffer_argb(session)?;
     let (distinct_colors, non_background_pixels) = framebuffer_stats(&framebuffer);
@@ -2229,7 +2227,7 @@ fn runtime_smoke_state(
 }
 
 fn runtime_framebuffer_argb(
-    session: &HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
 ) -> Result<Vec<u32>, String> {
     let frame = session
         .latest_frame()
@@ -2249,7 +2247,7 @@ fn runtime_framebuffer_argb(
 fn write_runtime_screenshot(
     path: Option<&Path>,
     format: SmokeScreenshotFormat,
-    session: &HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
     diagnostic_png: &[u8],
 ) -> Result<Option<String>, String> {
     let Some(path) = path else {
@@ -2358,7 +2356,7 @@ fn framebuffer_stats(framebuffer: &[u32]) -> (usize, usize) {
 
 fn scan_tape_candidate(
     path: &Path,
-    firmware: &LoadedDragonFirmware,
+    firmware: &LoadedCocoFirmware,
     runtime_smokes: &mut usize,
     smoke: RuntimeSmokeOptions<'_>,
 ) -> SmokeMatrixRow {
@@ -2449,7 +2447,7 @@ fn scan_tape_candidate(
 }
 
 fn run_runtime_smoke(
-    firmware: &LoadedDragonFirmware,
+    firmware: &LoadedCocoFirmware,
     tape_bytes: &[u8],
     tape: &CasImage,
     smoke_options: RuntimeSmokeOptions<'_>,
@@ -2498,7 +2496,7 @@ fn run_runtime_smoke(
 }
 
 fn run_runtime_smoke_inner(
-    firmware: &LoadedDragonFirmware,
+    firmware: &LoadedCocoFirmware,
     tape_bytes: &[u8],
     command: &str,
     smoke_options: RuntimeSmokeOptions<'_>,
@@ -2758,8 +2756,8 @@ struct RuntimeSmokeClassificationInput<'a> {
     start_video_changed: bool,
     start_settle_visible_change: bool,
     basic_error: bool,
-    load_video: DragonVideoState,
-    start_video: DragonVideoState,
+    load_video: CocoVideoState,
+    start_video: CocoVideoState,
 }
 
 fn classify_runtime_smoke(
@@ -2808,14 +2806,14 @@ fn classify_runtime_smoke(
     }
 }
 
-fn video_state_uses_graphics(video: DragonVideoState) -> bool {
+fn video_state_uses_graphics(video: CocoVideoState) -> bool {
     video.sam_video_mode != 0 || video.pia1_output_b & 0x80 != 0
 }
 
 fn video_state(
-    session: &HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
-) -> Result<DragonVideoState, String> {
-    Ok(DragonVideoState {
+    session: &HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
+) -> Result<CocoVideoState, String> {
+    Ok(CocoVideoState {
         sam_video_mode: query_u8(session, "sam.video_mode")?,
         sam_display_offset: query_u8(session, "sam.display_offset")?,
         display_base: query_u16(session, "video.display_base")?,
@@ -2830,7 +2828,7 @@ fn write_smoke_screenshot(
     stem: Option<&Path>,
     suffix: &str,
     format: SmokeScreenshotFormat,
-    session: &HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
     diagnostic_png: &[u8],
 ) -> Result<Option<String>, String> {
     let Some(stem) = stem else {
@@ -2853,7 +2851,7 @@ fn write_smoke_screenshot(
 fn write_smoke_audio(
     stem: Option<&Path>,
     suffix: &str,
-    session: &HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
 ) -> Result<Option<String>, String> {
     let Some(stem) = stem else {
         return Ok(None);
@@ -3358,8 +3356,8 @@ fn failed_runtime_smoke(command: &str, error: &str) -> CasRuntimeSmoke {
         load_pc_before: 0,
         load_pc_after: 0,
         start_pc_after: 0,
-        load_video: DragonVideoState::default(),
-        start_video: DragonVideoState::default(),
+        load_video: CocoVideoState::default(),
+        start_video: CocoVideoState::default(),
         tape_position_bits: 0,
         tape_length_bits: 0,
         tape_finished: false,
@@ -3406,7 +3404,7 @@ enum TapeLoadStop {
 }
 
 fn wait_for_tape_load_stop(
-    session: &mut HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &mut HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
     max_frames: u32,
 ) -> Result<TapeLoadStop, String> {
     for _ in 0..=max_frames {
@@ -3423,14 +3421,12 @@ fn wait_for_tape_load_stop(
     Ok(TapeLoadStop::FrameLimit)
 }
 
-/// A [`DragonRuntime`] booted from loaded firmware.
+/// A [`CocoRuntime`] booted from loaded firmware.
 ///
 /// # Errors
 ///
 /// Returns a message when the runtime cannot be built.
-pub(crate) fn runtime_from_firmware(
-    firmware: &LoadedDragonFirmware,
-) -> Result<DragonRuntime, String> {
+pub(crate) fn runtime_from_firmware(firmware: &LoadedCocoFirmware) -> Result<CocoRuntime, String> {
     let mut firmware_set = FirmwareSet::new();
     // A CoCo's --rom is Color BASIC alone (8 KiB) or Extended Color
     // BASIC followed by Color BASIC (16 KiB), the image at $8000.
@@ -3450,38 +3446,38 @@ pub(crate) fn runtime_from_firmware(
             &firmware.rom,
         ));
     }
-    DragonRuntime::from_firmware(firmware.model, &firmware_set)
+    CocoRuntime::from_firmware(firmware.model, &firmware_set)
         .map_err(|err| format!("failed to build CoCo runtime: {err}"))
 }
 
 fn runtime_session(
-    firmware: &LoadedDragonFirmware,
-) -> Result<HeadlessSession<DragonRuntime, DragonSessionQueryProvider>, String> {
+    firmware: &LoadedCocoFirmware,
+) -> Result<HeadlessSession<CocoRuntime, CocoSessionQueryProvider>, String> {
     Ok(HeadlessSession::new_with_query_provider(
         runtime_from_firmware(firmware)?,
         firmware.model.frame_ticks(),
-        DragonSessionQueryProvider,
+        CocoSessionQueryProvider,
     ))
 }
 
 fn boot_runtime_session(
-    firmware: &LoadedDragonFirmware,
-) -> Result<HeadlessSession<DragonRuntime, DragonSessionQueryProvider>, String> {
+    firmware: &LoadedCocoFirmware,
+) -> Result<HeadlessSession<CocoRuntime, CocoSessionQueryProvider>, String> {
     let mut session = runtime_session(firmware)?;
     let boot = session
         .wait_for_boot(BOOT_FRAME_BUDGET)
-        .map_err(|err| format!("Dragon BASIC boot did not complete: {err}"))?;
+        .map_err(|err| format!("Color BASIC boot did not complete: {err}"))?;
     if boot.reason != "basic-ok-prompt" {
         return Err(format!("unexpected boot reason {}", boot.reason));
     }
     session
         .run_frames(30)
-        .map_err(|err| format!("Dragon runtime did not idle after boot: {err}"))?;
+        .map_err(|err| format!("CoCo runtime did not idle after boot: {err}"))?;
     Ok(session)
 }
 
 fn type_basic_command(
-    session: &mut HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &mut HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
     command: &str,
 ) -> Result<(), String> {
     for ch in command.chars() {
@@ -3491,7 +3487,7 @@ fn type_basic_command(
 }
 
 fn type_basic_command_with_trace(
-    session: &mut HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &mut HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
     command: &str,
     trace_sink: &mut impl TraceSink,
 ) -> Result<(), String> {
@@ -3502,7 +3498,7 @@ fn type_basic_command_with_trace(
 }
 
 fn basic_key_chord(
-    session: &HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
     ch: char,
 ) -> Result<Vec<String>, String> {
     session
@@ -3513,7 +3509,7 @@ fn basic_key_chord(
 }
 
 fn tap_basic_char(
-    session: &mut HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &mut HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
     ch: char,
 ) -> Result<(), String> {
     let chord = basic_key_chord(session, ch)?;
@@ -3522,7 +3518,7 @@ fn tap_basic_char(
 }
 
 fn tap_basic_char_with_trace(
-    session: &mut HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &mut HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
     ch: char,
     trace_sink: &mut impl TraceSink,
 ) -> Result<(), String> {
@@ -3532,7 +3528,7 @@ fn tap_basic_char_with_trace(
 }
 
 fn tap_key(
-    session: &mut HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &mut HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
     name: &str,
 ) -> Result<(), String> {
     session.queue_input(InputEvent::Key {
@@ -3553,7 +3549,7 @@ fn tap_key(
 }
 
 fn tap_key_with_trace(
-    session: &mut HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &mut HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
     name: &str,
     trace_sink: &mut impl TraceSink,
 ) -> Result<(), String> {
@@ -3575,7 +3571,7 @@ fn tap_key_with_trace(
 }
 
 fn tap_key_combo(
-    session: &mut HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &mut HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
     names: &[&str],
 ) -> Result<(), String> {
     for name in names {
@@ -3600,7 +3596,7 @@ fn tap_key_combo(
 }
 
 fn tap_key_combo_with_trace(
-    session: &mut HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &mut HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
     names: &[&str],
     trace_sink: &mut impl TraceSink,
 ) -> Result<(), String> {
@@ -3626,7 +3622,7 @@ fn tap_key_combo_with_trace(
 }
 
 fn apply_smoke_joystick_steps(
-    session: &mut HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &mut HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
     steps: &[SmokeJoystickStep],
 ) -> Result<(), String> {
     for step in steps {
@@ -3661,7 +3657,7 @@ fn apply_smoke_joystick_steps(
 }
 
 fn apply_smoke_joystick_axis_steps(
-    session: &mut HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &mut HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
     steps: &[SmokeJoystickAxisStep],
 ) -> Result<(), String> {
     for step in steps {
@@ -3693,7 +3689,7 @@ fn apply_smoke_joystick_axis_steps(
 }
 
 fn apply_smoke_joystick_axis_sweeps(
-    session: &mut HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &mut HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
     sweeps: &[SmokeJoystickAxisSweep],
     baseline_frame: &[u8],
     screenshot_stem: Option<&Path>,
@@ -3754,7 +3750,7 @@ fn apply_smoke_joystick_axis_sweeps(
 }
 
 fn wait_for_tape_position_above(
-    session: &mut HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &mut HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
     threshold: u64,
     max_frames: u32,
 ) -> Result<u64, String> {
@@ -3771,7 +3767,7 @@ fn wait_for_tape_position_above(
 }
 
 fn wait_for_screenshot_change(
-    session: &mut HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &mut HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
     before: &[u8],
     max_frames: u32,
 ) -> Result<Option<Vec<u8>>, String> {
@@ -3790,7 +3786,7 @@ fn wait_for_screenshot_change(
 }
 
 fn screen_text_lines(
-    session: &HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
 ) -> Result<Vec<String>, String> {
     let result = session
         .query("screen.text.lines")
@@ -3810,7 +3806,7 @@ fn screen_text_lines(
 }
 
 fn query_u64(
-    session: &HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
     path: &str,
 ) -> Result<u64, String> {
     session
@@ -3822,7 +3818,7 @@ fn query_u64(
 }
 
 fn query_u16(
-    session: &HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
     path: &str,
 ) -> Result<u16, String> {
     let value = query_u64(session, path)?;
@@ -3830,7 +3826,7 @@ fn query_u16(
 }
 
 fn query_u8(
-    session: &HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
     path: &str,
 ) -> Result<u8, String> {
     let value = query_u64(session, path)?;
@@ -3838,7 +3834,7 @@ fn query_u8(
 }
 
 fn query_bool(
-    session: &HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
     path: &str,
 ) -> Result<bool, String> {
     session
@@ -3906,7 +3902,7 @@ fn load_rom(path: &Path) -> Result<[u8; ROM_SIZE], String> {
     exact_rom_from_bytes(path, bytes)
 }
 
-pub(crate) fn load_dragon_firmware(cli: &Dragon) -> Result<LoadedDragonFirmware, String> {
+pub(crate) fn load_coco_firmware(cli: &Coco) -> Result<LoadedCocoFirmware, String> {
     let paths = cli.firmware_paths()?;
     let rom_path = paths
         .iter()
@@ -3935,7 +3931,7 @@ pub(crate) fn load_dragon_firmware(cli: &Dragon) -> Result<LoadedDragonFirmware,
     } else {
         load_rom(rom_path)?
     };
-    Ok(LoadedDragonFirmware {
+    Ok(LoadedCocoFirmware {
         model: cli.model,
         rom,
     })
@@ -3990,7 +3986,7 @@ fn load_rom_from_zip(path: &Path) -> Result<[u8; ROM_SIZE], String> {
 
     candidate.ok_or_else(|| {
         format!(
-            "{} did not contain a {ROM_SIZE}-byte Dragon ROM",
+            "{} did not contain a {ROM_SIZE}-byte CoCo ROM",
             path.display()
         )
     })
@@ -4076,12 +4072,12 @@ mod tests {
 
     /// The harness's flags through the shared launcher, checked the way
     /// the harness's own parser used to check them.
-    fn parse_cli<I>(args: I) -> Result<Dragon, String>
+    fn parse_cli<I>(args: I) -> Result<Coco, String>
     where
         I: IntoIterator<Item = String>,
     {
         let args: Vec<String> = args.into_iter().collect();
-        let (mut app, common) = match parse::<Dragon>(&args).map_err(|err| err.to_string())? {
+        let (mut app, common) = match parse::<Coco>(&args).map_err(|err| err.to_string())? {
             Parsed::Run { app, common, .. } => (app, common),
             Parsed::Help => return Err("--help".to_owned()),
         };
@@ -4103,7 +4099,7 @@ mod tests {
         let cli =
             parse_cli(Vec::<String>::new()).expect("default firmware resolves at construction");
         assert!(cli.rom.is_none());
-        assert_eq!(cli.model, Model::CoCo2Ntsc);
+        assert_eq!(cli.model, Model::Coco2Ntsc);
     }
 
     #[test]
@@ -4117,7 +4113,7 @@ mod tests {
         .expect("valid CLI should parse");
 
         assert_eq!(cli.rom, Some(PathBuf::from("coco2.rom")));
-        assert_eq!(cli.model, Model::CoCo2Ntsc);
+        assert_eq!(cli.model, Model::Coco2Ntsc);
         assert_eq!(cli.cycles, 32);
     }
 
@@ -4149,11 +4145,11 @@ mod tests {
 
     #[test]
     fn typed_command_uses_the_runtime_keyboard_legends() {
-        for model in [Model::CoCo1Ntsc, Model::CoCo2Ntsc] {
+        for model in [Model::Coco1Ntsc, Model::Coco2Ntsc] {
             let session = HeadlessSession::new_with_query_provider(
-                DragonRuntime::blank(model),
-                DRAGON_FRAME_CYCLES,
-                DragonSessionQueryProvider,
+                CocoRuntime::blank(model),
+                COCO_FRAME_CYCLES,
+                CocoSessionQueryProvider,
             );
             for ch in "PRINT 6*7+2=44\" <>?!".chars() {
                 let expected = session
@@ -4179,8 +4175,8 @@ mod tests {
     #[test]
     fn typed_command_cycle_budget_rounds_up_to_frames() {
         assert_eq!(frames_for_cycles(1), 1);
-        assert_eq!(frames_for_cycles(DRAGON_FRAME_CYCLES), 1);
-        assert_eq!(frames_for_cycles(DRAGON_FRAME_CYCLES + 1), 2);
+        assert_eq!(frames_for_cycles(COCO_FRAME_CYCLES), 1);
+        assert_eq!(frames_for_cycles(COCO_FRAME_CYCLES + 1), 2);
     }
 
     #[test]
@@ -4194,7 +4190,7 @@ mod tests {
                 ["--model", model, "--rom-dir", dir.to_str().expect("path")].map(str::to_owned),
             )
             .expect("CoCo flags");
-            let result = load_dragon_firmware(&cli);
+            let result = load_coco_firmware(&cli);
             fs::remove_dir_all(&dir).expect("remove fixture");
             let firmware = result.expect("catalogue chip dumps must load");
             assert_eq!(&firmware.rom[..8192], &[0x11; 8192]);
@@ -4207,21 +4203,21 @@ mod tests {
         let dir = temp_test_dir("emu198x-coco-rom-shapes");
         fs::create_dir_all(&dir).expect("firmware directory");
         let path = dir.join("basic.rom");
-        let mut cli = Dragon {
-            model: Model::CoCo2Ntsc,
+        let mut cli = Coco {
+            model: Model::Coco2Ntsc,
             rom: Some(path.clone()),
-            ..Dragon::default()
+            ..Coco::default()
         };
         // Pin a directory so optional firmware cannot leak in from HOME.
         cli.firmware.dir = Some(dir.clone());
         fs::write(&path, vec![0x13; 8192]).expect("Color BASIC");
-        let only = load_dragon_firmware(&cli).expect("Color BASIC alone");
+        let only = load_coco_firmware(&cli).expect("Color BASIC alone");
         assert_eq!(&only.rom[..8192], &[0xff; 8192]);
         assert_eq!(&only.rom[8192..], &[0x13; 8192]);
         fs::write(&path, vec![0x42; 16384]).expect("combined image");
-        let combined = load_dragon_firmware(&cli).expect("combined image");
+        let combined = load_coco_firmware(&cli).expect("combined image");
         fs::write(&path, [0; 17]).expect("invalid image");
-        let invalid = load_dragon_firmware(&cli);
+        let invalid = load_coco_firmware(&cli);
         fs::remove_dir_all(dir).expect("remove fixture");
         assert_eq!(combined.rom, [0x42; 16384]);
         assert!(invalid.is_err());
@@ -4505,7 +4501,7 @@ mod tests {
     }
 
     #[test]
-    fn bin_smoke_matrix_runs_synthetic_program_when_dragon_rom_available() {
+    fn bin_smoke_matrix_runs_synthetic_program_when_coco_rom_available() {
         let Some(rom_path) = existing_env_path("EMU198X_COCO_EXTBASIC_ROM") else {
             emu198x_test_skip::skip!("CoCo BIN smoke regression: set EMU198X_COCO_EXTBASIC_ROM");
         };
@@ -4531,8 +4527,8 @@ mod tests {
         ])
         .expect("valid BIN smoke CLI should parse");
 
-        let firmware = LoadedDragonFirmware {
-            model: Model::CoCo2Ntsc,
+        let firmware = LoadedCocoFirmware {
+            model: Model::Coco2Ntsc,
             rom,
         };
         let report =
@@ -4713,7 +4709,7 @@ mod tests {
     }
 
     #[test]
-    fn xroar_type_text_matches_dragon_load_command() {
+    fn xroar_type_text_matches_coco_load_command() {
         assert_eq!(
             xroar_type_text("CLOAD", Some("RUN")),
             Ok("CLOAD\rRUN\r".to_owned())
@@ -4823,7 +4819,7 @@ mod tests {
 
     #[test]
     fn classifies_started_graphics_that_draws_after_settle() {
-        let text_video = DragonVideoState {
+        let text_video = CocoVideoState {
             sam_video_mode: 0,
             sam_display_offset: 2,
             display_base: 0x0400,
@@ -4832,7 +4828,7 @@ mod tests {
             pia1_control_b: 0x37,
             pia1_cb2: false,
         };
-        let graphics_video = DragonVideoState {
+        let graphics_video = CocoVideoState {
             sam_video_mode: 6,
             sam_display_offset: 3,
             display_base: 0x0600,
@@ -4863,7 +4859,7 @@ mod tests {
 
     #[test]
     fn classifies_machine_code_autorun_after_load() {
-        let video = DragonVideoState {
+        let video = CocoVideoState {
             sam_video_mode: 0,
             sam_display_offset: 2,
             display_base: 0x0400,

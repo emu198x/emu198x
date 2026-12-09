@@ -2,47 +2,47 @@
 use super::*;
 /// Physical board.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DragonHardware {
-    CoCo1,
-    CoCo2,
+pub enum CocoHardware {
+    Coco1,
+    Coco2,
 }
 /// Static construction and restore policy supplied by a concrete owner.
-pub trait DragonBoard {
-    const HARDWARE: DragonHardware;
-    const COLD_BOOT_MODEL: DragonHardwareModel;
+pub trait CocoBoard {
+    const HARDWARE: CocoHardware;
+    const COLD_BOOT_MODEL: CocoHardwareModel;
     const VIDEO: VideoStandard;
-    fn accepts(model: DragonHardwareModel) -> bool {
+    fn accepts(model: CocoHardwareModel) -> bool {
         model == Self::COLD_BOOT_MODEL
     }
 }
 /// A fixed board with transparent legacy state serialization.
 #[derive(Debug, Clone)]
-pub struct DragonCore<B: DragonBoard> {
-    state: DragonState,
+pub struct CocoCore<B: CocoBoard> {
+    state: CocoState,
     board: std::marker::PhantomData<B>,
 }
-impl<B: DragonBoard> Serialize for DragonCore<B> {
+impl<B: CocoBoard> Serialize for CocoCore<B> {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         self.state.serialize(s)
     }
 }
-impl<B: DragonBoard> DragonCore<B> {
+impl<B: CocoBoard> CocoCore<B> {
     /// Cold boot this physical board.
     pub fn new(rom: &[u8; ROM_SIZE]) -> Self {
-        Self::new_with_keyboard(rom, DragonKeyboard::new())
+        Self::new_with_keyboard(rom, CocoKeyboard::new())
     }
     /// Cold boot this board with an initial keyboard matrix.
-    pub fn new_with_keyboard(rom: &[u8; ROM_SIZE], keyboard: DragonKeyboard) -> Self {
+    pub fn new_with_keyboard(rom: &[u8; ROM_SIZE], keyboard: CocoKeyboard) -> Self {
         Self {
-            state: DragonState::new_with_keyboard_and_model(rom, keyboard, B::COLD_BOOT_MODEL)
+            state: CocoState::new_with_keyboard_and_model(rom, keyboard, B::COLD_BOOT_MODEL)
                 .with_video_standard(B::VIDEO),
             board: std::marker::PhantomData,
         }
     }
     /// Bind legacy state without resetting any hardware or pending phase.
-    pub fn from_state(state: DragonState) -> Result<Self, String> {
+    pub fn from_state(state: CocoState) -> Result<Self, String> {
         if !B::accepts(state.hardware_model()) || state.video_standard() != B::VIDEO {
-            return Err("snapshot state belongs to another Dragon/CoCo board".into());
+            return Err("snapshot state belongs to another CoCo board".into());
         }
         Ok(Self {
             state,
@@ -50,7 +50,7 @@ impl<B: DragonBoard> DragonCore<B> {
         })
     }
     /// This owner's immutable physical board identity.
-    pub const fn hardware(&self) -> DragonHardware {
+    pub const fn hardware(&self) -> CocoHardware {
         B::HARDWARE
     }
     /// Delegate to the unchanged hardware state.
@@ -58,7 +58,7 @@ impl<B: DragonBoard> DragonCore<B> {
         self.state.pc()
     }
     /// Delegate to the unchanged hardware state.
-    pub const fn hardware_model(&self) -> DragonHardwareModel {
+    pub const fn hardware_model(&self) -> CocoHardwareModel {
         self.state.hardware_model()
     }
     /// Delegate to the unchanged hardware state.
@@ -98,15 +98,15 @@ impl<B: DragonBoard> DragonCore<B> {
         self.state.stack_pointer()
     }
     /// Delegate to the unchanged hardware state.
-    pub fn set_keyboard(&mut self, keyboard: DragonKeyboard) {
+    pub fn set_keyboard(&mut self, keyboard: CocoKeyboard) {
         self.state.set_keyboard(keyboard)
     }
     /// Delegate to the unchanged hardware state.
-    pub fn keyboard_mut(&mut self) -> &mut DragonKeyboard {
+    pub fn keyboard_mut(&mut self) -> &mut CocoKeyboard {
         self.state.keyboard_mut()
     }
     /// Delegate to the unchanged hardware state.
-    pub fn joystick_button(&self, button: u8) -> Result<bool, DragonJoystickError> {
+    pub fn joystick_button(&self, button: u8) -> Result<bool, CocoJoystickError> {
         self.state.joystick_button(button)
     }
     /// Delegate to the unchanged hardware state.
@@ -114,7 +114,7 @@ impl<B: DragonBoard> DragonCore<B> {
         self.state.load_cassette_bytes(bytes)
     }
     /// Delegate to the unchanged hardware state.
-    pub fn load_cartridge(&mut self, kind: DragonCartridgeKind, rom: &[u8], autorun: bool) {
+    pub fn load_cartridge(&mut self, kind: CocoCartridgeKind, rom: &[u8], autorun: bool) {
         self.state.load_cartridge(kind, rom, autorun)
     }
     /// Delegate to the unchanged hardware state.
@@ -122,11 +122,11 @@ impl<B: DragonBoard> DragonCore<B> {
         self.state.clear_cartridge()
     }
     /// Delegate to the unchanged hardware state.
-    pub fn eject_disk(&mut self, drive: usize) -> Result<(), DragonDiskError> {
+    pub fn eject_disk(&mut self, drive: usize) -> Result<(), CocoDiskError> {
         self.state.eject_disk(drive)
     }
     /// Delegate to the unchanged hardware state.
-    pub fn disk_summary(&self, drive: usize) -> Option<DragonDiskSummary> {
+    pub fn disk_summary(&self, drive: usize) -> Option<CocoDiskSummary> {
         self.state.disk_summary(drive)
     }
     /// Delegate to the unchanged hardware state.
@@ -178,7 +178,7 @@ impl<B: DragonBoard> DragonCore<B> {
         self.state.cassette_motor_on()
     }
 
-    /// Returns the Dragon cassette output retained by this board.
+    /// Returns the CoCo cassette output retained by this board.
     pub fn cassette_recording(&self) -> &CassetteRecording {
         self.state.cassette_recording()
     }
@@ -280,7 +280,7 @@ impl<B: DragonBoard> DragonCore<B> {
         self.state.beam_visible_argb()
     }
     /// Delegate to the unchanged hardware state.
-    pub fn video_phase(&self) -> DragonVideoPhase {
+    pub fn video_phase(&self) -> CocoVideoPhase {
         self.state.video_phase()
     }
     /// Delegate to the unchanged hardware state.
@@ -313,14 +313,14 @@ impl<B: DragonBoard> DragonCore<B> {
     }
 }
 
-impl<B: DragonBoard> DragonCore<B> {
+impl<B: CocoBoard> CocoCore<B> {
     /// Delegate to the unchanged hardware state.
     pub fn set_joystick_axis(
         &mut self,
         port: u8,
-        axis: DragonJoystickAxis,
+        axis: CocoJoystickAxis,
         value: u16,
-    ) -> Result<(), DragonJoystickError> {
+    ) -> Result<(), CocoJoystickError> {
         self.state.set_joystick_axis(port, axis, value)
     }
     /// Delegate to the unchanged hardware state.
@@ -328,15 +328,15 @@ impl<B: DragonBoard> DragonCore<B> {
         &mut self,
         button: u8,
         pressed: bool,
-    ) -> Result<(), DragonJoystickError> {
+    ) -> Result<(), CocoJoystickError> {
         self.state.set_joystick_button(button, pressed)
     }
     /// Delegate to the unchanged hardware state.
     pub fn joystick_axis(
         &self,
         port: u8,
-        axis: DragonJoystickAxis,
-    ) -> Result<u16, DragonJoystickError> {
+        axis: CocoJoystickAxis,
+    ) -> Result<u16, CocoJoystickError> {
         self.state.joystick_axis(port, axis)
     }
     /// Delegate to the unchanged hardware state.
@@ -344,7 +344,7 @@ impl<B: DragonBoard> DragonCore<B> {
         &mut self,
         drive: usize,
         image: DragonDiskImage,
-    ) -> Result<(), DragonDiskError> {
+    ) -> Result<(), CocoDiskError> {
         self.state.insert_disk(drive, image)
     }
     /// Delegate to the unchanged hardware state.
@@ -352,7 +352,7 @@ impl<B: DragonBoard> DragonCore<B> {
         &mut self,
         drive: usize,
         protected: bool,
-    ) -> Result<(), DragonDiskError> {
+    ) -> Result<(), CocoDiskError> {
         self.state.set_disk_write_protected(drive, protected)
     }
     /// Delegate to the unchanged hardware state.
@@ -362,7 +362,7 @@ impl<B: DragonBoard> DragonCore<B> {
         payload: &[u8],
         exec_address: u16,
         autorun: bool,
-    ) -> Result<(), DragonProgramLoadError> {
+    ) -> Result<(), CocoProgramLoadError> {
         self.state
             .load_binary_program(load_address, payload, exec_address, autorun)
     }

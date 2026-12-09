@@ -1,16 +1,16 @@
 //! Interactive UI mode — the Tandy CoCo 1 and 2 on the shared `emu198x-ui` harness.
 //!
 //! This replaces the former bespoke winit + wgpu runner with a thin
-//! [`UiSystem`] descriptor over [`DragonRuntime`]. The harness owns the window,
+//! [`UiSystem`] descriptor over [`CocoRuntime`]. The harness owns the window,
 //! video filters, framed audio, gamepad/keyboard plumbing, the native menu,
 //! save-states, tape transport, and live variant switching; this file supplies
-//! only the Dragon-specific knobs:
+//! only the CoCo-specific knobs:
 //!
-//! - **Keyboard**: [`map_dragon_keys`] maps each physical host key to one or
-//!   more Dragon-matrix key names (physical-layout-only — like the Spectrum, no
+//! - **Keyboard**: [`map_coco_keys`] maps each physical host key to one or
+//!   more CoCo-matrix key names (physical-layout-only — like the Spectrum, no
 //!   logical/character path; shifted symbols are entered with the host's own
 //!   Shift + the base key).
-//! - **Gamepad**: the left analogue stick / d-pad drives Dragon joystick 1, and
+//! - **Gamepad**: the left analogue stick / d-pad drives CoCo joystick 1, and
 //!   South/East fire — lifted verbatim from the bespoke runner.
 //! - **Variants**: the CoCo 1 and CoCo 2 as the Machine-menu radio;
 //!   [`switch_variant`](UiSystem::switch_variant) rebuilds the runtime from the
@@ -27,7 +27,7 @@ use std::time::Duration;
 use emu198x_motorola_vdg_6847::{
     VDG_PAL_OVERSCAN_FRAMEBUFFER_HEIGHT, VDG_PAL_OVERSCAN_FRAMEBUFFER_WIDTH,
 };
-use emu198x_runtime_tandy_coco::{DragonRuntime, DragonSessionQueryProvider, Model};
+use emu198x_runtime_tandy_coco::{CocoRuntime, CocoSessionQueryProvider, Model};
 use emu198x_shell::launch::LaunchError;
 use emu198x_shell::{
     FamilyRuntime, FirmwareOverrides, HeadlessSession, InputEvent, MachineError, MediaImage,
@@ -40,7 +40,7 @@ use emu198x_ui::{
 };
 use thiserror::Error;
 
-use crate::app::Dragon;
+use crate::app::Coco;
 
 const DEFAULT_SCALE: u32 = 2;
 const INPUT_SLICES_PER_FRAME: u32 = 4;
@@ -50,7 +50,7 @@ const AUTOLOAD_START_SETTLE_FRAMES: u32 = 60;
 
 // ---- Gamepad maps (lifted from the bespoke runner, unchanged) --------------
 
-const DRAGON_GAMEPAD_MAP: ButtonInputMap = ButtonInputMap::new(&[
+const COCO_GAMEPAD_MAP: ButtonInputMap = ButtonInputMap::new(&[
     (HostControl::Up, ButtonTarget::new(1, "up")),
     (HostControl::Down, ButtonTarget::new(1, "down")),
     (HostControl::Left, ButtonTarget::new(1, "left")),
@@ -60,19 +60,19 @@ const DRAGON_GAMEPAD_MAP: ButtonInputMap = ButtonInputMap::new(&[
     (HostControl::Start, ButtonTarget::new(1, "enter")),
     (HostControl::Select, ButtonTarget::new(1, "clear")),
 ]);
-const DRAGON_GAMEPAD_AXIS_MAP: AxisInputMap = AxisInputMap::new(&[
+const COCO_GAMEPAD_AXIS_MAP: AxisInputMap = AxisInputMap::new(&[
     (HostAxis::LeftStickX, AxisTarget::new(1, "x")),
     (HostAxis::LeftStickY, AxisTarget::new(1, "y")),
 ]);
 
-/// Maps one physical host key to one or more Dragon-matrix key names.
+/// Maps one physical host key to one or more CoCo-matrix key names.
 ///
 /// Physical-layout-only (no logical/character path): the host's own Shift plus
-/// a base key produces the Dragon's shifted symbols, exactly as the Dragon
-/// keyboard membrane does. Lifted from the bespoke `map_dragon_physical_fallback`,
+/// a base key produces the CoCo\x27s shifted symbols, exactly as the CoCo
+/// keyboard membrane does. Lifted from the bespoke `map_coco_physical_fallback`,
 /// reshaped to return a static slice. The numpad and platform-key aliases are
 /// preserved.
-fn map_dragon_keys(code: KeyCode) -> Option<&'static [&'static str]> {
+fn map_coco_keys(code: KeyCode) -> Option<&'static [&'static str]> {
     Some(match code {
         KeyCode::Digit0 | KeyCode::Numpad0 => &["0"],
         KeyCode::Digit1 | KeyCode::Numpad1 => &["1"],
@@ -133,14 +133,14 @@ fn map_dragon_keys(code: KeyCode) -> Option<&'static [&'static str]> {
 
 // ---- The UiSystem ----------------------------------------------------------
 
-/// The Dragon as a [`UiSystem`]. Tracks the active model so the title and the
+/// The CoCo as a [`UiSystem`]. Tracks the active model so the title and the
 /// Machine-menu radio follow live switches.
-pub struct DragonSystem {
+pub struct CocoSystem {
     current: Model,
 }
 
-impl UiSystem for DragonSystem {
-    type Runtime = DragonRuntime;
+impl UiSystem for CocoSystem {
+    type Runtime = CocoRuntime;
 
     fn window_title(&self) -> String {
         format!("Emu198x {}", self.current.display_name())
@@ -150,7 +150,7 @@ impl UiSystem for DragonSystem {
         DEFAULT_SCALE
     }
 
-    /// The Dragon's window has always opened on the CRT filter.
+    /// The CoCo\x27s window has always opened on the CRT filter.
     fn default_video(&self) -> VideoFilter {
         VideoFilter::Crt
     }
@@ -175,15 +175,15 @@ impl UiSystem for DragonSystem {
     }
 
     fn button_map(&self) -> &'static ButtonInputMap {
-        &DRAGON_GAMEPAD_MAP
+        &COCO_GAMEPAD_MAP
     }
 
     fn axis_map(&self) -> &'static AxisInputMap {
-        &DRAGON_GAMEPAD_AXIS_MAP
+        &COCO_GAMEPAD_AXIS_MAP
     }
 
     fn map_keys(&self, code: KeyCode) -> Option<&'static [&'static str]> {
-        map_dragon_keys(code)
+        map_coco_keys(code)
     }
 
     fn tape_playing(&self, runtime: &Self::Runtime) -> bool {
@@ -210,7 +210,7 @@ impl UiSystem for DragonSystem {
             operation: "unknown CoCo variant",
         })?;
         *runtime =
-            build_variant::<DragonRuntime>(model, &FirmwareOverrides::none()).map_err(|err| {
+            build_variant::<CocoRuntime>(model, &FirmwareOverrides::none()).map_err(|err| {
                 MachineError::Host {
                     reason: err.to_string(),
                 }
@@ -222,18 +222,18 @@ impl UiSystem for DragonSystem {
 
 // ---- Construction ----------------------------------------------------------
 
-impl UiApp for Dragon {
-    type System = DragonSystem;
+impl UiApp for Coco {
+    type System = CocoSystem;
 
-    fn ui_system(&self) -> DragonSystem {
-        DragonSystem {
+    fn ui_system(&self) -> CocoSystem {
+        CocoSystem {
             current: self.model,
         }
     }
 
     /// Resolve catalogue firmware, mount startup media, then perform the
     /// window's existing tape-autoload sequence when requested.
-    fn build_ui_runtime(&self) -> Result<DragonRuntime, LaunchError> {
+    fn build_ui_runtime(&self) -> Result<CocoRuntime, LaunchError> {
         build_runtime(self).map_err(|err| LaunchError::Run(err.to_string()))
     }
 }
@@ -252,11 +252,11 @@ enum AppError {
     Setup { reason: String },
 }
 
-/// Build a [`DragonRuntime`] from the flags' launch model and media workflow.
+/// Build a [`CocoRuntime`] from the flags' launch model and media workflow.
 /// A temporary [`HeadlessSession`] is used for the media load/autoload
 /// (reusing the shared helpers), then unwrapped into the bare runtime the
 /// harness drives.
-fn build_runtime(cli: &Dragon) -> Result<DragonRuntime, AppError> {
+fn build_runtime(cli: &Coco) -> Result<CocoRuntime, AppError> {
     if cli.autoload && cli.tape.is_none() {
         return Err(AppError::Setup {
             reason: "--autoload requires --tape PATH".to_owned(),
@@ -268,11 +268,11 @@ fn build_runtime(cli: &Dragon) -> Result<DragonRuntime, AppError> {
         .map_err(|reason| AppError::Setup { reason })?;
     let frame_ticks = runtime.model().native_frame_ticks();
     let mut session =
-        HeadlessSession::new_with_query_provider(runtime, frame_ticks, DragonSessionQueryProvider);
+        HeadlessSession::new_with_query_provider(runtime, frame_ticks, CocoSessionQueryProvider);
 
     if let Some(tape) = &cli.tape {
         let loaded = read_media_asset(tape, MediaKind::Tape).map_err(|err| AppError::Setup {
-            reason: format!("failed to load Dragon tape {}: {err}", tape.display()),
+            reason: format!("failed to load CoCo tape {}: {err}", tape.display()),
         })?;
         let mut media = MediaSet::new();
         media.push(MediaImage::new("tape-1", MediaKind::Tape, &loaded.bytes));
@@ -294,7 +294,7 @@ fn build_runtime(cli: &Dragon) -> Result<DragonRuntime, AppError> {
     if let Some(cart) = &cli.cart {
         let loaded =
             read_media_asset(cart, MediaKind::Cartridge).map_err(|err| AppError::Setup {
-                reason: format!("failed to load Dragon cartridge {}: {err}", cart.display()),
+                reason: format!("failed to load CoCo cartridge {}: {err}", cart.display()),
             })?;
         let mut media = MediaSet::new();
         media.push(MediaImage::new(
@@ -309,7 +309,7 @@ fn build_runtime(cli: &Dragon) -> Result<DragonRuntime, AppError> {
     if let Some(bin) = &cli.bin {
         let loaded = read_media_asset(bin, MediaKind::Program).map_err(|err| AppError::Setup {
             reason: format!(
-                "failed to load Dragon binary program {}: {err}",
+                "failed to load CoCo binary program {}: {err}",
                 bin.display()
             ),
         })?;
@@ -356,12 +356,12 @@ fn build_runtime(cli: &Dragon) -> Result<DragonRuntime, AppError> {
 // ---- Autoload machinery (lifted from the bespoke runner) -------------------
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum DragonAutoloadKind {
+enum CocoAutoloadKind {
     Basic,
     MachineCode,
 }
 
-impl DragonAutoloadKind {
+impl CocoAutoloadKind {
     fn load_command(self) -> &'static str {
         match self {
             Self::Basic => "CLOAD",
@@ -377,13 +377,13 @@ impl DragonAutoloadKind {
     }
 }
 
-fn autoload_kind(runtime: &DragonRuntime) -> Result<DragonAutoloadKind, AppError> {
+fn autoload_kind(runtime: &CocoRuntime) -> Result<CocoAutoloadKind, AppError> {
     let summary = runtime.tape_summary().ok_or_else(|| AppError::Setup {
         reason: "--autoload requires a mounted CAS tape".to_owned(),
     })?;
     match summary.header_file_type {
-        Some("basic") => Ok(DragonAutoloadKind::Basic),
-        Some("machine-code") => Ok(DragonAutoloadKind::MachineCode),
+        Some("basic") => Ok(CocoAutoloadKind::Basic),
+        Some("machine-code") => Ok(CocoAutoloadKind::MachineCode),
         Some(file_type) => Err(AppError::Setup {
             reason: format!("--autoload does not support Dragon CAS file type {file_type}"),
         }),
@@ -394,7 +394,7 @@ fn autoload_kind(runtime: &DragonRuntime) -> Result<DragonAutoloadKind, AppError
 }
 
 fn autoload_tape(
-    session: &mut HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &mut HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
 ) -> Result<(), AppError> {
     let kind = autoload_kind(session.machine())?;
     let boot = session.wait_for_boot(AUTOLOAD_BOOT_FRAMES)?;
@@ -420,7 +420,7 @@ fn load_wait_frame_budget(tape_length_bits: u64) -> u32 {
 }
 
 fn wait_for_tape_position_above(
-    session: &mut HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &mut HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
     position_bits: usize,
     max_frames: u32,
 ) -> Result<(), AppError> {
@@ -431,12 +431,12 @@ fn wait_for_tape_position_above(
         session.run_frames(1)?;
     }
     Err(AppError::Setup {
-        reason: format!("Dragon autoload did not start consuming tape within {max_frames} frames"),
+        reason: format!("CoCo autoload did not start consuming tape within {max_frames} frames"),
     })
 }
 
 fn wait_for_tape_load_stop(
-    session: &mut HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &mut HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
     max_frames: u32,
 ) -> Result<(), AppError> {
     for _ in 0..=max_frames {
@@ -447,12 +447,12 @@ fn wait_for_tape_load_stop(
         session.run_frames(1)?;
     }
     Err(AppError::Setup {
-        reason: format!("Dragon autoload did not finish loading within {max_frames} frames"),
+        reason: format!("CoCo autoload did not finish loading within {max_frames} frames"),
     })
 }
 
 fn type_basic_command(
-    session: &mut HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &mut HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
     command: &str,
 ) -> Result<(), AppError> {
     for ch in command.chars() {
@@ -462,7 +462,7 @@ fn type_basic_command(
 }
 
 fn tap_key(
-    session: &mut HeadlessSession<DragonRuntime, DragonSessionQueryProvider>,
+    session: &mut HeadlessSession<CocoRuntime, CocoSessionQueryProvider>,
     name: &str,
 ) -> Result<(), AppError> {
     session.queue_input(InputEvent::Key {
@@ -483,17 +483,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn autoload_kind_commands_match_dragon_basic() {
-        assert_eq!(DragonAutoloadKind::Basic.load_command(), "CLOAD");
-        assert_eq!(DragonAutoloadKind::Basic.start_command(), "RUN");
-        assert_eq!(DragonAutoloadKind::MachineCode.load_command(), "CLOADM");
-        assert_eq!(DragonAutoloadKind::MachineCode.start_command(), "EXEC");
+    fn autoload_kind_commands_match_color_basic() {
+        assert_eq!(CocoAutoloadKind::Basic.load_command(), "CLOAD");
+        assert_eq!(CocoAutoloadKind::Basic.start_command(), "RUN");
+        assert_eq!(CocoAutoloadKind::MachineCode.load_command(), "CLOADM");
+        assert_eq!(CocoAutoloadKind::MachineCode.start_command(), "EXEC");
     }
 
     #[test]
-    fn gamepad_map_targets_dragon_joystick_fire() {
+    fn gamepad_map_targets_coco_joystick_fire() {
         assert_eq!(
-            DRAGON_GAMEPAD_MAP.event(HostControl::South, true),
+            COCO_GAMEPAD_MAP.event(HostControl::South, true),
             Some(InputEvent::Button {
                 port: 1,
                 name: "fire".into(),
@@ -501,7 +501,7 @@ mod tests {
             })
         );
         assert_eq!(
-            DRAGON_GAMEPAD_MAP.event(HostControl::Right, true),
+            COCO_GAMEPAD_MAP.event(HostControl::Right, true),
             Some(InputEvent::Button {
                 port: 1,
                 name: "right".into(),
@@ -511,9 +511,9 @@ mod tests {
     }
 
     #[test]
-    fn gamepad_axis_map_targets_dragon_analogue_axes() {
+    fn gamepad_axis_map_targets_coco_analogue_axes() {
         assert_eq!(
-            DRAGON_GAMEPAD_AXIS_MAP.event(HostAxis::LeftStickX, -1.0),
+            COCO_GAMEPAD_AXIS_MAP.event(HostAxis::LeftStickX, -1.0),
             Some(InputEvent::Axis {
                 port: 1,
                 name: "x".into(),
@@ -521,7 +521,7 @@ mod tests {
             })
         );
         assert_eq!(
-            DRAGON_GAMEPAD_AXIS_MAP.event(HostAxis::LeftStickY, 1.0),
+            COCO_GAMEPAD_AXIS_MAP.event(HostAxis::LeftStickY, 1.0),
             Some(InputEvent::Axis {
                 port: 1,
                 name: "y".into(),
@@ -532,27 +532,27 @@ mod tests {
 
     #[test]
     fn map_keys_covers_letters_digits_and_named_keys() {
-        assert_eq!(map_dragon_keys(KeyCode::KeyA), Some(&["a"][..]));
-        assert_eq!(map_dragon_keys(KeyCode::Digit1), Some(&["1"][..]));
-        assert_eq!(map_dragon_keys(KeyCode::Quote), Some(&["@"][..]));
-        assert_eq!(map_dragon_keys(KeyCode::ArrowLeft), Some(&["left"][..]));
-        assert_eq!(map_dragon_keys(KeyCode::Enter), Some(&["enter"][..]));
-        assert_eq!(map_dragon_keys(KeyCode::Backspace), Some(&["clear"][..]));
-        assert_eq!(map_dragon_keys(KeyCode::F1), Some(&["break"][..]));
-        assert_eq!(map_dragon_keys(KeyCode::ShiftLeft), Some(&["shift"][..]));
+        assert_eq!(map_coco_keys(KeyCode::KeyA), Some(&["a"][..]));
+        assert_eq!(map_coco_keys(KeyCode::Digit1), Some(&["1"][..]));
+        assert_eq!(map_coco_keys(KeyCode::Quote), Some(&["@"][..]));
+        assert_eq!(map_coco_keys(KeyCode::ArrowLeft), Some(&["left"][..]));
+        assert_eq!(map_coco_keys(KeyCode::Enter), Some(&["enter"][..]));
+        assert_eq!(map_coco_keys(KeyCode::Backspace), Some(&["clear"][..]));
+        assert_eq!(map_coco_keys(KeyCode::F1), Some(&["break"][..]));
+        assert_eq!(map_coco_keys(KeyCode::ShiftLeft), Some(&["shift"][..]));
     }
 
     #[test]
     fn map_keys_covers_numpad_and_platform_aliases() {
-        assert_eq!(map_dragon_keys(KeyCode::Numpad1), Some(&["1"][..]));
-        assert_eq!(map_dragon_keys(KeyCode::NumpadEnter), Some(&["enter"][..]));
-        assert_eq!(map_dragon_keys(KeyCode::Delete), Some(&["clear"][..]));
-        assert_eq!(map_dragon_keys(KeyCode::Semicolon), Some(&[";"][..]));
+        assert_eq!(map_coco_keys(KeyCode::Numpad1), Some(&["1"][..]));
+        assert_eq!(map_coco_keys(KeyCode::NumpadEnter), Some(&["enter"][..]));
+        assert_eq!(map_coco_keys(KeyCode::Delete), Some(&["clear"][..]));
+        assert_eq!(map_coco_keys(KeyCode::Semicolon), Some(&[";"][..]));
     }
 
     #[test]
     fn map_keys_ignores_unmapped_keys() {
-        assert_eq!(map_dragon_keys(KeyCode::F5), None);
-        assert_eq!(map_dragon_keys(KeyCode::Tab), None);
+        assert_eq!(map_coco_keys(KeyCode::F5), None);
+        assert_eq!(map_coco_keys(KeyCode::Tab), None);
     }
 }
