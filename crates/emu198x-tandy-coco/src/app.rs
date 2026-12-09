@@ -177,7 +177,7 @@ impl MachineApp for Dragon {
     --autoload          type CLOAD/CLOADM, wait for load, then type RUN/EXEC (window)
     Without --video the window opens on the crt filter, not raw.
 
-Headless harness (each of these selects headless mode; --frames is not accepted):
+Headless harness (each of these selects headless mode and takes --cycles, not --frames):
     --cycles N         bus cycles to run after --type-command [default: 100000]; rounded up to whole frames
     --type-command S   boot through the runtime path, type a BASIC command, then run --cycles
     --disk-output P    write the current mutated drive-1 VDK image to PATH
@@ -364,20 +364,21 @@ Headless harness (each of these selects headless mode; --frames is not accepted)
     /// The `--script` report is the shared `observations` and `time` alone.
     fn report(&self, _runtime: &DragonRuntime, _report: &mut Map<String, Value>) {}
 
-    /// `--script` and a bare `--headless` run on the shared loop; the
-    /// smoke matrices and `--type-command` are their own runs, with their
-    /// own budgets. None has ever accepted `--frames`.
+    /// `--script`, `--frames` and a bare `--headless` run on the shared
+    /// loop, as on every other machine; the smoke matrices and
+    /// `--type-command` are their own runs, budgeted by `--cycles`.
     fn run_script(&self, common: &CommonCli, _raw_args: &[String]) -> Result<(), LaunchError> {
-        if common.frames != 0 {
-            return Err(LaunchError::Usage("unknown argument: --frames".to_owned()));
+        let own_run = self.type_command.is_some()
+            || self.smoke_root.is_some()
+            || self.bin_smoke_root.is_some()
+            || self.snapshot_smoke_root.is_some()
+            || self.disk_smoke_root.is_some();
+        if own_run && common.frames != 0 {
+            return Err(LaunchError::Usage(
+                "--frames does not apply to --type-command or a smoke run; use --cycles".to_owned(),
+            ));
         }
-        if common.script.is_none()
-            && (self.type_command.is_some()
-                || self.smoke_root.is_some()
-                || self.bin_smoke_root.is_some()
-                || self.snapshot_smoke_root.is_some()
-                || self.disk_smoke_root.is_some())
-        {
+        if common.script.is_none() && own_run {
             crate::script::validate(self).map_err(usage)?;
             return crate::script::run(self, common);
         }
@@ -509,9 +510,13 @@ mod tests {
     }
 
     #[test]
-    fn frames_is_rejected_as_the_harness_always_did() {
+    fn frames_is_refused_only_beside_a_run_with_its_own_budget() {
+        // `--frames N --screenshot P` captures a frame on every other
+        // machine; this one answered "unknown argument: --frames". It is
+        // still refused where it could not be honoured.
         let app = Dragon {
             rom: Some(PathBuf::from("coco2.rom")),
+            type_command: Some("PRINT 1".to_owned()),
             ..Dragon::default()
         };
         let common = CommonCli {
@@ -520,8 +525,17 @@ mod tests {
         };
         assert_eq!(
             app.run_script(&common, &[]),
-            Err(LaunchError::Usage("unknown argument: --frames".to_owned()))
+            Err(LaunchError::Usage(
+                "--frames does not apply to --type-command or a smoke run; use --cycles".to_owned()
+            ))
         );
+    }
+
+    #[test]
+    fn frames_parses_as_a_headless_run() {
+        let (_, common, mode) = parsed(&["--rom", "coco2.rom", "--headless", "--frames", "3"]);
+        assert_eq!(mode, Mode::Script);
+        assert_eq!(common.frames, 3);
     }
 
     #[test]
