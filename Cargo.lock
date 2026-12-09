@@ -1792,7 +1792,6 @@ dependencies = [
 name = "emu198x-common-tandy-coco"
 version = "0.53.3"
 dependencies = [
- "emu198x-mos-acia-6551",
  "emu198x-motorola-6809",
  "emu198x-motorola-pia-6821",
  "emu198x-motorola-sam-6883",

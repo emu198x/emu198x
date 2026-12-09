@@ -18,13 +18,7 @@ fn fixed_construction_and_legacy_binding_reject_other_boards() {
     assert_eq!(m.hardware(), DragonHardware::CoCo1);
     assert_eq!(m.hardware_model(), DragonHardwareModel::CoCo);
     assert_eq!(m.video_standard(), VideoStandard::Ntsc);
-    for model in [
-        DragonHardwareModel::Dragon32,
-        DragonHardwareModel::Dragon64Compat,
-        DragonHardwareModel::Dragon64Mode,
-        DragonHardwareModel::CoCo,
-        DragonHardwareModel::CoCo64k,
-    ] {
+    for model in [DragonHardwareModel::CoCo, DragonHardwareModel::CoCo64k] {
         for video in [VideoStandard::Pal, VideoStandard::Ntsc] {
             let raw =
                 DragonState::new_with_keyboard_and_model(&rom(), DragonKeyboard::new(), model)
