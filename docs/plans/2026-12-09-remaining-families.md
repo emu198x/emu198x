@@ -24,7 +24,8 @@ family moves.
 
 | | Family | Repository | Waits for |
 |---|---|---|---|
-| 1 | Dragon 32/64 and Tandy CoCo 1/2 | `dragon` | — |
+| 1 | Dragon 32 and 64 | `dragon` | — |
+| 1 | Tandy CoCo 1 and 2 | `tandy-coco` | the split below |
 | 2 | ZX80, ZX81 and TS1000 | `sinclair-zx80`, `sinclair-zx81` | — |
 | 3 | MSX (nine boards) | `msx` | — |
 | 4 | Acorn Atom, BBC Micro and Electron, with the cassette and UEF crates | boundary to confirm | — |
@@ -37,6 +38,17 @@ family moves.
 | 11 | The 68k cores (#1997) | `motorola-68k` | its accuracy work settling |
 | 12 | Atari ST, Sega Mega Drive, SNK Neo Geo | a repository each | 11 |
 | 13 | Amiga, with the GVP A530 | `commodore-amiga` | 11, and a freeze on open Amiga branches |
+
+**The CoCo is its own family.** Today the CoCo 1 and 2 boards sit on
+`common-dragon`, run in `runtime-dragon` and launch from the Dragon's
+binary. Steve decided on 2026-12-09 that, similar as the two lines are, they
+are fully separate: the CoCo gets its own common crate, runtime, binary and
+repository, and shares nothing with the Dragon but the published chips. The
+shared code is copied, and the two copies are free to diverge. That split
+happens here, after the rename and before either family is extracted, so
+its tests can be compared against today's in one workspace. It adds a
+binary and a Homebrew formula, and it removes the CoCo profiles from the
+Dragon's binary, so it has its own plan.
 
 About 180 crates. crates.io accepts about 20 new crates a day, so the first
 publishes alone take nine or more days, and the order above is also the
