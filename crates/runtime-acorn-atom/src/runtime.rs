@@ -141,7 +141,10 @@ impl AtomRuntime {
         if blocks.is_empty() {
             return None;
         }
-        Some(format_acorn_uef::encode_blocks(&blocks, LEADER_CYCLES))
+        Some(common_acorn_cassette::uef::encode_blocks(
+            &blocks,
+            LEADER_CYCLES,
+        ))
     }
 
     /// Drain the bytes the COS has strobed to the Centronics printer (6522 VIA at
@@ -350,12 +353,13 @@ impl MachineCore for AtomRuntime {
             let slot = image.slot.as_ref();
             match image.kind {
                 MediaKind::Tape if slot == "tape-1" => {
-                    let tape = format_acorn_uef::parse(image.bytes).map_err(|reason| {
-                        MachineError::InvalidMedia {
-                            slot: slot.to_owned(),
-                            reason: reason.to_string(),
-                        }
-                    })?;
+                    let tape =
+                        common_acorn_cassette::uef::parse(image.bytes).map_err(|reason| {
+                            MachineError::InvalidMedia {
+                                slot: slot.to_owned(),
+                                reason: reason.to_string(),
+                            }
+                        })?;
                     if let Some(machine) = self.machine.as_mut() {
                         machine.insert_tape(tape.pulses.clone());
                     }

@@ -6,10 +6,15 @@
 //! demodulator is machine-agnostic: it hands recovered bytes and carrier edges
 //! to a callback, leaving each machine to wire them to its own register and
 //! interrupt.
+//!
+//! With the `uef` feature, the `uef` module reads and writes UEF images as
+//! that waveform.
 
 pub mod csw;
 mod pulse;
 mod receiver;
+#[cfg(feature = "uef")]
+pub mod uef;
 
 pub use pulse::TapePulse;
 pub use receiver::{CassetteEvent, CassetteReceiver};

@@ -387,7 +387,7 @@ impl MachineCore for ElectronRuntime {
                     let pulses = if csw::is_csw(image.bytes) {
                         csw::to_pulses(image.bytes).map_err(|error| error.to_string())
                     } else {
-                        format_acorn_uef::parse(image.bytes)
+                        common_acorn_cassette::uef::parse(image.bytes)
                             .map(|tape| tape.pulses)
                             .map_err(|error| error.to_string())
                     }
@@ -461,7 +461,7 @@ impl MachineCore for ElectronRuntime {
             if bits.is_empty() {
                 return Err(invalid("no cassette recording".to_owned()));
             }
-            return format_acorn_uef::encode_cuts_bits(bits).map_err(invalid);
+            return common_acorn_cassette::uef::encode_cuts_bits(bits).map_err(invalid);
         }
         let drive = self.disk_drive(slot)?;
         let disk = self

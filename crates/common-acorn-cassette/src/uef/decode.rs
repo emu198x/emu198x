@@ -6,10 +6,10 @@
 //! BSD-3-Clause) and re-expressed as a clock-neutral [`TapePulse`] stream
 //! rather than fixed-rate PCM.
 
-use common_acorn_cassette::TapePulse;
+use crate::TapePulse;
 use format198x_acorn_uef::{TapeChunk, Uef, UefError};
 
-use crate::pulse::UefTape;
+use super::pulse::UefTape;
 
 /// Default Kansas-City base frequency in hertz. A `0` bit is one cycle here; a
 /// `1` bit is two cycles at twice this frequency.

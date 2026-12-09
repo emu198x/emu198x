@@ -85,8 +85,8 @@ fn model_b_exports_guest_recording_through_the_shared_script() {
                 bytes: bytes.len(),
             }),
         );
-        let recorded = format_acorn_uef::parse(&bytes).expect("valid UEF recording");
-        let marker = format_acorn_uef::parse(&uef_with_byte(MARKER)).expect("known UEF");
+        let recorded = common_acorn_cassette::uef::parse(&bytes).expect("valid UEF recording");
+        let marker = common_acorn_cassette::uef::parse(&uef_with_byte(MARKER)).expect("known UEF");
         let serial_frame = &marker.pulses[1..];
         assert!(
             recorded

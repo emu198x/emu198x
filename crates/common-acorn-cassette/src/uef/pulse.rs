@@ -1,12 +1,12 @@
 //! The decoded UEF tape.
 //!
 //! The waveform itself is a [`TapePulse`] stream from the shared
-//! [`common_acorn_cassette`] crate; this module adds the UEF-specific container
+//! cassette code in this crate; this module adds the UEF-specific container
 //! around it. Rather than emit raw PCM (as MAME does at a fixed 4800 Hz), the
 //! decoder produces a compact stream of pulse spans that each Acorn machine
 //! samples or demodulates at its own clock.
 
-use common_acorn_cassette::TapePulse;
+use crate::TapePulse;
 use serde::{Deserialize, Serialize};
 
 /// A decoded UEF tape: the waveform plus light diagnostics.

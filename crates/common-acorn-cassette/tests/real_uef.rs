@@ -30,7 +30,7 @@ fn demodulates_a_real_uef() {
         )
     });
 
-    let tape = format_acorn_uef::parse(&bytes).expect("parse the UEF");
+    let tape = common_acorn_cassette::uef::parse(&bytes).expect("parse the UEF");
     eprintln!(
         "parsed {} pulse spans; skipped chunk ids: {:04X?}",
         tape.pulses.len(),

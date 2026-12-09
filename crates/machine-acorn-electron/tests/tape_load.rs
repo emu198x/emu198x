@@ -37,7 +37,7 @@ fn uef_path() -> PathBuf {
 
 /// Demodulate the tape and return the tokenised-BASIC data of its first CFS
 /// file (the bytes after the block-0 header), which `LOAD` stores at `PAGE`.
-fn first_file_program(pulses: Vec<format_acorn_uef::TapePulse>) -> Vec<u8> {
+fn first_file_program(pulses: Vec<common_acorn_cassette::uef::TapePulse>) -> Vec<u8> {
     let mut receiver = CassetteReceiver::new();
     receiver.load(pulses);
     let mut bytes = Vec::new();
@@ -99,7 +99,7 @@ fn os_loads_a_real_tape_to_page() {
     assert_eq!(basic.len(), 0x4000);
 
     let uef = fs::read(uef_path()).expect("read UEF");
-    let tape = format_acorn_uef::parse(&uef).expect("parse UEF");
+    let tape = common_acorn_cassette::uef::parse(&uef).expect("parse UEF");
     let expected = first_file_program(tape.pulses.clone());
     eprintln!("expected program prefix at PAGE: {expected:02X?}");
 
