@@ -16,11 +16,19 @@ use std::path::{Path, PathBuf};
 use std::process::{self, Command};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use emu198x_machine_dragon_32::{
+    AddressRange, CpuInterruptAcceptTrace, CpuInterruptKind, CpuInterruptLineTrace,
+    CpuRegisterTrace, DRAGON_CPU_HZ, DRAGON_FRAME_CYCLES, DRAGON_MASTER_HZ, DeviceAccess,
+    DeviceRegion, Dragon32, DragonCartridgeKind, DragonKey, DragonKeyboard, DragonVideoPhase,
+    FetchTrace, MatrixKey, MemoryWriteTrace, PiaSignalTrace, ROM_SIZE, ReadonlyWrite, RunOptions,
+    RunReport, StopReason, VdgModeWriteTrace, VdgSampleTrace, WatchedFetchTrace,
+};
 use emu198x_motorola_vdg_6847::{
     TEXT_VISIBLE_FRAMEBUFFER_HEIGHT, TEXT_VISIBLE_FRAMEBUFFER_WIDTH, TextPalette,
     VDG_PAL_OVERSCAN_FRAMEBUFFER_HEIGHT, VDG_PAL_OVERSCAN_FRAMEBUFFER_WIDTH,
     VDG_PAL_OVERSCAN_VISIBLE_X, VDG_PAL_OVERSCAN_VISIBLE_Y, VdgPalette,
 };
+use emu198x_runtime_dragon::{DragonRuntime, DragonSessionQueryProvider, Model};
 use emu198x_shell::StopReason as RuntimeStopReason;
 use emu198x_shell::launch::{CommonCli, LaunchError};
 use emu198x_shell::{
@@ -35,14 +43,6 @@ use format198x_dragon_data_dragon_pak::{
     DragonCartridgeKind as ParsedDragonCartridgeKind, DragonPakImage, PcDragonPeripherals,
     PcDragonSnapshot, parse_dragon_pak, parse_pcdragon_snapshot,
 };
-use machine_dragon_32::{
-    AddressRange, CpuInterruptAcceptTrace, CpuInterruptKind, CpuInterruptLineTrace,
-    CpuRegisterTrace, DRAGON_CPU_HZ, DRAGON_FRAME_CYCLES, DRAGON_MASTER_HZ, DeviceAccess,
-    DeviceRegion, Dragon32, DragonCartridgeKind, DragonKey, DragonKeyboard, DragonVideoPhase,
-    FetchTrace, MatrixKey, MemoryWriteTrace, PiaSignalTrace, ROM_SIZE, ReadonlyWrite, RunOptions,
-    RunReport, StopReason, VdgModeWriteTrace, VdgSampleTrace, WatchedFetchTrace,
-};
-use runtime_dragon::{DragonRuntime, DragonSessionQueryProvider, Model};
 use serde::Serialize;
 use zip::ZipArchive;
 
@@ -5313,16 +5313,16 @@ pub(crate) fn runtime_from_firmware(
             let half = firmware.rom.len() / 2;
             if firmware.rom.len() == 0x4000 {
                 firmware_set.push(FirmwareImage::new(
-                    runtime_dragon::COCO_EXTENDED_BASIC_ROM_ID,
+                    emu198x_runtime_dragon::COCO_EXTENDED_BASIC_ROM_ID,
                     &firmware.rom[..half],
                 ));
                 firmware_set.push(FirmwareImage::new(
-                    runtime_dragon::COCO_COLOR_BASIC_ROM_ID,
+                    emu198x_runtime_dragon::COCO_COLOR_BASIC_ROM_ID,
                     &firmware.rom[half..],
                 ));
             } else {
                 firmware_set.push(FirmwareImage::new(
-                    runtime_dragon::COCO_COLOR_BASIC_ROM_ID,
+                    emu198x_runtime_dragon::COCO_COLOR_BASIC_ROM_ID,
                     &firmware.rom,
                 ));
             }
@@ -5812,13 +5812,13 @@ pub(crate) fn load_dragon_firmware(cli: &Dragon) -> Result<LoadedDragonFirmware,
         } else {
             let extended = paths
                 .iter()
-                .find(|(id, _)| *id == runtime_dragon::COCO_EXTENDED_BASIC_ROM_ID)
+                .find(|(id, _)| *id == emu198x_runtime_dragon::COCO_EXTENDED_BASIC_ROM_ID)
                 .map(|(_, path)| {
                     fs::read(path)
                         .map_err(|err| format!("failed to read {}: {err}", path.display()))
                 })
                 .transpose()?;
-            runtime_dragon::coco_rom_image(&basic, extended.as_deref())?
+            emu198x_runtime_dragon::coco_rom_image(&basic, extended.as_deref())?
         }
     } else {
         load_rom(rom_path)?
@@ -6010,7 +6010,7 @@ fn run_harness_with_keyboard(
         machine.load_pcdragon_snapshot(
             snapshot.load_address,
             &snapshot.ram,
-            machine_dragon_32::DragonSnapshotRegisters {
+            emu198x_machine_dragon_32::DragonSnapshotRegisters {
                 pc: snapshot.registers.pc,
                 x: snapshot.registers.x,
                 y: snapshot.registers.y,
@@ -6021,13 +6021,13 @@ fn run_harness_with_keyboard(
                 a: snapshot.registers.a,
                 cc: snapshot.registers.cc,
             },
-            snapshot
-                .peripherals
-                .map(|peripherals| machine_dragon_32::DragonSnapshotPeripherals {
+            snapshot.peripherals.map(|peripherals| {
+                emu198x_machine_dragon_32::DragonSnapshotPeripherals {
                     ff02: peripherals.ff02,
                     ff03: peripherals.ff03,
                     ff22: peripherals.ff22,
-                }),
+                }
+            }),
             snapshot.display_base,
         );
     }

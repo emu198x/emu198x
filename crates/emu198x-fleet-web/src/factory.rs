@@ -59,7 +59,7 @@ pub(super) fn create(
         #[cfg(feature = "commodore-vic-20")]
         "commodore-vic-20" => build::<runtime_commodore_vic_20::Vic20Runtime>(variant, firmware),
         #[cfg(feature = "dragon")]
-        "dragon" => build::<runtime_dragon::DragonRuntime>(variant, firmware),
+        "dragon" => build::<emu198x_runtime_dragon::DragonRuntime>(variant, firmware),
         #[cfg(feature = "jupiter-ace")]
         "jupiter-ace" => build::<emu198x_runtime_jupiter_ace::JupiterAceRuntime>(variant, firmware),
         #[cfg(feature = "mattel-aquarius")]
@@ -181,7 +181,7 @@ pub(super) fn catalogue() -> Vec<Value> {
         "commodore-vic-20",
     ));
     #[cfg(feature = "dragon")]
-    result.extend(profiles::<runtime_dragon::DragonRuntime>("dragon"));
+    result.extend(profiles::<emu198x_runtime_dragon::DragonRuntime>("dragon"));
     #[cfg(feature = "jupiter-ace")]
     result.extend(profiles::<emu198x_runtime_jupiter_ace::JupiterAceRuntime>(
         "jupiter-ace",

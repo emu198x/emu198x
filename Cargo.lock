@@ -708,21 +708,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "common-dragon"
-version = "0.53.3"
-dependencies = [
- "emu198x-mos-acia-6551",
- "emu198x-motorola-6809",
- "emu198x-motorola-pia-6821",
- "emu198x-motorola-sam-6883",
- "emu198x-motorola-vdg-6847",
- "format198x-dragon-data-dragon-disk",
- "postcard",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "common-msx"
 version = "0.53.3"
 dependencies = [
@@ -1747,6 +1732,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "emu198x-common-dragon"
+version = "0.53.3"
+dependencies = [
+ "emu198x-mos-acia-6551",
+ "emu198x-motorola-6809",
+ "emu198x-motorola-pia-6821",
+ "emu198x-motorola-sam-6883",
+ "emu198x-motorola-vdg-6847",
+ "format198x-dragon-data-dragon-disk",
+ "postcard",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "emu198x-common-mattel-aquarius"
 version = "0.48.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1793,7 +1793,9 @@ name = "emu198x-dragon"
 version = "0.53.3"
 dependencies = [
  "emu198x-app-icon",
+ "emu198x-machine-dragon-32",
  "emu198x-motorola-vdg-6847",
+ "emu198x-runtime-dragon",
  "emu198x-shell",
  "emu198x-test-skip",
  "emu198x-ui",
@@ -1801,9 +1803,7 @@ dependencies = [
  "format198x-dragon-data-dragon-cas",
  "format198x-dragon-data-dragon-disk",
  "format198x-dragon-data-dragon-pak",
- "machine-dragon-32",
  "png",
- "runtime-dragon",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -1838,6 +1838,7 @@ dependencies = [
  "emu198x-runtime-apple-ii",
  "emu198x-runtime-atari-7800",
  "emu198x-runtime-coleco-colecovision",
+ "emu198x-runtime-dragon",
  "emu198x-runtime-jupiter-ace",
  "emu198x-runtime-mattel-aquarius",
  "emu198x-runtime-memotech-mtx",
@@ -1860,7 +1861,6 @@ dependencies = [
  "runtime-commodore-c64",
  "runtime-commodore-pet",
  "runtime-commodore-vic-20",
- "runtime-dragon",
  "runtime-msx",
  "runtime-nintendo-game-boy",
  "runtime-nintendo-nes",
@@ -2036,6 +2036,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "emu198x-machine-dragon-32"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-dragon",
+ "emu198x-motorola-vdg-6847",
+ "postcard",
+]
+
+[[package]]
+name = "emu198x-machine-dragon-64"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-dragon",
+ "emu198x-motorola-vdg-6847",
+ "postcard",
+]
+
+[[package]]
 name = "emu198x-machine-jupiter-ace"
 version = "0.48.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2126,6 +2144,24 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dc81255c406e03619c84325ec3f9a88a117f57cd0a458aea50d5bb3a23c746f0"
 dependencies = [
  "emu198x-common-spectravideo-svi-328",
+]
+
+[[package]]
+name = "emu198x-machine-tandy-coco-1"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-dragon",
+ "emu198x-motorola-vdg-6847",
+ "postcard",
+]
+
+[[package]]
+name = "emu198x-machine-tandy-coco-2"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-dragon",
+ "emu198x-motorola-vdg-6847",
+ "postcard",
 ]
 
 [[package]]
@@ -2650,6 +2686,28 @@ dependencies = [
  "emu198x-shell",
  "emu198x-ti-tms9918",
  "emu198x-zilog-z80 0.8.0",
+ "postcard",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "emu198x-runtime-dragon"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-dragon",
+ "emu198x-machine-dragon-32",
+ "emu198x-machine-dragon-64",
+ "emu198x-machine-tandy-coco-1",
+ "emu198x-machine-tandy-coco-2",
+ "emu198x-motorola-vdg-6847",
+ "emu198x-shell",
+ "emu198x-test-skip",
+ "format198x-dragon-data-dragon-bin",
+ "format198x-dragon-data-dragon-cas",
+ "format198x-dragon-data-dragon-disk",
+ "format198x-dragon-data-dragon-pak",
+ "png",
  "postcard",
  "serde",
  "serde_json",
@@ -4801,24 +4859,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "machine-dragon-32"
-version = "0.53.3"
-dependencies = [
- "common-dragon",
- "emu198x-motorola-vdg-6847",
- "postcard",
-]
-
-[[package]]
-name = "machine-dragon-64"
-version = "0.53.3"
-dependencies = [
- "common-dragon",
- "emu198x-motorola-vdg-6847",
- "postcard",
-]
-
-[[package]]
 name = "machine-mitsubishi-ml-f80"
 version = "0.53.3"
 dependencies = [
@@ -5267,24 +5307,6 @@ dependencies = [
  "common-msx",
  "emu198x-test-skip",
  "emu198x-zilog-z80 0.9.1",
-]
-
-[[package]]
-name = "machine-tandy-coco-1"
-version = "0.53.3"
-dependencies = [
- "common-dragon",
- "emu198x-motorola-vdg-6847",
- "postcard",
-]
-
-[[package]]
-name = "machine-tandy-coco-2"
-version = "0.53.3"
-dependencies = [
- "common-dragon",
- "emu198x-motorola-vdg-6847",
- "postcard",
 ]
 
 [[package]]
@@ -6618,28 +6640,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
-]
-
-[[package]]
-name = "runtime-dragon"
-version = "0.53.3"
-dependencies = [
- "common-dragon",
- "emu198x-motorola-vdg-6847",
- "emu198x-shell",
- "emu198x-test-skip",
- "format198x-dragon-data-dragon-bin",
- "format198x-dragon-data-dragon-cas",
- "format198x-dragon-data-dragon-disk",
- "format198x-dragon-data-dragon-pak",
- "machine-dragon-32",
- "machine-dragon-64",
- "machine-tandy-coco-1",
- "machine-tandy-coco-2",
- "png",
- "postcard",
- "serde",
- "serde_json",
 ]
 
 [[package]]
