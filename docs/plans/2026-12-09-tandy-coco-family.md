@@ -94,10 +94,18 @@ format on purpose and says how it is checked instead.
 
 - Steps 2 to 5 of `2026-12-09-remaining-families.md`, once for `dragon` and
   once for `tandy-coco`.
-- The CoCo crates' history lies under the Dragon's paths. `extract-repo.py`
-  keeps extra history by path but would leave the Dragon's crates live in
-  the CoCo repository, so it gains a step that removes history-only paths
-  from the skeleton, with a test.
+- No change to `extract-repo.py` is needed for the copied crates. I expected
+  one, and measured before building it. `git log --follow` reports the copy
+  and carries on through the Dragon's earlier rename, so the extraction
+  already rewrites `crates/common-dragon` and `crates/runtime-dragon` history
+  into the CoCo's paths: 173 commits back to April 2026, with no Dragon
+  directory live at the tip. Keeping the Dragon's `emu198x-` paths as well
+  would add three commits, two of them Dragon-side changes made after the
+  copy.
+- Each repository carries its own fixtures and a copy of the two synthetic
+  Dragon ROMs its board tests boot, with the script that builds them.
+- Both runtimes need `emu198x-shell` 0.44.8 on crates.io before their first
+  publish. The CoCo's uses the `tandy-coco` family that version adds.
 
 ## Later, not here
 
