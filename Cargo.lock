@@ -1335,6 +1335,8 @@ dependencies = [
 [[package]]
 name = "emu198x-common-acorn-bbc-micro"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c90acb474032002664ad308e269759c09f9a11006275ace3bfc58d586638d014"
 dependencies = [
  "emu198x-common-acorn-cassette",
  "emu198x-mos-6502",
@@ -1342,7 +1344,6 @@ dependencies = [
  "emu198x-motorola-6845",
  "emu198x-ti-sn76489",
  "emu198x-western-digital-wd1770",
- "postcard",
  "serde",
  "serde-big-array",
 ]
@@ -1589,6 +1590,8 @@ dependencies = [
 [[package]]
 name = "emu198x-common-nintendo-game-boy"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "130257dc424a2b4073acd3727efc55d8741f0573812f2accb13b21c3196fba0d"
 dependencies = [
  "emu198x-nintendo-game-boy-apu",
  "emu198x-nintendo-game-boy-mbc",
@@ -1596,8 +1599,6 @@ dependencies = [
  "emu198x-nintendo-game-boy-timer",
  "emu198x-sharp-lr35902",
  "format198x-nintendo-game-boy-cartridge",
- "png",
- "postcard",
  "serde",
  "serde-big-array",
 ]
@@ -1982,13 +1983,14 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-acorn-atom"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7cf0dae531c4cb17111d527ed9c04039ec4e4201e22fbe6fad49cdd395d0f9a5"
 dependencies = [
  "emu198x-common-acorn-cassette",
  "emu198x-intel-8255",
  "emu198x-mos-6502",
  "emu198x-mos-via-6522",
  "emu198x-motorola-vdg-6847",
- "postcard",
  "serde",
  "serde-big-array",
 ]
@@ -1996,6 +1998,8 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-acorn-bbc-master-128"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "96defb3041e174bef90ad7fba01bf158c6ff2c9890b4e8219d3eae223227283f"
 dependencies = [
  "emu198x-common-acorn-bbc-micro",
 ]
@@ -2003,14 +2007,17 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-acorn-bbc-micro"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9496b29f90fe828ed80d1cd4ee7f50d2cd6149b7131024512572647e6605d593"
 dependencies = [
  "emu198x-common-acorn-bbc-micro",
- "emu198x-common-acorn-cassette",
 ]
 
 [[package]]
 name = "emu198x-machine-acorn-bbc-micro-b-plus"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dc846b650b8cb6fff92b97ee0e065cb73572e3935cdb02b0a58bdfb850b0d665"
 dependencies = [
  "emu198x-common-acorn-bbc-micro",
 ]
@@ -2018,12 +2025,13 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-acorn-electron"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4430e4a5a1386769e05be9a026e9c50e4a911cba089635faf47cbf69c8233423"
 dependencies = [
  "emu198x-common-acorn-cassette",
  "emu198x-mos-6502",
  "emu198x-western-digital-wd1770",
  "format198x-acorn-adfs",
- "postcard",
  "serde",
  "serde-big-array",
 ]
@@ -2391,6 +2399,8 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-nintendo-game-boy"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c4f29c7d4d8d01cd59828ed5e860592ab7c461107fd131525b7272cc6abef2e6"
 dependencies = [
  "emu198x-common-nintendo-game-boy",
 ]
@@ -2398,6 +2408,8 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-nintendo-game-boy-advance"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e7cc98d2a10b009e9de05213278d0c7faf3c753b051f97c47ff613b0414a18c6"
 dependencies = [
  "emu198x-common-nintendo-game-boy",
 ]
@@ -2405,15 +2417,17 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-nintendo-game-boy-color"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2005b83b427557fee438a60c1a79dd6cfaccc7a47a572a82fc148ac095b6ba71"
 dependencies = [
  "emu198x-common-nintendo-game-boy",
- "emu198x-test-skip",
- "png",
 ]
 
 [[package]]
 name = "emu198x-machine-nintendo-game-boy-pocket"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f97dfd1016d14d325650894a0a98cc77819b9a3e5abd4063ef604bffdb37b874"
 dependencies = [
  "emu198x-common-nintendo-game-boy",
 ]
@@ -2451,6 +2465,8 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-nintendo-super-game-boy"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6b292b5d50032191a1fb41a1fe957e5f4e52805a0cc8da89d0a27501147339c6"
 dependencies = [
  "emu198x-common-nintendo-game-boy",
 ]
@@ -2458,6 +2474,8 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-nintendo-super-game-boy-2"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7cd780d501b6c6afe111f08f81fcd15e8589c459f38a23f1707dba341f402b16"
 dependencies = [
  "emu198x-common-nintendo-game-boy",
 ]
@@ -3392,6 +3410,8 @@ dependencies = [
 [[package]]
 name = "emu198x-runtime-acorn-atom"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5fb2ebb3719150f365ac375924a8ee9eade065f101fa8212d4b7f7d9a7725651"
 dependencies = [
  "emu198x-common-acorn-cassette",
  "emu198x-machine-acorn-atom",
@@ -3406,13 +3426,14 @@ dependencies = [
 [[package]]
 name = "emu198x-runtime-acorn-bbc-micro"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "729ef1b4772394e659e2c27919e8165161fa81d0f16e5bedf8275b9deb5831cb"
 dependencies = [
  "emu198x-common-acorn-bbc-micro",
  "emu198x-common-acorn-cassette",
  "emu198x-machine-acorn-bbc-master-128",
  "emu198x-machine-acorn-bbc-micro",
  "emu198x-machine-acorn-bbc-micro-b-plus",
- "emu198x-mos-6502",
  "emu198x-shell",
  "postcard",
  "serde",
@@ -3422,11 +3443,12 @@ dependencies = [
 [[package]]
 name = "emu198x-runtime-acorn-electron"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a9e85119980d5398dc98e77779f41499bac6b96dabbe1f2e31ee0fceb53c2258"
 dependencies = [
  "emu198x-common-acorn-cassette",
  "emu198x-machine-acorn-electron",
  "emu198x-shell",
- "format198x-acorn-adfs",
  "postcard",
  "serde",
  "serde_json",
@@ -3712,6 +3734,8 @@ dependencies = [
 [[package]]
 name = "emu198x-runtime-nintendo-game-boy"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7a4c5a221099dcbf5e8233c89a24fcecfc961fc7a32c7619fcc8b0160fd9472a"
 dependencies = [
  "emu198x-common-nintendo-game-boy",
  "emu198x-machine-nintendo-game-boy",
@@ -3722,11 +3746,9 @@ dependencies = [
  "emu198x-machine-nintendo-super-game-boy-2",
  "emu198x-sharp-lr35902",
  "emu198x-shell",
- "emu198x-test-skip",
  "postcard",
  "serde",
  "serde_json",
- "sha2",
 ]
 
 [[package]]
