@@ -5,19 +5,19 @@
 //! stepping, and `run_until_pc` / `run_until_mem_change` breakpoint
 //! primitives. The chip-register snapshots (`cpu` / `ppu` / `apu` /
 //! `mapper`) now live on the generic `query` surface as folded query
-//! paths — see `runtime_nintendo_nes::queries` (#456).
+//! paths — see `emu198x_runtime_nintendo_nes::queries` (#456).
 //!
 //! Tool bodies return a `Value` that the shared
 //! [`InlineTool`](emu198x_shell::mcp::InlineTool) wrapper serialises to a
 //! JSON text content block (the client parses). Tools are listed at the
 //! bottom of this file in the same order they appear in `tools/list`.
 
+use emu198x_runtime_nintendo_nes::Nes;
+use emu198x_runtime_nintendo_nes::{NesRuntime, NesSessionQueryProvider};
 use emu198x_shell::{
     HeadlessSession,
     mcp::{InlineTool, ToolError, ToolRegistry},
 };
-use runtime_nintendo_nes::Nes;
-use runtime_nintendo_nes::{NesRuntime, NesSessionQueryProvider};
 use serde_json::{Value, json};
 
 type NesSession = HeadlessSession<NesRuntime, NesSessionQueryProvider>;

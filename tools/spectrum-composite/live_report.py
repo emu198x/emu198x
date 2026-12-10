@@ -20,8 +20,8 @@ source_paths = [
     'crates/runtime-sinclair-zx-spectrum/src/runtime.rs',
     'crates/emu198x-runtime-commodore-c64/src/signal.rs',
     'crates/emu198x-runtime-commodore-c64/src/runtime.rs',
-    'crates/runtime-nintendo-nes/src/signal.rs',
-    'crates/runtime-nintendo-nes/src/runtime.rs',
+    'crates/emu198x-runtime-nintendo-nes/src/signal.rs',
+    'crates/emu198x-runtime-nintendo-nes/src/runtime.rs',
     'crates/runtime-commodore-amiga/src/runtime.rs',
     'tools/spectrum-composite/src/validate_live.rs',
 ]

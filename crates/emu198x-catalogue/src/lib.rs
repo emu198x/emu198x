@@ -20,6 +20,7 @@ use emu198x_runtime_commodore_c64::{
     DriveKind as C64DriveKind, Model as C64Model, autoload_basic_disk, autoload_basic_disk_1581,
     autoload_basic_tape as c64_autoload_basic_tape,
 };
+use emu198x_runtime_nintendo_nes::{Model as NesModel, NesRuntime, NesSessionQueryProvider};
 use emu198x_shell::{
     ControlCommand, FamilyRuntime, FirmwareImage, FirmwareSet, HeadlessSession, InputEvent,
     MachineCore, MediaImage, MediaKind, MediaSet, MediaTransportAction, MediaTransportCommand,
@@ -31,7 +32,6 @@ use machine_sinclair_zx_spectrum_plus2a::SpectrumPlus2A;
 use machine_sinclair_zx_spectrum_plus2b::SpectrumPlus2B;
 use machine_sinclair_zx_spectrum_plus3::SpectrumPlus3;
 use runtime_commodore_amiga::{AmigaRuntimeKind, AmigaSessionQueryProvider, Model as AmigaModel};
-use runtime_nintendo_nes::{Model as NesModel, NesRuntime, NesSessionQueryProvider};
 use runtime_sinclair_zx_spectrum::{
     DEFAULT_TAPE_AUTOLOAD_BOOT_FRAMES, Model, Spectrum128kRuntime, SpectrumPlus2ARuntime,
     SpectrumPlus2BRuntime, SpectrumPlus2Runtime, SpectrumPlus3Runtime, SpectrumRuntimeKind,

@@ -35,7 +35,7 @@ msx = ["dep:emu198x-runtime-msx"]
 # The MSX2 runs in the MSX family runtime.
 msx2 = ["dep:emu198x-runtime-msx"]
 nintendo-game-boy = ["dep:emu198x-runtime-nintendo-game-boy"]
-nintendo-nes = ["dep:runtime-nintendo-nes"]
+nintendo-nes = ["dep:emu198x-runtime-nintendo-nes"]
 nintendo-snes = ["dep:emu198x-runtime-nintendo-snes"]
 oric-atmos = ["dep:emu198x-runtime-oric-atmos"]
 sega-game-gear = ["dep:emu198x-runtime-sega-game-gear"]
@@ -76,7 +76,7 @@ emu198x-runtime-mattel-aquarius = { version = "0.48.10", optional = true }
 emu198x-runtime-memotech-mtx = { version = "0.48.12", optional = true }
 emu198x-runtime-msx = { path = "../emu198x-runtime-msx", version = "0.53.0", optional = true }
 emu198x-runtime-nintendo-game-boy = { path = "../emu198x-runtime-nintendo-game-boy", version = "0.53.0", optional = true }
-runtime-nintendo-nes = { path = "../runtime-nintendo-nes", version = "0.53.0", optional = true }
+emu198x-runtime-nintendo-nes = { path = "../emu198x-runtime-nintendo-nes", version = "0.53.0", optional = true }
 emu198x-runtime-nintendo-snes = { path = "../emu198x-runtime-nintendo-snes", version = "0.53.0", optional = true }
 emu198x-runtime-oric-atmos = { version = "0.48.9", optional = true }
 emu198x-runtime-sega-game-gear = { path = "../emu198x-runtime-sega-game-gear", version = "0.53.0", optional = true }

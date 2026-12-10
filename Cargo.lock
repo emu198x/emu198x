@@ -549,20 +549,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "common-nintendo-nes"
-version = "0.53.3"
-dependencies = [
- "emu198x-mos-6502",
- "emu198x-ricoh-apu-2a03",
- "emu198x-ricoh-ppu-2c02",
- "emu198x-test-skip",
- "format198x-nintendo-famicom-fds",
- "nintendo-nes-cartridge",
- "serde",
- "serde-big-array",
-]
-
-[[package]]
 name = "common-sega-mega-drive"
 version = "0.53.3"
 dependencies = [
@@ -1260,6 +1246,7 @@ dependencies = [
  "emu198x-ricoh-apu-2a03",
  "emu198x-ricoh-ppu-2c02",
  "emu198x-runtime-commodore-c64",
+ "emu198x-runtime-nintendo-nes",
  "emu198x-shell",
  "machine-sinclair-zx-spectrum-128k",
  "machine-sinclair-zx-spectrum-plus2",
@@ -1267,7 +1254,6 @@ dependencies = [
  "machine-sinclair-zx-spectrum-plus2b",
  "machine-sinclair-zx-spectrum-plus3",
  "runtime-commodore-amiga",
- "runtime-nintendo-nes",
  "runtime-sinclair-zx-spectrum",
  "serde",
  "thiserror 2.0.21",
@@ -1693,6 +1679,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "emu198x-common-nintendo-nes"
+version = "0.53.3"
+dependencies = [
+ "emu198x-mos-6502",
+ "emu198x-nintendo-nes-cartridge",
+ "emu198x-ricoh-apu-2a03",
+ "emu198x-ricoh-ppu-2c02",
+ "emu198x-test-skip",
+ "format198x-nintendo-famicom-fds",
+ "serde",
+ "serde-big-array",
+]
+
+[[package]]
 name = "emu198x-common-nintendo-snes"
 version = "0.53.3"
 dependencies = [
@@ -1868,6 +1868,7 @@ dependencies = [
  "emu198x-runtime-memotech-mtx",
  "emu198x-runtime-msx",
  "emu198x-runtime-nintendo-game-boy",
+ "emu198x-runtime-nintendo-nes",
  "emu198x-runtime-nintendo-snes",
  "emu198x-runtime-oric-atmos",
  "emu198x-runtime-sega-game-gear",
@@ -1885,7 +1886,6 @@ dependencies = [
  "emu198x-web",
  "runtime-atari-st",
  "runtime-commodore-amiga",
- "runtime-nintendo-nes",
  "runtime-sega-mega-drive",
  "runtime-sinclair-zx-spectrum",
  "runtime-snk-neo-geo",
@@ -2410,6 +2410,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "emu198x-machine-nintendo-nes-ntsc"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-nintendo-nes",
+]
+
+[[package]]
+name = "emu198x-machine-nintendo-nes-pal"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-nintendo-nes",
+]
+
+[[package]]
 name = "emu198x-machine-nintendo-snes-ntsc"
 version = "0.53.3"
 dependencies = [
@@ -2927,12 +2941,12 @@ version = "0.46.2"
 dependencies = [
  "bytemuck",
  "emu198x-runtime-commodore-c64",
+ "emu198x-runtime-nintendo-nes",
  "emu198x-shell",
  "emu198x-test-skip",
  "js-sys",
  "pollster",
  "runtime-commodore-amiga",
- "runtime-nintendo-nes",
  "runtime-sinclair-zx-spectrum",
  "serde",
  "thiserror 2.0.21",
@@ -2957,12 +2971,12 @@ dependencies = [
 name = "emu198x-nes"
 version = "0.53.3"
 dependencies = [
- "common-nintendo-nes",
  "emu198x-app-icon",
+ "emu198x-common-nintendo-nes",
  "emu198x-ricoh-ppu-2c02",
+ "emu198x-runtime-nintendo-nes",
  "emu198x-shell",
  "emu198x-ui",
- "runtime-nintendo-nes",
  "serde",
  "serde_json",
 ]
@@ -2971,9 +2985,9 @@ dependencies = [
 name = "emu198x-nes-web"
 version = "0.53.3"
 dependencies = [
+ "emu198x-runtime-nintendo-nes",
  "emu198x-shell",
  "emu198x-web",
- "runtime-nintendo-nes",
  "wasm-bindgen",
 ]
 
@@ -3012,6 +3026,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f362443699b0f66675600a423f0161b0a0b0cbfc0f8884645254e0646debfdc8"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "emu198x-nintendo-nes-cartridge"
+version = "0.53.3"
+dependencies = [
+ "emu198x-gi-ay-3-8910",
+ "emu198x-ricoh-ppu-2c02",
+ "emu198x-yamaha-ym2413",
+ "format198x-nintendo-famicom-fds",
+ "format198x-nintendo-nes-ines",
+ "serde",
+ "serde-big-array",
 ]
 
 [[package]]
@@ -3499,6 +3526,22 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+]
+
+[[package]]
+name = "emu198x-runtime-nintendo-nes"
+version = "0.53.3"
+dependencies = [
+ "emu198x-common-nintendo-nes",
+ "emu198x-machine-nintendo-nes-ntsc",
+ "emu198x-machine-nintendo-nes-pal",
+ "emu198x-nintendo-nes-cartridge",
+ "emu198x-ricoh-ppu-2c02",
+ "emu198x-shell",
+ "emu198x-test-skip",
+ "postcard",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -5486,20 +5529,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "machine-nintendo-nes-ntsc"
-version = "0.53.3"
-dependencies = [
- "common-nintendo-nes",
-]
-
-[[package]]
-name = "machine-nintendo-nes-pal"
-version = "0.53.3"
-dependencies = [
- "common-nintendo-nes",
-]
-
-[[package]]
 name = "machine-pentagon-128"
 version = "0.53.3"
 dependencies = [
@@ -5930,19 +5959,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ee6cda3051665f1fb8d9e08fc35c96d5a244fb1be711a03b71118828afc9a873"
 dependencies = [
  "jni-sys 0.3.1",
-]
-
-[[package]]
-name = "nintendo-nes-cartridge"
-version = "0.53.3"
-dependencies = [
- "emu198x-gi-ay-3-8910",
- "emu198x-ricoh-ppu-2c02",
- "emu198x-yamaha-ym2413",
- "format198x-nintendo-famicom-fds",
- "format198x-nintendo-nes-ines",
- "serde",
- "serde-big-array",
 ]
 
 [[package]]
@@ -6830,22 +6846,6 @@ dependencies = [
  "sha2",
  "twox-hash",
  "zip",
-]
-
-[[package]]
-name = "runtime-nintendo-nes"
-version = "0.53.3"
-dependencies = [
- "common-nintendo-nes",
- "emu198x-ricoh-ppu-2c02",
- "emu198x-shell",
- "emu198x-test-skip",
- "machine-nintendo-nes-ntsc",
- "machine-nintendo-nes-pal",
- "nintendo-nes-cartridge",
- "postcard",
- "serde",
- "serde_json",
 ]
 
 [[package]]

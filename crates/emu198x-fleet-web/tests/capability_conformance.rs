@@ -315,7 +315,7 @@ fn fleet() -> Vec<(&'static str, Vec<Result<Observation, String>>)> {
         ),
         (
             "nintendo-nes",
-            observe::<runtime_nintendo_nes::NesRuntime>(),
+            observe::<emu198x_runtime_nintendo_nes::NesRuntime>(),
         ),
         (
             "nintendo-snes",
