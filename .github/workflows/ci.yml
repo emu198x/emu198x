@@ -459,7 +459,7 @@ jobs:
           # The C64 boots Open ROMs: a clean-room GPL BASIC and KERNAL,
           # not Commodore's. Same standing as C-BIOS — the machine's own
           # ROMs cannot be distributed, and this one needs no permission.
-          cargo test -p runtime-commodore-c64 --test openroms_boot -- --ignored
+          cargo test -p emu198x-runtime-commodore-c64 --test openroms_boot -- --ignored
           # The 800XL boots AltirraOS: Avery Lee's XL/XE OS reimplementation,
           # under an all-permissive notice of its own rather than the GPLv2
           # that covers the emulator around it.

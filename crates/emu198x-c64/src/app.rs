@@ -14,6 +14,12 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use emu198x_runtime_commodore_c64::{
+    AsC64Runtime, C64RuntimeKind, C64SessionQueryProvider, C64Variant, DEFAULT_DISK_AUTOLOAD_SLOT,
+    DEFAULT_DISK_AUTOLOAD_WAIT_FRAMES, DEFAULT_TAPE_AUTOLOAD_BOOT_FRAMES,
+    DEFAULT_TAPE_AUTOLOAD_SLOT, DEFAULT_TAPE_AUTOLOAD_WAIT_FRAMES, Model, autoload_basic_disk,
+    autoload_basic_disk_and_run, autoload_basic_tape, file_loader::load_host_file,
+};
 use emu198x_shell::launch::{Args, CommonCli, LaunchError, MachineApp};
 use emu198x_shell::mcp::ToolRegistry;
 use emu198x_shell::mcp_tools::register_tools_for;
@@ -21,12 +27,6 @@ use emu198x_shell::{
     BootArtifacts, ControlCommand, FamilyRuntime, FirmwareImage, FirmwareOverrides, FirmwareSet,
     HeadlessSession, MediaImage, MediaKind, MediaSet, MediaTransportAction, MediaTransportCommand,
     boot_machine, read_firmware_asset, read_media_asset, read_program_asset, resolve_firmware,
-};
-use runtime_commodore_c64::{
-    AsC64Runtime, C64RuntimeKind, C64SessionQueryProvider, C64Variant, DEFAULT_DISK_AUTOLOAD_SLOT,
-    DEFAULT_DISK_AUTOLOAD_WAIT_FRAMES, DEFAULT_TAPE_AUTOLOAD_BOOT_FRAMES,
-    DEFAULT_TAPE_AUTOLOAD_SLOT, DEFAULT_TAPE_AUTOLOAD_WAIT_FRAMES, Model, autoload_basic_disk,
-    autoload_basic_disk_and_run, autoload_basic_tape, file_loader::load_host_file,
 };
 use serde_json::{Map, Value};
 
@@ -757,9 +757,9 @@ fn parse_hex_u16(value: &str) -> Option<u16> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use common_commodore_c64::timing::{TIMING_NTSC_BREADBIN, TIMING_PAL_BREADBIN};
+    use emu198x_common_commodore_c64::timing::{TIMING_NTSC_BREADBIN, TIMING_PAL_BREADBIN};
+    use emu198x_runtime_commodore_c64::C128Model;
     use emu198x_shell::launch::{Mode, Parsed, parse};
-    use runtime_commodore_c64::C128Model;
 
     fn args(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| (*s).to_owned()).collect()
@@ -1022,7 +1022,7 @@ mod tests {
     #[test]
     #[ignore = "FIXTURE: requires local C64 + 1541/1571/1581 DOS ROMs at ~/.emu198x/roms/commodore-c64/"]
     fn build_runtime_loads_the_optional_1571_and_1581_dos_roms() {
-        use runtime_commodore_c64::DriveKind;
+        use emu198x_runtime_commodore_c64::DriveKind;
 
         let rom_dir = format!(
             "{}/.emu198x/roms/commodore-c64",

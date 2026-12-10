@@ -12,16 +12,16 @@
 //! printed queries, decoded screen text, and VIC / drive-ROM traces — and
 //! prints a plain summary rather than JSON when no `--script` was given.
 
-use emu198x_shell::launch::{CommonCli, LaunchError, MachineApp};
-use emu198x_shell::{
-    ControlCommand, HeadlessScript, HeadlessSession, MediaTransportAction, MediaTransportCommand,
-    ScriptObservation, TraceEvent, TraceSink,
-};
-use runtime_commodore_c64::{
+use emu198x_runtime_commodore_c64::{
     AsC64Runtime, C64RuntimeKind, C64SessionQueryProvider, DEFAULT_DISK_AUTOLOAD_SLOT,
     DEFAULT_DISK_AUTOLOAD_WAIT_FRAMES, DEFAULT_TAPE_AUTOLOAD_BOOT_FRAMES,
     DEFAULT_TAPE_AUTOLOAD_SLOT, DEFAULT_TAPE_AUTOLOAD_WAIT_FRAMES, autoload_basic_disk,
     autoload_basic_disk_with_trace_sink, autoload_basic_tape, autoload_basic_tape_with_trace_sink,
+};
+use emu198x_shell::launch::{CommonCli, LaunchError, MachineApp};
+use emu198x_shell::{
+    ControlCommand, HeadlessScript, HeadlessSession, MediaTransportAction, MediaTransportCommand,
+    ScriptObservation, TraceEvent, TraceSink,
 };
 use serde::Serialize;
 use serde_json::Value;

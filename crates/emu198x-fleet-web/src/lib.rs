@@ -94,14 +94,14 @@ impl<R: FamilyRuntime + 'static, Q: SessionQueryProvider<R> + 'static> Host for 
         }
         #[cfg(feature = "commodore-c64")]
         if let Some(machine) = (&mut self.web as &mut dyn std::any::Any).downcast_mut::<WebMachine<
-            runtime_commodore_c64::C64Runtime,
-            runtime_commodore_c64::C64SessionQueryProvider,
+            emu198x_runtime_commodore_c64::C64Runtime,
+            emu198x_runtime_commodore_c64::C64SessionQueryProvider,
         >>() {
-            return runtime_commodore_c64::autoload_basic_tape_on(
+            return emu198x_runtime_commodore_c64::autoload_basic_tape_on(
                 machine,
-                runtime_commodore_c64::DEFAULT_TAPE_AUTOLOAD_SLOT,
+                emu198x_runtime_commodore_c64::DEFAULT_TAPE_AUTOLOAD_SLOT,
                 max_boot_frames,
-                runtime_commodore_c64::DEFAULT_TAPE_AUTOLOAD_WAIT_FRAMES,
+                emu198x_runtime_commodore_c64::DEFAULT_TAPE_AUTOLOAD_WAIT_FRAMES,
             )
             .map(|result| result.boot.frames)
             .map_err(|error| error.to_string());
@@ -144,7 +144,7 @@ impl<R: FamilyRuntime + 'static, Q: SessionQueryProvider<R> + 'static> Host for 
         #[cfg(feature = "commodore-c64")]
         if slot == "prg"
             && let Some(runtime) = (self.web.runtime_mut() as &mut dyn std::any::Any)
-                .downcast_mut::<runtime_commodore_c64::C64Runtime>()
+                .downcast_mut::<emu198x_runtime_commodore_c64::C64Runtime>()
         {
             return runtime.load_prg_bytes(bytes).map(|_| ());
         }
@@ -216,7 +216,7 @@ impl<R: FamilyRuntime + 'static, Q: SessionQueryProvider<R> + 'static> Host for 
     fn export_media(&self, slot: &str) -> Result<Vec<u8>, String> {
         let runtime = self.web.runtime() as &dyn std::any::Any;
         #[cfg(feature = "commodore-c64")]
-        if let Some(r) = runtime.downcast_ref::<runtime_commodore_c64::C64Runtime>() {
+        if let Some(r) = runtime.downcast_ref::<emu198x_runtime_commodore_c64::C64Runtime>() {
             return match slot {
                 "drive-8" => r.flush_drive8_image(),
                 "drive-9" => r.flush_drive_1581_image(),

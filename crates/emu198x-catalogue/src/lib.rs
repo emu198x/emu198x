@@ -12,9 +12,14 @@
 use std::hash::Hasher;
 use std::path::{Path, PathBuf};
 
-use common_commodore_c64::timing::{TIMING_NTSC_BREADBIN, TIMING_PAL_BREADBIN};
 use common_sinclair_zx_spectrum::memory::MemoryBus;
 use common_sinclair_zx_spectrum::timing::{TIMING_48K, TIMING_128K, TIMING_PLUS2A};
+use emu198x_common_commodore_c64::timing::{TIMING_NTSC_BREADBIN, TIMING_PAL_BREADBIN};
+use emu198x_runtime_commodore_c64::{
+    C64Runtime, C64SessionQueryProvider, DEFAULT_DISK_1581_AUTOLOAD_SLOT,
+    DriveKind as C64DriveKind, Model as C64Model, autoload_basic_disk, autoload_basic_disk_1581,
+    autoload_basic_tape as c64_autoload_basic_tape,
+};
 use emu198x_shell::{
     ControlCommand, FamilyRuntime, FirmwareImage, FirmwareSet, HeadlessSession, InputEvent,
     MachineCore, MediaImage, MediaKind, MediaSet, MediaTransportAction, MediaTransportCommand,
@@ -26,11 +31,6 @@ use machine_sinclair_zx_spectrum_plus2a::SpectrumPlus2A;
 use machine_sinclair_zx_spectrum_plus2b::SpectrumPlus2B;
 use machine_sinclair_zx_spectrum_plus3::SpectrumPlus3;
 use runtime_commodore_amiga::{AmigaRuntimeKind, AmigaSessionQueryProvider, Model as AmigaModel};
-use runtime_commodore_c64::{
-    C64Runtime, C64SessionQueryProvider, DEFAULT_DISK_1581_AUTOLOAD_SLOT,
-    DriveKind as C64DriveKind, Model as C64Model, autoload_basic_disk, autoload_basic_disk_1581,
-    autoload_basic_tape as c64_autoload_basic_tape,
-};
 use runtime_nintendo_nes::{Model as NesModel, NesRuntime, NesSessionQueryProvider};
 use runtime_sinclair_zx_spectrum::{
     DEFAULT_TAPE_AUTOLOAD_BOOT_FRAMES, Model, Spectrum128kRuntime, SpectrumPlus2ARuntime,
@@ -1906,7 +1906,7 @@ where
     M: MachineCore,
     Q: SessionQueryProvider<M>,
 {
-    // Per-step timing matches runtime-commodore-c64::tests::common::press_key:
+    // Per-step timing matches emu198x-runtime-commodore-c64::tests::common::press_key:
     // queue press → run 3 frames → queue release. The release event fires
     // on the next `run_frames` (next step's advance or the boot wait).
     let mut frames_consumed: u32 = 0;

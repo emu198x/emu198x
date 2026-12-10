@@ -83,7 +83,7 @@ SURVEY_COMMAND = (
     "--locked",
     "--release",
     "-p",
-    "runtime-commodore-c64",
+    "emu198x-runtime-commodore-c64",
     "--test",
     "vicii_testbench",
     "survey_testbench_categories",

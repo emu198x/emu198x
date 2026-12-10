@@ -44,17 +44,17 @@ pub(super) fn create(
         #[cfg(feature = "commodore-c64")]
         // With the C64's own queries: tape autoload waits on `tape.loaded`
         // and the screen text.
-        "commodore-c64" => build_with_queries::<runtime_commodore_c64::C64Runtime, _>(
+        "commodore-c64" => build_with_queries::<emu198x_runtime_commodore_c64::C64Runtime, _>(
             variant,
             firmware,
-            runtime_commodore_c64::C64SessionQueryProvider,
+            emu198x_runtime_commodore_c64::C64SessionQueryProvider,
         ),
         #[cfg(feature = "commodore-c128")]
         // The family's queries too, for boot detection and the screen text.
-        "commodore-c128" => build_with_queries::<runtime_commodore_c64::C128Runtime, _>(
+        "commodore-c128" => build_with_queries::<emu198x_runtime_commodore_c64::C128Runtime, _>(
             variant,
             firmware,
-            runtime_commodore_c64::C64SessionQueryProvider,
+            emu198x_runtime_commodore_c64::C64SessionQueryProvider,
         ),
         #[cfg(feature = "commodore-pet")]
         "commodore-pet" => build::<emu198x_runtime_commodore_pet::PetRuntime>(variant, firmware),
@@ -173,11 +173,11 @@ pub(super) fn catalogue() -> Vec<Value> {
         "commodore-amiga",
     ));
     #[cfg(feature = "commodore-c64")]
-    result.extend(profiles::<runtime_commodore_c64::C64Runtime>(
+    result.extend(profiles::<emu198x_runtime_commodore_c64::C64Runtime>(
         "commodore-c64",
     ));
     #[cfg(feature = "commodore-c128")]
-    result.extend(profiles::<runtime_commodore_c64::C128Runtime>(
+    result.extend(profiles::<emu198x_runtime_commodore_c64::C128Runtime>(
         "commodore-c128",
     ));
     #[cfg(feature = "commodore-pet")]

@@ -13,11 +13,11 @@
 //! Each serialises its result as JSON text, like the shell's generic
 //! `ScriptStepTool`.
 
-use emu198x_shell::HeadlessSession;
-use emu198x_shell::mcp::{Tool, ToolError, ToolRegistry, ToolResponse};
-use runtime_commodore_c64::{
+use emu198x_runtime_commodore_c64::{
     AsC64Runtime, C64Runtime, C64RuntimeKind, C64SessionQueryProvider, DriveKind,
 };
+use emu198x_shell::HeadlessSession;
+use emu198x_shell::mcp::{Tool, ToolError, ToolRegistry, ToolResponse};
 use serde_json::{Value, json};
 
 /// The C64-family MCP session type — the context all its tools run against.
@@ -361,12 +361,12 @@ pub fn register_c64_tools(registry: &mut ToolRegistry<C64Session>) {
 #[cfg(test)]
 mod tests {
     use super::{SetPortDriveTool, SetScreenTool, register_c64_tools};
+    use emu198x_runtime_commodore_c64::{
+        C64Runtime, C64RuntimeKind, C64SessionQueryProvider, C128Model, Model,
+    };
     use emu198x_shell::HeadlessSession;
     use emu198x_shell::mcp::{JsonRpcId, JsonRpcRequest, Server, ServerInfo, Tool, ToolContent};
     use emu198x_shell::mcp_tools::register_tools_for;
-    use runtime_commodore_c64::{
-        C64Runtime, C64RuntimeKind, C64SessionQueryProvider, C128Model, Model,
-    };
     use serde_json::{Value, json};
 
     type C64Session = HeadlessSession<C64RuntimeKind, C64SessionQueryProvider>;

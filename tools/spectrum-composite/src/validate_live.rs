@@ -220,8 +220,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("live Spectrum: {ms:.3} ms");
     // ROM-free C64 handoff; real-ROM path optional through existing fixture files.
     let read_or_blank = |path: &str, size| fs::read(path).unwrap_or_else(|_| vec![0; size]);
-    let mut c64 = runtime_commodore_c64::C64Runtime::new(
-        runtime_commodore_c64::Model::C64PalBreadbin,
+    let mut c64 = emu198x_runtime_commodore_c64::C64Runtime::new(
+        emu198x_runtime_commodore_c64::Model::C64PalBreadbin,
         read_or_blank("../roms/c64/kernal.rom", 8192),
         read_or_blank("../roms/c64/basic.rom", 8192),
         read_or_blank("../roms/c64/chargen.rom", 4096),
