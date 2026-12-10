@@ -41,18 +41,14 @@ fn slow_ram_accessible_at_c00000() {
 #[test]
 fn slow_ram_not_present_by_default() {
     let Some(rom) = load_kickstart() else { return };
-    let amiga = AmigaOcs::new(rom);
-    // Reads from the slow-RAM range return floating-bus residue
-    // when the expansion isn't installed. Two reads in a row must
-    // match each other (no device is driving new data onto the bus
-    // from this region).
-    let first = amiga.read_word(0x00C00000);
-    let second = amiga.read_word(0x00C00004);
-    assert_eq!(
-        first, second,
-        "Unmapped slow-RAM reads should return identical \
-         floating-bus residue"
-    );
+    let mut amiga = AmigaOcs::new(rom);
+    // Without the expansion, Gary sends the slow-RAM range to the custom
+    // registers (vAmigaTS Memory/Rom/mirror customC1 A500+ photo), so a
+    // write there lands in RAM nowhere and reaches INTENA instead.
+    amiga.poke_word(0x00DF_F09A, 0x7FFF);
+    amiga.poke_word(0x00C0_009A, 0xC000);
+    assert_eq!(amiga.read_word(0x00C0_001C), 0x4000);
+    assert_eq!(amiga.read_word(0x00DF_F01C), 0x4000);
 }
 
 #[test]
