@@ -290,13 +290,13 @@ data = [
 # The suite's "NES 2A03 interrupt timing" job: the six unmodified
 # cpu_interrupts_v2 ROMs (christopherpow/nes-test-roms, pinned in
 # test-data/nes-cpu-interrupts.md) from the private store. One ignored gate in
-# nes_sweep, chosen by exact name. The suite's job also checked the unpacked
-# ROMs against test-data/nes-cpu-interrupts.sha256, which the generator cannot
-# express, so here the store's tarball checksum is the only integrity check.
+# nes_sweep, chosen by exact name. Each unpacked ROM is checked against
+# test-data/nes-cpu-interrupts.sha256, as the suite's job did.
 # The tarball carries a `nes-cpu-interrupts/` directory of its own, so it is
 # not `bare`; the test joins `cpu_interrupts_v2` onto the root.
 [[repo.corpus]]
 artifact = "nes-cpu-interrupts"
+checksums = "test-data/nes-cpu-interrupts.sha256"
 crate = "emu198x-common-nintendo-nes"
 test = "nes_sweep"
 filter = "cpu_interrupts_v2"

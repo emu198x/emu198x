@@ -385,6 +385,18 @@ class NightlyWorkflow(unittest.TestCase):
         plain = extract_repo.nightly_workflow({"name": "msx", "corpus": [self.SINGLE]})
         self.assertNotIn("--list", plain)
 
+    def test_a_checksum_list_is_checked_inside_the_unpacked_corpus(self) -> None:
+        corpus = {**self.SINGLE, "checksums": "test-data/harte-z80.sha256"}
+        workflow = extract_repo.nightly_workflow({"name": "msx", "corpus": [corpus]})
+        check = "(cd 'harte-z80' && sha256sum -c \"${GITHUB_WORKSPACE}/test-data/harte-z80.sha256\")"
+        self.assertIn(check, workflow)
+        self.assertLess(workflow.index("tar --zstd -xf"), workflow.index(check))
+        self.assertLess(workflow.index(check), workflow.index("- name: Run harte-z80"))
+        bare = extract_repo.nightly_workflow({"name": "msx", "corpus": [{**corpus, "bare": True}]})
+        self.assertLess(bare.index("-C 'harte-z80'"), bare.index(check))
+        plain = extract_repo.nightly_workflow({"name": "msx", "corpus": [self.SINGLE]})
+        self.assertNotIn("${GITHUB_WORKSPACE}", plain)
+
     def test_a_bare_tarball_unpacks_into_a_directory_named_for_it(self) -> None:
         corpus = {**self.SINGLE, "bare": True}
         workflow = extract_repo.nightly_workflow({"name": "msx", "corpus": [corpus]})
@@ -557,6 +569,10 @@ class RepositoryList(unittest.TestCase):
                             self.assertIn(crate, repo["crates"])
                         continue
                     self.assertIn(corpus["crate"], repo["crates"])
+                    if "checksums" in corpus:
+                        # The list must travel with the crates it guards.
+                        self.assertIn(corpus["checksums"], repo.get("data", []))
+                        self.assertTrue((ROOT / corpus["checksums"]).is_file())
                     test = ROOT / "crates" / corpus["crate"] / "tests" / f"{corpus['test']}.rs"
                     self.assertTrue(test.exists(), test)
                     if corpus.get("filter"):
