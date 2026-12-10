@@ -18,7 +18,7 @@ default = ["ui"]
 ui = ["dep:emu198x-ui"]
 
 [dependencies]
-emu198x-common-tandy-coco = { path = "../emu198x-common-tandy-coco", version = "0.53.0" }
+emu198x-common-tandy-coco = "0.53.3"
 emu198x-shell = { workspace = true }
 emu198x-ui = { path = "../emu198x-ui", version = "0.46.0", optional = true }
 format198x-dragon-data-dragon-bin = "0.1.0"
@@ -27,7 +27,7 @@ format198x-dragon-data-dragon-disk = "0.1.1"
 format198x-dragon-data-dragon-pak = "0.1.0"
 emu198x-motorola-vdg-6847 = "0.1.0"
 png = { workspace = true }
-emu198x-runtime-tandy-coco = { path = "../emu198x-runtime-tandy-coco", version = "0.53.0" }
+emu198x-runtime-tandy-coco = "0.53.3"
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror.workspace = true

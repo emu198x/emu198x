@@ -10,7 +10,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-emu198x-common-acorn-cassette = { path = "../emu198x-common-acorn-cassette", version = "0.53.0", features = ["uef"] }
+emu198x-common-acorn-cassette = { version = "0.53.3", features = ["uef"] }
 emu198x-shell = { workspace = true }
 emu198x-machine-acorn-electron = { path = "../emu198x-machine-acorn-electron", version = "0.53.0" }
 postcard = { workspace = true }
