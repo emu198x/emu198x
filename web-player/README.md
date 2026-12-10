@@ -92,7 +92,7 @@ remain documented in `crates/emu198x-commodore-web/README.md`.
 This worker check does not establish browser-specific performance or audible
 output. In particular, the synthetic logo cartridges do not validate a game's
 soundtrack. Browser/device performance and broader software coverage are still to be
-measured; since 2026-09-23 they no longer block publication (see the umbrella's decision
+measured; since 2026-09-23 they no longer block publication (see the 198x family's decision
 *Browser players on both public sites* (private)). Publishing the catalogue is not a claim
 that every title or peripheral works.
 

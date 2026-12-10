@@ -6,7 +6,7 @@ the site's best "inner workings" material (the project's local working notes, si
 retired) is deliberately gitignored, so no public site can be
 built from it as-is. Companion to
 [`per-system-status-docs.md`](per-system-status-docs.md) and
-the umbrella's decision *Emu198x best-in-class* (private)
+the 198x family's decision *Emu198x best-in-class* (private)
 (the site hosts the W2 dashboards and W4 compat DB).
 
 ## The decision

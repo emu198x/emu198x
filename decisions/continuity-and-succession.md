@@ -2,7 +2,7 @@
 
 **Date:** 2026-07-03
 **Status:** Active. Companion to the best-in-class programme
-(the umbrella's decision *Emu198x best-in-class* (private),
+(the 198x family's decision *Emu198x best-in-class* (private),
 [`2026-07-03-best-in-class-programme.md`](https://github.com/emu198x/docs/blob/main/plans/2026-07-03-best-in-class-programme.md)).
 Written because a `ce-ideate` stress-test named single-author fragility as the
 programme's largest uninsured risk, and the programme *adds* solo-operator load
@@ -29,7 +29,7 @@ lose and the context is fresh.
 
 Resumability rests on assets the project already has, made explicit:
 
-- **The decision-record corpus** (`decisions/`, and the umbrella's decision records) is the *why* a successor needs — every load-bearing choice with
+- **The decision-record corpus** (`decisions/`, and the 198x family's decision records) is the *why* a successor needs — every load-bearing choice with
   its rationale and drift triggers. It is already the succession mechanism; this
   record names it as one.
 - **The agent-native surface** (MCP, deterministic headless machines, the

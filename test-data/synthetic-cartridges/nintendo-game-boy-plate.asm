@@ -8,7 +8,7 @@
 ;
 ; ## The mark
 ;
-; the umbrella's decision *The family visual identity* (private) makes the mark a divider plate:
+; the 198x family's decision *The family visual identity* (private) makes the mark a divider plate:
 ; two cells with a full-height rule between them, the prefix cell filled and
 ; the `198x` cell never varying, framed in a constant house brown. It offers a
 ; **filled** rendering for "where the plate must hold on its own" — which a

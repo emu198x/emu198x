@@ -1,6 +1,6 @@
 # Publish the browser packages to npm, from each release, via trusted publishing.
 #
-# Two packages (the umbrella's decision *Browser bundles ship as npm packages, built once by their producer* (private)):
+# Two packages (the 198x family's decision *Browser bundles ship as npm packages, built once by their producer* (private)):
 #   @emu198x/player       the whole browser player, at the release's version;
 #   @emu198x/zx-spectrum  the Spectrum module, at the release's version.
 #

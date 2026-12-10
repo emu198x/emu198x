@@ -1419,7 +1419,7 @@ impl C64Runtime {
 
 // 6502 debug target via the shared macro (`direct`: `machine: C64` is eager, not
 // `Option`). Disassembles through the Asm198x spec crate. See
-// the umbrella's decision *Wire Emu198x to consume the Asm198x ISA disassembler (rung 1)* (private).
+// the 198x family's decision *Wire Emu198x to consume the Asm198x ISA disassembler (rung 1)* (private).
 emu198x_shell::impl_6502_debug_primitives!(C64Runtime, direct);
 // The C128's 8502 the same way. The macro reaches the runtime's private
 // fields, so both invocations live here beside the struct.

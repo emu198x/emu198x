@@ -35,7 +35,7 @@ exceptions)."
 - **A format adapter becomes a feature of the crate whose types it
   produces**, not a crate of its own. Format198x crates stay dependency-free
   and never see emulator types
-  (the umbrella's decision *Emu198x's format layouts move to Format198x* (private)),
+  (the 198x family's decision *Emu198x's format layouts move to Format198x* (private)),
   so the binding from a published layout to emulator types lives on the
   emulator side, behind an optional feature: the TZX binding becomes
   `emu198x-tape-playback`'s `tzx` feature, and the DSK binding becomes
@@ -172,7 +172,7 @@ published versions, never `git` + `rev` pins.
    family uses moves with that family.~~ *(Superseded 2026-10-25: every
    chip gets its own repository; see § Amendment 2026-10-25.)*
 3. **Format layouts go to Format198x**, under
-   the umbrella's decision *Emu198x's format layouts move to Format198x* (private).
+   the 198x family's decision *Emu198x's format layouts move to Format198x* (private).
 4. **One repository per system family**, single-machine families included,
    holding its machines, runtimes, ~~family-only chips~~ and binaries.
    *(Chips leave too since 2026-10-25.)*

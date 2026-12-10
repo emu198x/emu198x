@@ -41,7 +41,7 @@ docs/Reference/
 # Vendored third-party reference emulators (Layer 5 reference-implementations,
 # grouped by-system with hand-written INDEX.md entry points). Large local-only
 # checkout — never committed; read freely for implementation precedent. See the
-# the umbrella's project context (private), "emulators/" entry.
+# the 198x family's shared project context (private), "emulators/" entry.
 emulators/
 
 # Generated while building the portable Paula-audio corpus.

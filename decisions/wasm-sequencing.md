@@ -2,7 +2,7 @@
 
 **Current scope — 2026-09-22:** Steve authorised a shared browser-player
 rollout on Code198x system pages and the Emu198x site, following the C64/A500
-prototype. This supersedes the public-player/BYO-ROM deferral below. The umbrella's decision *Browser players on both public sites* (private) binds
+prototype. This supersedes the public-player/BYO-ROM deferral below. The 198x family's decision *Browser players on both public sites* (private) binds
 ownership and rollout; [the player](../web-player/README.md) documents the
 implementation. The local inline catalogue covers 30 families and 91 variants,
 with native/WASM execution parity checked separately from compilation. Broader
@@ -20,7 +20,7 @@ running curriculum-owned code, on firmware-permission systems
 before October. The deferral **stands** for everything else this
 record rejected — general demo pages, BYO-ROM play in the browser,
 and marketing the project "web-ready". Binding scope at
-the umbrella's decision *Emu198x best-in-class* (private).
+the 198x family's decision *Emu198x best-in-class* (private).
 Originally: Locked. Resolves the WASM sequencing question that
 appeared in the post-October roadmap's open-questions list. The
 question was "which system ships first to WASM?"; the answer was
@@ -206,7 +206,7 @@ AROS m68k main/extended ROM pair, requested in the follow-up evaluation.
 ### 2026-07-03 — Superseded in part: curriculum embeds are in scope
 
 During the best-in-class strategy session
-(the umbrella's decision *Emu198x best-in-class* (private)),
+(the 198x family's decision *Emu198x best-in-class* (private)),
 WASM was named a strategic priority — then this record surfaced as a
 direct contradiction and was resolved explicitly rather than
 shadowed. Steve chose **supersede for curriculum embeds**:

@@ -49,7 +49,7 @@ def assemble(source: Path, dialect: str) -> bytes:
 # The mark
 # --------------------------------------------------------------------------
 #
-# the umbrella's decision *The family visual identity* (private) makes the family mark a divider
+# the 198x family's decision *The family visual identity* (private) makes the family mark a divider
 # plate: two cells with a full-height rule between them, the prefix cell
 # filled and the `198x` cell never varying, framed in a constant house brown.
 # The **filled** rendering is the one for "where the plate must hold on its
