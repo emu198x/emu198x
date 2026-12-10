@@ -1534,10 +1534,11 @@ mod tests {
         let mut machine = Spectrum48k::new();
         machine.advance_halfcycles(137);
         let bytes = serde_json::to_vec(&machine).expect("serialize 48K machine");
-        let restored: Spectrum48k = serde_json::from_slice(&bytes).expect("restore 48K machine");
+        let mut restored: Spectrum48k =
+            serde_json::from_slice(&bytes).expect("restore 48K machine");
+        restored.restore_volatile_refs();
         assert_eq!(machine.frame_position(), restored.frame_position());
         machine.advance_halfcycles(23);
-        let mut restored = restored;
         restored.advance_halfcycles(23);
         assert_eq!(machine.frame_position(), restored.frame_position());
     }
@@ -1549,6 +1550,7 @@ mod tests {
         let bytes = serde_json::to_vec(&machine).expect("serialize near frame boundary");
         let mut restored: Spectrum48k =
             serde_json::from_slice(&bytes).expect("restore near frame boundary");
+        restored.restore_volatile_refs();
         machine.advance_halfcycles(9);
         restored.advance_halfcycles(9);
         assert_eq!(machine.frame_position(), restored.frame_position());
