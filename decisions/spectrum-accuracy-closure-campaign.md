@@ -58,7 +58,7 @@ does broad improvement stop?".
 ## Evidence supporting the assessment
 
 Every figure below is a fresh run at `a19de51c`, not inherited from
-[`tests/spectrum.md`](../knowledge/tests/spectrum.md), which was last refreshed
+the Spectrum test-results note in the project's local working notes (since retired), which was last refreshed
 2026-05-31 with 47 Spectrum-crate commits landing since.
 
 **The baseline is complete and the foundation is restored.** The CPU layer and
@@ -317,7 +317,7 @@ This campaign does not expand into every Spectrum clone or peripheral.
 - **Scorpion ZS-256 screen rendering** stays out. It is a clone outside the
   October target, the three interacting fixes are already researched against
   Fuse's `machines/scorpion.c` and written up in
-  [`tests/spectrum.md`](../knowledge/tests/spectrum.md), and they can land in one focused
+  the Spectrum test-results note in the project's local working notes (since retired), and they can land in one focused
   session whenever that work is scheduled.
 - **Pentagon** breadth does not keep the campaign open. Note the tension: the
   newly identified `testInt.tap` is Pentagon-aware, so Pentagon evidence may
@@ -392,7 +392,7 @@ evidence, or an explicit expansion of the supported configuration claim.
 - [C64 accuracy closure campaign](c64-accuracy-closure-campaign.md)
 - [Amiga accuracy closure campaign](amiga-accuracy-closure-campaign.md)
 - [October catalogue](october-catalogue.md)
-- [Spectrum test results](../knowledge/tests/spectrum.md)
+- Spectrum test results, in the project's local working notes (since retired)
 - Spectrum contention (the project's local working notes (since retired))
 - Floating-bus accuracy (the project's local working notes (since retired))
 - [Accuracy corpora](../test-data/accuracy-corpora.md)

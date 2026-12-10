@@ -744,8 +744,8 @@ boot stalls before clearing the registers).
 ### Static-analysis pass (probe written, runtime exec deferred)
 
 Walked the Kickstart 1.3 boot path against our memory / Gary / CPU-bus
-implementation and the V37 boot trace at
-`~/Projects/Emu198x-Reference/_organised/by-system/commodore-amiga/amiga-rom-boot-traces.md`
+implementation and the V37 boot trace in the project's own annotated disassembly of the
+Kickstart V37.175 (2.04) ROM (unpublished)
 (V33 and V34 are documented to use the same shape, only the chip-RAM
 probe ceiling and expansion-RAM probe range differ — V33 stops at 512K
 chip and probes $C00000-$C80000).

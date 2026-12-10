@@ -3,8 +3,7 @@
 //! The 16-colour palette is derived directly from the per-primary
 //! emitter currents Chris Smith documents in Table 16-1 of *The ZX
 //! Spectrum ULA: How to design a microcomputer* (Chapter 16, Analogue
-//! Video), distilled in the reference library at
-//! `~/Projects/Emu198x-Reference/_organised/by-system/zx-spectrum/zx-spectrum-ula-chapter-16-analogue-video.md`.
+//! Video; Chris Smith, ZX Design and Media, 2010).
 //!
 //! ## Silicon basis
 //!

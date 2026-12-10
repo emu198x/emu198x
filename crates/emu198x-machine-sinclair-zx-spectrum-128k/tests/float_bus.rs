@@ -21,8 +21,9 @@
 //! different scan-0 alignment).
 //!
 //! Upstream: <https://github.com/oldbit-com/Spectron> ships `Float128k.tap`
-//! alongside `Float48k.tap`. Reference catalogue:
-//! `Emu198x-Reference/_organised/by-topic/testing-suites/spectrum-test-roms.md`.
+//! alongside `Float48k.tap`. The floating-bus timing test
+//! is discussed in the World of Spectrum forum thread "Contention and floating
+//! bus timing" <https://worldofspectrum.org/forums/discussion/17551>.
 //!
 //! Run with:
 //!

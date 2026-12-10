@@ -43,8 +43,7 @@ write it down as tests, before touching any code.
 **Inputs:**
 
 - The archive source: `crates/<name>-archive/src/`
-- The Amiga Hardware Reference Manual text at
-  `~/Projects/Emu198x-Reference/_organised/by-system/commodore-amiga/amiga-hardware-reference-manual-3rd-edition.txt`
+- The *Amiga Hardware Reference Manual*, 3rd edition (Commodore-Amiga, Addison-Wesley, 1991)
 - WinUAE: `~/Projects/Emu198x-Unclean/WinUAE/*.cpp`
 - vAmiga: `~/Projects/Emu198x-Unclean/vAmiga/Core/**/*.cpp`
 - AROS if relevant: `~/Projects/Emu198x-Unclean/aros-timer/` (more to add)

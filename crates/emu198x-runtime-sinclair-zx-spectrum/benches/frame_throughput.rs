@@ -4,8 +4,8 @@
 //! two SOLID workhorse variants (48K + 128K) after a fixed boot
 //! warm-up. Divides cleanly into the real-frame wall-clock
 //! (~19.97 ms for both PAL variants) to give the "× realtime"
-//! multiplier the docs quote in `knowledge/tests/spectrum.md`
-//! § Performance.
+//! multiplier the docs quote (in the project's local working notes, since
+//! retired).
 //!
 //! Real ROMs are resolved from `$EMU198X_SPECTRUM_48K_ROM` /
 //! `$EMU198X_SPECTRUM_128K_ROM_DIR` (defaulting to
