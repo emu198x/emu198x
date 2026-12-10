@@ -1,5 +1,6 @@
-//! 48K Ferranti source model. Primary source: umbrella reference/by-system/
-//! sinclair-zx-spectrum/zx-spectrum-ula-chapter-16-analogue-video.md.
+//! 48K Ferranti source model. Primary source: Chris Smith, *The ZX Spectrum
+//! ULA: How to design a microcomputer* (ZX Design and Media), Chapter 16,
+//! "Analogue Video".
 //! Gains and bright-yellow's shadowed table cell remain calibration assumptions.
 use std::sync::LazyLock;
 pub(crate) static LEVELS: LazyLock<[[f32; 4]; 16]> = LazyLock::new(|| {

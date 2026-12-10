@@ -61,9 +61,8 @@ the original native output exposed $22. All 48 restore checkpoints replay
 identical chip state, IRQs, mixer samples and final snapshot bytes, and now
 preserve the reference-correct audible interval.
 
-Primary evidence:
-`reference/by-system/commodore-amiga/2026-paula-live-attachment-observations.md`
-in the umbrella repository. Physical ADKCON latency, complete DMAL timing,
+Primary evidence: the project's own measurements of Paula live attachment
+(unpublished). Physical ADKCON latency, complete DMAL timing,
 target-channel playback and analogue/PWM response remain outside this probe.
 
 Run the enforced gates with:

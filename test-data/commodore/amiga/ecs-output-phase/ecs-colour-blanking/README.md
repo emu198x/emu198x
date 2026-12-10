@@ -10,8 +10,8 @@ Lisa programmed-blank comparator tick. Neither changes framebuffer geometry
 or snapshot 53's saved layout. The subsequently approved ECS blanking stages
 are implemented in snapshot 54; `stage54/` retains their separate results.
 
-The primary observation record is
-[`2026-ecs-colour-blanking-observations.md`](../../../../../../../reference/by-system/commodore-amiga/2026-ecs-colour-blanking-observations.md).
+The primary observation record is the project's own measurements of ECS Copper
+colour and programmable blanking (unpublished).
 The implementation, approved design and remaining work are in
 [`2026-10-07-amiga-ecs-colour-blanking.md`](../../../../../../docs/plans/2026-10-07-amiga-ecs-colour-blanking.md).
 

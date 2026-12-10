@@ -11,8 +11,9 @@
 //! predicts.
 //!
 //! The canonical side is computed here rather than taken from an external
-//! table, from the delay pattern and display geometry in
-//! `reference/by-system/sinclair-zx-spectrum/ula-timing-expanded.md`:
+//! table, from the delay pattern and display geometry in Chris Smith, *The ZX
+//! Spectrum ULA: How to design a microcomputer* (ZX Design and Media),
+//! Chapters 11 and 18:
 //! `[6,5,4,3,2,1,0,0]` repeating over the first 128 T-states of each of the
 //! 192 display lines. Contention is applied once at the start of each
 //! M-cycle, per Smith's `CLKWAIT = (C3 OR C2) AND /Border AND A14 AND /A15

@@ -32,9 +32,8 @@ malformed histories/areas must be rejected atomically.
 
 Pinned WinUAE's `anti_prehandler`/`samplexx_anti_handler` supplies the inspected
 time-integration precedent. This is interval averaging, not its separate
-band-limited sinc path or a physical PWM oracle. The primary evidence is
-`reference/by-system/commodore-amiga/2026-paula-host-sampling-observations.md`
-in the umbrella repository. Full bandwidth rejection and the volume-counter
+band-limited sinc path or a physical PWM oracle. The primary evidence is the project's own measurements of Paula host sampling
+(unpublished). Full bandwidth rejection and the volume-counter
 phase remain explicit open issues.
 
 Final validation: 303 runtime tests pass (30 existing ignored diagnostics),

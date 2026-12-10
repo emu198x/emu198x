@@ -31,10 +31,9 @@ it does not drive the CPU's WAIT input. Z80 refresh does not sample WAIT.
 - Held Amstrad +3 manual, PDF p275 (Part 30 reference information): explicitly
   specifies wait-state control for contended RAM. PDF p201 distinguishes the
   older Spectrum refresh interaction from the +3, where it does not occur.
-  Source record: umbrella `reference/by-system/sinclair-zx-spectrum/`
-  `zx-spectrum-plus-3-manual-amstrad.source.json`.
-- Existing primary-library `ula-timing-expanded.md`, Memory Contention, already
-  states that Ferranti clock stretching must not be carried across to Amstrad.
+  Source: *ZX Spectrum +3 Manual* (Amstrad).
+- The project's reference notes on ULA timing (unpublished), Memory Contention,
+  already state that Ferranti clock stretching must not be carried across to Amstrad.
 - Held +3 service manual circuit diagram pp18-19: CPU clock and WAIT wiring.
   Original archive SHA-256:
   1542ce2ce5eed4da4c6dbb901f8c3cd2ab4eb65663c25d4be28b7bbc13ae14c2.

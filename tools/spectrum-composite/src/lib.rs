@@ -1,7 +1,7 @@
 //! Offline 48K PAL experiment. This is an ideal-clock decoder, not a TV PLL.
 //!
-//! ULA pin voltages: Smith, Chapter 16, Tables 16-1/2/3, as held in
-//! reference/by-system/sinclair-zx-spectrum/zx-spectrum-ula-chapter-16-analogue-video.md.
+//! ULA pin voltages: Smith, Chapter 16, Tables 16-1/2/3 (Chris Smith, *The ZX
+//! Spectrum ULA: How to design a microcomputer*, ZX Design and Media).
 //! Horizontal schedule: Chapter 11, Table 11-1 (6C ULA). Receiver FIRs and
 //! gain calibration are explicit experimental assumptions, not measured hardware.
 

@@ -1,7 +1,7 @@
 //! Pentagon 128 machine.
 //!
 //! Source references:
-//! - `knowledge/systems/spectrum/variants.md`
+//! - the project's local working notes on Spectrum variants (since retired)
 //! - Adapted from `../Emu198x-Older/crates/emu198x-machine-pentagon-128/src/lib.rs`
 //!
 //! Hardware:

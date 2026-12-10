@@ -16,7 +16,7 @@ Evidence: [published hardware reports](https://github.com/redcode/ZXSpectrum/wik
 retrieved 2026-09-24 at wiki revision
 `4b9e47af926cbb46972db5cdc99badaa2fb3d771` (page last changed at
 `82cbd53757f7810adec2fb1555dfc9e34cf80d03`). Primary family reference:
-`198x/reference/by-system/sinclair-zx-spectrum/zx-spectrum-128k-timing-profiles.md`.
+the project's own notes on the 128K timing-survey profiles (unpublished).
 The reports are attributed physical-machine observations; this project has
 not made a new hardware capture. The supplied early-timing screenshot also
 matches, but its capture device is unspecified.

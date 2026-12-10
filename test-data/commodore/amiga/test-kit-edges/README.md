@@ -5,8 +5,8 @@ exact after restoring the final odd Copper request cell and retaining
 Denise's horizontal display-window latch across counter resets. Framebuffer
 geometry and reference contracts remain unchanged.
 
-The [primary observations](../../../../../../reference/by-system/commodore-amiga/2026-test-kit-display-edge-observations.md)
-record the guest source, pinned reference sources, measured failures and
+The primary observations (the project's own measurements of Test Kit right-edge
+timing, unpublished) record the guest source, pinned reference sources, measured failures and
 signal interpretation. Native trace excerpts here preserve the failing
 boundaries. They are diagnostic observations from Emu198x, not independent
 reference data. Their provenance file hashes the complete scratch traces.

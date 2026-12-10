@@ -17,7 +17,7 @@ clears busy on seek completion instead; retain this disagreement explicitly.
    motion; keep bounded tick limits and actual pending/status assertions. Run all
    controller tests, Clippy and formatting. Retain logs and push parent patch.
 
-Sources: shared primary reference `reference/by-topic/fdc-765/upd765-data-sheet-dec78.md`
+Sources: primary reference NEC μPD765 Single/Double Density Floppy Disk Controller data sheet (NEC Microcomputers, Inc., December 1978)
 (Seek/Recalibrate/SIS printedpp15–16); later NEC A/B transcription Seek section
 https://www.tiffe.de/Robotron/Bausteinuebersicht/FDC/necfdc.htm#Seek ; read-only
 MAME `emulators/multi-system/mame/src/devices/machine/upd765.cpp`, Fuse

@@ -6,7 +6,7 @@ Lane: Spectrum launch-hardening. Scope is the standard-sector Write Data path ne
 
 At `5d4de5e4d3f8040c2af89bf36c0e1a5f2041a9d2`, a nine-byte Write Data command against an existing 512-byte sector returns MSR `$80` (idle), instead of requesting CPU-to-controller execution bytes (`$B0`). The decoder recognises the command but `execute_command` has no arm. The execution-buffer write arm has no disk mutation.
 
-Primary reference: umbrella `reference/by-topic/fdc-765/upd765-data-sheet-dec78.md`, NEC December 1978 datasheet, Write Data p.13 and command/status tables. Vendored implementation precedent: `emulators/zx-spectrum/fuse-1.7.0/peripherals/disk/upd_fdc.c`, `start_write_data`, `upd_fdc_write_data`, and timeout handling; `machines/specplus3.c` selects a 4 MHz controller and aliases drive selects 2/3 to 0/1. The older archive's controller has the same missing execution arm, so there is no completed implementation to port.
+Primary reference: NEC μPD765 Single/Double Density Floppy Disk Controller data sheet (NEC Microcomputers, Inc., December 1978), Write Data p.13 and command/status tables. Vendored implementation precedent: `emulators/zx-spectrum/fuse-1.7.0/peripherals/disk/upd_fdc.c`, `start_write_data`, `upd_fdc_write_data`, and timeout handling; `machines/specplus3.c` selects a 4 MHz controller and aliases drive selects 2/3 to 0/1. The older archive's controller has the same missing execution arm, so there is no completed implementation to port.
 
 ## Approved contract
 

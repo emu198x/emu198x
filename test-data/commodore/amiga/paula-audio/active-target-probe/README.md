@@ -56,9 +56,8 @@ cargo test --locked --release -p emu198x-commodore-paula-8364 --test active_targ
 cargo test --locked --release -p runtime-commodore-amiga --test paula_active_target -- --nocapture
 ```
 
-Primary evidence:
-`reference/by-system/commodore-amiga/2026-paula-active-target-observations.md`
-in the umbrella repository. This is reference-implementation evidence, not a
+Primary evidence: the project's own measurements of Paula active-target
+behaviour (unpublished). This is reference-implementation evidence, not a
 physical-chip capture. Complete DMAL, physical register latency, arbitrary
 writes within a CCK, volume output-latch timing, PWM and analogue response
 remain outside this comparison. Volume-register agreement does not establish

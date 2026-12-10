@@ -59,8 +59,8 @@ no board filter, and changes the synthetic sine only every eight CCKs to
 stay within the reference's stated event capacity. Empty/non-finite output
 negative controls must be rejected.
 
-Primary evidence:
-`reference/by-system/commodore-amiga/2026-paula-host-bandwidth-observations.md`.
+Primary evidence: the project's own measurements of Paula host bandwidth
+(unpublished).
 The physical PWM phase and the switched analogue circuit remain open.
 The shared helper preserves the caller's clock and saves its tail.
 The Amiga integration delays sampled LED control by 48 host frames to

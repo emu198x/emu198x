@@ -1,5 +1,6 @@
 //! Render scroll delays through Agnus grants, chip RAM and Denise output.
-//! HRM PF1H/PF2H mapping: reference/by-system/commodore-amiga/amiga-graphics-display.md.
+//! HRM PF1H/PF2H mapping: *Amiga Hardware Reference Manual* (Commodore, 1985),
+//! BPLCON1.
 //! Resolution/fetch masks: vendored WinUAE drawing.cpp update_bplcon1().
 use common_commodore_amiga::{
     denise::{BitplaneDmaFetch, Denise},

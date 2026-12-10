@@ -24,8 +24,7 @@ B read or pointer update. `red.log` retains that failure. `green.log`
 records the corrected standard C read/write at CCK 2/4 and B-enabled
 B/C/D transfers at 2/3/6.
 
-Primary evidence and limits are recorded in
-`reference/by-system/commodore-amiga/2026-line-blitter-stage-observations.md`
-at the umbrella level. Nonstandard widths, live control/pointer writes,
+Primary evidence and limits are the project's own measurements of line-blitter
+stages (unpublished). Nonstandard widths, live control/pointer writes,
 exact startup relative to the reference engine and silicon revision
 differences remain outside this probe.

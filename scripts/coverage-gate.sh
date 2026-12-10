@@ -93,7 +93,8 @@ REPORTED_CRATES = [
 ]
 
 # Data-only crates exempt from the line-coverage gate per
-# knowledge/systems/spectrum/solid-status.md (criterion 11). cargo-llvm-cov
+# the project's local working notes on Spectrum solid status (since retired),
+# criterion 11. cargo-llvm-cov
 # reports 0 / 0 lines for them, which would be undefined under the
 # gate's coverage formula anyway. None remain: the Spectrum snapshot types
 # that made `format-sinclair-zx-spectrum-snapshot` data-only now live in

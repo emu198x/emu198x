@@ -30,8 +30,7 @@ const PRG_AUTOLOAD_FRAME: u64 = 120;
 // ninth byte of the PET's.
 //
 // Source: Commodore, *PET/CBM Personal Computer Guide* (1980), Table 6-2 "PET
-// Memory Map (Rev. 3 ROMs)", distilled in
-// reference/by-system/commodore-pet/pet-reference.md.
+// Memory Map (Rev. 3 ROMs)".
 /// Start of BASIC text; the user program area begins at $0401.
 const BASIC_TXTTAB: u16 = 0x0028;
 /// Start of variables, end of variables, end of arrays — all set just past a

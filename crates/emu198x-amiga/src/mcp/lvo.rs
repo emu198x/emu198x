@@ -11,8 +11,8 @@
 //! `Wait` and the trace becomes readable.
 //!
 //! **Source of truth.** Every entry below is parsed from the NDK 3.2
-//! `Include_I/lvo/*.i` files shipped by Commodore, mirrored at
-//! `reference/by-system/commodore-amiga/ndk/ndk-3.2/`.
+//! `Include_I/lvo/*.i` files shipped in the Native Developer Kit for AmigaOS
+//! 3.2 (NDK 3.2 Release 4).
 //! Do NOT hand-edit these tables — regenerate from the NDK source if
 //! the schema changes (the in-repo script
 //! `tools/lvo-from-ndk.py` does the conversion). Hand-edited offsets

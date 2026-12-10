@@ -1,6 +1,6 @@
 //! GxROM (mapper 66): discrete GNROM/MHROM program and character banking.
 //!
-//! Evidence: umbrella reference/by-system/nintendo-nes/gxrom-evidence.md.
+//! Evidence: the project's own implementation notes on GxROM (unpublished).
 //! Nestopia's GxRom/GetBusData models AND bus conflicts; Mesen/ares default
 //! classes omit them. Keep the old-bank ROM byte in the latch calculation.
 use serde::{Deserialize, Serialize};

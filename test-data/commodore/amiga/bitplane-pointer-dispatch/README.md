@@ -8,11 +8,9 @@ word alignment and save-state layout are unchanged.
 
 ## Sources and failing evidence
 
-The original *Amiga Hardware Reference Manual* (1985), Appendix A register
-map, lists BPL6PTL at `$0F6`; its Copper example writes that low half. The
-umbrella reference library retains the primary extract at
-`reference/by-system/commodore-amiga/1985-amiga-hardware-reference-manual.txt`
-(lines 12145–12146 and 3923–3924). WinUAE's `custom.cpp` write dispatch
+The original *Amiga Hardware Reference Manual* (Commodore, 1985), Appendix A
+register map, lists BPL6PTL at `$0F6`; its Copper example writes that low half.
+WinUAE's `custom.cpp` write dispatch
 (cases `$0E0..$0FE`, lines 7499–7514 in the reviewed local reference)
 provides the independent implementation precedent for all eight pairs.
 

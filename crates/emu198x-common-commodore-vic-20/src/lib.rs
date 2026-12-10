@@ -65,8 +65,8 @@ pub enum Vic20Model {
 /// block. BASIC only follows a continuous program area, so a second 8K has to
 /// sit at `$4000` for BASIC to see it.
 ///
-/// Source: Commodore, *Using the 3K, 8K and 16K Memory Expanders* (1982),
-/// `reference/by-system/commodore-vic20/1982-vic-1210-1110-1111-memory-expanders.txt`.
+/// Source: Commodore, *Using the 3K, 8K and 16K Memory Expanders* (1982), held
+/// as "VIC-1210-1110-1111 Memory Expanders" (Commodore, 1982).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Vic20RamExpansion {
     /// VIC-1210 3K expander at `$0400-$0FFF`.

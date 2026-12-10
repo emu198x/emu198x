@@ -2,7 +2,8 @@
 //!
 //! The VDP performs a CPU access only in a memory cycle its scan engine leaves
 //! free, and in Graphics II during active display that is one cycle in 16
-//! (data manual §2.1.5, Table 2-2, at `reference/by-topic/vdp-tms9918/`). The
+//! (*TMS9918A/TMS9928A/TMS9929A Video Display Processors Data Manual*, Texas
+//! Instruments, November 1982, §2.1.5, Table 2-2). The
 //! chip has no wait output, so the Z80 is never held back: a copy loop that
 //! comes round too soon overtakes its last write, and the byte is lost.
 //!
