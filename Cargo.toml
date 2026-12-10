@@ -4,11 +4,6 @@ members = [
     # Active members
     "crates/emu198x-test-skip",
     "crates/common-commodore-amiga",
-    "crates/emu198x-common-commodore-c64",
-    "crates/emu198x-common-commodore-pet",
-    "crates/emu198x-common-commodore-drive-gcr",
-    "crates/emu198x-common-commodore-iec",
-    "crates/emu198x-common-commodore-iec-drive",
     "crates/emu198x-common-sinclair-zx-spectrum",
     "crates/emu198x-common-sinclair-zx-spectrum-48k-class",
     "crates/emu198x-common-sinclair-zx-spectrum-128k-class",
@@ -58,18 +53,8 @@ members = [
     "crates/machine-commodore-amiga-a500-plus-ntsc",
     "crates/machine-commodore-amiga-a600-pal",
     "crates/machine-commodore-amiga-a600-ntsc",
-    "crates/emu198x-common-commodore-c128",
-    "crates/emu198x-machine-commodore-c64-pal-breadbin",
-    "crates/emu198x-machine-commodore-c64-ntsc-breadbin",
-    "crates/emu198x-machine-commodore-c64c-pal",
-    "crates/emu198x-machine-commodore-c64c-ntsc",
-    "crates/emu198x-machine-commodore-c128-pal",
-    "crates/emu198x-machine-commodore-c128-ntsc",
 
     
-    "crates/emu198x-machine-commodore-1541",
-    "crates/emu198x-machine-commodore-1571",
-    "crates/emu198x-machine-commodore-1581",
     "crates/emu198x-machine-sinclair-zx-spectrum-issue1",
     "crates/emu198x-machine-sinclair-zx-spectrum-issue2",
     "crates/emu198x-machine-sinclair-zx-spectrum-issue3",
@@ -127,13 +112,6 @@ members = [
     "crates/machine-atari-520st-ntsc",
     "crates/machine-atari-1040st-pal",
     "crates/machine-atari-1040st-ntsc",
-    "crates/emu198x-machine-commodore-pet-2001n-32k",
-    "crates/emu198x-machine-commodore-pet-2001-320008",
-    "crates/emu198x-machine-commodore-pet-4032",
-    "crates/emu198x-machine-commodore-pet-8032",
-    "crates/emu198x-common-commodore-vic-20",
-    "crates/emu198x-machine-commodore-vic-20-ntsc",
-    "crates/emu198x-machine-commodore-vic-20-pal",
     "crates/common-commodore-amiga-aga",
     "crates/machine-commodore-amiga-a1200-pal",
     "crates/machine-commodore-amiga-a1200-ntsc",
@@ -163,11 +141,8 @@ members = [
     "crates/motorola-68030",
     "crates/motorola-68040",
     "crates/motorola-68k-common",
-    "crates/emu198x-runtime-commodore-c64",
     "crates/emu198x-runtime-atari-800xl",
     "crates/runtime-atari-st",
-    "crates/emu198x-runtime-commodore-pet",
-    "crates/emu198x-runtime-commodore-vic-20",
     "crates/emu198x-runtime-sega-game-gear",
     "crates/runtime-sega-mega-drive",
     "crates/emu198x-runtime-sega-master-system",
@@ -363,5 +338,8 @@ lto = false
 # would not be for the binary's MachineCore. The patch applies only while the
 # in-tree shell's version satisfies what the family crate asks for; a
 # breaking shell release means republishing the family against it first.
+# The ESP AT modem is here for the same reason: the published C64 crates
+# depend on it, and two copies at one version make `-p` ambiguous.
 [patch.crates-io]
 emu198x-shell = { path = "crates/emu198x-shell" }
+emu198x-esp-at-modem = { path = "crates/emu198x-esp-at-modem" }
