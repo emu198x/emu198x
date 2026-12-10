@@ -10,6 +10,3 @@
 # so does a line here that no longer matches, so it cannot rot.
 #
 # See #1200.
-decisions/spectrum-test-oracle-priority.md	../../../Emu198x-Reference/_organised/by-topic/testing-suites/spectrum-test-roms.md
-decisions/spectrum-test-oracle-priority.md	../../../Emu198x-Reference/_organised/known-unknowns.md
-decisions/spectrum-test-oracle-priority.md	../../Emu198x-Reference/_organised/by-topic/testing-suites/spectrum-test-roms.md
