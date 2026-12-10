@@ -35,26 +35,46 @@ pub fn decode(output: &[u8]) -> (Vec<Field>, [u8; 32]) {
 }
 
 /// Compare the full final save with a frozen hash. Version 71 appends a
-/// single zero byte when ERSY holds no latch. Recreate the version-70 bytes
-/// for older hashes so the original expectations still check every field.
-pub fn matches_final_save(current: &[u8], actual: [u8; 32], expected: [u8; 32]) -> bool {
+/// single zero byte when ERSY holds no latch, and version 72 another when no
+/// Copper jump is pending. Recreate the version-71 and version-70 bytes for
+/// older hashes so the original expectations still check every field.
+///
+/// Before version 72, a Copper jump strobed with Copper DMA off loaded the
+/// program counter at once. A save made while such a jump is pending is also
+/// compared as `jump_taken`, the same save with the jump taken, which is what
+/// those versions stored.
+pub fn matches_final_save(
+    current: &[u8],
+    jump_taken: &[u8],
+    actual: [u8; 32],
+    expected: [u8; 32],
+) -> bool {
     use sha2::{Digest, Sha256};
 
     if actual == expected {
         return true;
     }
-    let Some((&0, body)) = current.split_last() else {
-        return false;
-    };
-    if body.first() != Some(&71) {
-        return false;
-    }
-    let v70: [u8; 32] = Sha256::new()
-        .chain_update([70])
-        .chain_update(&body[1..])
-        .finalize()
-        .into();
-    v70 == expected
+    [current, jump_taken].into_iter().any(|save| {
+        if save.first() != Some(&72) {
+            return false;
+        }
+        let mut body = save;
+        for version in [71_u8, 70] {
+            let Some((&0, older)) = body.split_last() else {
+                return false;
+            };
+            body = older;
+            let hash: [u8; 32] = Sha256::new()
+                .chain_update([version])
+                .chain_update(&body[1..])
+                .finalize()
+                .into();
+            if hash == expected {
+                return true;
+            }
+        }
+        false
+    })
 }
 
 /// One approved re-freeze: its directory and the only differences it may

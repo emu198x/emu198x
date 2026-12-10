@@ -127,6 +127,14 @@ impl<M: AmigaMachine> AmigaRuntime<M> {
         snapshot::encode_in_v68_layout(self)
     }
 
+    /// This runtime's save as if a Copper jump strobed with Copper DMA off
+    /// had loaded the program counter at once, as it did before snapshot
+    /// version 72. Tests compare it with final saves frozen before then.
+    #[doc(hidden)]
+    pub fn snapshot_with_copper_jump_taken(&self) -> Result<Vec<u8>, MachineError> {
+        snapshot::encode_with_copper_jump_taken(self)
+    }
+
     // The host descriptor and emitted signal describe the same native samples.
     fn output_pixel_clock_hz(&self) -> f64 {
         self.tick_hz as f64 * 2.0 * f64::from(M::CHIPSET_FB_WIDTH) / f64::from(DISPLAY_WIDTH)

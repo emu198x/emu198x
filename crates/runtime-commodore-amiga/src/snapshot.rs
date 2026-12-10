@@ -62,7 +62,11 @@ use emu198x_peripheral_commodore_amiga_floppy::MAX_DRIVES;
 // Paula's current level, which those saves drove the pins with directly.
 // Version 71 appends the beam readback latch. Older saves with ERSY set
 // initialize the latch from their saved internal beam position.
-const SNAPSHOT_VERSION: u32 = 71;
+// Version 72 appends a Copper jump strobed while Copper DMA was off. Older
+// saves restore with no jump pending.
+const SNAPSHOT_VERSION: u32 = 72;
+/// The version that first appended the beam readback latch.
+const ERSY_TAIL: u32 = 71;
 /// The version that first appended the prefetch latch and Paula IPL stage.
 const IPL_TAIL: u32 = 70;
 /// The version that first appended the C1 bus-cycle state.
@@ -146,11 +150,13 @@ pub(crate) fn encode<M: AmigaMachine>(runtime: &AmigaRuntime<M>) -> Result<Vec<u
         paula_ipl_stage: M::snapshot_paula_ipl_stage(&envelope.machine),
     };
     let ersy_beam_readback = M::snapshot_ersy_beam_readback(&envelope.machine);
-    in_body_layout(|| postcard::to_allocvec(&(&envelope, tail, ersy_beam_readback))).map_err(
-        |reason| MachineError::InvalidSnapshot {
-            reason: reason.to_string(),
-        },
-    )
+    let copper_pending_jump = M::snapshot_copper_pending_jump(&envelope.machine);
+    in_body_layout(|| {
+        postcard::to_allocvec(&(&envelope, tail, ersy_beam_readback, copper_pending_jump))
+    })
+    .map_err(|reason| MachineError::InvalidSnapshot {
+        reason: reason.to_string(),
+    })
 }
 
 /// Encode a runtime's envelope body alone, as version 68 wrote it. Only
@@ -173,6 +179,34 @@ pub(crate) fn encode_in_v68_layout<M: AmigaMachine>(
     // A version this small is one postcard varint byte.
     body[0] = 68;
     Ok(body)
+}
+
+/// Encode a runtime as if a Copper jump strobed with Copper DMA off had
+/// loaded the program counter at once, as before version 72. Only tests use
+/// it, to compare with final saves frozen before then.
+pub(crate) fn encode_with_copper_jump_taken<M: AmigaMachine>(
+    runtime: &AmigaRuntime<M>,
+) -> Result<Vec<u8>, MachineError> {
+    let invalid = |reason: postcard::Error| MachineError::InvalidSnapshot {
+        reason: reason.to_string(),
+    };
+    let bytes = encode(runtime)?;
+    let (mut envelope, tail, ersy_beam_readback, copper_pending_jump) = in_body_layout(|| {
+        postcard::from_bytes::<(
+            SnapshotEnvelopeV68<M>,
+            EnvelopeTail,
+            Option<[u16; 2]>,
+            Option<u8>,
+        )>(&bytes)
+    })
+    .map_err(invalid)?;
+    if let Some(list) = copper_pending_jump {
+        M::take_snapshot_copper_jump(&mut envelope.machine, list);
+    }
+    in_body_layout(|| {
+        postcard::to_allocvec(&(&envelope, tail, ersy_beam_readback, Option::<u8>::None))
+    })
+    .map_err(invalid)
 }
 
 /// Decode postcard bytes into a runtime. Validates the version and
@@ -203,28 +237,39 @@ pub(crate) fn decode<M: AmigaMachine>(
     let invalid = |reason: postcard::Error| MachineError::InvalidSnapshot {
         reason: reason.to_string(),
     };
-    let (mut envelope, tail, ersy_beam_readback) = in_body_layout(|| match version {
-        SNAPSHOT_VERSION => {
-            postcard::from_bytes::<(SnapshotEnvelopeV68<M>, EnvelopeTail, Option<[u16; 2]>)>(bytes)
-        }
-        IPL_TAIL => postcard::from_bytes::<(SnapshotEnvelopeV68<M>, EnvelopeTail)>(bytes)
-            .map(|(envelope, tail)| (envelope, tail, None)),
-        C1_TAIL => postcard::from_bytes::<(SnapshotEnvelopeV68<M>, C1BusSync)>(bytes).map(
-            |(envelope, c1_bus_sync)| {
-                (
-                    envelope,
-                    EnvelopeTail {
-                        c1_bus_sync,
-                        ..EnvelopeTail::default()
-                    },
-                    None,
+    let (mut envelope, tail, ersy_beam_readback, copper_pending_jump) =
+        in_body_layout(|| match version {
+            SNAPSHOT_VERSION => postcard::from_bytes::<(
+                SnapshotEnvelopeV68<M>,
+                EnvelopeTail,
+                Option<[u16; 2]>,
+                Option<u8>,
+            )>(bytes),
+            ERSY_TAIL => {
+                postcard::from_bytes::<(SnapshotEnvelopeV68<M>, EnvelopeTail, Option<[u16; 2]>)>(
+                    bytes,
                 )
-            },
-        ),
-        _ => postcard::from_bytes::<SnapshotEnvelopeV68<M>>(bytes)
-            .map(|envelope| (envelope, EnvelopeTail::default(), None)),
-    })
-    .map_err(invalid)?;
+                .map(|(envelope, tail, readback)| (envelope, tail, readback, None))
+            }
+            IPL_TAIL => postcard::from_bytes::<(SnapshotEnvelopeV68<M>, EnvelopeTail)>(bytes)
+                .map(|(envelope, tail)| (envelope, tail, None, None)),
+            C1_TAIL => postcard::from_bytes::<(SnapshotEnvelopeV68<M>, C1BusSync)>(bytes).map(
+                |(envelope, c1_bus_sync)| {
+                    (
+                        envelope,
+                        EnvelopeTail {
+                            c1_bus_sync,
+                            ..EnvelopeTail::default()
+                        },
+                        None,
+                        None,
+                    )
+                },
+            ),
+            _ => postcard::from_bytes::<SnapshotEnvelopeV68<M>>(bytes)
+                .map(|envelope| (envelope, EnvelopeTail::default(), None, None)),
+        })
+        .map_err(invalid)?;
     M::set_snapshot_c1_bus_sync(&mut envelope.machine, tail.c1_bus_sync);
     M::restore_snapshot_prefetch_interrupt_level(
         &mut envelope.machine,
@@ -281,6 +326,8 @@ pub(crate) fn decode<M: AmigaMachine>(
         M::migrate_v69_snapshot(&mut envelope.machine);
     }
     M::restore_snapshot_ersy_beam_readback(&mut envelope.machine, ersy_beam_readback);
+    M::restore_snapshot_copper_pending_jump(&mut envelope.machine, copper_pending_jump)
+        .map_err(|reason| MachineError::InvalidSnapshot { reason })?;
     let mut candidate_machine = M::build(runtime.firmware_rom(), envelope.config);
     candidate_machine
         .restore_snapshot_state(envelope.machine)
@@ -375,8 +422,10 @@ mod tests {
 
     /// Re-encode an envelope the way `encode` writes the current version.
     fn seal_envelope(envelope: &SnapshotEnvelopeV68<AmigaOcs>, tail: EnvelopeTail) -> Vec<u8> {
-        in_body_layout(|| postcard::to_allocvec(&(envelope, tail, Option::<[u16; 2]>::None)))
-            .expect("encode internal envelope")
+        in_body_layout(|| {
+            postcard::to_allocvec(&(envelope, tail, Option::<[u16; 2]>::None, Option::<u8>::None))
+        })
+        .expect("encode internal envelope")
     }
     use emu198x_commodore_agnus_ocs::{DmaTransfer, DmaTransferTarget};
     use emu198x_peripheral_commodore_amiga_floppy::{Adf, DD};
@@ -611,6 +660,46 @@ mod tests {
         assert_eq!(readback(&restored), live);
         restored.machine_mut().poke_word(0x00df_f100, 0x0100);
         assert_ne!(readback(&restored), live);
+    }
+
+    #[test]
+    fn a_pending_copper_jump_survives_v72_and_older_saves_have_none() {
+        let config = Model::A500OcsPal.config();
+        let blank = || {
+            crate::AmigaA500Rev5PalRuntime::blank_with_config(config).expect("matching fixed owner")
+        };
+        let pending =
+            |runtime: &crate::AmigaA500Rev5PalRuntime| runtime.machine().copper().pending_jump;
+        let mut source = blank();
+        // DMACON: clear COPEN, then strobe COPJMP2 with Copper DMA off.
+        source.machine_mut().poke_word(0x00df_f096, 0x0080);
+        source.machine_mut().poke_word(0x00df_f08a, 0);
+        assert_eq!(pending(&source), Some(2));
+        let saved = encode(&source).expect("encode with a pending jump");
+
+        let mut restored = blank();
+        decode(&mut restored, &saved).expect("restore v72");
+        assert_eq!(pending(&restored), Some(2));
+
+        let (envelope, tail) = open_envelope(&saved);
+        let mut v71 = envelope;
+        v71.version = ERSY_TAIL;
+        let ersy: Option<[u16; 2]> = None;
+        let legacy = in_body_layout(|| postcard::to_allocvec(&(&v71, tail, ersy)))
+            .expect("encode v71 without a pending jump");
+        decode(&mut restored, &legacy).expect("restore v71");
+        assert_eq!(pending(&restored), None);
+
+        let (envelope, tail) = open_envelope(&saved);
+        let forged = in_body_layout(|| postcard::to_allocvec(&(&envelope, tail, ersy, Some(3_u8))))
+            .expect("encode a jump to a third list");
+        assert!(
+            matches!(
+                decode(&mut restored, &forged),
+                Err(MachineError::InvalidSnapshot { .. })
+            ),
+            "a pending jump names list 1 or 2"
+        );
     }
 
     #[test]

@@ -436,6 +436,9 @@ fn original_v67_native_and_boot_phase_continuations_remain_exact() {
                         postcard::from_bytes(&original_output).expect("original packets");
                     assert_eq!(digest(&final_state), original_final_hash);
                     let current_final = restored.snapshot().expect("complete resumed save");
+                    let jump_taken_final = restored
+                        .snapshot_with_copper_jump_taken()
+                        .expect("resumed save with the Copper jump taken");
                     let (actual_fields, actual_hash): (Vec<Field>, [u8; 32]) =
                         postcard::from_bytes(&actual).expect("current packets");
                     assert_eq!(digest(&current_final), actual_hash);
@@ -455,6 +458,7 @@ fn original_v67_native_and_boot_phase_continuations_remain_exact() {
                                 && if refrozen {
                                     refrozen::matches_final_save(
                                         &current_final,
+                                        &jump_taken_final,
                                         actual_hash,
                                         expected_hash,
                                     )
@@ -477,10 +481,11 @@ fn original_v67_native_and_boot_phase_continuations_remain_exact() {
                     if refrozen.is_refrozen(&name) {
                         // A re-freeze that moves the guest's progress has its
                         // own final save, compared whole.
-                        assert_eq!(current_final.first(), Some(&71), "{name}: v71 final save");
+                        assert_eq!(current_final.first(), Some(&72), "{name}: v72 final save");
                         assert!(
                             refrozen::matches_final_save(
                                 &current_final,
+                                &jump_taken_final,
                                 actual_hash,
                                 expected_final_hash
                             ),
@@ -488,8 +493,8 @@ fn original_v67_native_and_boot_phase_continuations_remain_exact() {
                         );
                     } else if cpu_progress_may_differ(model) {
                         // Guest CPU state (registers, counters, bridge phase)
-                        // legitimately differs; the envelope must still be v71.
-                        assert_eq!(current_final.first(), Some(&71), "{name}: v71 final save");
+                        // legitimately differs; the envelope must still be v72.
+                        assert_eq!(current_final.first(), Some(&72), "{name}: v72 final save");
                     } else {
                         legacy_v67::assert_migrated_save(&final_state, &current_final, rtc_added);
                     }

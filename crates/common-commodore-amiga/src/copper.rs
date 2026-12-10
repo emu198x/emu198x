@@ -110,6 +110,16 @@ pub struct Copper {
     /// the two master/4 phases must not let the CPU reuse this consumed cell.
     /// The driver clears it only when the next CCK begins.
     pub bus_used_this_cck: bool,
+    /// A COPJMP1 or COPJMP2 strobe, or the vertical-blank restart, that
+    /// arrived while Copper DMA was off: `Some(1)` or `Some(2)` names the
+    /// location register to load. The program counter is loaded when Copper
+    /// DMA is next on, from that register as it stands then. The A500 photos
+    /// of vAmigaTS `Agnus/Copper/lc` show this: a list pointer changed after
+    /// the strobe but before DMA is enabled is the one the Copper runs. A
+    /// later strobe replaces an earlier one. The runtime envelope carries
+    /// this field, outside the machine payload's serde layout.
+    #[serde(skip)]
+    pub pending_jump: Option<u8>,
 }
 
 impl Copper {
@@ -123,8 +133,31 @@ impl Copper {
         self.cdang = val & 0x0002 != 0;
     }
 
+    /// A COPJMP strobe from the CPU or the vertical-blank restart (`list` 1
+    /// or 2). With Copper DMA on, the program counter loads at once. With it
+    /// off, the jump waits for [`Copper::complete_pending_jump`].
+    pub fn strobe_jump(&mut self, list: u8, copper_dma_enabled: bool) {
+        debug_assert!(list == 1 || list == 2, "Copper list {list}");
+        if !copper_dma_enabled {
+            self.pending_jump = Some(list);
+        } else if list == 2 {
+            self.jump2();
+        } else {
+            self.jump1();
+        }
+    }
+
+    /// Load the program counter for a jump strobed while Copper DMA was off,
+    /// once DMA is on.
+    pub fn complete_pending_jump(&mut self, copper_dma_enabled: bool) {
+        if copper_dma_enabled && let Some(list) = self.pending_jump {
+            self.strobe_jump(list, true);
+        }
+    }
+
     /// COPJMP1 strobe — load PC from COP1LC and clear waiting flag.
     pub fn jump1(&mut self) {
+        self.pending_jump = None;
         self.pc = self.cop1lc;
         self.waiting = false;
         self.wait_blitter_blocked = false;
@@ -138,6 +171,7 @@ impl Copper {
 
     /// COPJMP2 strobe — load PC from COP2LC and clear waiting flag.
     pub fn jump2(&mut self) {
+        self.pending_jump = None;
         self.pc = self.cop2lc;
         self.waiting = false;
         self.wait_blitter_blocked = false;
@@ -1205,5 +1239,68 @@ mod tests {
         assert!(!copper.bus_used_this_cck);
         copper.jump1();
         assert!(!copper.pending_wait_idle);
+    }
+
+    #[test]
+    fn a_jump_strobed_with_copper_dma_off_loads_the_list_pointer_when_dma_returns() {
+        // vAmigaTS Agnus/Copper/lc/lc1 (A500 photo): DMA off at vertical
+        // blank, COP1LC changed in the handler, then DMA on. The Copper runs
+        // the new list.
+        let mut copper = Copper::new();
+        copper.cop1lc = 0x1000;
+        copper.pc = 0x3000;
+        copper.waiting = true;
+        copper.strobe_jump(1, false);
+        assert_eq!(copper.pc, 0x3000, "no load while Copper DMA is off");
+        assert!(copper.waiting);
+
+        copper.cop1lc = 0x2000;
+        copper.complete_pending_jump(false);
+        assert_eq!(copper.pc, 0x3000);
+        copper.complete_pending_jump(true);
+        assert_eq!(
+            copper.pc, 0x2000,
+            "loads COP1LC as it stands when DMA returns"
+        );
+        assert!(!copper.waiting);
+        assert_eq!(copper.pending_jump, None);
+
+        // lc4: once taken, the jump is spent. A pointer changed afterwards
+        // does nothing until the next strobe.
+        copper.cop1lc = 0x4000;
+        copper.complete_pending_jump(true);
+        assert_eq!(copper.pc, 0x2000);
+    }
+
+    #[test]
+    fn a_later_strobe_replaces_a_pending_jump() {
+        // vAmigaTS lc1b (A500 photo): the vertical-blank restart is pending
+        // when the handler strobes COPJMP2 and then changes COP2LC. The
+        // Copper runs the new COP2LC target.
+        let mut copper = Copper::new();
+        copper.cop1lc = 0x1000;
+        copper.cop2lc = 0x2000;
+        copper.strobe_jump(1, false);
+        copper.strobe_jump(2, false);
+        copper.cop2lc = 0x2800;
+        copper.complete_pending_jump(true);
+        assert_eq!(copper.pc, 0x2800);
+
+        // A strobe taken with DMA on clears anything still pending.
+        copper.strobe_jump(2, false);
+        copper.strobe_jump(1, true);
+        assert_eq!(copper.pc, 0x1000);
+        assert_eq!(copper.pending_jump, None);
+    }
+
+    #[test]
+    fn a_jump_strobed_with_copper_dma_on_loads_at_once() {
+        let mut copper = Copper::new();
+        copper.cop2lc = 0x2000;
+        copper.waiting = true;
+        copper.strobe_jump(2, true);
+        assert_eq!(copper.pc, 0x2000);
+        assert!(!copper.waiting);
+        assert_eq!(copper.pending_jump, None);
     }
 }
