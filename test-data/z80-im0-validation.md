@@ -27,7 +27,7 @@ fetch address and read-strobe time, forces NOP, then waits seven half-cycles
 before reading registers. The strobe is one half-cycle beyond the emulator's
 response boundary. This explicitly accounted-for difference is not extra
 interrupt latency. Reproduction adapters and derived observations are retained
-in the private umbrella at `ops/experiments/z80-im0/`; third-party source and
+in the project's own experiment records (unpublished); third-party source and
 binaries remain local. This is simulation, not new physical-chip measurement.
 
 ## Regression coverage

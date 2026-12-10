@@ -40,8 +40,8 @@ containing in-flight tags require the new reader.
 
 The CPU suite, Tom Harte vectors, FUSE final-state compatibility, and ordinary
 ZX81 machine/ULA tests are checked alongside the differential. Original probes,
-measurements and run hashes live privately in the umbrella under
-`ops/experiments/z80-nmi-cutoff/`. Primary-layer interpretation is in the project's own measurements of the NMI
+measurements and run hashes live privately in
+the project's own experiment records (unpublished). Primary-layer interpretation is in the project's own measurements of the NMI
 acceptance deadline (unpublished).
 
 This is selected no-WAIT NMOS die-derived evidence, not physical-chip or CMOS
