@@ -8,6 +8,7 @@ import importlib.util
 import io
 import pathlib
 import re
+import shutil
 import subprocess
 import tempfile
 import textwrap
@@ -433,6 +434,72 @@ class NightlyWorkflow(unittest.TestCase):
 
     def test_a_chip_nightly_installs_nothing(self) -> None:
         self.assertNotIn("apt-get", extract_repo.nightly_workflow({"name": "zilog-z80", "corpus": [self.SINGLE]}))
+
+
+class HandWrittenWorkflows(unittest.TestCase):
+    CORPUS = {"artifact": "a", "crate": "c", "test": "t"}
+
+    def entry(self, tmp: pathlib.Path, names: list[str], **extra: object) -> dict:
+        paths = []
+        for name in names:
+            source = tmp / name
+            source.parent.mkdir(parents=True, exist_ok=True)
+            source.write_text("name: by hand\n# kept: ${{ exactly }}\r\n")
+            # An absolute path stands for itself when joined onto ROOT.
+            paths.append(str(source))
+        return {"name": "test-family", "summary": "fixture", "workflows": paths, **extra}
+
+    def generate(self, entry: dict) -> pathlib.Path:
+        target = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, target)
+        extract_repo.skeleton(entry, target, ["test-crate"], {"serde"})
+        return target
+
+    def test_a_hand_written_workflow_is_copied_verbatim(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            entry = self.entry(pathlib.Path(tmp), ["sub/firmware-boot.yml"])
+            target = self.generate(entry)
+            source = pathlib.Path(tmp) / "sub/firmware-boot.yml"
+            copied = target / ".github/workflows/firmware-boot.yml"
+            self.assertEqual(copied.read_bytes(), source.read_bytes())
+
+    def test_a_hand_written_nightly_sits_beside_the_generated_ones(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            target = self.generate(self.entry(pathlib.Path(tmp), ["nightly-accuracy.yml"]))
+            self.assertTrue((target / ".github/workflows/nightly-accuracy.yml").is_file())
+            self.assertTrue((target / ".github/workflows/ci.yml").is_file())
+
+    def test_a_name_the_generator_writes_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ("ci.yml", "release-plz.yml"):
+                with self.subTest(name=name), self.assertRaises(SystemExit):
+                    extract_repo.hand_written_workflows(self.entry(pathlib.Path(tmp), [name]))
+
+    def test_nightly_is_refused_only_beside_a_corpus(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            entry = self.entry(pathlib.Path(tmp), ["nightly-accuracy.yml"])
+            self.assertEqual(list(extract_repo.hand_written_workflows(entry)), ["nightly-accuracy.yml"])
+            entry["corpus"] = [self.CORPUS]
+            with self.assertRaises(SystemExit):
+                extract_repo.hand_written_workflows(entry)
+
+    def test_two_files_with_one_name_are_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            entry = self.entry(pathlib.Path(tmp), ["a/x.yml", "b/x.yml"])
+            with self.assertRaises(SystemExit):
+                extract_repo.hand_written_workflows(entry)
+
+    def test_a_missing_file_is_refused(self) -> None:
+        with self.assertRaises(SystemExit):
+            extract_repo.hand_written_workflows(
+                {"name": "t", "workflows": ["scripts/extract/no-such-family/missing.yml"]}
+            )
+
+    def test_an_entry_without_the_key_writes_only_the_generated_workflows(self) -> None:
+        target = self.generate({"name": "test-family", "summary": "fixture"})
+        names = sorted(path.name for path in (target / ".github/workflows").iterdir())
+        self.assertEqual(names, sorted(extract_repo.GENERATED_WORKFLOWS))
+        self.assertEqual(extract_repo.hand_written_workflows({"name": "t"}), {})
 
 
 class RepositoryList(unittest.TestCase):
