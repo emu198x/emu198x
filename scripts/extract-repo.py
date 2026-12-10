@@ -538,8 +538,9 @@ An interface shape alone neither proves accuracy nor justifies a rewrite.
 
 - Rust pinned in `rust-toolchain.toml`. Before pushing: `cargo fmt --all --check`,
   `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`.
-- Hardware facts cite the umbrella's `reference/` and `syntheses/`, never another
-  emulator's code.
+- Hardware facts cite the published source by name: title, publisher or author,
+  year, and page or section. Never cite a path into the private reference
+  library, and never another emulator's code.
 - Land work through pull requests, rebase-merged. Every commit subject and PR
   title is a conventional commit; `feat`, `fix`, `perf` and `revert` earn a release.
 - A change to the public API is a change for every machine that uses it. Say what
