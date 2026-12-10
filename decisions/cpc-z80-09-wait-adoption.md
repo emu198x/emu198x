@@ -41,8 +41,9 @@ Caprice32 tabulate totals, while MAME pads memory accesses. Those precedents
 do not independently qualify a new physical release phase. Keep the existing
 phase and require a discriminating hardware observation before changing it.
 
-Primary provenance remains in the umbrella CPC firmware guide and service
-manuals (`reference/by-system/amstrad-cpc/`). Longshot's CRTC Compendium 1.11
+Primary provenance remains in the *CPC464 Firmware* guide (AMSOFT, 1984) and
+the Amstrad CPC464, CPC664 and CPC6128 service manuals (Amstrad Consumer
+Electronics, 1985). Longshot's CRTC Compendium 1.11
 pp. 31, 282, 286 and 290 provides the I/O timing diagrams, instruction costs
 and WAIT discussion; it is available from <https://shaker.logonsystem.eu/>.
 Independent implementations are held under `emulators/amstrad-cpc/` and

@@ -94,7 +94,7 @@ for stable modern presentation. The offscreen `validate-interlace` experiment
 retains explicit field-isolation/bob shader probes, but those modes are not
 selected by the native presenter.
 
-Authority for retained field layout: [Amiga graphics display reference, §1.7](../../../reference/by-system/commodore-amiga/amiga-graphics-display.md).
+Authority for retained field layout: *Amiga Hardware Reference Manual*, 3rd edition (Commodore-Amiga / Addison-Wesley), interlace section.
 Runtime lifecycle tests verify the existing board mapping and completed-row
 boundary. Display simplification does not change the chipset or raw captures.
 
@@ -123,7 +123,8 @@ The default 6 ms and the comparison's 20 ms are provisional, equal-channel
 parameters, not measured profiles for a Commodore monitor or domestic TV.
 Unknown timestamp clocks bypass the model. The A500/A2000 technical reference
 explicitly describes a high-persistence monochrome monitor as reducing
-interlace flicker: [primary manual transcription](../../../reference/by-system/commodore-amiga/commodore-amiga-a500-a2000-technical-reference-manual-1987-commodore-text.docling/commodore-amiga-a500-a2000-technical-reference-manual-1987-commodore-text.md).
+interlace flicker: *Commodore Amiga A500/A2000 Technical Reference Manual*
+(Commodore, 1987).
 It supplies no decay calibration for the present RGB model.
 
 `validate-phosphor` checks the production GPU pass's exponential afterglow,
@@ -137,13 +138,17 @@ and synchronisation to host refresh remain outside this sampled model.
 ## Evidence and limits
 
 Spectrum hardware source:
-[ULA analogue-video distillation](../../../reference/by-system/sinclair-zx-spectrum/zx-spectrum-ula-chapter-16-analogue-video.md).
+Chris Smith, *The ZX Spectrum ULA: How to design a microcomputer* (ZX Design and Media), chapter 16, "Analogue Video".
 C64 calibration provenance:
-[VIC-II measurement/precedent record](../../../reference/by-system/commodore-c64/vic-ii-video-levels.md).
+VICE 3.10 `src/vicii/vicii-color.c`, as reproduced in the project's own
+provenance notes (unpublished); this is implementation precedent, not a
+primary measurement.
 NES measurement provenance:
-[2C02 waveform record](../../../reference/by-system/nintendo-nes/2c02-video-levels.md).
+the NESdev Forums voltage measurement discussion
+<https://forums.nesdev.org/viewtopic.php?t=2113>, community hardware
+measurements rather than a Ricoh specification.
 Amiga connection authority:
-[A520 manual](../../../reference/by-system/commodore-amiga/1988-a520-video-adapter-user-s-manual.md),
+*A520 Video Adapter User's Manual* (Commodore, 1988),
 which distinguishes RGB input from its composite and RF outputs.
 
 This is a sampled electrical receiver over a retained raster, not a complete

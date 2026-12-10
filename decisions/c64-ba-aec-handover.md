@@ -222,6 +222,6 @@ tests and all five strict colour-fetch cases to be rerun.
 - [C64 architecture review](c64-architecture-review.md)
 - [CPU bus interface](cpu-bus-interface.md)
 - [Save state format](save-state-format.md)
-- [MOS 6569 / 6567 VIC-II](../knowledge/chips/mos-vic-ii.md)
+- MOS 6569 / 6567 VIC-II (the project's local working notes, since retired)
 - [C64 VIC-II reference survey](../processes/c64-vicii-vice-survey.md)
 - [VIC-II survey fixture notes](../test-data/commodore/c64/vicii-vice-survey/README.md)

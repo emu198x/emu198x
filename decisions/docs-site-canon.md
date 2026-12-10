@@ -2,8 +2,8 @@
 
 **Date:** 2026-07-03
 **Status:** Active. Resolves the docs-site blocker from the 2026-07-03 audit:
-the site's best "inner workings" material (`knowledge/chips/`,
-`knowledge/systems/`) is deliberately gitignored, so no public site can be
+the site's best "inner workings" material (the project's local working notes, since
+retired) is deliberately gitignored, so no public site can be
 built from it as-is. Companion to
 [`per-system-status-docs.md`](per-system-status-docs.md) and the umbrella
 [`emu198x-best-in-class.md`](../../../decisions/emu198x-best-in-class.md)
@@ -21,7 +21,7 @@ The site consumes three tracked bodies:
 1. **`docs/systems/`** — the per-system status/inner-workings pages (already
    excellent and current; the site's spine).
 2. **`decisions/`** — already tracked and shipping.
-3. **A promoted, curated subset of `knowledge/chips/` + `knowledge/systems/`**
+3. **A promoted, curated subset of the project's local working notes (since retired)**
    — each page passes a **provenance/originality review** before promotion:
    LLM-distilled content citing MAME/WinUAE/reSID/vAmiga must be verified as
    original prose citing the primary `reference/` library, not paraphrased
@@ -48,7 +48,7 @@ Supporting work (part of the site skeleton, from the audit):
   `docs/adding-a-system.md`) — both are synthesis jobs from existing
   material.
 - **No shipped page links to unshippable paths**: gitignored `knowledge/`
-  pages, sibling directories (`reference/`, `../syntheses/`,
+  pages, sibling directories (the umbrella's reference library, its syntheses,
   `emulators/`), or memory files. Cite them as named sources ("VICE's
   `ciat.c`", "HRM p. 123"), not as links. Audit the four `docs/systems/`
   pages (and crate `//!` docs) that currently violate this.
@@ -67,7 +67,7 @@ Supporting work (part of the site skeleton, from the audit):
 
 ## Drift triggers
 
-- **`git add`-ing a `knowledge/chips|systems` page without the provenance
+- **`git add`-ing a page from the project's local working notes without the provenance
   review** — the review is the whole point of "curated".
 - **A shipped doc linking to a gitignored or sibling path** — broken on the
   public site by construction.

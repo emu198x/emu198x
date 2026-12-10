@@ -10,7 +10,7 @@ The ULA (or equivalent video/timing chip) ticks every half-cycle and gates the C
 
 ## Why
 
-The original codebase ticked at CPU frequency and bolted contention on as an afterthought. Every accuracy improvement was a risky retrofit. [Signal Part 3](../knowledge/systems/spectrum/signal-part-3.md) exposed all of this — its interrupt handler only works when contention is cycle-perfect.
+The original codebase ticked at CPU frequency and bolted contention on as an afterthought. Every accuracy improvement was a risky retrofit. Signal Part 3 (the project's local working notes, since retired) exposed all of this — its interrupt handler only works when contention is cycle-perfect.
 
 The ULA-drives model makes contention a natural consequence of the architecture rather than a separate system to maintain. When the ULA owns the clock, contention "just works" — the CPU doesn't tick, so it doesn't advance.
 

@@ -11,7 +11,7 @@ in `runtime-internal-shape.md`; OCS remains grouped pending its own evidence.
 The A500+ service manual (Commodore, October 1991, PDF page 3 / printed 1-1)
 explicitly specifies onboard battery-backed RTC and 1 MiB stock RAM. Its
 clock must be decoded even without slow RAM. Primary source:
-`reference/by-system/commodore-amiga/a500-plus-service-manual-1991-10-commodore-text`.
+the *A500 Plus Service Manual* (Commodore, October 1991).
 The A600 schematic manual (Commodore, April 1992, PN 400422-02, PDF page 3 /
 printed 1-1) describes the Gayle, ECS and PAL/NTSC configurations. It is a
 separate board; these owners do not qualify every revision or chip population.

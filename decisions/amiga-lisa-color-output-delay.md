@@ -134,7 +134,7 @@ Reject these patterns:
 
 ## Six-plane indexed colour selection
 
-The [Lisa EHB synthesis](../../../reference/by-system/commodore-amiga/amiga-aga-and-chip-revisions.md#36-ehb-and-ham8-on-lisa)
+The Minimig-AGA_MiSTer Denise RTL (`rtl/denise.v`)
 records BPLCON2.KILLEHB at bit 9. When set, six-plane single-playfield
 output uses the complete post-BPLAM palette address, including independent
 entries 32..63 and XOR-selected higher entries. The ECS five-bit palette
@@ -149,7 +149,7 @@ calibration of a mid-line KILLEHB transition.
 
 ## Dual-playfield colour selection
 
-The [Lisa playfield synthesis](../../../reference/by-system/commodore-amiga/amiga-aga-and-chip-revisions.md#38-playfield-logic-on-lisa-aga-extensions)
+The Minimig-AGA_MiSTer playfield RTL (`rtl/denise_playfields.v`)
 records BPLCON3.PF2OF (bits 12..10) as offsets 0, 2, 4, 8, 16, 32,
 64 and 128. WinUAE `drawing.cpp::dblpfofs`/`decode_pixel_aga` and Minimig
 `rtl/denise_playfields.v` independently implement this table. Lisa resets
@@ -173,7 +173,7 @@ the physical propagation phase of a mid-line PF2OF write is not calibrated.
 
 ## Border-sprite eligibility
 
-The [Lisa border synthesis](../../../reference/by-system/commodore-amiga/amiga-aga-and-chip-revisions.md#310-border-handling-on-lisa)
+The Minimig-AGA_MiSTer Denise RTL (`rtl/denise.v`)
 records BPLCON3.BRDRSPRT at bit 1, gated by BPLCON0.ECSENA. Lisa supplies
 that selector as a composition input to the shared sprite pipeline. It
 bypasses both the display-window gate and the BPL1DAT enable: Minimig's
@@ -192,7 +192,7 @@ BRDRBLNK mask below also applies to border-sprite output.
 
 ## Border black output
 
-The [Lisa border synthesis](../../../reference/by-system/commodore-amiga/amiga-aga-and-chip-revisions.md#310-border-handling-on-lisa)
+The Minimig-AGA_MiSTer Denise RTL (`rtl/denise.v`)
 records BRDRBLNK at BPLCON3 bit 5, enabled by BPLCON0.ECSENA. The original
 Lisa specification defines a final blank-black selection. Minimig masks RGB
 when outside DIW or before BPL1DAT enables the display. WinUAE's ordinary

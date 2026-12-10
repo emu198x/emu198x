@@ -5,7 +5,7 @@
 
 ## Evidence
 
-The [primary DMA/wake observations](../../../reference/by-system/commodore-amiga/2026-copper-blitter-wake-observations.md)
+The primary DMA/wake observations (the project's own measurements, unpublished)
 record the registered FS-UAE source and the unchanged display guest. All 2,900
 bitplane addresses pair positively: native service occurs four Agnus counter
 positions before reference service, despite matching output pixels. This is
@@ -98,7 +98,7 @@ its endpoint and assertions have not changed. See the primary observations and
 producer, input and negative-control evidence. This adds no saved field or
 clock and does not establish original-Agnus vertical-close timing.
 
-The subsequent [Test Kit edge correction](../../../reference/by-system/commodore-amiga/2026-test-kit-display-edge-observations.md)
+The subsequent Test Kit edge correction (the project's own measurements, unpublished)
 retains horizontal DIW history separately from this counter. A strobe reset
 before HSTOP must not synthesize a window-close event. The approved version-52
 snapshot preserves that latch. Together with admitting the final free odd
@@ -119,7 +119,7 @@ record both failing fields and residual vertical-boundary differences.
 
 ## 2026-10-07 OCS fixed horizontal blanking
 
-The [primary colour/blanking observations](../../../reference/by-system/commodore-amiga/2026-ecs-colour-blanking-observations.md)
+The primary colour/blanking observations (the project's own measurements, unpublished)
 and retained `ecs-output-phase/ocs-right-edge` producer trace establish OCS
 blank onset at counter 14: the next-counter comparator matches $0F before
 four black samples are written at reference x=1508..1511. The complete
@@ -144,7 +144,7 @@ column 759, followed by the fixed blank tail through 767.
 
 ## 2026-10-07 Lisa comparisons during reset commit
 
-The [primary colour/blanking observations](../../../reference/by-system/commodore-amiga/2026-ecs-colour-blanking-observations.md)
+The primary colour/blanking observations (the project's own measurements, unpublished)
 record twenty reset-boundary guests. The first four fine samples of CCK 1
 match while the old output counter is 455 and the selected next counter is
 2. Current+1 misses the programmed event and can leave the blank latch in

@@ -66,7 +66,7 @@ equality events. The user approved this extension and snapshot version 52 on
 2026-10-06 after the live Test Kit trace showed that a counter reset before
 HSTOP falsely closed the former interval predicate. This supersedes that
 stateless predicate, while preserving the established before/after-output
-phases. See the [primary edge observations](../../../reference/by-system/commodore-amiga/2026-test-kit-display-edge-observations.md).
+phases. See the primary edge observations (the project's own measurements, unpublished).
 
 Neither the horizontal counter's strobe reset nor the physical line reset
 clears the latch. Register changes behind the counter do not synthesize
@@ -156,7 +156,7 @@ claiming that every chipset's absolute window phase is calibrated.
 
 ## 2026-10-06 approved counter-origin correction
 
-The [ECS output-origin investigation](../../../reference/by-system/commodore-amiga/2026-ecs-output-phase-observations.md)
+The ECS output-origin investigation (the project's own measurements, unpublished)
 finds that the exploratory UAE capture's reported origin omits four samples of
 line-output padding. OCS and ECS controls agree with native output in counter
 space. Two AGA controls establish the same reference origin and expose a native

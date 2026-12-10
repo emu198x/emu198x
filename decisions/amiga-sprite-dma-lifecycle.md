@@ -256,7 +256,7 @@ Reject these patterns:
 
 ## AGA wide-transfer payload and pointer stride
 
-The [primary wide sprite observations](../../../reference/by-system/commodore-amiga/2026-neutral-video-output-phase-observations.md#wide-sprite-dma-and-full-raster-origins--2026-10-05)
+The primary wide sprite observations (the project's own measurements, unpublished)
 constrain the transfer payload independently of request/comparator state.
 Each granted transfer selects the FMODE/address-dependent word lanes. Control
 fetches latch the selected first word and advance over all transfer padding;

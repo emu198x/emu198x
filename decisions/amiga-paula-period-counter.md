@@ -8,7 +8,7 @@ the written value, interpreting zero as 65,536 CCKs. The recommended DMA
 sampling period is not a counter floor. Period writes change the latch and
 do not restart an in-flight sample interval.
 
-The [primary observations](../../../reference/by-system/commodore-amiga/2026-paula-period-observations.md)
+The primary observations (the project's own measurements, unpublished)
 and `test-data/commodore/amiga/paula-audio/period-probe/` retain executable
 vAmiga reload/write evidence and the native failures. This is component-source
 agreement, not physical-hardware calibration or proof of DMA-starvation and

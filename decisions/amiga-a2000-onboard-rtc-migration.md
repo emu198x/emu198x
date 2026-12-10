@@ -4,8 +4,8 @@ Adopted 2026-11-02 under the approved remaining-Amiga split plan. Fix the
 observed decoder bug before extracting fixed owners. Commodore's A2000CR
 rev-6 schematics, PN 314135-02 (August 1989), PDF page 4 / printed parts page 1,
 list the OKI MSM6242B realtime clock at U801 for PCB 312720-05 NTSC and -06 PAL.
-Primary library identifier:
-`reference/by-system/commodore-amiga/a2000-system-schematics-rev-6-pn-314135-02-1989-08`.
+Primary source: *A2000 System Schematics, Revision 6* (Commodore, PN 314135-02,
+August 1989).
 Service update issue 25, item 25/3-2.1 (PDF 43), says rev 6 ships jumpered
 for 1 MiB chip RAM. The existing no-slow-RAM preset has that correct layout.
 
