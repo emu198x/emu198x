@@ -41,6 +41,18 @@ seek out the same document. It also survives the library being reorganised,
 which a path does not: by December many cited line numbers no longer matched
 the notes they pointed into.
 
+Naming the published source also stops a citation resting on our own notes.
+The private library holds distilled notes and multi-source syntheses as well as
+the documents themselves, and those notes are not reliable enough to be an
+authority: replacing the paths turned up several that state facts without
+saying where they came from, and others that had been wrong and since
+corrected. A path could point at such a note and look like a source. A named
+document cannot hide that; the fact either appears in it or does not.
+
+So "the project's reference notes (unpublished)" is not a citation. It marks a
+fact whose published source has not been found, and it should be replaced when
+one is.
+
 The first outside contribution arrived on 10 December 2026. A contributor
 cannot cite a library they cannot see, so the old convention could only ever be
 followed by me.
