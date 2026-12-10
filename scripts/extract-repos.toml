@@ -638,3 +638,88 @@ extra_args = "--exact"
 env_var = "NES_BLARGG_ROOT"
 expect_tests = 1
 timeout = 90
+
+[[repo]]
+name = "sinclair-zx-spectrum"
+crates = [
+    "emu198x-common-sinclair-zx-spectrum",
+    "emu198x-common-sinclair-zx-spectrum-48k-class",
+    "emu198x-common-sinclair-zx-spectrum-128k-class",
+    "emu198x-common-sinclair-zx-spectrum-amstrad-class",
+    "emu198x-common-timex-2068",
+    "emu198x-machine-sinclair-zx-spectrum-issue1",
+    "emu198x-machine-sinclair-zx-spectrum-issue2",
+    "emu198x-machine-sinclair-zx-spectrum-issue3",
+    "emu198x-machine-sinclair-zx-spectrum-issue3b",
+    "emu198x-machine-sinclair-zx-spectrum-issue4a",
+    "emu198x-machine-sinclair-zx-spectrum-issue4b",
+    "emu198x-machine-sinclair-zx-spectrum-issue5-6c001e6",
+    "emu198x-machine-sinclair-zx-spectrum-issue5-6c001e7",
+    "emu198x-machine-sinclair-zx-spectrum-issue6a",
+    "emu198x-machine-sinclair-zx-spectrum-128k",
+    "emu198x-machine-sinclair-zx-spectrum-plus2",
+    "emu198x-machine-sinclair-zx-spectrum-plus2a",
+    "emu198x-machine-sinclair-zx-spectrum-plus2b",
+    "emu198x-machine-sinclair-zx-spectrum-plus3",
+    "emu198x-machine-pentagon-128",
+    "emu198x-machine-scorpion-zs256",
+    "emu198x-machine-timex-tc2048",
+    "emu198x-machine-timex-tc2068",
+    "emu198x-machine-timex-ts2068",
+    "emu198x-runtime-sinclair-zx-spectrum",
+]
+summary = "The Sinclair ZX Spectrum family: shared Spectrum wiring and the 48K, 128K and Amstrad classes, every Sinclair and Amstrad board from the Issue 1 to the +3, the Pentagon, Scorpion and Timex clones, and the headless runtime."
+consumers = "Used by the Emu198x Spectrum binary, the Spectrum browser player, the catalogue and the browser fleet."
+# 87.02% line coverage across the family's crates on 2026-12-10, measured in
+# the extracted repository without a corpus (ROMs hidden), with the lockfile
+# pinning emu198x-sinclair-zx-spectrum-ula to 0.3.0; with default features
+# and with every feature the figure is the same, because the runtime's own
+# manifest already turns on the common crate's four optional features.
+# The floor sits a point under the figure because 87.02% leaves no room for
+# the ULA 0.3.1 a fresh lockfile resolves.
+# No `all_features`: the runtime enables `sna`, `szx`, `z80` and `tzx` itself,
+# so an every-feature run would repeat the default one.
+coverage_floor = 86
+# The tests replay frozen board states, goldens and reference screens carried
+# in the crates, and read these: the cycle, routine, CSW and PZX programs and
+# the paging debug-info fixture (the suite's Spectrum binary and shell read
+# their own copies), Spectron's reference screens, the Timex board states
+# (5.8 MB), and the validation notes the carried tests cite in comments.
+# z80-irq-deadline-validation.md also belongs to the Z80 chip repository.
+# test-data/z80test carries only the checksum list and notes the
+# nightly's z80test job checks the pinned download against. The runtime's
+# ROM-editor cases are its own copy under tests/fixtures; the web host keeps
+# an identical one.
+data = [
+    "test-data/sinclair/zx-spectrum",
+    "test-data/sinclair/zx-spectrum-128/debug198x",
+    "test-data/spectrum/plus3-read-id-rotation",
+    "test-data/spectrum/spectron-results",
+    "test-data/spectrum-128k-io-contention-validation.md",
+    "test-data/spectrum-128k-irq-raster-validation.md",
+    "test-data/spectrum-128k-timing-profile-validation.md",
+    "test-data/spectrum-grey-plus2-timing-validation.md",
+    "test-data/timex-2068",
+    "test-data/z80-irq-deadline-validation.md",
+    "test-data/z80test/README.md",
+    "test-data/z80test/SHA256SUMS",
+]
+
+# The corpus keys cannot express these jobs (several tarballs, pinned public
+# downloads with checksums, assert-the-corpus steps, `--ignored` runs, many
+# invocations in one job, an artefact upload), so the workflows are written by
+# hand in scripts/extract/sinclair-zx-spectrum/ and copied verbatim:
+#
+# nightly-accuracy.yml: the suite's `z80test`, `floating-bus`,
+# `contention-oracles` and `spectrum-128k-oracles` jobs, with every test
+# invocation, pinned download, checksum and assert step unchanged. Left out:
+# the `emu198x-spectrum-web` tape_transport test in `z80test`, which stays in
+# the suite; the Rust cache and the suite's apt-install script, which the
+# generated nightlies do not use (the apt line is the generated one).
+# firmware-boot.yml: the Spectrum steps of the suite's `firmware-boot` job,
+# on every pull request and push to main as there, passing with a warning
+# when the corpora store is unavailable.
+workflows = [
+    "scripts/extract/sinclair-zx-spectrum/firmware-boot.yml",
+    "scripts/extract/sinclair-zx-spectrum/nightly-accuracy.yml",
+]
