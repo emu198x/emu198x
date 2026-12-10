@@ -532,3 +532,53 @@ coverage_floor = 89
 data = [
     "test-data/nintendo-snes/board-v1",
 ]
+
+[[repo]]
+name = "commodore-c64"
+crates = [
+    "emu198x-common-commodore-iec",
+    "emu198x-common-commodore-drive-gcr",
+    "emu198x-common-commodore-iec-drive",
+    "emu198x-machine-commodore-1541",
+    "emu198x-machine-commodore-1571",
+    "emu198x-machine-commodore-1581",
+    "emu198x-common-commodore-c64",
+    "emu198x-common-commodore-c128",
+    "emu198x-machine-commodore-c64-ntsc-breadbin",
+    "emu198x-machine-commodore-c64-pal-breadbin",
+    "emu198x-machine-commodore-c64c-ntsc",
+    "emu198x-machine-commodore-c64c-pal",
+    "emu198x-machine-commodore-c128-ntsc",
+    "emu198x-machine-commodore-c128-pal",
+    "emu198x-runtime-commodore-c64",
+]
+summary = "The Commodore 64 family: the IEC bus and the 1541, 1571 and 1581 drives, shared C64 and C128 wiring, the C64, C64C and C128 boards in NTSC and PAL, and the headless runtime."
+consumers = "Used by the Emu198x C64 binary, the Commodore browser player, the catalogue and the browser fleet."
+# 85.51% line coverage across the family's crates on 2026-12-10, measured
+# in the extracted repository without a corpus.
+coverage_floor = 85
+# The runtime replays frozen board states and native output (22 MB) for the
+# four C64 boards and the two C128 boards. The three directories under c64/
+# hold the light-pen and grey-dot reference dumps and the debug-info fixture
+# the importer test reads. The shell's own debug-info test reads the same
+# debug198x directory, so the suite keeps its copy. Tests that need real
+# firmware, the VICE testbench, the Lorenz suite or the CIA and SID test
+# programs are ignored or skipped and run in no workflow.
+data = [
+    "test-data/commodore/board-split-v22",
+    "test-data/commodore/c64/debug198x",
+    "test-data/commodore/c64/lightpen",
+    "test-data/commodore/c64/ntsc-greydot",
+]
+
+# The suite's CI boots the C64 on Open ROMs, a clean-room BASIC and KERNAL
+# under the GPL, fetched from the private store. That check moves with the
+# crates. The tarball carries a `commodore-c64/` directory of its own, which
+# the test joins onto EMU198X_ROMS_ROOT. The test binary holds this one test.
+[[repo.corpus]]
+artifact = "openroms-c64"
+crate = "emu198x-runtime-commodore-c64"
+test = "openroms_boot"
+env_var = "EMU198X_ROMS_ROOT"
+bare = true
+timeout = 30
