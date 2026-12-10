@@ -1543,9 +1543,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-dragon"
-version = "0.53.3"
+version = "0.54.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3e3db9a3513b5d9238b8f295221bd6bb71f06ed33666ccf0c5e8bd78235c8b70"
+checksum = "9a8297ada0ea7d55a18e226b04b054a200ec3572122d8d35b45796fc12937934"
 dependencies = [
  "emu198x-mos-acia-6551",
  "emu198x-motorola-6809",
@@ -1781,9 +1781,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-tandy-coco"
-version = "0.53.3"
+version = "0.54.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8c449e542c68508fe1dbd9a8cfe00852997ad70d2ed3bc86382bbc0de65b8502"
+checksum = "cf5a8820d8fbea745964db420edfaf191c345190255a72cbfb6418b6da773ee0"
 dependencies = [
  "emu198x-motorola-6809",
  "emu198x-motorola-pia-6821",
@@ -2319,18 +2319,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-dragon-32"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dddc729304dff64026a4fce058880ba61455111498a459d0babd87acc63c0b78"
+checksum = "924f42a9d7358883d99566dc6fb44f8d23cb5025d7538c30dab4a5cd2e97c648"
 dependencies = [
  "emu198x-common-dragon",
 ]
 
 [[package]]
 name = "emu198x-machine-dragon-64"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "141216ffec64c5db4e5ef817bcf2906c799d5ce911a989277ff8414799bf48a6"
+checksum = "1ad03d1ffa23adae34e28b76f5f193e352127f08ee6f5863c33989d9bec41ad5"
 dependencies = [
  "emu198x-common-dragon",
 ]
@@ -2859,18 +2859,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-tandy-coco-1"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e1c9ad2392191c16c162e689b899ae61cc3bf247f967b0d59174bc5112251e2b"
+checksum = "7240b043c62ada44c3b80f0192ea0dda88157343f4dcef6b21e47ed3bcda3c1f"
 dependencies = [
  "emu198x-common-tandy-coco",
 ]
 
 [[package]]
 name = "emu198x-machine-tandy-coco-2"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b61c4da50c2e821e1a6556c8ac062a4ec1f20f20e947c6a20e7b2642449205c8"
+checksum = "beb46c7f9a8f9ceb43e5e554d05c6327c750a177c9606ec4f4ef2faa62af1cdc"
 dependencies = [
  "emu198x-common-tandy-coco",
 ]
@@ -3642,9 +3642,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-dragon"
-version = "0.53.3"
+version = "0.54.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1e226a438d707f7f51a62a6873d22f8023d6a8dd2829124ae05912b07a10cf73"
+checksum = "22c05bb886bd9fd8837bb7474db25fe1372f85cfe9f6554787a8c4215da7970c"
 dependencies = [
  "emu198x-common-dragon",
  "emu198x-machine-dragon-32",
@@ -3982,9 +3982,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-tandy-coco"
-version = "0.53.3"
+version = "0.54.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "79a97a71fe549606398c51b10d61a0fed54ad3fd8321792ea06c2c8eeca6287d"
+checksum = "c84a76582186ae0abbd4630cb1fa1f50731beb80c9028dceb67ad1f354bac1a7"
 dependencies = [
  "emu198x-common-tandy-coco",
  "emu198x-machine-tandy-coco-1",
@@ -4768,15 +4768,15 @@ checksum = "f73f0bb82c1a5335755a374ebb53d7881a2daa3dd2bf8b7dc8b567bac4d762f8"
 
 [[package]]
 name = "format198x-dragon-data-dragon-disk"
-version = "0.1.1"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ae96f9868cddb9288c4b84563f564e4f1b2797102d343f305ceee5b3cc726165"
+checksum = "ec1cbd902dfd9a861b620651fabfc95511fd47d63a11bc1563b0344f5151a48b"
 
 [[package]]
 name = "format198x-dragon-data-dragon-pak"
-version = "0.1.0"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e352408b5f6b10050f17b56a3c1e8bb0d2d28fa4cb2b814285c2d8c5155d9564"
+checksum = "5b51dd21f838e75ad37fd78884f831ebe5ccd0094e47c3eeb2a6be7f72627f1e"
 
 [[package]]
 name = "format198x-jupiter-ace-ace"
