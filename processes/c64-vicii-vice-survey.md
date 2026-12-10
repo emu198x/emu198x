@@ -137,7 +137,7 @@ similarity does not make any implementation the specification.
 - [PAL 6569 far-edge late-badline DMA window](../decisions/c64-far-edge-badline-window.md)
 - [PAL 6569 far-edge forced-badline C-data](../decisions/c64-forced-badline-cdata-pipeline.md)
 - [C64 architecture review](../decisions/c64-architecture-review.md)
-- [MOS 6569 / 6567 VIC-II](../knowledge/chips/mos-vic-ii.md)
+- MOS 6569 / 6567 VIC-II: the project's local working notes (since retired)
 - [Accuracy corpora](../test-data/accuracy-corpora.md)
 - [Survey fixture manifest](../test-data/commodore/c64/vicii-vice-survey/assets-v1.json)
 - [Survey fixture notes](../test-data/commodore/c64/vicii-vice-survey/README.md)

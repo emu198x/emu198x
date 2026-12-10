@@ -62,8 +62,7 @@ pub enum CartridgeMapper {
     Sega,
     /// Codemasters': a page register at the bottom of each slot, written
     /// at `$0000`, `$4000` and `$8000`, with no fixed first 1 KB
-    /// (`reference/by-system/sega-master-system/sms-reference.md`,
-    /// "Codemasters Mapper").
+    /// (the project's reference notes, unpublished).
     Codemasters,
 }
 

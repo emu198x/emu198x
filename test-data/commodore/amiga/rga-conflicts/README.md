@@ -34,8 +34,8 @@ Regenerate into a temporary directory, then compare all generated artifacts:
 python3 build-reference.py --source /path/to/registered/custom.cpp --output /tmp/rga-reference
 ```
 
-Primary provenance and boundaries are in the
-[shared observations](../../../../../../reference/by-system/commodore-amiga/2026-copper-blitter-wake-observations.md).
+Primary provenance and boundaries are in the project's own measurements of
+completion-dependent Copper wake (unpublished).
 
 The paired A1200 PAL guests exercise hires four-plane DMA from DDF $18..$E0,
 with BEAMCON0 $0020 (control) or $4020 (HARDDIS). They initialise all four

@@ -19,7 +19,7 @@ to 17 differences in 375,023 samples, including zero NOP differences, at
 the same interrupt-pinned offset. The +3 boot and Amstrad refresh tests
 also pass.
 
-[Hardware measurements and tape checksum](https://github.com/stevehill1981/198x/blob/main/reference/by-system/sinclair-zx-spectrum/zx-spectrum-amstrad-nop-contention-evidence.md)
+The project's own hardware measurements and tape checksum (unpublished).
 [40077 phase correction](https://github.com/emu198x/amstrad-ula-40077/pull/10)
 
 The first 0.3.1 release candidate pulled in UlaEngine 0.3, which added

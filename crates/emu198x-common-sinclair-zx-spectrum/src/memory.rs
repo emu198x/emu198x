@@ -1,8 +1,8 @@
 //! ZX Spectrum 48K memory map.
 //!
 //! Source references:
-//! - `knowledge/systems/spectrum/overview.md`
-//! - `knowledge/systems/spectrum/contention.md`
+//! - the project's local working notes on the Spectrum overview and contention
+//!   (since retired)
 //! - Adapted from `../Emu198x-Older/crates/emu198x-common-sinclair-zx-spectrum/src/memory.rs`
 //! - Adapted from `../Emu198x-Older/crates/machine-sinclair-zx-spectrum-48k/src/memory.rs`
 //!

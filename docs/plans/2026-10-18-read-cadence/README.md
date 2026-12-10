@@ -58,8 +58,8 @@ in each full regression record.
 NEC's December 1978 sheet p.12 gives 13/27 us service guidance at its standard
 clock. The March 1979 application note p.1 distinguishes 16/32 us nominal
 interrupt spacing from 13/29 us worst case. These are original-765 documents,
-not measurements of the exact +3 µPD765A revision. Their provenance is in the
-umbrella `reference/by-topic/fdc-765/`; the held PDFs are identified there.
+not measurements of the exact +3 µPD765A revision. They are the NEC μPD765 data sheet (NEC Microcomputers, Inc., December 1978)
+and the NEC μPD765 application note (NEC Microcomputers, Inc., March 1979).
 Do not turn those worst-case figures into an exact fixed overrun cutoff.
 
 Earlier independent Fuse and MAME observations remain in the adjacent

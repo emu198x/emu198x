@@ -72,8 +72,8 @@ affected-crate Clippy pass.
 Earlier cold ZEX results are not claimed as a rerun of this change.
 
 Original adapters, transition records and log hashes are retained privately in
-the umbrella at `ops/experiments/z80-repeat-phase/`; the shared source note is
-`reference/by-topic/cpu-z80/z80-repeat-phase-evidence.md`. No third-party source
+the umbrella at `ops/experiments/z80-repeat-phase/`; the shared source note is the project's own measurements of repeat phases and
+bus edges (unpublished). No third-party source
 or binaries are committed here. This is selected no-WAIT die-derived simulation,
 not a physical-chip measurement or a CMOS claim. RFSH and data-bus transients
 are not part of the new differential assertion. Snapshot equivalence is a

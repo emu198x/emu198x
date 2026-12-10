@@ -8,7 +8,7 @@ Lane: Spectrum launch-hardening. Base ce2d755af; independent of MT/DTL/IRQ fixes
 
 The format-authors' Extended DSK Rev5 definition (Marco Vieth, Ulrich Doewich, Kevin Thacker), section “Storing Multiple Versions of Weak/Random Sectors”, describes integral multiples of the N-defined field size containing copies and says the emulator chooses a copy per read. Source: https://cpctech.cpcwiki.de/docs/extdsk.html (web-index extract read2026-10-21; origin TLS hostname mismatch prevented direct retrieval). Deterministic rotation is the existing project's accepted policy, not a claimed magnetic/flux law. Fuse1.7.0 disk.c:1889 recognises the same integral multiples but cpc_set_weak_range converts differences to weak bit ranges; upd_fdc.c:1002 suppresses generated variation when real weak-data support exists. MAME dsk_dsk.cpp:470–481 passes stored data length through the track builder; that source is not a whole-copy rotation oracle. These are source comparisons, not fresh reference runtime/hardware results.
 
-Canonical primary note is recorded in umbrella reference/by-system/amstrad-cpc/extended-dsk-preserved-copies.md; no proprietary assets or ROMs involved. Existing consecutive-key reset/counter semantics are retained, including counter saturation; no new per-drive cursor policy is introduced.
+The primary source is Marco Vieth, Ulrich Doewich and Kevin Thacker, *Extended DSK image definition*, Rev.5, section “Storing Multiple Versions of Weak/Random Sectors” (<https://cpctech.cpcwiki.de/docs/extdsk.html>); no proprietary assets or ROMs involved. Existing consecutive-key reset/counter semantics are retained, including counter saturation; no new per-drive cursor policy is introduced.
 
 ## Reproduction and correction
 

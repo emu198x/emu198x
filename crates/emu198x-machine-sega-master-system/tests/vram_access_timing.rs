@@ -2,7 +2,7 @@
 //! take it.
 //!
 //! Sega's Software Reference Manual for the Mark III (1986, Hardware Reference
-//! Manual p. 12, at `reference/by-system/sega-master-system/`) says the VDP
+//! Manual p. 12) says the VDP
 //! "cannot process data any faster than [...] 29 Z80A T-States during active
 //! video", and only 16 during vertical blanking. Measured on SMS2s, the real
 //! limit during the active display is 26 T-states: Maxim found 26 clean

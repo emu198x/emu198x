@@ -16,8 +16,7 @@ fitted after boot is seen by AmigaDOS from the next reset.
 
 ## Source
 
-Amiga Hardware Reference Manual (1989),
-`reference/by-system/commodore-amiga/1989-amiga-hardware-reference-manual.txt`:
+*Amiga Hardware Reference Manual* (Addison-Wesley, 1989):
 
 - CIA-B PRB (about line 11376): PB3 to PB6 are DSKSEL0* to DSKSEL3*,
   active low; PB7 is MTR*, PB2 SIDE*, PB1 DIR, PB0 STEP*.

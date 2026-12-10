@@ -12,9 +12,8 @@ line and DIWSTRT parities, and both modulo selectors. The Rust regression
 replays each row at all three transfer widths, changes PT/MOD after reservation
 and again after addressing, and verifies the retained service descriptor.
 These are software-reference address samples; they do not validate the live
-DDF reservation sequencer or physical silicon. Primary observations:
-`reference/by-system/commodore-amiga/2026-copper-blitter-wake-observations.md`
-in the umbrella repository.
+DDF reservation sequencer or physical silicon. Primary observations: the project's own measurements of
+completion-dependent Copper wake (unpublished).
 
 Regenerate into a scratch directory with `python3 build-reference.py
 /path/to/registered/custom.cpp /private/tmp/display-address-reference`. The

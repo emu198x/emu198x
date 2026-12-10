@@ -67,8 +67,8 @@ are removed automatically; no ROMs are committed. The fixture generator is
 reused from the prior command investigation. The probe records executable,
 source, firmware and media hashes, argv/environment, logs and observations.
 
-Sources: held NEC December 1978 datasheet printed pp12/17 in umbrella
-`reference/by-topic/fdc-765/`; vendored Fuse `upd_fdc_read_data`/timeout event;
+Sources: the NEC μPD765 data sheet (NEC Microcomputers, Inc., December 1978)
+printed pp12/17; vendored Fuse `upd_fdc_read_data`/timeout event;
 vendored MAME `fifo_r`/`fifo_push`/`READ_SECTOR_DATA_BYTE`. Those implementations
 provide comparison evidence, not a substitute for original hardware.
 

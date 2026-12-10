@@ -17,9 +17,9 @@ lines, and anything else.
 Usage:
     tools/lvo-from-ndk.py [NDK_LVO_DIR] > lvo-tables.rs
 
-If NDK_LVO_DIR is omitted, defaults to the copy in the private reference
-library, located relative to this script:
-    <198x>/reference/by-system/commodore-amiga/ndk/ndk-3.2/Include_I/lvo
+If NDK_LVO_DIR is omitted, defaults to a copy of the Native Developer Kit for
+AmigaOS 3.2 (NDK 3.2 Release 4) in the private reference library, located
+relative to this script (under `Include_I/lvo`).
 """
 
 from __future__ import annotations

@@ -10,8 +10,8 @@ executes RST 38h. NOP and JP(HL) take 6T without pushing the stack; CALL takes
 The basis is Zilog's Z80 CPU User Manual, Interrupt Response section (IM 0
 permits any instruction, including CALL), and
 [interrupt research](https://github.com/redcode/Z80/wiki/Interrupts).
-The shared private reference note is
-`reference/by-topic/cpu-z80/z80-im0-instruction-stream.md` in the umbrella.
+The project's own notes on IM 0 instruction streams (unpublished) rest on the
+same two sources.
 
 ## Independent comparison
 

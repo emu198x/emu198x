@@ -49,8 +49,7 @@ Check the independent event trace alongside the raster; matching pixels alone
 cannot validate those boundaries. Native output is never promoted to a
 reference image.
 
-Primary observations and source limits live in
-`reference/by-system/commodore-amiga/2026-copper-wait-idle-observations.md` in
-the umbrella tree, with the follow-up event trace in
-`reference/by-system/commodore-amiga/2026-copper-blitter-wake-observations.md`.
+Primary observations and source limits are the project's own measurements of
+Copper WAIT idle stages (unpublished), with the follow-up event trace in the
+project's own measurements of completion-dependent Copper wake (unpublished).
 The active plan records logs and outstanding work.
