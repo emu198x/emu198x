@@ -48,4 +48,4 @@ test honours the existing contract and compares audio plus serialized state.
 Snapshot version 10 and all serialized fields remain unchanged. No manifest or
 lockfile edits. CAPS and motor queries describe actively driven controls, not
 floating input-pin voltage. Cassette transport remains #240. Physical gain
-calibration is not claimed. Primary correction: umbrella #285 (private).
+calibration is not claimed. Primary correction: private 198x issue #285.
