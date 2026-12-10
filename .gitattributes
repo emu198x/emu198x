@@ -121,6 +121,8 @@ test-data/sega-sg-1000/board-v5/*.output binary
 /test-data/game-boy/board-split-v4/*.audio binary
 /test-data/game-boy/snapshot-v3/*.state binary
 /test-data/nintendo/synthetic-cart/*.gb binary
+/test-data/nintendo/synthetic-cart/*.nes binary
+/test-data/synthetic-cartridges/nintendo-nes-logo.nes binary
 /test-data/synthetic-cartridges/nintendo-game-boy-logo.gb binary
 /test-data/nintendo-snes/board-v1/*.state binary
 /test-data/nintendo-snes/board-v1/*.output binary
