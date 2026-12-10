@@ -99,20 +99,9 @@ test-data/sega-sg-1000/board-v5/*.output binary
 # Frozen board states, native output and synthetic images for the Acorn, Game
 # Boy and SNES families. Their opening bytes can lack a NUL, so Git's own guess
 # is not enough on a Windows checkout.
-/test-data/acorn/bbc-micro/split-v10/*.state binary
-/test-data/acorn/bbc-micro/split-v10/*.audio binary
-/test-data/acorn/bbc-micro/split-v10/*.pixels binary
-/test-data/acorn/bbc-micro/split-v10-monitor/*.state binary
-/test-data/acorn/bbc-micro/split-v10-monitor/*.audio binary
-/test-data/acorn/bbc-micro/split-v10-monitor/*.pixels binary
-/test-data/acorn/bbc-micro/csw/*.csw binary
 /test-data/synthetic-firmware/acorn-atom*.rom binary
 /test-data/synthetic-firmware/acorn-electron*.rom binary
 /test-data/synthetic-firmware/acorn-bbc-micro*.rom binary
-/test-data/game-boy/board-split-v4/*.state binary
-/test-data/game-boy/board-split-v4/*.frames binary
-/test-data/game-boy/board-split-v4/*.audio binary
-/test-data/game-boy/snapshot-v3/*.state binary
 /test-data/nintendo/synthetic-cart/*.gb binary
 /test-data/nintendo/synthetic-cart/*.nes binary
 /test-data/synthetic-cartridges/nintendo-nes-logo.nes binary
