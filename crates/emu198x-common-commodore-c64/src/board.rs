@@ -229,11 +229,7 @@ impl<B: Board> C64Core<B> {
         self.inner.insert_blank_writable_tape()
     }
     /// Forward the original `C64::flush_tape_image` operation.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the recorded tape cannot be written as TAP.
-    pub fn flush_tape_image(&self) -> Result<Option<Vec<u8>>, String> {
+    pub fn flush_tape_image(&self) -> Option<Vec<u8>> {
         self.inner.flush_tape_image()
     }
     /// Forward the original `C64::insert_crt_bytes` operation.

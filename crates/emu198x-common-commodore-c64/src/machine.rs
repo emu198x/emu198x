@@ -925,18 +925,9 @@ impl C64 {
 
     /// Encodes the recorded SAVE tape to `.tap` bytes, or `None` when no writable
     /// tape is mounted.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the recorded pulses cannot be written as TAP, which
-    /// only a restored state from an older build can cause: the recorder keeps
-    /// every pulse within the format's range.
-    pub fn flush_tape_image(&self) -> Result<Option<Vec<u8>>, String> {
-        self.datasette
-            .recorded_tap_image()
-            .map(encode_tap)
-            .transpose()
-            .map_err(|err| format!("cannot write the recorded tape: {err}"))
+    #[must_use]
+    pub fn flush_tape_image(&self) -> Option<Vec<u8>> {
+        self.datasette.recorded_tap_image().map(encode_tap)
     }
 
     /// Inserts one Commodore `.crt` cartridge image.

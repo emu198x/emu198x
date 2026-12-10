@@ -221,7 +221,7 @@ impl<R: FamilyRuntime + 'static, Q: SessionQueryProvider<R> + 'static> Host for 
                 "drive-8" => r.flush_drive8_image(),
                 "drive-9" => r.flush_drive_1581_image(),
                 // What has been SAVEd onto a blank tape.
-                "tape-1" => r.flush_tape_image()?,
+                "tape-1" => r.flush_tape_image(),
                 _ => None,
             }
             .ok_or_else(|| "Nothing to export from this slot".into());

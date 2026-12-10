@@ -13,7 +13,7 @@ repository.workspace = true
 emu198x-common-commodore-iec = { path = "../emu198x-common-commodore-iec", version = "0.53.0" }
 format198x-commodore-c64-crt = "0.1.0"
 format198x-commodore-c64-prg = "0.1.0"
-format198x-commodore-c64-tap = "0.2.0"
+format198x-commodore-c64-tap = "0.1.0"
 emu198x-mos-6502 = "0.6.1"
 emu198x-wdc-65c816 = "0.1.0"
 emu198x-mos-cia-6526 = "0.1.0"
