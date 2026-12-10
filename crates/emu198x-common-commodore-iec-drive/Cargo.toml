@@ -1,5 +1,6 @@
 [package]
 name = "emu198x-common-commodore-iec-drive"
+description = "Shared Commodore IEC drive board: the 6502, two 6522 VIAs and serial glue of the 1541 and 1571"
 # Published, and versioned on its own, since 2026-12-10, when its family
 # moved to its own repository
 # (decisions/workspace-shape.md, § Amendment 2026-11-02).

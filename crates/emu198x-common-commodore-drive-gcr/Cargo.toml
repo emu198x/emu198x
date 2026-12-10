@@ -1,5 +1,6 @@
 [package]
 name = "emu198x-common-commodore-drive-gcr"
+description = "Commodore GCR disk codec and rotation engine shared by the 1541 and 1571 drives"
 # Published, and versioned on its own, since 2026-12-10, when its family
 # moved to its own repository
 # (decisions/workspace-shape.md, § Amendment 2026-11-02).
