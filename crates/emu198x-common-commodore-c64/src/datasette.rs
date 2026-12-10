@@ -106,7 +106,7 @@ impl Datasette {
         if recording && !self.write_line && high {
             if self.recording_started {
                 if let Some(tape) = self.tape.as_mut() {
-                    push_recorded_pulse(&mut tape.pulses, self.record_cycles);
+                    tape.pulses.push(self.record_cycles.max(1));
                 }
             } else {
                 self.recording_started = true;
@@ -332,21 +332,6 @@ mod tape_serde {
     }
 }
 
-/// The longest pulse a TAP file can hold: the extended form stores 24 bits.
-const MAX_TAP_PULSE_CYCLES: u32 = 0x00FF_FFFF;
-
-/// Appends one recorded wave to `pulses`. A pulse is at least one cycle, and a
-/// gap longer than a TAP pulse can hold is written as several maximum-length
-/// pulses, which a loader reads as the same silence.
-fn push_recorded_pulse(pulses: &mut Vec<u32>, cycles: u32) {
-    let mut remaining = cycles.max(1);
-    while remaining > MAX_TAP_PULSE_CYCLES {
-        pulses.push(MAX_TAP_PULSE_CYCLES);
-        remaining -= MAX_TAP_PULSE_CYCLES;
-    }
-    pulses.push(remaining);
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -533,32 +518,5 @@ mod tests {
             datasette.motor_on(),
             "reasserting the same line level must not restart spin-up"
         );
-    }
-
-    #[test]
-    fn a_recorded_gap_longer_than_a_tap_pulse_is_split() {
-        let mut pulses = Vec::new();
-        push_recorded_pulse(&mut pulses, 0);
-        push_recorded_pulse(&mut pulses, 400);
-        push_recorded_pulse(&mut pulses, MAX_TAP_PULSE_CYCLES);
-        push_recorded_pulse(&mut pulses, 2 * MAX_TAP_PULSE_CYCLES + 5);
-        assert_eq!(
-            pulses,
-            [
-                1,
-                400,
-                MAX_TAP_PULSE_CYCLES,
-                MAX_TAP_PULSE_CYCLES,
-                MAX_TAP_PULSE_CYCLES,
-                5
-            ]
-        );
-        let image = TapImage {
-            version: 1,
-            system: TapSystem::C64,
-            video: TapVideo::Pal,
-            pulses,
-        };
-        assert!(format198x_commodore_c64_tap::encode_tap(&image).is_ok());
     }
 }

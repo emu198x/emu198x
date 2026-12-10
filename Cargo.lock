@@ -4705,9 +4705,9 @@ checksum = "03b576fa443cae755ef4166d76587218a70630ddf0fd045c57b4a68f296c4e75"
 
 [[package]]
 name = "format198x-commodore-c64-g64"
-version = "0.2.0"
+version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "41aedbdf7559c9c5c4bc6944646adf49934cbadad56dc45614b50983b3282944"
+checksum = "6e307a853cfae7e59a26812acf697af635d8554df5043f0afce5bb039f685a5b"
 
 [[package]]
 name = "format198x-commodore-c64-p00"
@@ -4723,15 +4723,15 @@ checksum = "5f305b0281270a2bdae54c557550a3dfb0b655dcbcd6cc34a3d2775e8cb61951"
 
 [[package]]
 name = "format198x-commodore-c64-t64"
-version = "0.2.0"
+version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4fc6c3aee066394b35a9f466e9b78952f2b02f0561448cbfe3201bea5ea66185"
+checksum = "c13f72dc658ab32f12940484d6eb3f9846779fcf5a0f0f115014ed44f27b6035"
 
 [[package]]
 name = "format198x-commodore-c64-tap"
-version = "0.2.0"
+version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6613ec84c52e0b155ffdfd2ceca56366e751300bc7e9c968b4c6d24fe81981c6"
+checksum = "816a6c0ade6388873face27cf65da5e7e436d300b44b5000cdc097e96cbe1877"
 
 [[package]]
 name = "format198x-commodore-vic-20-crt"

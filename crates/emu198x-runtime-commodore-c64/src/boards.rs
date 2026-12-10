@@ -424,7 +424,7 @@ impl C64 {
             Self::NtscC64c(m) => m.insert_blank_writable_tape(),
         }
     }
-    pub fn flush_tape_image(&self) -> Result<Option<Vec<u8>>, String> {
+    pub fn flush_tape_image(&self) -> Option<Vec<u8>> {
         match self {
             Self::PalBreadbin(m) => m.flush_tape_image(),
             Self::NtscBreadbin(m) => m.flush_tape_image(),
