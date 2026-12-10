@@ -60,8 +60,8 @@ emu198x-runtime-acorn-atom = { path = "../emu198x-runtime-acorn-atom", version =
 emu198x-runtime-acorn-bbc-micro = { path = "../emu198x-runtime-acorn-bbc-micro", version = "0.53.0", optional = true }
 emu198x-runtime-acorn-electron = { path = "../emu198x-runtime-acorn-electron", version = "0.53.0", optional = true }
 emu198x-runtime-amstrad-cpc = { version = "0.48.8", optional = true }
-emu198x-runtime-atari-2600 = { path = "../emu198x-runtime-atari-2600", version = "0.53.0", optional = true }
-emu198x-runtime-atari-5200 = { path = "../emu198x-runtime-atari-5200", version = "0.53.0", optional = true }
+emu198x-runtime-atari-2600 = { version = "0.53.3", optional = true }
+emu198x-runtime-atari-5200 = { version = "0.53.3", optional = true }
 emu198x-runtime-atari-7800 = { version = "0.46.2", optional = true }
 emu198x-runtime-atari-800xl = { path = "../emu198x-runtime-atari-800xl", version = "0.53.0", optional = true }
 runtime-atari-st = { path = "../runtime-atari-st", version = "0.53.0", optional = true }
@@ -74,7 +74,7 @@ emu198x-runtime-dragon = { version = "0.53.3", optional = true }
 emu198x-runtime-jupiter-ace = { version = "0.48.8", optional = true }
 emu198x-runtime-mattel-aquarius = { version = "0.48.10", optional = true }
 emu198x-runtime-memotech-mtx = { version = "0.48.12", optional = true }
-emu198x-runtime-msx = { path = "../emu198x-runtime-msx", version = "0.53.0", optional = true }
+emu198x-runtime-msx = { version = "0.53.3", optional = true }
 emu198x-runtime-nintendo-game-boy = { path = "../emu198x-runtime-nintendo-game-boy", version = "0.53.0", optional = true }
 emu198x-runtime-nintendo-nes = { path = "../emu198x-runtime-nintendo-nes", version = "0.53.0", optional = true }
 emu198x-runtime-nintendo-snes = { path = "../emu198x-runtime-nintendo-snes", version = "0.53.0", optional = true }
