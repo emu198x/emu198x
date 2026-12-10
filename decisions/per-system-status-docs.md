@@ -79,7 +79,7 @@ across commit messages, code comments, and memory.
   local working-notes distillation (since retired), which it links into for depth rather
   than duplicating.
 - Slots into the umbrella shared-hardware-reference layering
-  (`198x/decisions/shared-hardware-reference-canon.md`) as a codebase-tied,
+  (the decision *Shared Hardware Reference Canon*, private) as a codebase-tied,
   shipping *status* artifact — adjacent to, not a replacement for, the local
   distillation (layer 3) and curriculum extracts (layer 4).
 - Cites the umbrella's primary reference library and its syntheses for hardware

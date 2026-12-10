@@ -26,7 +26,7 @@
 ;
 ; ## Outlined, not filled
 ;
-; `198x/decisions/family-visual-identity.md` offers an **outlined** rendering
+; the umbrella's decision *The family visual identity* (private) offers an **outlined** rendering
 ; and calls it the default. That is the one here: a playfield line carries a
 ; single colour, so a filled prefix cell would need a mid-line COLUPF write
 ; competing with the playfield writes for the same cycles. Outlined is the

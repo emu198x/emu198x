@@ -7,7 +7,7 @@ on the +3. Generic consumers without an adapter retain their legacy fallback.
 NEC March1979 application note printed p15 figure11 establishes separate WP
 and TS sampling. The +3 Service Manual circuit p19 supplies WR PROT through
 an inverter in both modes; zxsp FdcPlus3.h independently uses is_wprot for TS.
-See umbrella docs/audits/2026-10-20-sds-two-side-input.md for source identities,
+See the umbrella's audit of SDS two-side input, 2026-10-20 (private), for source identities,
 precedent disagreements and remaining physical questions.
 
 Run from this repository:

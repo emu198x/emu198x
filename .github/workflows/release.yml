@@ -41,7 +41,7 @@ on:
   # Every PR runs the cheap plan. The full 5-target build and qualification
   # runs on each merge to main and on release tags; to run it on a PR branch
   # first, dispatch this workflow there: `gh workflow run release.yml --ref
-  # <branch>` (umbrella docs/plans/2026-10-19-ci-efficiency.md, A3).
+  # <branch>` (the umbrella's plan *Faster CI without losing what it proves* (private), A3).
   pull_request:
   workflow_dispatch:
   push:

@@ -6,7 +6,7 @@
 ; rather than poking a framebuffer.
 ;
 ; Unlike the Game Boy's four greys, the NES has a palette, so the prefix cell
-; carries a colour rather than a tone. `198x/decisions/family-visual-identity.md`
+; carries a colour rather than a tone. The umbrella's decision *The family visual identity* (private)
 ; gives Emu198x `#0d4a7d`; the nearest the NES offers is `$02`, a dark blue
 ; that white lettering still reads on. That is a real approximation of the
 ; project colour rather than a tonal stand-in.

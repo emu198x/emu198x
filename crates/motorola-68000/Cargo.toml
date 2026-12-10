@@ -16,7 +16,7 @@ serde-big-array = { workspace = true }
 serde_json = { workspace = true }
 flate2 = "1"
 # Isa198x disassembler, used only by the isa_conformance cross-check test
-# (rung-1 phase 2, see 198x/decisions/rung1-wiring.md).
+# (rung-1 phase 2, see the umbrella's decision *Wire Emu198x to consume the Asm198x ISA disassembler (rung 1)* (private)).
 isa-disasm = { package = "isa198x-disasm", version = "0.1" }
 
 [lints]

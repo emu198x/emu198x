@@ -21,7 +21,7 @@ repository.workspace = true
 debug198x = "0.1"
 # Shared 6502/6809 disassembler from Isa198x. Re-exported below so the
 # `impl_6502_debug_target!` macro can reach it via `$crate::isa_disasm` without
-# every 6502 runtime taking the dependency. See 198x/decisions/rung1-wiring.md.
+# every 6502 runtime taking the dependency. See the umbrella's decision *Wire Emu198x to consume the Asm198x ISA disassembler (rung 1)* (private).
 isa-disasm = { package = "isa198x-disasm", version = "0.1" }
 png = { workspace = true }
 postcard = { workspace = true }

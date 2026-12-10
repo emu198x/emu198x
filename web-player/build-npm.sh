@@ -5,8 +5,8 @@
 #   web-player/build-npm.sh VERSION [--publish]
 #
 # VERSION is the Emu198x release version (0.38.4 for v0.38.4): the player is
-# published at its release's version (umbrella
-# decisions/browser-bundles-ship-as-npm-packages.md). The Spectrum 48K ROM must
+# published at its release's version (the umbrella's
+# decision *Browser bundles ship as npm packages, built once by their producer* (private)). The Spectrum 48K ROM must
 # be supplied through EMU198X_SPECTRUM_48K_ROM, as for @emu198x/zx-spectrum; a
 # package without it would have the sites ask readers for firmware, so this
 # refuses to build one (decisions/test-rom-policy.md).

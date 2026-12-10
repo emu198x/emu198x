@@ -53,7 +53,7 @@ is added and nothing is dropped, so the category word survives:
 this repo sorts crates by category, and dropping the word would collide a
 format crate with a machine crate for the same system.
 
-This implements [`198x/decisions/crate-naming.md`](../../../decisions/crate-naming.md)
+This implements the umbrella's decision *Published crates carry their org as a prefix* (private)
 at the moment it starts to bind. A registry entry has no folder to sit in, so
 the name is the only place provenance can live; on disk the path already says
 it. That is why the rule applies at publication and not before, and why the

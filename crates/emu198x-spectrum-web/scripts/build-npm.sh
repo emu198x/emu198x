@@ -10,7 +10,7 @@
 #
 # 2. Renames the package. wasm-pack derives the name from the crate, so
 #    `--scope emu198x` emits `@emu198x/emu198x-spectrum-web` — the stutter
-#    198x/decisions/crate-naming.md § "Scoped registries" calls the tool's
+#    the umbrella's decision *Published crates carry their org as a prefix* (private), § "Scoped registries", calls the tool's
 #    default rather than a decision. The scope already carries the
 #    provenance; the name does not repeat it.
 set -euo pipefail

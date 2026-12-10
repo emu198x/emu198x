@@ -43,7 +43,7 @@ pub mod watch;
 
 // Re-exported so the `impl_6502_debug_primitives!` macro can reach the shared
 // disassembler as `$crate::isa_disasm` — keeping the dependency on this crate
-// rather than every 6502 runtime. See 198x/decisions/rung1-wiring.md.
+// rather than every 6502 runtime. See the umbrella's decision *Wire Emu198x to consume the Asm198x ISA disassembler (rung 1)* (private).
 pub use isa_disasm;
 
 pub use asset::{
