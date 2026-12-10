@@ -23,10 +23,9 @@ suppressed by the board's FLT/T0 gate. WP/TS retain the current mount-policy
 level; an empty physical A's WP level remains unqualified.
 
 Primary evidence: Amstrad *ZX Spectrum +3 Service Manual*, sheets12–14 and19;
-NEC March1979 application note, printedp15 figure11. The bounded primary
-extraction and current audit are in the umbrella:
-[drive signals](https://github.com/stevehill1981/198x/blob/e3611eedf5e1975c98a645d410c74938c5f7e166/reference/by-system/sinclair-zx-spectrum/zx-spectrum-plus3-drive-signals.md),
-[input audit](https://github.com/stevehill1981/198x/blob/e3611eedf5e1975c98a645d410c74938c5f7e166/docs/audits/2026-10-20-sds-empty-absent-drives.md).
+NEC March1979 application note, printedp15 figure11. The project's own bounded
+extraction of those sheets and its audit of empty and absent drives are
+unpublished.
 zxsp `27d2c30d86d3f4877e24dd3dd97d7ebd51bab7c6` independently distinguishes
 NoDrive from an empty mechanism; its default is precedent, not a measurement.
 

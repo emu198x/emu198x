@@ -131,8 +131,8 @@ unversioned and change positional layout.
 The user approved the additional WAIT idle phase and snapshot schema 48 on
 2026-10-05. Schema 47 is rejected before positional payload decoding.
 Both pending WAIT stages survive runtime replay. Source observations and
-full-raster control evidence are recorded in
-`../../../reference/by-system/commodore-amiga/2026-copper-wait-idle-observations.md`.
+full-raster control evidence come from the project's own measurements
+(unpublished).
 
 ## Completion-dependent wake
 
@@ -151,7 +151,7 @@ Six formerly invisible timing errors were inside blanking, so the event trace
 is required in addition to the image. The independent DMA/BFD check still
 finds four early busy boundaries and does not admit them as correct merely
 because the following MOVE matches. See the primary
-[completion-dependent wake observations](../../../reference/by-system/commodore-amiga/2026-copper-blitter-wake-observations.md).
+completion-dependent wake observations (the project's own measurements, unpublished).
 
 `wait_blitter_blocked` is saved alongside the existing pending comparison
 fields and exposed through the common Copper diagnostic query. Version 50

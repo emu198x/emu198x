@@ -96,7 +96,7 @@ The machine layer is responsible for:
 
 ### CPU 2A03 (mos-6502 with decimal disabled)
 
-Same pin contract as the stock [mos-6502](../knowledge/chips/mos-6502.md): `addr` / `data` / `rw` / `sync` outputs, `data_in` / `irq` / `nmi` / `rdy` inputs. The only behavioural difference is that `ADC` and `SBC` ignore the D flag — the 2A03 has the BCD decoder disabled on-die. A `decimal_disabled` field on the `M6502` struct gates the BCD path.
+Same pin contract as the stock mos-6502 (the project's local working notes, since retired): `addr` / `data` / `rw` / `sync` outputs, `data_in` / `irq` / `nmi` / `rdy` inputs. The only behavioural difference is that `ADC` and `SBC` ignore the D flag — the 2A03 has the BCD decoder disabled on-die. A `decimal_disabled` field on the `M6502` struct gates the BCD path.
 
 ### Mapper
 
@@ -175,5 +175,5 @@ The existing `format-nintendo-nes-ines` crate is **lift-and-shift** — pure par
 - [cpu-bus-interface.md](cpu-bus-interface.md) — pin-level CPU bus, applies to 2A03 as to any 6502.
 - [ula-drives-model.md](ula-drives-model.md) — the Spectrum precedent (ULA owns the clock, same shape as PPU owns the clock here).
 - [system-specific-run-loops.md](system-specific-run-loops.md) — each system's run loop matches its hardware; NES run loop is dot-driven.
-- [mos-6502](../knowledge/chips/mos-6502.md) — the CPU core. The 2A03 is a mos-6502 with `decimal_disabled: true`.
+- mos-6502 (the project's local working notes, since retired) — the CPU core. The 2A03 is a mos-6502 with `decimal_disabled: true`.
 - [archives-as-source.md](archives-as-source.md) — which archive crates port cleanly (format-nintendo-nes-ines) and which need rewriting (ricoh-ppu-2c02, ricoh-apu-2a03, machine-nintendo-nes).

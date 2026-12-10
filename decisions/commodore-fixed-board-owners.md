@@ -11,9 +11,9 @@ stay common evidence; each thin owner has seven exclusive direct tests.
 These names describe the existing chip/clock configurations. They do not
 qualify every PCB revision, early NTSC VIC, CIA date code or C128D fitting.
 The umbrella's C64/C64C service-manual parts tables distinguish boards and
-regional VIC populations; `reference/by-system/commodore-c64/verification.md`
-records the 250469-01 parts-list evidence and its limits. The C128 service
-manual and `reference/by-system/commodore-c128/c128-reference.md` distinguish
+regional VIC populations; the project's own verification notes
+(unpublished) record the 250469-01 parts-list evidence and its limits. The
+*C-128/C128D Service Manual* (Commodore, November 1987, PN-314001-08) distinguishes
 the 8564/8566 VIC-IIe and VDC. Existing chip selections are retained; a case
 name alone must not be used to claim that every unit has those chips.
 

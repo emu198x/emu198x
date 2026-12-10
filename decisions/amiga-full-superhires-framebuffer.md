@@ -26,7 +26,7 @@ so the PAL television geometry remains physically unchanged; monitor geometry
 continues to use the host's display contract. Native screenshots preserve the
 1536-wide sample raster. Snapshot v42 rejects v41's incomplete framebuffer.
 
-The primary [35 ns DMA sprite observations](../../../reference/by-system/commodore-amiga/2026-neutral-video-output-phase-observations.md#aga-full-superhires-sprite-capture--2026-10-05)
+The primary 35 ns DMA sprite observations (the project's own measurements, unpublished)
 constrain solid/patterned sprite rates and all quarter positions. Native DMA
 checks use those recorded serial positions at fixed marker-relative offsets;
 there is no alignment search. Existing Test Kit and Workbench golden captures
@@ -38,7 +38,7 @@ snapshot restoration and the frame packet's width/sample clock/aspect ratio.
 Validation artifacts and native probe outputs for this session are retained
 under `/private/tmp/emu198x-full-superhires-validation/`.
 
-The [correctly sized superhires playfield diagnostics](../../../reference/by-system/commodore-amiga/2026-neutral-video-output-phase-observations.md#aga-superhires-playfield-dma-address-selection--2026-10-05)
+The correctly sized superhires playfield diagnostics (the project's own measurements, unpublished)
 close the original malformed-buffer disagreement. They also expose a separate
 Alice wide-fetch issue: word-aligned pointers and FMODE=2 can repeat selected
 word lanes instead of reading consecutive words. Bitplane DMA now samples the
@@ -55,7 +55,7 @@ not an admitted silicon-calibrated corpus. Mid-line register propagation and ind
 remain accuracy work.
 
 
-The [wide sprite and full-raster observations](../../../reference/by-system/commodore-amiga/2026-neutral-video-output-phase-observations.md#wide-sprite-dma-and-full-raster-origins--2026-10-05)
+The wide sprite and full-raster observations (the project's own measurements, unpublished)
 now cover sprite grant-time lane selection and padded control-word strides.
 Address-sensitive tests cover all sixteen sprite FMODE/alignment combinations.
 Lisa selects fixed $10..$5D horizontal blanking when its propagated ECSENA
@@ -75,7 +75,7 @@ retained even phase; the native diagnostics supply the intervening samples.
 
 ## Mid-line register propagation
 
-The [primary mid-line register and transfer observations](../../../reference/by-system/commodore-amiga/2026-neutral-video-output-phase-observations.md#mid-line-display-register-discovery--2026-10-05)
+The primary mid-line register and transfer observations (the project's own measurements, unpublished)
 reproduced four resolution-transition errors, a FMODE 32→64-bit error hidden
 by constant words, and a ten-native-sample-early BPLCON4 XOR edge.
 
@@ -127,7 +127,7 @@ invoked separately. Hashes and logs are recorded in
 
 ## Register-phase sweep and retained narrow data
 
-The [primary phase-sweep observations](../../../reference/by-system/commodore-amiga/2026-neutral-video-output-phase-observations.md#display-register-phase-sweep--2026-10-05)
+The primary phase-sweep observations (the project's own measurements, unpublished)
 cover 26 guests: six resolution directions, four width directions and three
 controls, at DDF starts $30/$38. Thirty-two even WAIT positions per guest
 span $60..$9E on successive scanlines. These are programmed wait positions;
@@ -164,7 +164,7 @@ tests ignored; the two video gates were invoked separately.
 
 ## BPLAM counter-origin correction (2026-10-07)
 
-The [counter-qualified residual observations](../../../reference/by-system/commodore-amiga/2026-ecs-colour-blanking-observations.md#aga-bplam-residual-counter-qualified-2026-10-07)
+The counter-qualified residual observations (the project's own measurements, unpublished)
 supersede the ten-native-period BPLAM claim above. The earlier measurement
 included four samples of reference storage padding. The existing early-RGA
 input reaches palette selection after six native samples: counter 260 to
@@ -174,7 +174,7 @@ snapshot 54 keeps its layout. Border and sprite output remain separate.
 
 ## Strobe-driven Lisa vertical blanking (2026-10-07)
 
-The [top-field observations](../../../reference/by-system/commodore-amiga/2026-ecs-colour-blanking-observations.md#aga-first-visible-line-vertical-blanking-2026-10-07)
+The top-field observations (the project's own measurements, unpublished)
 identify a missing Lisa vertical-blank latch. The existing normal RGA strobe
 now feeds Lisa before output blanking is composed. STRHOR requests release;
 leaving STRHOR requests blanking. Fixed and programmable comparator paths

@@ -87,7 +87,7 @@ runtime saves with version 46. The earlier version-18 description records
 the initial texture/ONEDOT state; version 46 additionally preserves the
 line phase, B fetch state and pending D result.
 
-Primary evidence and limits: [line-blitter stage observations](../../../reference/by-system/commodore-amiga/2026-line-blitter-stage-observations.md).
+Primary evidence and limits: line-blitter stage observations (the project's own measurements, unpublished).
 The optional-B order is source-derived, including a compiled registered
 vAmiga table adapter. Full reference-engine timing, nonstandard widths and
 active line control/pointer writes are not established by that adapter.

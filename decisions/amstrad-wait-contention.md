@@ -12,8 +12,9 @@ unchanged.
 
 The Amstrad +3 manual, printed pp. 199 and 273, distinguishes its refresh
 behaviour and explicitly describes wait-state contention. Its service circuit
-diagrams wire IC2 NWAIT pin 24 separately from CLK. Primary provenance is held
-under `reference/by-system/sinclair-zx-spectrum/` in the umbrella. SpecIde's
+diagrams wire IC2 NWAIT pin 24 separately from CLK. Primary sources are the
+*ZX Spectrum +3 Manual* (Amstrad) and the *ZX Spectrum +3 Service Manual*
+(Amstrad Consumer Electronics plc). SpecIde's
 `generateVideoDataGa` provides independent implementation precedent for the
 physical signal and one-in-eight RAM slot phase. FUSE and MAME boot the original
 Cybernoid disk; transparent MAME I/O observations capture the complete transfer.

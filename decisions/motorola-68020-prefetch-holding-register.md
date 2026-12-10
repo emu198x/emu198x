@@ -38,8 +38,8 @@ both in-flight read accumulation and completed holding data.
 
 ## Evidence and verification
 
-Primary facts and registered FS-UAE precedent are recorded in
-`../../../reference/by-topic/cpu-68020/2026-prefetch-holding-observations.md`.
+Primary facts and registered FS-UAE precedent are recorded in the
+project's own measurements (unpublished).
 The external probe first exits 1 when a fetched sibling instruction changes
 execution. After correction it retains the original instruction with caching
 both enabled and disabled.

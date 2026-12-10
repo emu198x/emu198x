@@ -24,7 +24,7 @@ the prose. The rule below is unchanged — only the repository is.
 
 A loose `docs/systems/*.md` convention already existed (flat, ~10 pages,
 inconsistent section names, no page for most extended systems). In parallel,
-`knowledge/systems/<…>` holds a deeper distillation — but it is **gitignored**
+the project's local working notes (since retired) hold a deeper distillation — but it is **gitignored**
 (local-only) and schema'd as "correct, not comprehensive: remove stale facts."
 Neither layer durably captures the *negative space*: known gaps, unverified
 assumptions, and hypotheses already disproven.
@@ -76,13 +76,13 @@ across commit messages, code comments, and memory.
 ## Relationship to other layers
 
 - **Ships** (committed) — public, citable status ledger. Distinct from the
-  local `knowledge/systems/` distillation, which it links into for depth rather
+  local working-notes distillation (since retired), which it links into for depth rather
   than duplicating.
 - Slots into the umbrella shared-hardware-reference layering
   (`198x/decisions/shared-hardware-reference-canon.md`) as a codebase-tied,
   shipping *status* artifact — adjacent to, not a replacement for, the local
   distillation (layer 3) and curriculum extracts (layer 4).
-- Cites the primary library (`reference/`) and `syntheses/` for hardware
+- Cites the umbrella's primary reference library and its syntheses for hardware
   facts; cites `decisions/` for architecture.
 
 ## Consequences

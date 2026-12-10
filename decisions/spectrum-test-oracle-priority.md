@@ -1,6 +1,6 @@
 # Spectrum test oracle priority
 
-**Status:** Accepted 2026-05-18. For ZX Spectrum verification work, **Spectrum-validated oracles outrank CPU-generic oracles when they disagree**. Patrik Rak's `z80test` (run on real 48K Spectrum hardware), FUSE's cycle traces, and real-hardware RZX recordings take precedence over Tom Harte's per-instruction vectors and Frank Cringle's ZEXALL when adjudicating Z80 behaviour. Supersedes the adjudication paragraph in [`concepts/test-methodology.md`](../knowledge/concepts/test-methodology.md#reference-adjudication) for the Spectrum case.
+**Status:** Accepted 2026-05-18. For ZX Spectrum verification work, **Spectrum-validated oracles outrank CPU-generic oracles when they disagree**. Patrik Rak's `z80test` (run on real 48K Spectrum hardware), FUSE's cycle traces, and real-hardware RZX recordings take precedence over Tom Harte's per-instruction vectors and Frank Cringle's ZEXALL when adjudicating Z80 behaviour. Supersedes the adjudication paragraph in the project's local working notes on test methodology (since retired), reference-adjudication section, for the Spectrum case.
 
 ## Current evidence (2026-09-24)
 
@@ -28,7 +28,7 @@ The Z80 test stack now has five oracles:
 4. **Patrik Rak `z80test`** — seven TAP exercisers (`z80full`, `z80doc`, `z80flags`, `z80docflags`, `z80ccf`, `z80memptr`, `z80ccfscr`). Each computes CRCs over the documented + undocumented effects of every instruction and compares against values measured on a real 48K Sinclair ZX Spectrum. Spectrum-native.
 5. **Real-hardware RZX replay** (harness pending). Captures a deterministic input log against real Spectrum hardware; replay must reproduce identically. Spectrum-native, integration-grade.
 
-[`concepts/test-methodology.md`](../knowledge/concepts/test-methodology.md#reference-adjudication) made Tom Harte the primary CPU oracle and FUSE a "strong secondary reference" — written before `z80test` was in scope. With `z80test` landed (2026-05-18) the priority needs re-stating.
+The project's local working notes on test methodology (since retired), reference-adjudication section, made Tom Harte the primary CPU oracle and FUSE a "strong secondary reference" — written before `z80test` was in scope. With `z80test` landed (2026-05-18) the priority needs re-stating.
 
 The trigger is concrete. Wiring up `z80test` surfaced two `z80memptr` failures (`102 INIR->NOP'`, `103 INDR->NOP'`) — direct siblings of the two FUSE accepted disagreements (`edb2_1 INIR`, `edba_1 INDR`). The pattern across all four cases is identical:
 
@@ -63,7 +63,7 @@ The principle: **closest to the actual Spectrum silicon wins**.
 ## Implications for current state
 
 - The two `z80memptr` failures (INIR/INDR MEMPTR) and the two FUSE INIR/INDR accepted disagreements are now tracked as **bugs to fix**, not accepted disagreements. They share a root cause and a fix.
-- The fix needs silicon-level evidence to land confidently. Open research item filed in [`Emu198x-Reference/_organised/known-unknowns.md`](../../../Emu198x-Reference/_organised/known-unknowns.md): investigate INIR/INDR MEMPTR behaviour on real Zilog Z80 silicon (Ken Shirriff Z80 decap work, z80.info pages, Visual6502 if Z80 coverage exists, contemporary Sinclair-era reports).
+- The fix needs silicon-level evidence to land confidently. Open research item filed in the project's open-questions list for the reference library (unpublished): investigate INIR/INDR MEMPTR behaviour on real Zilog Z80 silicon (Ken Shirriff Z80 decap work, z80.info pages, Visual6502 if Z80 coverage exists, contemporary Sinclair-era reports).
 - Once the silicon-level question resolves, the Z80 core's INIR/INDR MEMPTR handling gets fixed, the `z80memptr` allowlist in `crates/machine-sinclair-zx-spectrum-48k/tests/z80test.rs` is removed, the FUSE accepted-disagreement count drops from 6 to 4, and Tom Harte's pass count likely drops by ≤ 2 (the matching instruction tests will start failing). All three changes ship together in one commit, with a wiki update explaining the trade.
 - The headline metric on [`tests/spectrum.md`](../knowledge/tests/spectrum.md) of "Tom Harte 100%" is correct as a number but misleading as a framing. Future updates should lead with Spectrum-validated pass rates and mention Tom Harte secondarily.
 
@@ -143,11 +143,11 @@ allowlist rather than dropping pass count.
 The four residual FUSE block-I/O disagreements are now AF-only (X/Y
 undocumented flag bits on the final repeat iteration); WZ is correct
 across all four. Those remain tracked as
-[`Emu198x-Reference/_organised/known-unknowns.md`](../../../Emu198x-Reference/_organised/known-unknowns.md)
+the project's open-questions list for the reference library (unpublished)
 § Zilog Z80, and are correctness debt, not launch-blockers.
 
 ## See also
 
-- [`concepts/test-methodology.md`](../knowledge/concepts/test-methodology.md) — original adjudication paragraph, now superseded for the Spectrum case.
+- The project's local working notes on test methodology (since retired) — original adjudication paragraph, now superseded for the Spectrum case.
 - [`tests/spectrum.md`](../knowledge/tests/spectrum.md) — current pass rates and the FUSE / `z80test` disagreement tables.
-- [`../../Emu198x-Reference/_organised/by-topic/testing-suites/spectrum-test-roms.md`](../../../Emu198x-Reference/_organised/by-topic/testing-suites/spectrum-test-roms.md) — Reference catalogue of Spectrum test ROMs.
+- The project's catalogue of Spectrum test ROMs (unpublished).

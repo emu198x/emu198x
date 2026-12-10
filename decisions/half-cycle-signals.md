@@ -45,4 +45,4 @@ If I catch myself proposing any of these, stop and re-read the "Why" section abo
 ## Related
 
 - [ULA-drives model](ula-drives-model.md) — the loop that ticks at half-cycle
-- [Z80](../knowledge/chips/zilog-z80.md) — the half-cycle state machine
+- Z80 (the project's local working notes, since retired) — the half-cycle state machine

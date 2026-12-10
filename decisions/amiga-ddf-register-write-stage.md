@@ -8,7 +8,7 @@ their masked values after the display request/comparator stage. A same-value
 write still has these effects.
 
 This follows the compiled registered functions and connected native probe in
-the [primary observations](../../../reference/by-system/commodore-amiga/2026-copper-blitter-wake-observations.md#2026-10-06-ddf-register-writes-retain-distinct-comparator-phases).
+the primary observations (the project's own measurements, unpublished).
 It is software-reference evidence; CPU pin-to-register latency and silicon
 measurement remain separate evidence boundaries.
 

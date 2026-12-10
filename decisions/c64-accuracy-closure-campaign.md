@@ -649,7 +649,7 @@ samples 254/255 in these inputs; its complete output matches both native VICE
 and the guest's embedded references. No samples are excluded. This establishes
 parity for the measured schedule, not every possible light-pen condition.
 The provenance and observation boundary are in the
-[shared reference record](../../../reference/by-topic/vic-ii/2026-lightpen-measurement-observations.md);
+project's own light-pen measurements (unpublished);
 `test-data/commodore/c64/lightpen/` holds the native fixtures. All ten strict
 VIC-II lanes and the frame-boundary snapshot checks pass. The full catalogue
 remains a merge gate while its external media volume is unavailable.
@@ -1015,11 +1015,11 @@ evidence, or an explicit expansion of the supported configuration claim.
 - [October catalogue](october-catalogue.md)
 - [Save state format](save-state-format.md)
 - [Live-machine serde](savestate-live-machine-serde.md)
-- [MOS 6502](../knowledge/chips/mos-6502.md)
-- [MOS 6526 CIA](../knowledge/chips/mos-cia-6526.md)
-- [MOS 6569 / 6567 VIC-II](../knowledge/chips/mos-vic-ii.md)
-- [MOS 6581 / 8580 SID](../knowledge/chips/mos-sid-6581.md)
-- [Commodore 64 system overview](../knowledge/systems/commodore-c64.md)
+- MOS 6502 (the project's local working notes, since retired)
+- MOS 6526 CIA (the project's local working notes, since retired)
+- MOS 6569 / 6567 VIC-II (the project's local working notes, since retired)
+- MOS 6581 / 8580 SID (the project's local working notes, since retired)
+- Commodore 64 system overview (the project's local working notes, since retired)
 - [Golden-image capture](../processes/golden-image-capture.md)
 - [C64 VIC-II reference survey](../processes/c64-vicii-vice-survey.md)
 - [Accuracy corpora](../test-data/accuracy-corpora.md)

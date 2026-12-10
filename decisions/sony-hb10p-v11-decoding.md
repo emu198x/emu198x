@@ -13,8 +13,9 @@ their decoder. The immutable decoder choice is reattached after construction
 and checked restore, and carries no live serialized state. The additional RAM
 region aliases the existing store; it allocates no second RAM.
 
-Primary audit: umbrella `reference/by-system/msx/sony-hb10p-pu37-decoding.md`,
-with original manufacturer manual acquisition identity and page references.
+Primary audit: the project's own decoding notes (unpublished) on the *Sony
+HB-10P / HB-10B Service Manual (AE, UK models)* (Sony), with the original
+manufacturer manual's page references.
 The fitted video part is T6950 and sound is the S3527's integrated SSG;
 this decoding correction does not claim a complete T6950/SSG personality,
 printer peripherals or analogue calibration.

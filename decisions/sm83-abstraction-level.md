@@ -111,8 +111,8 @@ demanding it.
   generalised here.
 - [CPU bus interface](cpu-bus-interface.md) — pin-level rule, which
   applies at whatever granularity the CPU ticks.
-- [Nintendo Game Boy overview](../knowledge/systems/nintendo-game-boy/overview.md)
+- Nintendo Game Boy overview (the project's local working notes, since retired)
   — the family this decision serves.
-- [Sharp LR35902](../knowledge/chips/sharp-lr35902.md) — the chip page.
-- [Game Boy timing](../knowledge/systems/nintendo-game-boy/timing.md) — where the
+- Sharp LR35902 (the project's local working notes, since retired) — the chip page.
+- Game Boy timing (the project's local working notes, since retired) — where the
   m-cycle constants live.

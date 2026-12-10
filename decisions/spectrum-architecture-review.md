@@ -89,7 +89,7 @@ The Float48K strict assertion is **not yet enabled in CI**. The engine-side timi
 
 The Amstrad-class deliberately has no Kempston field (rear-connector pinout broke in '87, see [`spectrum-joystick-architecture.md`](spectrum-joystick-architecture.md)) — `ApplyKempstonEvent` must not exist for those cores, enforced by the trait bound.
 
-**Reference for the deferred Sinclair Interface 2.** When IF2 keyboard-matrix translation eventually lands, the canonical port-to-key mapping table is in Grussu (`~/Projects/Emu198x-Reference/_organised/by-system/zx-spectrum/spectrumpedia-volume-1-english.txt:4796-4818`): port 1 = keys 6/7/8/9/0; port 2 = keys 1/2/3/4/5. Quoted verbatim in `zx-spectrum-variants-grussu.md`'s peripheral surface table.
+**Reference for the deferred Sinclair Interface 2.** When IF2 keyboard-matrix translation eventually lands, the canonical port-to-key mapping table is in Grussu (*Spectrumpedia*, Volume 1, English edition): port 1 = keys 6/7/8/9/0; port 2 = keys 1/2/3/4/5. Quoted verbatim in the project's reference notes (unpublished) on Grussu's peripheral surface table.
 
 **Scope.** ~30 lines in `runtime-sinclair-zx-spectrum/src/input.rs`, ~10 lines in each of two class crates. No public API churn.
 
@@ -135,11 +135,11 @@ The 48K-class, 128K-class, and Amstrad-class composition crates all expose `rest
 1. Add an `audio_routing_version: u32` constant in `common-sinclair-zx-spectrum::audio` (and equivalents for the AY mix path). Bump when audio routing semantics change. The catalogue carries the version it was captured against; a mismatch fails loud with an instruction to re-capture.
 2. The same pattern for `frame_routing_version` once the ULA shifter (Seam 1) lands — pipeline-depth changes will alter every catalogue frame-hash that touches active video. Use the version bump to gate the re-capture.
 3. A `decisions/spectrum-architecture-review.md` (this doc) plus a `knowledge/log.md` entry naming the routing-version bumps and the re-capture wave, so future sessions can trace which hashes correspond to which routing.
-4. Refresh `knowledge/systems/spectrum/solid-status.md` §1 against the current code in the same commit as the AY routing-version bump.
+4. Refresh the project's local working notes (since retired) §1 against the current code in the same commit as the AY routing-version bump.
 
 **Scope.** ~30 lines in the catalogue harness plus the version constants. The audit is one-shot work tied to closing the AY thread and Seam 1.
 
-**Concrete catalogue test case (Reference library, 2026-05-18).** Grussu names **R-Type** as one of the very few 128-era titles that is deliberately beeper-only — useful as an *invariant* in the re-capture: R-Type's 128 audio hash must NOT change when the AY routing version bumps, because R-Type does not program the AY. Conversely, **RoboCop, Operation Wolf, Rainbow Islands, Bubble Bobble, Out Run** (the Jonathan Dunn / Tim Follin / Wally Beben titles already in the catalogue) MUST change. Source: `~/Projects/Emu198x-Reference/_organised/by-system/zx-spectrum/zx-spectrum-variants-grussu.md` § AY-3-8912.
+**Concrete catalogue test case (Reference library, 2026-05-18).** Grussu names **R-Type** as one of the very few 128-era titles that is deliberately beeper-only — useful as an *invariant* in the re-capture: R-Type's 128 audio hash must NOT change when the AY routing version bumps, because R-Type does not program the AY. Conversely, **RoboCop, Operation Wolf, Rainbow Islands, Bubble Bobble, Out Run** (the Jonathan Dunn / Tim Follin / Wally Beben titles already in the catalogue) MUST change. Source: Alessandro Grussu, *Spectrumpedia*, Volume 1 (English edition), AY-3-8912 section.
 
 **Why this matters.** The catalogue is the strongest safety net we have for October. A safety net that silently captures bugs as expected behaviour is worse than no net — it gives a false-positive green bar. This is the only seam in this document that is a *process* fix rather than a code fix, and it's listed precisely because the code fixes (Seam 1, Seam 3) will require re-capture and the discipline needs to be in place before they land.
 
@@ -155,7 +155,7 @@ The 48K-class, 128K-class, and Amstrad-class composition crates all expose `rest
 
 - `int_asserts_at_canonical_t_state` — per variant (48K: scan 248 pixel 1; 128K: same; Pentagon: scan 256).
 - `first_display_byte_on_bus_at_canonical_t_state` — Float48K strict, no env-var gate, must print 14338 on 48K-class and 14364 on 128K-class.
-- `contention_table_matches_canonical_for_known_window` — assert the contention pattern over T=14335..14400 against the table in `knowledge/systems/spectrum/contention.md`.
+- `contention_table_matches_canonical_for_known_window` — assert the contention pattern over T=14335..14400 against the table in the project's local working notes (since retired).
 - `paging_lock_persists_across_reset` — 128K-family + Amstrad-class.
 - `kempston_attaches_on_first_gamepad_event` — once Seam 2 lands.
 
@@ -171,7 +171,7 @@ Recorded here because the audit examined them and they are not seams. Future ses
 
 ### AY chip output not reaching the audio mixer on 128K-class / Amstrad-class
 
-Reported in `knowledge/systems/spectrum/solid-status.md` §1 as of 2026-05-15. Fixed in code: `crates/common-sinclair-zx-spectrum-128k-class/src/core.rs:360-362` and `crates/common-sinclair-zx-spectrum-amstrad-class/src/core.rs:424-426` both call `mix_ay_into_audio` end-of-frame. Seam 4 closes the documentation drift.
+Reported in the project's local working notes (since retired) §1 as of 2026-05-15. Fixed in code: `crates/common-sinclair-zx-spectrum-128k-class/src/core.rs:360-362` and `crates/common-sinclair-zx-spectrum-amstrad-class/src/core.rs:424-426` both call `mix_ay_into_audio` end-of-frame. Seam 4 closes the documentation drift.
 
 ### Pentagon/Scorpion serde fallback to `CONFIG_48K`
 
@@ -344,7 +344,7 @@ The catalogue runs **101 entries SNAP-PASS in 94 min** at `frame_routing_version
 ## Non-goals
 
 - Refactoring the Z80 internals. Tom Harte 100% is the bar; nothing here changes the CPU.
-- Touching the contention tables. The numbers in `knowledge/systems/spectrum/contention.md` are correct against FUSE; only the *position* of the first fetch moves (Seam 1).
+- Touching the contention tables. The numbers in the project's local working notes (since retired) are correct against FUSE; only the *position* of the first fetch moves (Seam 1).
 - Splitting the class layer crates. The three-class shape (48K / 128K / Amstrad) is right; the seam fixes are internal.
 - Pentagon/Scorpion/Timex. Engineering bar, post-October.
 - Anything in the runtime/headless-runner layer beyond the input-routing extension.
@@ -364,7 +364,7 @@ The catalogue runs **101 entries SNAP-PASS in 94 min** at `frame_routing_version
 
 ## Reference library cross-links
 
-Ingested 2026-05-18 / 2026-05-19. All files under `~/Projects/Emu198x-Reference/_organised/by-system/zx-spectrum/`.
+Ingested 2026-05-18 / 2026-05-19. The sources are named below.
 
 ### Chris Smith, *The ZX Spectrum ULA: How to design a microcomputer* (all 24 chapters distilled)
 
@@ -391,11 +391,11 @@ Pages 191, 198, 204, 206 (load-bearing Chapter 18 figures) were rescanned at 24 
 
 ### Other Spectrum references
 
-- `zx-spectrum-variants-grussu.md` — Spectrumpedia Vol 1 (Grussu); per-variant technical specs, contended-memory framing, AY chip context, peripheral surface, IF2 keyboard-matrix reference, floating-bus test corpus (Arkanoid / Cobra / Short Circuit / Sidewize), R-Type beeper-only test invariant.
-- `zx-spectrum-clones-and-fpga-replicas.md` — Spectrumpedia Vol 2 (Grussu); MiSTer / ZX-Uno / Harlequin HDL cross-validation sources for Seam 1.
-- `zx-spectrum-ula-internals-dickens.md` — Adrian Dickens Hardware Manual Chapter 8; ULA-CPU clock-gating corroboration.
-- `zx-spectrum-service-manual-notes.md` — Sinclair Service Manual; ULA absolute-priority clock-inhibition mechanism as hardware of record.
-- `zx-spectrum-fpga-reimplementation-notes.md` — Arias FPGA paper; Inves Spectrum+ historical precedent for no-contention compatibility.
+- Spectrumpedia Vol 1 (Grussu); per-variant technical specs, contended-memory framing, AY chip context, peripheral surface, IF2 keyboard-matrix reference, floating-bus test corpus (Arkanoid / Cobra / Short Circuit / Sidewize), R-Type beeper-only test invariant.
+- Spectrumpedia Vol 2 (Grussu); MiSTer / ZX-Uno / Harlequin HDL cross-validation sources for Seam 1.
+- Adrian Dickens Hardware Manual Chapter 8; ULA-CPU clock-gating corroboration.
+- Sinclair Service Manual; ULA absolute-priority clock-inhibition mechanism as hardware of record.
+- Arias FPGA paper; Inves Spectrum+ historical precedent for no-contention compatibility.
 
 ### Cross-cutting global KB
 

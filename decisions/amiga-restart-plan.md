@@ -262,8 +262,9 @@ decoder, available RAM, peripheral set).
 - `crates/mos-68000` — CPU. Passes Tom Harte for boot instructions.
 - `crates/format-commodore-amiga-adf` — ADF parsing. No chip
   dependencies, well-tested.
-- `Emu198x-Reference/_organised/by-system/commodore-amiga/` — reference
-  docs (boot traces, register references, etc.).
+- *Amiga Hardware Reference Manual* (Commodore-Amiga / Addison-Wesley) and
+  the *Commodore Amiga A500/A2000 Technical Reference Manual* (Commodore,
+  1987) — register references.
 - `crates/machine-commodore-amiga/tests/golden/` — FS-UAE captures (4
   active + 3 ECS/AGA preserved for future).
 - `crates/machine-commodore-amiga/tests/support/mod.rs` — golden
@@ -464,7 +465,7 @@ into a sub-milestone).
   insert-disk screen.
 - **Reference**: V34 sets BPLCON0 + DDFSTRT/DDFSTOP + bitplane
   pointers. Pixel format is documented in
-  `amiga-custom-chips-reference.md`.
+  the *Amiga Hardware Reference Manual* (Commodore-Amiga / Addison-Wesley).
 - **Test**: After M10-N CCKs, the framebuffer has non-black pixels
   (the boot has written palette + bitplane data; Denise should
   produce pixels). Just a pixel-count test, not pixel-exact yet.

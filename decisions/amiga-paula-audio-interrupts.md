@@ -21,7 +21,7 @@ which rejects version 57. Both pending flags are saved and queryable. Live
 OCS/ECS/AGA restore must preserve the held condition, selected edge and delayed
 request, including snapshots halfway through a CCK.
 
-The [primary observations](../../../reference/by-system/commodore-amiga/2026-paula-interrupt-observations.md)
+The primary observations (the project's own measurements, unpublished)
 separate the original manual from executable vAmiga component evidence and UAE
 source corroboration. The DMA regression checks all 4,896 reference rows;
 board tests verify actual retained-DMA startup delivery.
@@ -46,7 +46,7 @@ The saved decision is exposed in all four channel query leaves. Live
 OCS/ECS/AGA restore checks both decisions at whole and half CCKs, including
 periods 1 and 65,536.
 
-The [manual-playback observations](../../../reference/by-system/commodore-amiga/2026-paula-manual-playback-observations.md)
+The manual-playback observations (the project's own measurements, unpublished)
 record why we follow WinUAE's early sample despite vAmiga/Minimig checking at
 the boundary. WinUAE's maintainer explicitly credits a test correction; we
 have not recovered that original hardware test package. The regression
@@ -63,7 +63,7 @@ Use the existing startup states only when enabling DMA from Idle; cancelling
 a startup wait returns to Idle, while an active byte continues on the same
 countdown. Do not reload pointers, buffers or periods on a mode edge in Playing.
 
-The [handover observations](../../../reference/by-system/commodore-amiga/2026-paula-dma-handover-observations.md)
+The handover observations (the project's own measurements, unpublished)
 record the inspected HRM state diagram and the executable reference conflict.
 All 6,304 pre-output native observations agree with WinUAE, including sample,
 IRQ, state and held loop condition. The paired low-byte histories must remain
@@ -77,7 +77,7 @@ without advancing the clock. A retained Agnus transfer still updates its
 committed memory pointer; with DMA off, deliver its word through ordinary DAT
 handling and leave the DMA length counter unchanged. An idle channel starts
 manual playback only with clear visible IRQ. The existing version-60 stages
-already preserve this state. The [cancelled-startup observations](../../../reference/by-system/commodore-amiga/2026-paula-cancelled-startup-observations.md)
+already preserve this state. The cancelled-startup observations (the project's own measurements, unpublished)
 record 704 agreeing observations from both references, the real retained-word
 board regression and 192 OCS/ECS/AGA restore checkpoints. This follows the
 existing register-effect boundary and does not claim a new physical DMACON
@@ -93,7 +93,7 @@ marker without changing the output buffer. Idle, DMA startup and cancelled
 startup retain the buffer; only a chip reset clears it. Apply these rules in
 the existing stages without changing the clock, request or interrupt paths.
 
-The [live-attachment observations](../../../reference/by-system/commodore-amiga/2026-paula-live-attachment-observations.md)
+The live-attachment observations (the project's own measurements, unpublished)
 record the 60,928-row matrix and its failing baseline. The component regression
 uses compiled WinUAE output for raw samples and independently agreeing WinUAE /
 vAmiga buffer observations. vAmiga's repeated-edge sampler suppression remains
@@ -111,7 +111,7 @@ receiver reloads the newly written period. Do not defer all attachment effects
 until after all counters reload. Keep the same begin/end phases and pending
 IRQ/request stages; this ordering correction adds no clock or saved field.
 
-The [active-target observations](../../../reference/by-system/commodore-amiga/2026-paula-active-target-observations.md)
+The active-target observations (the project's own measurements, unpublished)
 record agreement on 88,704 channel observations for state, period, byte
 deadline, buffer, volume register, request and IRQ across both references.
 Raw DAC samples use WinUAE; vAmiga's sampler is scaled and suppresses repeated
@@ -119,7 +119,7 @@ edges. The regression covers simultaneous/adjacent deadlines and chains.
 Volume-register agreement does not establish the timing of gain at the DAC;
 volume output-latch timing remains a separate investigation.
 
-The [volume-output observations](../../../reference/by-system/commodore-amiga/2026-paula-volume-output-observations.md)
+The volume-output observations (the project's own measurements, unpublished)
 now distinguish that question from the scalar gain approximations. The HRM
 defines a 64-step duty cycle. Compiled WinUAE PWM and Minimig RTL satisfy its
 steady-duty invariants across all 128 encodings, but their counter stepping
@@ -139,7 +139,7 @@ same chip clocks and output cadence. Restore saved signal history rather than
 restarting the filters; reconstruct coefficients from the machine model and
 reject invalid history/area before mutating live state. Reset clears both.
 
-The [host-sampling observations](../../../reference/by-system/commodore-amiga/2026-paula-host-sampling-observations.md)
+The host-sampling observations (the project's own measurements, unpublished)
 record the 36 failing pulse cases and the filter-discontinuity reproduction.
 All pulse cases now pass, 48 board restore checkpoints replay host samples
 and snapshot bytes exactly, and precise AGA instruction stepping agrees with
@@ -150,13 +150,13 @@ Use the nominal signed-byte DAC amplitude without the inherited 2% cubic
 compression. This supersedes the archive-curve inheritance in
 `amiga-port-plan.md`: its asserted measurement provenance is not supplied,
 and both inspected reference conversions preserve the nominal code scale.
-The [sample-amplitude observations](../../../reference/by-system/commodore-amiga/2026-paula-sample-amplitude-observations.md)
+The sample-amplitude observations (the project's own measurements, unpublished)
 record agreement from both compiled references on all 2,048 forced-full-volume
 cases and 2,040 native failures before correction. Real chip-specific DAC
 nonlinearity needs a measured transfer curve; this does not assert physically
 perfect DACs. Timing, filters, volume semantics and snapshot v61 stay unchanged.
 
-The [host-bandwidth observations](../../../reference/by-system/commodore-amiga/2026-paula-host-bandwidth-observations.md)
+The host-bandwidth observations (the project's own measurements, unpublished)
 record the 54 original ultrasonic alias failures and the approved correction.
 This supersedes v61's interval-average output stage to reject audible aliases.
 Use the shared finite windowed-sinc step ring before host decimation, with

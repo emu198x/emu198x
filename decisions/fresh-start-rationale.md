@@ -13,7 +13,7 @@ The existing codebase was built "fast first, accurate later." Every accuracy imp
 - The run loop ticked at CPU frequency instead of master oscillator
 - Contention was bolted on after the fact
 - The tape ran from a separate accumulator that drifted
-- [Signal Part 3](../knowledge/systems/spectrum/signal-part-3.md) exposed all of this — its interrupt handler is graphics data that only works when contention is cycle-perfect
+- Signal Part 3 (the project's local working notes, since retired) exposed all of this — its interrupt handler is graphics data that only works when contention is cycle-perfect
 
 The fundamental architecture was wrong. Fixing it in place would mean rewriting every system's driver loop, every test, and every timing assumption — effectively a rewrite but with the constraint of not breaking the old code along the way.
 
@@ -22,7 +22,7 @@ The fundamental architecture was wrong. Fixing it in place would mean rewriting 
 - **Knowledge**: everything in this wiki
 - **Test data**: Tom Harte JSON files, FUSE test suite, ZEXDOC/ZEXALL binaries
 - **ROMs**: unchanged
-- **Design patterns**: the [Z80 tick walker](../knowledge/chips/zilog-z80.md) design was proven correct and ported forward (the design, not the code)
+- **Design patterns**: the Z80 tick walker (the project's local working notes, since retired) design was proven correct and ported forward (the design, not the code)
 
 ## Hard rule
 
@@ -51,4 +51,4 @@ This entry is history, not a rule — but history has drift modes too. If I'm ab
 ## Related
 
 - [ULA-drives model](ula-drives-model.md) — the architecture that replaced the old one
-- [Signal Part 3](../knowledge/systems/spectrum/signal-part-3.md) — the demo that proved the old architecture wrong
+- Signal Part 3 (the project's local working notes, since retired) — the demo that proved the old architecture wrong
