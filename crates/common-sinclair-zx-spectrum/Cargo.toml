@@ -11,12 +11,34 @@ repository.workspace = true
 emu198x-bus-sinclair-zx-spectrum = "0.1.1"
 emu198x-sinclair-zx-spectrum-ula = "0.3.0"
 emu198x-tape-playback = "0.2.0"
-format-sinclair-zx-spectrum-snapshot = { path = "../format-sinclair-zx-spectrum-snapshot", version = "0.53.0" }
+format198x-sinclair-zx-spectrum-sna = { version = "0.2.0", optional = true }
+format198x-sinclair-zx-spectrum-szx = { version = "0.2.0", optional = true }
+format198x-sinclair-zx-spectrum-z80 = { version = "0.4.0", optional = true }
 emu198x-gi-ay-3-8912 = "0.1.0"
 serde = { workspace = true }
 serde-big-array = { workspace = true }
 thiserror = { workspace = true }
 emu198x-zilog-z80 = "0.9.0"
+
+[dev-dependencies]
+flate2 = { workspace = true }
+
+[features]
+# Snapshot-file adapters: each reads a file format into the shared
+# `snapshot::Snapshot`, over the published format198x crate of the same name.
+sna = ["dep:format198x-sinclair-zx-spectrum-sna"]
+szx = ["dep:format198x-sinclair-zx-spectrum-szx"]
+z80 = ["dep:format198x-sinclair-zx-spectrum-z80"]
+# TZX tapes as a `TapeSpan` stream (`tzx::tzx_to_stream`), over the parser
+# in `emu198x-tape-playback`.
+tzx = ["emu198x-tape-playback/tzx"]
+
+[[test]]
+name = "szx_real_files"
+required-features = ["szx"]
+
+[package.metadata.docs.rs]
+all-features = true
 
 [lints]
 workspace = true

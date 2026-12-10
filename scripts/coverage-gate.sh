@@ -63,12 +63,6 @@ GATED_CRATES = [
     "common-sinclair-zx-spectrum-48k-class",
     "common-sinclair-zx-spectrum-128k-class",
     "common-sinclair-zx-spectrum-amstrad-class",
-    # Format crates
-    "format-sinclair-zx-spectrum-sna",
-    "format-sinclair-zx-spectrum-snapshot",
-    "format-sinclair-zx-spectrum-tap",
-    "format-sinclair-zx-spectrum-tzx",
-    "format-sinclair-zx-spectrum-z80",
     # Machine crates — explicit 48K-class owners plus the 128K/Amstrad boards
     "machine-sinclair-zx-spectrum-issue1",
     "machine-sinclair-zx-spectrum-issue2",
@@ -101,10 +95,10 @@ REPORTED_CRATES = [
 # Data-only crates exempt from the line-coverage gate per
 # knowledge/systems/spectrum/solid-status.md (criterion 11). cargo-llvm-cov
 # reports 0 / 0 lines for them, which would be undefined under the
-# gate's coverage formula anyway.
-EXEMPT_CRATES = {
-    "format-sinclair-zx-spectrum-snapshot",
-}
+# gate's coverage formula anyway. None remain: the Spectrum snapshot types
+# that made `format-sinclair-zx-spectrum-snapshot` data-only now live in
+# `common-sinclair-zx-spectrum`, which has code to measure.
+EXEMPT_CRATES: set[str] = set()
 
 # Group files by crate. Match `crates/<name>/` in the path so the
 # longest-name match wins (e.g. `common-sinclair-zx-spectrum-48k-class`

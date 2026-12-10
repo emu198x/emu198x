@@ -21,7 +21,7 @@
 //! ## Why it needed a snapshot format first
 //!
 //! The 48K suite ships as `.sna`. The 128K one ships as `.szx` and `.wav`
-//! and nothing else, which is why `format-sinclair-zx-spectrum-szx` was
+//! and nothing else, which is why the Spectrum `szx` reader was
 //! written (#865). It is also why this harness applies its snapshot to a
 //! machine whose ROMs are loaded first — SZX carries no ROM, deliberately.
 //!
@@ -45,11 +45,11 @@ use std::path::{Path, PathBuf};
 use common_sinclair_zx_spectrum::MemoryBus;
 use common_sinclair_zx_spectrum::keyboard::SpectrumKey;
 use common_sinclair_zx_spectrum::screen_text::decode_screen_text;
+use common_sinclair_zx_spectrum::snapshot::Snapshot;
+use common_sinclair_zx_spectrum::szx::parse_szx;
 use common_sinclair_zx_spectrum_128k_class::{
     AmstradPlus2Marker, Class128kVariant, Sinclair128KMarker, Spectrum128kClassCore,
 };
-use format_sinclair_zx_spectrum_snapshot::Snapshot;
-use format_sinclair_zx_spectrum_szx::parse_szx;
 
 /// Directory holding the extracted `zx-spectrum-tests` corpus.
 const TESTS_DIR_ENV: &str = "EMU198X_ZX_SPECTRUM_TESTS_DIR";

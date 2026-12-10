@@ -22,7 +22,7 @@ use emu198x_shell::{
 
 use common_sinclair_zx_spectrum::tape::TapeSpan;
 use common_sinclair_zx_spectrum::timing::TIMING_48K;
-use format_sinclair_zx_spectrum_tzx::tzx_to_stream;
+use common_sinclair_zx_spectrum::tzx::tzx_to_stream;
 use runtime_sinclair_zx_spectrum::{
     DEFAULT_TAPE_AUTOLOAD_BOOT_FRAMES, SpectrumIssue3Ram48kRuntime, SpectrumMachine,
     SpectrumSessionQueryProvider, autoload_basic_tape,

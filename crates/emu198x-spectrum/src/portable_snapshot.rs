@@ -40,8 +40,8 @@ pub fn is_portable_snapshot_path(path: &Path) -> bool {
 ///
 /// Returns [`AppError::Io`] when the path cannot be read or the inner
 /// file's extension is unrecognised; the underlying parser surface
-/// (`format_sinclair_zx_spectrum_sna`, `format_sinclair_zx_spectrum_z80`,
-/// or `format_sinclair_zx_spectrum_szx`)
+/// (`common_sinclair_zx_spectrum::sna`, `common_sinclair_zx_spectrum::z80`,
+/// or `common_sinclair_zx_spectrum::szx`)
 /// returns parse errors via the same path.
 pub fn parse_portable_snapshot_at(path: &Path) -> Result<Snapshot, AppError> {
     let loaded = read_media_asset(path, MediaKind::Snapshot)?;
@@ -51,13 +51,13 @@ pub fn parse_portable_snapshot_at(path: &Path) -> Result<Snapshot, AppError> {
         .unwrap_or_else(|| path.file_name().and_then(|n| n.to_str()).unwrap_or(""));
     let inner_lower = inner_name.to_ascii_lowercase();
     if inner_lower.ends_with(".sna") {
-        format_sinclair_zx_spectrum_sna::parse_sna(&loaded.bytes)
+        common_sinclair_zx_spectrum::sna::parse_sna(&loaded.bytes)
             .map_err(|err| AppError::Io(std::io::Error::other(err)))
     } else if inner_lower.ends_with(".z80") {
-        format_sinclair_zx_spectrum_z80::parse_z80(&loaded.bytes)
+        common_sinclair_zx_spectrum::z80::parse_z80(&loaded.bytes)
             .map_err(|err| AppError::Io(std::io::Error::other(err)))
     } else if inner_lower.ends_with(".szx") {
-        format_sinclair_zx_spectrum_szx::parse_szx(&loaded.bytes)
+        common_sinclair_zx_spectrum::szx::parse_szx(&loaded.bytes)
             .map_err(|err| AppError::Io(std::io::Error::other(err)))
     } else {
         Err(AppError::Io(std::io::Error::other(format!(

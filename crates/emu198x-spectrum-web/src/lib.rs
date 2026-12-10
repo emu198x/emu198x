@@ -7,12 +7,12 @@
 //! the runtime, the model, the firmware id, and the Spectrum's own names for
 //! the keys a browser cannot express generically.
 
+use common_sinclair_zx_spectrum::snapshot::Snapshot;
 use emu198x_shell::{
     ControlCommand, MachineTime, MediaTransportAction, MediaTransportCommand, ResetKind,
     SessionDriver,
 };
 use emu198x_web::WebMachine;
-use format_sinclair_zx_spectrum_snapshot::Snapshot;
 use runtime_sinclair_zx_spectrum::{
     DEFAULT_TAPE_AUTOLOAD_SLOT, SpectrumLiveAccess, SpectrumRuntimeKind,
     SpectrumSessionQueryProvider, autoload_basic_tape,
@@ -184,8 +184,8 @@ pub fn tape_turbo(machine: &SpectrumWebMachine) -> bool {
 /// parser's own error when the bytes do not parse.
 pub fn parse_snapshot(bytes: &[u8], format: &str) -> Result<Snapshot, String> {
     match format {
-        "sna" => format_sinclair_zx_spectrum_sna::parse_sna(bytes),
-        "z80" => format_sinclair_zx_spectrum_z80::parse_z80(bytes),
+        "sna" => common_sinclair_zx_spectrum::sna::parse_sna(bytes),
+        "z80" => common_sinclair_zx_spectrum::z80::parse_z80(bytes),
         other => Err(format!(
             "unknown snapshot format {other:?}; expected sna or z80"
         )),

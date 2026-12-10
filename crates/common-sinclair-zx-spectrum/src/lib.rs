@@ -9,6 +9,10 @@
 //! `emu198x-bus-sinclair-zx-spectrum`'s, and the shared ULA rendering engine
 //! is `emu198x-sinclair-zx-spectrum-ula`. Both are re-exported here under
 //! their old module names (`ula`, `peripheral`, `timing`, `ula_engine`).
+//!
+//! Four optional features add file adapters: `sna`, `szx` and `z80` read
+//! snapshot files into [`snapshot::Snapshot`], and `tzx` reads TZX tapes as a
+//! [`TapeSpan`] stream. None is on by default.
 
 pub mod audio;
 pub mod driver;
@@ -21,10 +25,18 @@ pub mod palette;
 pub use emu198x_bus_sinclair_zx_spectrum::peripheral;
 pub mod screen_text;
 mod serde_skip_audit;
+#[cfg(feature = "sna")]
+pub mod sna;
 pub mod snapshot;
+#[cfg(feature = "szx")]
+pub mod szx;
 pub mod tape;
 pub mod tape_recorder;
 pub mod timing;
+#[cfg(feature = "tzx")]
+pub mod tzx;
+#[cfg(feature = "z80")]
+pub mod z80;
 pub use emu198x_bus_sinclair_zx_spectrum::ula;
 pub use emu198x_sinclair_zx_spectrum_ula as ula_engine;
 

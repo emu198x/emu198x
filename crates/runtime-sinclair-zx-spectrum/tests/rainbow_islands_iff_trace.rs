@@ -80,7 +80,8 @@ fn trace_iff_and_mixer_from_skoolkit_snapshot() {
 
     // Parse and apply the SkoolKit snapshot.
     let snap_bytes = std::fs::read(&snapshot_path).expect("read snapshot");
-    let snapshot = format_sinclair_zx_spectrum_z80::parse_z80(&snap_bytes).expect("parse snapshot");
+    let snapshot =
+        common_sinclair_zx_spectrum::z80::parse_z80(&snap_bytes).expect("parse snapshot");
     SpectrumMachine::apply_snapshot(session.machine_mut().machine_mut(), &snapshot);
 
     // Initial state at frame 0.

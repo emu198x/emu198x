@@ -265,6 +265,8 @@ So the split is:
 | Block parsing | `format-tzx` | The format's block table. No system knowledge. |
 | Interpretation | `format-sinclair-zx-spectrum-tzx`, `format-amstrad-cpc-cdt` | Clock scaling, system quirks, the public API each machine uses. |
 
+*(2026-12-10: `format-sinclair-zx-spectrum-tzx` is now the `tzx` module behind the `tzx` feature of `common-sinclair-zx-spectrum`, per [workspace-shape.md](workspace-shape.md) § Amendment 2026-12-01.)*
+
 **This does not reinstate the pre-Phase-2 naming.** `format-tap` and
 `format-tzx` were renamed because *TAP* means two unrelated formats on
 Spectrum and C64, and an unnamespaced `format-tap` was a genuine ambiguity.

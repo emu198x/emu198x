@@ -21,11 +21,11 @@
 //! See `docs/brainstorms/2026-05-08-spectrum-format-matrix-brainstorm.md`
 //! for the brainstormed design.
 
+use common_sinclair_zx_spectrum::sna::parse_sna;
 use common_sinclair_zx_spectrum::snapshot::SnapshotModel;
+use common_sinclair_zx_spectrum::szx::parse_szx;
+use common_sinclair_zx_spectrum::z80::parse_z80;
 use emu198x_shell::{MachineCore, MediaImage, MediaKind, MediaSet};
-use format_sinclair_zx_spectrum_sna::parse_sna;
-use format_sinclair_zx_spectrum_szx::parse_szx;
-use format_sinclair_zx_spectrum_z80::parse_z80;
 use machine_sinclair_zx_spectrum_128k::Spectrum128K;
 use machine_sinclair_zx_spectrum_issue3::SpectrumIssue3With16k;
 use machine_sinclair_zx_spectrum_issue3::SpectrumIssue3With48k;
@@ -216,7 +216,7 @@ fn spectrum_16k_loads_tap() {
 /// A minimal 128K `.szx`: header, `Z80R`, `SPCR`, and eight uncompressed
 /// RAM pages.
 ///
-/// Uncompressed on purpose — `format-sinclair-zx-spectrum-szx` covers the
+/// Uncompressed on purpose — `common_sinclair_zx_spectrum::szx` covers the
 /// zlib path in its own unit tests, and this matrix is about the runtime
 /// accepting what the parser produces, not about the codec.
 fn minimal_szx_128k() -> Vec<u8> {

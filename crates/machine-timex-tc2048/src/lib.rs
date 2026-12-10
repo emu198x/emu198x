@@ -24,6 +24,7 @@ use common_sinclair_zx_spectrum::driver::SpectrumDriver;
 use common_sinclair_zx_spectrum::io_trace::{IoEvent, IoTrace};
 use common_sinclair_zx_spectrum::memory::MemoryBus;
 use common_sinclair_zx_spectrum::peripheral::Peripheral;
+use common_sinclair_zx_spectrum::snapshot::Snapshot;
 use common_sinclair_zx_spectrum::snapshot::apply_z80_registers;
 use common_sinclair_zx_spectrum::tape::{StopRelease, TapeBlock, TapePlayer, TapeSpan};
 use common_sinclair_zx_spectrum::tape_recorder::TapeRecorder;
@@ -33,7 +34,6 @@ use common_sinclair_zx_spectrum::ula_engine;
 use emu198x_peripheral_kempston_sinclair_zx_spectrum_joystick::KempstonJoystick;
 use emu198x_timex_scld::TimexScld;
 use emu198x_zilog_z80::{BusOp, Z80};
-use format_sinclair_zx_spectrum_snapshot::Snapshot;
 
 use crate::memory::MemoryTC2048;
 

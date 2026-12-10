@@ -42,7 +42,7 @@
 //! firmware under a test), `TAPE`, `KEYB`, `CRTR`, and the peripheral
 //! chunks. `DSK`/`+3` disk state has no home in `Snapshot` either.
 
-use format_sinclair_zx_spectrum_snapshot::{Snapshot, SnapshotModel};
+use crate::snapshot::{Snapshot, SnapshotModel};
 use format198x_sinclair_zx_spectrum_szx::Szx;
 
 /// Parse a `.szx` file into machine state.
