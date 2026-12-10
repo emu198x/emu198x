@@ -119,7 +119,7 @@ restart is separate from this sprite-DMA decision.
 
 ## Evidence boundary
 
-The *Amiga Hardware Reference Manual*, third edition, documents:
+The *Amiga Hardware Reference Manual*, third edition (Commodore-Amiga, Addison-Wesley, 1991), documents:
 
 - the fixed vertical-blank boundaries as line 20 NTSC and line 25 PAL
   (printed page 219, PDF page 234);
