@@ -13,11 +13,3 @@
 decisions/spectrum-test-oracle-priority.md	../../../Emu198x-Reference/_organised/by-topic/testing-suites/spectrum-test-roms.md
 decisions/spectrum-test-oracle-priority.md	../../../Emu198x-Reference/_organised/known-unknowns.md
 decisions/spectrum-test-oracle-priority.md	../../Emu198x-Reference/_organised/by-topic/testing-suites/spectrum-test-roms.md
-decisions/ula-first-fetch-tstate-offset.md	../../Emu198x-Reference/_organised/by-system/zx-spectrum/ula-snow-effect.md
-decisions/ula-first-fetch-tstate-offset.md	../../Emu198x-Reference/_organised/by-system/zx-spectrum/zx-spectrum-ula-chapter-10-internal-clocks.md
-decisions/ula-first-fetch-tstate-offset.md	../../Emu198x-Reference/_organised/by-system/zx-spectrum/zx-spectrum-ula-chapter-11-video-synchronisation.md
-decisions/ula-first-fetch-tstate-offset.md	../../Emu198x-Reference/_organised/by-system/zx-spectrum/zx-spectrum-ula-chapter-12-generating-the-display.md
-decisions/ula-first-fetch-tstate-offset.md	../../Emu198x-Reference/_organised/by-system/zx-spectrum/zx-spectrum-ula-chapter-13-video-memory-access.md
-decisions/ula-first-fetch-tstate-offset.md	../../Emu198x-Reference/_organised/by-system/zx-spectrum/zx-spectrum-ula-chapter-14-video-control-clocks.md
-decisions/ula-first-fetch-tstate-offset.md	../../Emu198x-Reference/_organised/by-system/zx-spectrum/zx-spectrum-ula-chapter-18-cpu-clock-and-contention.md
-decisions/ula-first-fetch-tstate-offset.md	../../Emu198x-Reference/_organised/known-unknowns.md
