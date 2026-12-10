@@ -1,6 +1,6 @@
 # DTL zero: model result known, silicon encoding unresolved
 
-**Both executed references return 128 bytes for Read Data / Read Deleted Data N=0, DTL=0. This does not establish the encoding on identified NEC hardware.** Research issue [#1947](https://github.com/emu198x/emu198x/issues/1947) remains open, linked to umbrella [#231](https://github.com/stevehill1981/198x/issues/231) and [#1831](https://github.com/emu198x/emu198x/issues/1831). No production code changed.
+**Both executed references return 128 bytes for Read Data / Read Deleted Data N=0, DTL=0. This does not establish the encoding on identified NEC hardware.** Research issue [#1947](https://github.com/emu198x/emu198x/issues/1947) remains open, linked to private 198x issue #231 and [#1831](https://github.com/emu198x/emu198x/issues/1831). No production code changed.
 
 | DTL | Unmodified Fuse: host bytes | Installed MAME: host bytes |
 |---:|---:|---:|

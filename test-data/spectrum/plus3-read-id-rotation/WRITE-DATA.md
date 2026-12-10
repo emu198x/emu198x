@@ -75,8 +75,8 @@ Check for a valid row even when MAME exits successfully.
 
 The ignored `stock_rom_saves_and_loads_after_clocked_write_search` test
 takes the original English v4.0 ROMs and a fresh copy of the diagnostic
-from `ops/qualification/evidence/2026-10-14-plus3-roundtrip/runs.tar.gz`
-in the [198x +3 round-trip qualification][packet]. It checks all input
+from the run archive in the project's own qualification records
+(unpublished). It checks all input
 hashes and boots through the firmware Loader. It checks 1024 generated
 bytes and observes the ROM issue 45h on the FDC bus. It verifies the guest
 erased the buffer after the ROM saved the file and checks all 1024 bytes
@@ -91,4 +91,3 @@ EMU198X_PLUS3_WRITE_DISK="$scratch/roundtrip.dsk" \
   -- --ignored --nocapture
 ```
 
-[packet]: https://github.com/stevehill1981/198x/blob/main/ops/qualification/recipe-disk-plus3-roundtrip.json

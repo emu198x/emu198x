@@ -36,8 +36,8 @@ inside the sandbox SDL reported `The video driver did not add any displays`,
 the offscreen route exited -11, and the native route timed out after 45
 seconds. No further launch attempts were made and none counts as evidence.
 
-The independent oracle for this correction is the retained [#1748
-qualification](https://github.com/stevehill1981/198x/tree/5e8b60fc/ops/qualification/evidence/2026-10-13-nes):
+The independent oracle for this correction is the retained #1748
+qualification (the project's own qualification records, unpublished):
 FCEUX at frames 120, 121 and 240, the Mesen2 tail-fetch source, a regression
 that failed before the fix, and 1,474,560 asymmetric/fine-scroll assertions.
 This is previous qualification of the hardware effect, not a fresh execution

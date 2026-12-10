@@ -97,9 +97,7 @@ The regression suite verifies:
 
 ## Evidence basis
 
-The canonical rule is defined by
-[MC68000 Interrupt Processing](../../../codex/05-specifications/processors/m68000/interrupt-processing.md),
-based on section 6.3.2 of the Motorola ninth-edition user's manual.
+The rule rests on Motorola, *M68000 8-/16-/32-Bit Microprocessors User's Manual*, Ninth Edition (1993), section 6.3.2, pp. 6-12 to 6-13.
 
 ## Related Documents
 
