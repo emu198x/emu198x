@@ -189,7 +189,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     let rom = fs::read("../roms/48.rom")?;
     let mut spectrum =
-        runtime_sinclair_zx_spectrum::SpectrumIssue3Ram48kRuntime::from_rom_bytes(&rom)?;
+        emu198x_runtime_sinclair_zx_spectrum::SpectrumIssue3Ram48kRuntime::from_rom_bytes(&rom)?;
     let frame = capture(&mut spectrum, 279552 * 120)?;
     let (bytes, ms) = decode(&device, &queue, &frame, false)?;
     let live_oracle = Experiment::new(Receiver {

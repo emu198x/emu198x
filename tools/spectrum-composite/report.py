@@ -42,7 +42,7 @@ def fixtures(extra_png):
                 for x in range(48+block*64,112+block*64):
                     patterns.putpixel((x,y),pair[((x//period)+(y//period))%2])
     yield "dither-grid", patterns.tobytes(), "Four colour pairs, each at 1/2/4/8-pixel checker sizes. Tests loss of fine colour detail and dither blending."
-    sources = [("spectrum-boot", REPO / "crates/runtime-sinclair-zx-spectrum/tests/goldens/spectrum-48k-boot.png",
+    sources = [("spectrum-boot", REPO / "crates/emu198x-runtime-sinclair-zx-spectrum/tests/goldens/spectrum-48k-boot.png",
         "Runtime boot golden, with its legacy normal RGB=205 recovered as indices. Raw comparison uses current RGB=194.")]
     if extra_png:
         sources.append(("runtime-capture",extra_png,"Supplied runtime capture: " + extra_png.name))

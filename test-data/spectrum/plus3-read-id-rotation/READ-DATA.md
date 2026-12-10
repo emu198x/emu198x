@@ -43,7 +43,7 @@ From the repository root, run the Emu198x probe.
 fixture="$PWD/test-data/spectrum/plus3-read-id-rotation"
 scratch=$(mktemp -d)
 python3 "$fixture/make_track.py" "$scratch/track.dsk"
-cargo run --locked --release -p runtime-sinclair-zx-spectrum \
+cargo run --locked --release -p emu198x-runtime-sinclair-zx-spectrum \
   --example read_data_rotation -- "$scratch/track.dsk"
 ```
 
@@ -123,7 +123,7 @@ for layout in adjacent interleaved wrap missing; do
     mode=--missing-next
     missing=1
   fi
-  cargo run --locked --release -p runtime-sinclair-zx-spectrum \
+  cargo run --locked --release -p emu198x-runtime-sinclair-zx-spectrum \
     --example read_data_rotation -- "$scratch/$layout.dsk" "$mode" || exit 1
   (
     cd "$scratch" || exit 1

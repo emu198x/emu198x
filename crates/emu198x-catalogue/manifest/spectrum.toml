@@ -11,9 +11,9 @@
 [system]
 id = "spectrum"
 # Routing versions the captured hashes encode. Verified at run-time
-# against AUDIO_ROUTING_VERSION (common-sinclair-zx-spectrum::audio) and
+# against AUDIO_ROUTING_VERSION (emu198x-common-sinclair-zx-spectrum::audio) and
 # FRAME_ROUTING_VERSION (emu198x-sinclair-zx-spectrum-ula, re-exported as
-# common-sinclair-zx-spectrum::ula_engine).
+# emu198x-common-sinclair-zx-spectrum::ula_engine).
 # Mismatch fails loud with a re-capture instruction. See
 # decisions/spectrum-architecture-review.md Seam 4.
 #
@@ -498,7 +498,7 @@ hash = "xxh64:2f99db11eda56a85"
 # Every TAP entry above loads through the BASIC ROM's standard
 # LD-BYTES path. The Alkatraz entry below routes through TZX's
 # 0x11 turbo-speed blocks instead, exercising the
-# common-sinclair-zx-spectrum `tzx` → TapeSpan pulse pipeline — a
+# emu198x-common-sinclair-zx-spectrum `tzx` → TapeSpan pulse pipeline — a
 # regression in pulse timing or in the CPU's IN A,(0xFE) edge
 # polling under custom pulses surfaces here before any of the
 # TAP entries flinch.

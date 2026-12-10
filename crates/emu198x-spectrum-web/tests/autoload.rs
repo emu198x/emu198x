@@ -7,13 +7,13 @@
 
 use std::path::PathBuf;
 
-use emu198x_shell::{FamilyRuntime, FirmwareImage, FirmwareSet, MediaKind, SessionDriver};
-use emu198x_spectrum_web::{SpectrumWebMachine, autoload_tape, basic_tape};
-use emu198x_web::WebMachine;
-use runtime_sinclair_zx_spectrum::{
+use emu198x_runtime_sinclair_zx_spectrum::{
     DEFAULT_TAPE_AUTOLOAD_BOOT_FRAMES, Model, SpectrumRuntimeKind, SpectrumSessionQueryProvider,
     tap_key,
 };
+use emu198x_shell::{FamilyRuntime, FirmwareImage, FirmwareSet, MediaKind, SessionDriver};
+use emu198x_spectrum_web::{SpectrumWebMachine, autoload_tape, basic_tape};
+use emu198x_web::WebMachine;
 
 fn rom_path() -> PathBuf {
     std::env::var_os("EMU198X_SPECTRUM_48K_ROM").map_or_else(

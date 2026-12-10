@@ -19,7 +19,7 @@
 //! Kickstart / Workbench live in the existing diagnostic harnesses
 //! and stay there until A.2 promotes them to a boot-invariant suite.
 //!
-//! Pattern modelled on `runtime-sinclair-zx-spectrum/tests/runtime_48k.rs`.
+//! Pattern modelled on `emu198x-runtime-sinclair-zx-spectrum/tests/runtime_48k.rs`.
 
 mod common;
 

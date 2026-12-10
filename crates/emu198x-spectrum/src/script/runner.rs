@@ -15,15 +15,15 @@
 
 use std::path::PathBuf;
 
-use common_sinclair_zx_spectrum::snapshot::SnapshotModel;
+use emu198x_common_sinclair_zx_spectrum::snapshot::SnapshotModel;
+use emu198x_runtime_sinclair_zx_spectrum::{
+    DEFAULT_TAPE_AUTOLOAD_BOOT_FRAMES, Model, SpectrumLiveAccess, SpectrumRuntimeKind,
+    SpectrumSessionQueryProvider,
+};
 use emu198x_shell::{
     ControlCommand, FamilyRuntime, FirmwareOverrides, HeadlessScript, HeadlessSession, MediaImage,
     MediaKind, MediaSet, MediaTransportAction, MediaTransportCommand, ScriptError,
     ScriptObservation, ScriptStep, build_variant, mcp::ToolError, read_media_asset,
-};
-use runtime_sinclair_zx_spectrum::{
-    DEFAULT_TAPE_AUTOLOAD_BOOT_FRAMES, Model, SpectrumLiveAccess, SpectrumRuntimeKind,
-    SpectrumSessionQueryProvider,
 };
 use serde::Serialize;
 
@@ -351,7 +351,7 @@ fn snapshot_model_to_model(model: SnapshotModel) -> Model {
 /// One pre-loaded portable snapshot — used by `run_script` to decide
 /// which runtime to boot before constructing the `HeadlessSession`.
 struct PreloadedSnapshot {
-    snapshot: common_sinclair_zx_spectrum::snapshot::Snapshot,
+    snapshot: emu198x_common_sinclair_zx_spectrum::snapshot::Snapshot,
     model: SnapshotModel,
 }
 
@@ -525,7 +525,7 @@ mod tests {
             data[30] = 55;
             data[34] = mode;
             data[37] = 0x80;
-            let snapshot = common_sinclair_zx_spectrum::z80::parse_z80(&data)
+            let snapshot = emu198x_common_sinclair_zx_spectrum::z80::parse_z80(&data)
                 .expect("modified hardware header parses");
             assert_eq!(
                 resolve_boot_model(None, Some(snapshot.model)).expect("valid boot variant"),

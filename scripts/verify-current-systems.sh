@@ -507,7 +507,7 @@ if [[ "${mode}" != "local" ]]; then
 
     run_step "current-runtime-lib-tests" \
         cargo test \
-            -p runtime-sinclair-zx-spectrum \
+            -p emu198x-runtime-sinclair-zx-spectrum \
             -p emu198x-runtime-commodore-c64 \
             -p emu198x-runtime-nintendo-nes \
             -p runtime-commodore-amiga \

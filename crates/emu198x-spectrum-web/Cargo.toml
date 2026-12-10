@@ -29,9 +29,9 @@ format198x-sinclair-zx-spectrum-tap = "0.3.0"
 # through the runtime.
 serde_json = { workspace = true }
 emu198x-shell = { workspace = true }
-common-sinclair-zx-spectrum = { path = "../common-sinclair-zx-spectrum", version = "0.53.0", features = ["sna", "z80"] }
+emu198x-common-sinclair-zx-spectrum = { path = "../emu198x-common-sinclair-zx-spectrum", version = "0.53.0", features = ["sna", "z80"] }
 emu198x-web = { path = "../emu198x-web", version = "0.53.0" }
-runtime-sinclair-zx-spectrum = { path = "../runtime-sinclair-zx-spectrum", version = "0.53.0" }
+emu198x-runtime-sinclair-zx-spectrum = { path = "../emu198x-runtime-sinclair-zx-spectrum", version = "0.53.0" }
 
 # The browser boundary. wasm-bindgen was named in the approved plan; js-sys,
 # web-sys and wasm-bindgen-futures are how it reaches the DOM and awaits the

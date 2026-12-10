@@ -40,7 +40,7 @@ requires its five exact early-profile readings and passes elsewhere.
 Reports include both ROM hashes.
 
 ```sh
-cargo test --release -p runtime-sinclair-zx-spectrum \
+cargo test --release -p emu198x-runtime-sinclair-zx-spectrum \
   --test timing_survey_128k timing_survey_plus2_records_every_case \
   -- --ignored --nocapture
 ```

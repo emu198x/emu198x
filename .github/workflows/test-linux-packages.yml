@@ -183,7 +183,7 @@ jobs:
           python -c @'
           import subprocess
           from pathlib import Path
-          source = Path('crates/runtime-sinclair-zx-spectrum/src/family_runtime.rs')
+          source = Path('crates/emu198x-runtime-sinclair-zx-spectrum/src/family_runtime.rs')
           candidate = source.read_bytes()
           baseline = subprocess.check_output(['git', 'show', '9a22ce6c557399492269bf23a6b5994022e03e36:crates/runtime-sinclair-zx-spectrum/src/family_runtime.rs'])
           try:

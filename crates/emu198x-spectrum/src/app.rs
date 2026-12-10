@@ -10,16 +10,16 @@
 
 use std::path::PathBuf;
 
+use emu198x_runtime_sinclair_zx_spectrum::{
+    DEFAULT_TAPE_AUTOLOAD_BOOT_FRAMES, DEFAULT_TAPE_AUTOLOAD_SLOT, Model, SD_CARD_SLOT,
+    SpectrumLiveAccess, SpectrumRuntimeKind, SpectrumSessionQueryProvider, autoload_basic_tape,
+};
 use emu198x_shell::launch::{Args, CommonCli, LaunchError, MachineApp};
 use emu198x_shell::mcp::ToolRegistry;
 use emu198x_shell::{
     AssetLoadError, ControlCommand, FirmwareOverrides, HeadlessSession, MachineError, MediaImage,
     MediaKind, MediaSet, MediaTransportAction, MediaTransportCommand, NativeAudioError, QueryError,
     build_variant, read_media_asset,
-};
-use runtime_sinclair_zx_spectrum::{
-    DEFAULT_TAPE_AUTOLOAD_BOOT_FRAMES, DEFAULT_TAPE_AUTOLOAD_SLOT, Model, SD_CARD_SLOT,
-    SpectrumLiveAccess, SpectrumRuntimeKind, SpectrumSessionQueryProvider, autoload_basic_tape,
 };
 use serde_json::{Map, Value};
 use thiserror::Error;
@@ -62,7 +62,7 @@ pub enum AppError {
     Session(#[from] emu198x_shell::SessionError),
 
     #[error(transparent)]
-    SpectrumAutoload(#[from] runtime_sinclair_zx_spectrum::SpectrumAutoloadError),
+    SpectrumAutoload(#[from] emu198x_runtime_sinclair_zx_spectrum::SpectrumAutoloadError),
 
     /// `NativeAudioError` lives in `emu198x-shell` (which always
     /// pulls cpal), so this arm is available regardless of the `ui`
@@ -313,7 +313,7 @@ impl MachineApp for Spectrum {
     /// (`native_frame_ticks`), which follows the variant; this stands in
     /// for the trait only.
     fn frame_ticks(&self) -> u64 {
-        u64::from(common_sinclair_zx_spectrum::timing::TIMING_48K.halfcycles_per_frame)
+        u64::from(emu198x_common_sinclair_zx_spectrum::timing::TIMING_48K.halfcycles_per_frame)
     }
 
     fn query_provider(&self) -> SpectrumSessionQueryProvider {

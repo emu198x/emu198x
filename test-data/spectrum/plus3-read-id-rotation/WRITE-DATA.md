@@ -47,7 +47,7 @@ the private English +3 ROMs as in the [Read ID replay](README.md), and set
 `fixture` and `scratch` to the paths used there.
 
 ```sh
-cargo run --locked --release -p runtime-sinclair-zx-spectrum \
+cargo run --locked --release -p emu198x-runtime-sinclair-zx-spectrum \
   --example write_data_rotation -- "$scratch/rotation.dsk"
 (
   cd "$scratch" || exit 1
@@ -86,7 +86,7 @@ again after the ROM reloads it. Set `umbrella` to your 198x checkout.
 tar -xOzf "$umbrella/ops/qualification/evidence/2026-10-14-plus3-roundtrip/runs.tar.gz" \
   positive-1/diagnostic.dsk > "$scratch/roundtrip.dsk"
 EMU198X_PLUS3_WRITE_DISK="$scratch/roundtrip.dsk" \
-  cargo test --locked --release -p runtime-sinclair-zx-spectrum \
+  cargo test --locked --release -p emu198x-runtime-sinclair-zx-spectrum \
   --test plus3_wait_disk stock_rom_saves_and_loads_after_clocked_write_search \
   -- --ignored --nocapture
 ```

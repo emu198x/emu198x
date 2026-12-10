@@ -343,7 +343,7 @@ fn fleet() -> Vec<(&'static str, Vec<Result<Observation, String>>)> {
         ),
         (
             "sinclair-zx-spectrum",
-            observe::<runtime_sinclair_zx_spectrum::SpectrumRuntimeKind>(),
+            observe::<emu198x_runtime_sinclair_zx_spectrum::SpectrumRuntimeKind>(),
         ),
         (
             "sinclair-zx80",

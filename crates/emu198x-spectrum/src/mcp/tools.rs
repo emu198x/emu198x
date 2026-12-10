@@ -15,13 +15,13 @@
 //! freeze the wire shape of each `ScriptStep` variant; if those tests
 //! break, a tool's schema here probably also needs an update.
 
+use emu198x_runtime_sinclair_zx_spectrum::{
+    SpectrumLiveAccess, SpectrumRuntimeKind, SpectrumSessionQueryProvider,
+};
 use emu198x_shell::{
     HeadlessSession, ScriptObservation, ScriptStep,
     mcp::{Tool, ToolError, ToolRegistry, ToolResponse},
     mcp_tools::ScriptStepTool,
-};
-use runtime_sinclair_zx_spectrum::{
-    SpectrumLiveAccess, SpectrumRuntimeKind, SpectrumSessionQueryProvider,
 };
 use serde_json::{Value, json};
 

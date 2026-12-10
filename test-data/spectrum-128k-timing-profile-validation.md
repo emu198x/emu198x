@@ -40,7 +40,7 @@ physical machines exhibit early or late timings is outside this validation.
 Run with local ROMs and the pinned suite corpus:
 
 ```sh
-cargo test --release -p runtime-sinclair-zx-spectrum \
+cargo test --release -p emu198x-runtime-sinclair-zx-spectrum \
   --test timing_survey_128k -- --ignored --nocapture
 ```
 
