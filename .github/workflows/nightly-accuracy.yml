@@ -96,13 +96,6 @@ jobs:
         # With a filter, run one named fixture test and check its registration.
         # With an empty filter, run the whole integration test file.
         include:
-          - name: NES 2A03 interrupt timing
-            artifact: nes-cpu-interrupts
-            crate: emu198x-common-nintendo-nes
-            test: nes_sweep
-            env_var: NES_BLARGG_ROOT
-            filter: cpu_interrupts_v2
-            manifest: test-data/nes-cpu-interrupts.sha256
           # AROS m68k, the Amiga's free firmware. Nightly rather than
           # per-PR: 1500 frames of a 68000 costs ~140s in a debug build,
           # against 8s here in release. The firmware-boot job on every PR
@@ -147,9 +140,6 @@ jobs:
           grep ' ${{ matrix.artifact }}.tar.zst$' SHA256SUMS | sha256sum -c -
           tar --zstd -xf '${{ matrix.artifact }}.tar.zst'
           cd '${{ matrix.artifact }}'
-          if [ -n '${{ matrix.manifest }}' ]; then
-            sha256sum -c "$GITHUB_WORKSPACE/${{ matrix.manifest }}"
-          fi
           echo "${{ matrix.env_var }}=$(pwd)" >> "$GITHUB_ENV"
 
       - name: Run ${{ matrix.name }}

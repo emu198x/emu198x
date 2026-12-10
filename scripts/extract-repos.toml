@@ -251,61 +251,6 @@ bare = true
 timeout = 30
 
 [[repo]]
-name = "nintendo-nes"
-crates = [
-    "emu198x-nintendo-nes-cartridge",
-    "emu198x-common-nintendo-nes",
-    "emu198x-machine-nintendo-nes-ntsc",
-    "emu198x-machine-nintendo-nes-pal",
-    "emu198x-runtime-nintendo-nes",
-]
-summary = "The Nintendo NES family: the iNES cartridge and mapper layer, shared 2A03 and 2C02 wiring, the NTSC and PAL consoles, and the headless runtime."
-consumers = "Used by the Emu198x NES binary, the catalogue and the browser fleet."
-# 89.25% line coverage across the family's crates on 2026-12-10, measured
-# in the extracted repository without a corpus.
-coverage_floor = 89
-# The tests boot the synthetic cartridges, compare the frozen screen goldens
-# and the Blargg sweep baseline, and replay frozen board states and native
-# output (two sets of about 12 MB: the original version-2 saves and the
-# current ones) for the NTSC and PAL consoles. The runtime's tests read both
-# sets, so both travel. The suite keeps its own copies of the logo cartridge,
-# which its binaries and web player also read. Tests that need nestest, the
-# Blargg PPU and APU suites, the MMC5 and DMC ROMs or a Super Mario Bros. image
-# are ignored or skip and run in no workflow beyond the nightly job below.
-data = [
-    "test-data/nes",
-    "test-data/nes-cpu-interrupts.md",
-    "test-data/nes-cpu-interrupts.sha256",
-    "test-data/nintendo/nes/blargg-survey/assets-v1.json",
-    "test-data/nintendo/nes/blargg-survey/sweep-baseline-v1.tsv",
-    "test-data/nintendo/nes/screen-goldens",
-    "test-data/nintendo/synthetic-cart/README.md",
-    "test-data/nintendo/synthetic-cart/build-synthetic-cart.py",
-    "test-data/nintendo/synthetic-cart/nes.nes",
-    "test-data/synthetic-cartridges/build-synthetic-cartridges.py",
-    "test-data/synthetic-cartridges/nintendo-nes-logo.nes",
-    "test-data/synthetic-cartridges/nintendo-nes-plate.s",
-]
-
-# The suite's "NES 2A03 interrupt timing" job: the six unmodified
-# cpu_interrupts_v2 ROMs (christopherpow/nes-test-roms, pinned in
-# test-data/nes-cpu-interrupts.md) from the private store. One ignored gate in
-# nes_sweep, chosen by exact name. Each unpacked ROM is checked against
-# test-data/nes-cpu-interrupts.sha256, as the suite's job did.
-# The tarball carries a `nes-cpu-interrupts/` directory of its own, so it is
-# not `bare`; the test joins `cpu_interrupts_v2` onto the root.
-[[repo.corpus]]
-artifact = "nes-cpu-interrupts"
-checksums = "test-data/nes-cpu-interrupts.sha256"
-crate = "emu198x-common-nintendo-nes"
-test = "nes_sweep"
-filter = "cpu_interrupts_v2"
-extra_args = "--exact"
-env_var = "NES_BLARGG_ROOT"
-expect_tests = 1
-timeout = 90
-
-[[repo]]
 name = "sinclair-zx-spectrum"
 crates = [
     "emu198x-common-sinclair-zx-spectrum",
