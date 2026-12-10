@@ -1627,13 +1627,14 @@ dependencies = [
 [[package]]
 name = "emu198x-common-nintendo-snes"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e85fe311426198398584bf01197080130c0393011005b0953d68b9aa86540733"
 dependencies = [
  "emu198x-nintendo-s-ppu",
  "emu198x-sony-s-dsp",
  "emu198x-sony-spc700",
  "emu198x-wdc-65c816",
  "format198x-nintendo-snes-sfc",
- "postcard",
  "serde",
 ]
 
@@ -1654,12 +1655,13 @@ dependencies = [
 [[package]]
 name = "emu198x-common-sega-sg-1000"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6d61ddc61e2acf57354e68217f9c42c93f6f281ca194c7a145e75dcd3923ede8"
 dependencies = [
  "emu198x-ti-sn76489",
  "emu198x-ti-tms9918",
  "emu198x-z80-cadence",
  "emu198x-zilog-z80 0.9.1",
- "postcard",
  "serde",
  "serde-big-array",
 ]
@@ -2486,17 +2488,19 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-nintendo-snes-ntsc"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d0b5c5ee6dd206a2255871af3a0ae4a78a3496685b5c4ced611a12d84601d33a"
 dependencies = [
  "emu198x-common-nintendo-snes",
- "postcard",
 ]
 
 [[package]]
 name = "emu198x-machine-nintendo-snes-pal"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ee8cc483abb85c13caaedc50280ed425dc0c200ddac99a5b9b6ef987d6d68d38"
 dependencies = [
  "emu198x-common-nintendo-snes",
- "postcard",
 ]
 
 [[package]]
@@ -2663,25 +2667,28 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-sega-sg-1000-ii-ntsc"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "74e6a783ca933b335dfe5230f656c6966ff100cc3c2ae0c8f9849d00dd7ee7f2"
 dependencies = [
  "emu198x-common-sega-sg-1000",
- "postcard",
 ]
 
 [[package]]
 name = "emu198x-machine-sega-sg-1000-ntsc"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "de301eaf7c11bce85795c25478654951a5d689ff04b4892cbe75d4f7f7d0f68e"
 dependencies = [
  "emu198x-common-sega-sg-1000",
- "postcard",
 ]
 
 [[package]]
 name = "emu198x-machine-sega-sg-1000-pal"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9ccb67c861861aa2661b88ece7394c6c6b9e4353d30cff4b5634948f8a0d232d"
 dependencies = [
  "emu198x-common-sega-sg-1000",
- "postcard",
 ]
 
 [[package]]
@@ -3809,6 +3816,8 @@ dependencies = [
 [[package]]
 name = "emu198x-runtime-nintendo-snes"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "827fb2436a8c1f333f3d26514d4357c6882bbe09a9e37893679f466aab50bc1e"
 dependencies = [
  "emu198x-common-nintendo-snes",
  "emu198x-machine-nintendo-snes-ntsc",
@@ -3884,6 +3893,8 @@ dependencies = [
 [[package]]
 name = "emu198x-runtime-sega-sg-1000"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e7d863a78d1285bec04ca089a7b6bed85271f0ba20b9ff2e987d6a79b674c638"
 dependencies = [
  "emu198x-common-sega-sg-1000",
  "emu198x-machine-sega-sg-1000-ii-ntsc",
