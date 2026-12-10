@@ -117,6 +117,19 @@ pub trait AmigaMachine {
     /// Restore held readback or seed an older save from its beam position.
     fn restore_snapshot_ersy_beam_readback(state: &mut Self::Snapshot, readback: Option<[u16; 2]>);
 
+    /// A Copper jump strobed while Copper DMA was off, stored in the runtime
+    /// envelope.
+    fn snapshot_copper_pending_jump(state: &Self::Snapshot) -> Option<u8>;
+
+    /// Restore a Copper jump strobed while Copper DMA was off.
+    fn restore_snapshot_copper_pending_jump(
+        state: &mut Self::Snapshot,
+        jump: Option<u8>,
+    ) -> Result<(), String>;
+
+    /// Take a pending Copper jump at once, as before snapshot version 72.
+    fn take_snapshot_copper_jump(state: &mut Self::Snapshot, list: u8);
+
     /// Upgrade the one legacy v66 board flag while retaining all other fields.
     fn migrate_v66_snapshot(_state: &mut Self::Snapshot, _config: AmigaConfig) {}
 
@@ -1433,6 +1446,21 @@ impl<C: OcsConfiguration> AmigaMachine for OcsCore<C> {
         state.restore_ersy_beam_readback(readback);
     }
 
+    fn snapshot_copper_pending_jump(state: &Self::Snapshot) -> Option<u8> {
+        state.copper_pending_jump()
+    }
+
+    fn restore_snapshot_copper_pending_jump(
+        state: &mut Self::Snapshot,
+        jump: Option<u8>,
+    ) -> Result<(), String> {
+        state.restore_copper_pending_jump(jump)
+    }
+
+    fn take_snapshot_copper_jump(state: &mut Self::Snapshot, list: u8) {
+        state.take_copper_jump(list);
+    }
+
     fn migrate_v69_snapshot(state: &mut Self::Snapshot) {
         state.settle_paula_ipl_stage();
     }
@@ -1722,6 +1750,21 @@ impl<C: EcsConfiguration> AmigaMachine for EcsCore<C> {
 
     fn restore_snapshot_ersy_beam_readback(state: &mut Self::Snapshot, readback: Option<[u16; 2]>) {
         state.restore_ersy_beam_readback(readback);
+    }
+
+    fn snapshot_copper_pending_jump(state: &Self::Snapshot) -> Option<u8> {
+        state.copper_pending_jump()
+    }
+
+    fn restore_snapshot_copper_pending_jump(
+        state: &mut Self::Snapshot,
+        jump: Option<u8>,
+    ) -> Result<(), String> {
+        state.restore_copper_pending_jump(jump)
+    }
+
+    fn take_snapshot_copper_jump(state: &mut Self::Snapshot, list: u8) {
+        state.take_copper_jump(list);
     }
 
     fn migrate_v69_snapshot(state: &mut Self::Snapshot) {
@@ -2030,6 +2073,21 @@ impl<C: A1200Configuration> AmigaMachine for A1200Core<C> {
         state.restore_ersy_beam_readback(readback);
     }
 
+    fn snapshot_copper_pending_jump(state: &Self::Snapshot) -> Option<u8> {
+        state.copper_pending_jump()
+    }
+
+    fn restore_snapshot_copper_pending_jump(
+        state: &mut Self::Snapshot,
+        jump: Option<u8>,
+    ) -> Result<(), String> {
+        state.restore_copper_pending_jump(jump)
+    }
+
+    fn take_snapshot_copper_jump(state: &mut Self::Snapshot, list: u8) {
+        state.take_copper_jump(list);
+    }
+
     fn migrate_v69_snapshot(state: &mut Self::Snapshot) {
         state.settle_paula_ipl_stage();
     }
@@ -2300,6 +2358,28 @@ impl AmigaRuntimeKind {
             Self::A600Ntsc(rt) => rt.snapshot_in_v68_layout(),
             Self::AgaPal(rt) => rt.snapshot_in_v68_layout(),
             Self::AgaNtsc(rt) => rt.snapshot_in_v68_layout(),
+        }
+    }
+
+    /// This runtime's save with any pending Copper jump already taken; see
+    /// [`AmigaRuntime::snapshot_with_copper_jump_taken`].
+    #[doc(hidden)]
+    pub fn snapshot_with_copper_jump_taken(&self) -> Result<Vec<u8>, emu198x_shell::MachineError> {
+        match self {
+            Self::A1000Pal(rt) => rt.snapshot_with_copper_jump_taken(),
+            Self::A1000Ntsc(rt) => rt.snapshot_with_copper_jump_taken(),
+            Self::A500Rev5Pal(rt) => rt.snapshot_with_copper_jump_taken(),
+            Self::A500Rev5Ntsc(rt) => rt.snapshot_with_copper_jump_taken(),
+            Self::A500Rev6APal(rt) => rt.snapshot_with_copper_jump_taken(),
+            Self::A500Rev6ANtsc(rt) => rt.snapshot_with_copper_jump_taken(),
+            Self::A2000CrRev6Pal(rt) => rt.snapshot_with_copper_jump_taken(),
+            Self::A2000CrRev6Ntsc(rt) => rt.snapshot_with_copper_jump_taken(),
+            Self::A500PlusPal(rt) => rt.snapshot_with_copper_jump_taken(),
+            Self::A500PlusNtsc(rt) => rt.snapshot_with_copper_jump_taken(),
+            Self::A600Pal(rt) => rt.snapshot_with_copper_jump_taken(),
+            Self::A600Ntsc(rt) => rt.snapshot_with_copper_jump_taken(),
+            Self::AgaPal(rt) => rt.snapshot_with_copper_jump_taken(),
+            Self::AgaNtsc(rt) => rt.snapshot_with_copper_jump_taken(),
         }
     }
 

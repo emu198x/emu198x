@@ -72,9 +72,10 @@ impl Originals {
 /// Only the new envelope version and, where fitted, the A2000 clock flag change.
 pub fn assert_migrated_save(old: &[u8], current: &[u8], rtc_added: bool) {
     assert_eq!(old.first(), Some(&67), "immutable original v67 envelope");
-    assert_eq!(current.first(), Some(&71), "new writer emits v71");
-    // Versions 69–71 append C1 bus-cycle state, the CPU's prefetch interrupt
-    // latch, Paula's IPL stage and the ERSY latch after the envelope body.
+    assert_eq!(current.first(), Some(&72), "new writer emits v72");
+    // Versions 69–72 append C1 bus-cycle state, the CPU's prefetch interrupt
+    // latch, Paula's IPL stage, the ERSY latch and a pending Copper jump after
+    // the envelope body.
     // A restored legacy save has no C1 cycle in flight (two empty options).
     // The remaining tail fields are checked by their own runtime tests.
     let (current, tail) = current.split_at(old.len());

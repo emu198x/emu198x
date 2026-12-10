@@ -39,22 +39,23 @@ fn run_until_position(
 fn copper_restarts_at_frame_wrap_not_cia_a_tod_event() {
     let mut amiga = AmigaOcs::new(parked_cpu_rom());
 
-    // Keep Copper DMA disabled so only explicit and automatic jump
-    // strobes can change the program counter.
+    // Keep Copper DMA disabled so the Copper never runs. A jump strobed
+    // while Copper DMA is off waits, naming the list it will load, so the
+    // pending jump shows which strobe came last.
     amiga.poke_word(0x00DF_F080, (COP1LC >> 16) as u16);
     amiga.poke_word(0x00DF_F082, COP1LC as u16);
     amiga.poke_word(0x00DF_F084, (COP2LC >> 16) as u16);
     amiga.poke_word(0x00DF_F086, COP2LC as u16);
     amiga.poke_word(0x00DF_F08A, 0);
-    assert_eq!(amiga.copper().pc, COP2LC);
+    assert_eq!(amiga.copper().pending_jump, Some(2));
 
     // PAL /VSYNC deassertion is represented by the CIA-A TOD event at
     // line 5, hpos 84. It is not the automatic Copper restart.
     run_until_position(&mut amiga, 5, 84);
     assert_eq!(
-        amiga.copper().pc,
-        COP2LC,
-        "CIA-A TOD timing must not reload the Copper"
+        amiga.copper().pending_jump,
+        Some(2),
+        "CIA-A TOD timing must not restart the Copper"
     );
 
     let initial_frame = amiga.agnus().vbl_count;
@@ -64,8 +65,8 @@ fn copper_restarts_at_frame_wrap_not_cia_a_tod_event() {
 
     assert_eq!((amiga.agnus().vpos, amiga.agnus().hpos), (0, 0));
     assert_eq!(
-        amiga.copper().pc,
-        COP1LC,
+        amiga.copper().pending_jump,
+        Some(1),
         "frame wrap should issue the automatic COP1LC restart"
     );
 }

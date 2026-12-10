@@ -366,6 +366,9 @@ fn verify_original_continuations(debug_cut: bool) {
                 "original complete final state hash"
             );
             let current_final = restored.snapshot().expect("current final envelope");
+            let jump_taken_final = restored
+                .snapshot_with_copper_jump_taken()
+                .expect("final envelope with the Copper jump taken");
             assert_eq!(digest(&current_final), actual_hash);
             let expected = refrozen.expected(&name, &expected, &actual, |expected, refrozen| {
                 let (expected_fields, expected_hash): (Vec<Field>, [u8; 32]) =
@@ -373,7 +376,12 @@ fn verify_original_continuations(debug_cut: bool) {
                 postcard::to_allocvec(&actual_fields).expect("current packets")
                     == postcard::to_allocvec(&expected_fields).expect("expected packets")
                     && if refrozen {
-                        refrozen::matches_final_save(&current_final, actual_hash, expected_hash)
+                        refrozen::matches_final_save(
+                            &current_final,
+                            &jump_taken_final,
+                            actual_hash,
+                            expected_hash,
+                        )
                     } else {
                         refrozen::passes(|| {
                             legacy_v66::assert_migrated_save(
@@ -389,9 +397,14 @@ fn verify_original_continuations(debug_cut: bool) {
             if refrozen.is_refrozen(&name) {
                 // A re-freeze that moves the guest's progress has its own
                 // final save, compared whole.
-                assert_eq!(current_final.first(), Some(&71), "{name}: v71 final save");
+                assert_eq!(current_final.first(), Some(&72), "{name}: v72 final save");
                 assert!(
-                    refrozen::matches_final_save(&current_final, actual_hash, expected_hash),
+                    refrozen::matches_final_save(
+                        &current_final,
+                        &jump_taken_final,
+                        actual_hash,
+                        expected_hash,
+                    ),
                     "{name}: re-frozen final save"
                 );
             } else {

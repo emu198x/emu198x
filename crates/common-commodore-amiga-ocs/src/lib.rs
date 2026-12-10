@@ -513,6 +513,37 @@ impl<C: Configuration> OcsSnapshot<C> {
         self.agnus.restore_ersy_beam_readback(readback);
     }
 
+    /// A Copper jump strobed while Copper DMA was off, stored in the runtime
+    /// envelope.
+    #[must_use]
+    pub fn copper_pending_jump(&self) -> Option<u8> {
+        self.copper.pending_jump
+    }
+
+    /// Restore a Copper jump strobed while Copper DMA was off.
+    ///
+    /// # Errors
+    ///
+    /// Returns the reason when the jump names a list other than 1 or 2.
+    pub fn restore_copper_pending_jump(&mut self, jump: Option<u8>) -> Result<(), String> {
+        if let Some(list) = jump
+            && list != 1
+            && list != 2
+        {
+            return Err(format!("pending Copper jump names list {list}"));
+        }
+        self.copper.pending_jump = jump;
+        Ok(())
+    }
+
+    /// Load the Copper's program counter for `list` at once, as a jump
+    /// strobed with Copper DMA off did before snapshot version 72. Only tests
+    /// use it, to compare with final saves frozen before then.
+    #[doc(hidden)]
+    pub fn take_copper_jump(&mut self, list: u8) {
+        self.copper.strobe_jump(list, true);
+    }
+
     /// Fill the Paula IPL stage of a snapshot saved before the stage was:
     /// that save drove the CPU's pins with Paula's level directly, so the
     /// stage holds that level with no change in flight.
@@ -1515,8 +1546,18 @@ impl<C: Configuration> OcsCore<C> {
                     self.copper.cop2lc,
                 ));
             }
-            0x088 => self.copper.jump1(),
-            0x08A => self.copper.jump2(),
+            0x088 => {
+                let copper_dma = self
+                    .agnus
+                    .dma_enabled(emu198x_commodore_agnus_ocs::bits::DMACON_COPEN);
+                self.copper.strobe_jump(1, copper_dma);
+            }
+            0x08A => {
+                let copper_dma = self
+                    .agnus
+                    .dma_enabled(emu198x_commodore_agnus_ocs::bits::DMACON_COPEN);
+                self.copper.strobe_jump(2, copper_dma);
+            }
             0x02E => self.copper.write_copcon(val),
             // VPOSW: "Write vert most signif. bit (and frame flop)" (HRM
             // 1989 register summary), with VPOSR's bit layout, so bit 15

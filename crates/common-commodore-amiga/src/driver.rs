@@ -718,8 +718,11 @@ pub trait AmigaDriver {
                 // same line-zero boundary as VERTB. Keeping the predicates
                 // separate prevents later VSYNC/TOD timing work from
                 // moving the Copper restart with the CIA event.
+                let copper_dma = self.agnus().dma_enabled(bits::DMACON_COPEN);
                 if self.agnus().fixed_sync_copper_restart_event() {
-                    self.copper_mut().jump1();
+                    self.copper_mut().strobe_jump(1, copper_dma);
+                } else {
+                    self.copper_mut().complete_pending_jump(copper_dma);
                 }
 
                 // Freeze Agnus's physical ownership plan before the Copper
