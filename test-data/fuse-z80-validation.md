@@ -74,8 +74,8 @@ byte on input, as this harness does. These are selected fixture-shaped inputs,
 not a full-state fixture replay, exhaustive waveform check or new physical-chip
 measurement. Exact internal flag/WZ writeback timing remains a separate question.
 
-Reproduction and derived observations are retained privately in the umbrella at
-`ops/experiments/z80-fuse-disagreements/`, with the project's own measurements of the FUSE disagreements (unpublished). No third-party
+Reproduction and derived observations are retained privately in
+the project's own experiment records (unpublished), with the project's own measurements of the FUSE disagreements (unpublished). No third-party
 source or binaries are added to this repository. The ordinary integration tests
 `disputed_repeat_flags_match_die_derived_observations` and
 `halted_fetch_and_nmi_return_use_post_halt_address` preserve these observations
