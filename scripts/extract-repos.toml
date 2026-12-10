@@ -501,17 +501,18 @@ data = [
 # The suite's `game-boy-blargg` job: Blargg's OAM-bug and interrupt-time ROMs
 # (retrio/gb-test-roms, pinned to c240dd7d) from the private store. Three
 # ignored gates in phase2_verification, chosen by exact name. The suite's job
-# also (a) checked each ROM against test-data/game-boy-blargg-oam-interrupt.sha256
-# and (b) failed if a gate was missing from `--list --ignored`. The generator
-# can express neither, so here the store's tarball checksum is the only
-# integrity check, and a renamed gate runs zero tests and passes. The tarball
-# carries a `game-boy-blargg/` directory of its own, so it is not `bare`.
+# also checked each ROM against test-data/game-boy-blargg-oam-interrupt.sha256,
+# which the generator cannot express, so here the store's tarball checksum is
+# the only integrity check. A renamed gate would match nothing, so the job
+# must find all three. The tarball carries a `game-boy-blargg/` directory of
+# its own, so it is not `bare`.
 [[repo.corpus]]
 artifact = "game-boy-blargg"
 crate = "emu198x-runtime-nintendo-game-boy"
 test = "phase2_verification"
 env_var = "EMU198X_GB_BLARGG_ROOT"
 extra_args = "--exact blargg_oam_bug_passes_aggregate_and_all_singles blargg_interrupt_time_normal_speed_passes blargg_interrupt_time_full_rom_passes"
+expect_tests = 3
 timeout = 30
 
 [[repo]]
