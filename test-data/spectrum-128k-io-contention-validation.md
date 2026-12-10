@@ -25,7 +25,7 @@ pass. The eihalt fixture is unavailable and was not run.
 Run the ROM-free full-frame check:
 
 ```sh
-cargo test --release -p machine-sinclair-zx-spectrum-128k \
+cargo test --release -p emu198x-machine-sinclair-zx-spectrum-128k \
   --test io_contention_oracle -- --include-ignored --nocapture
 ```
 

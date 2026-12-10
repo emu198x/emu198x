@@ -29,7 +29,8 @@ use std::borrow::Cow;
 use std::path::Path;
 use std::time::Duration;
 
-use common_sinclair_zx_spectrum::timing::{SCREEN_HEIGHT, SCREEN_WIDTH};
+use emu198x_common_sinclair_zx_spectrum::timing::{SCREEN_HEIGHT, SCREEN_WIDTH};
+use emu198x_runtime_sinclair_zx_spectrum::{Model, SpectrumLiveAccess, SpectrumRuntimeKind};
 use emu198x_shell::{
     FirmwareOverrides, MachineCore, MachineError, MediaKind, build_variant, read_media_asset,
 };
@@ -38,7 +39,6 @@ use emu198x_ui::{
     AxisInputMap, AxisTarget, ButtonInputMap, ButtonTarget, HostAxis, HostControl, KeyCode,
     UiSystem, VariantInfo,
 };
-use runtime_sinclair_zx_spectrum::{Model, SpectrumLiveAccess, SpectrumRuntimeKind};
 
 use crate::app::Spectrum;
 
@@ -136,7 +136,7 @@ fn map_spectrum_keys(code: KeyCode) -> Option<&'static [&'static str]> {
         KeyCode::Enter | KeyCode::NumpadEnter => &["enter"],
         KeyCode::Space => &["space"],
         // Not a Spectrum key: the red button of a plugged-in Multiface.
-        KeyCode::F5 => &[runtime_sinclair_zx_spectrum::NMI_KEY],
+        KeyCode::F5 => &[emu198x_runtime_sinclair_zx_spectrum::NMI_KEY],
         KeyCode::ShiftLeft | KeyCode::ShiftRight => &["caps"],
         KeyCode::AltLeft | KeyCode::AltRight => &["symbol"],
         // Membrane-wired cursor keys: Caps Shift + 5/6/7/8 — the exact contacts
@@ -351,13 +351,13 @@ fn load_any_snapshot(runtime: &mut SpectrumRuntimeKind, path: &Path) -> Result<(
                 .unwrap_or_else(|| path.file_name().and_then(|n| n.to_str()).unwrap_or(""))
                 .to_ascii_lowercase();
             let snapshot = if inner.ends_with(".sna") {
-                common_sinclair_zx_spectrum::sna::parse_sna(&loaded.bytes)
+                emu198x_common_sinclair_zx_spectrum::sna::parse_sna(&loaded.bytes)
                     .map_err(|e| e.to_string())?
             } else if inner.ends_with(".z80") {
-                common_sinclair_zx_spectrum::z80::parse_z80(&loaded.bytes)
+                emu198x_common_sinclair_zx_spectrum::z80::parse_z80(&loaded.bytes)
                     .map_err(|e| e.to_string())?
             } else if inner.ends_with(".szx") {
-                common_sinclair_zx_spectrum::szx::parse_szx(&loaded.bytes)
+                emu198x_common_sinclair_zx_spectrum::szx::parse_szx(&loaded.bytes)
                     .map_err(|e| e.to_string())?
             } else {
                 return Err(format!(
@@ -377,12 +377,12 @@ fn load_any_snapshot(runtime: &mut SpectrumRuntimeKind, path: &Path) -> Result<(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use emu198x_shell::launch::MachineApp;
-    use emu198x_shell::{HeadlessSession, MediaImage, MediaSet};
-    use runtime_sinclair_zx_spectrum::{
+    use emu198x_runtime_sinclair_zx_spectrum::{
         DEFAULT_TAPE_AUTOLOAD_BOOT_FRAMES, DEFAULT_TAPE_AUTOLOAD_SLOT,
         SpectrumSessionQueryProvider, autoload_basic_tape,
     };
+    use emu198x_shell::launch::MachineApp;
+    use emu198x_shell::{HeadlessSession, MediaImage, MediaSet};
 
     const DEFAULT_TAPE_SLOT: &str = "tape-1";
 
@@ -417,7 +417,7 @@ mod tests {
             kempston_mouse: true,
         };
         let runtime = SpectrumRuntimeKind::Issue3Ram48k(Box::new(
-            runtime_sinclair_zx_spectrum::SpectrumIssue3Ram48kRuntime::blank(),
+            emu198x_runtime_sinclair_zx_spectrum::SpectrumIssue3Ram48kRuntime::blank(),
         ));
         assert_eq!(system.guest_pointer(&runtime), None, "no system pointer");
         assert_eq!(system.pointer_counts_per_pixel(&runtime), (1.0, 1.0));
@@ -606,7 +606,7 @@ mod tests {
     }
 
     fn check_desktop_tape_roundtrip() {
-        use runtime_sinclair_zx_spectrum::{tap_key, tap_symbol_combo};
+        use emu198x_runtime_sinclair_zx_spectrum::{tap_key, tap_symbol_combo};
         let system = SpectrumSystem {
             current: Model::SpectrumIssue3Ram48kPal,
             kempston_mouse: false,

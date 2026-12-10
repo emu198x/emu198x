@@ -49,7 +49,7 @@ web-sys = { version = "0.3", features = [
 
 [dev-dependencies]
 emu198x-test-skip = { path = "../emu198x-test-skip", version = "0.1.0" }
-runtime-sinclair-zx-spectrum = { path = "../runtime-sinclair-zx-spectrum" }
+emu198x-runtime-sinclair-zx-spectrum = { path = "../emu198x-runtime-sinclair-zx-spectrum" }
 emu198x-runtime-commodore-c64 = { path = "../emu198x-runtime-commodore-c64" }
 emu198x-runtime-nintendo-nes = { path = "../emu198x-runtime-nintendo-nes" }
 runtime-commodore-amiga = { path = "../runtime-commodore-amiga" }

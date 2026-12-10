@@ -10,14 +10,14 @@
 //! it, but it costs about 2.5 MB of wasm (#1414). This path is pixel-exact and
 //! is the one a lesson page can afford.
 
+use emu198x_runtime_sinclair_zx_spectrum::{
+    Model, SpectrumLiveAccess, SpectrumRuntimeKind, SpectrumSessionQueryProvider,
+    load_basic_program_with_writer, tap_key,
+};
 use emu198x_shell::{
     DebugPrimitives, FamilyRuntime, FirmwareImage, FirmwareSet, MediaKind, SessionDriver,
 };
 use emu198x_web::WebMachine;
-use runtime_sinclair_zx_spectrum::{
-    Model, SpectrumLiveAccess, SpectrumRuntimeKind, SpectrumSessionQueryProvider,
-    load_basic_program_with_writer, tap_key,
-};
 use wasm_bindgen::{Clamped, prelude::*};
 use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement, ImageData};
 
@@ -268,7 +268,7 @@ impl Spectrum {
         crate::tape_seek_block(
             &mut self.machine,
             slot,
-            runtime_sinclair_zx_spectrum::BlockSeek::Previous,
+            emu198x_runtime_sinclair_zx_spectrum::BlockSeek::Previous,
         )
         .map_err(|error| JsError::new(&format!("tape search on {slot:?}: {error}")))
     }
@@ -284,7 +284,7 @@ impl Spectrum {
         crate::tape_seek_block(
             &mut self.machine,
             slot,
-            runtime_sinclair_zx_spectrum::BlockSeek::Next,
+            emu198x_runtime_sinclair_zx_spectrum::BlockSeek::Next,
         )
         .map_err(|error| JsError::new(&format!("tape search on {slot:?}: {error}")))
     }

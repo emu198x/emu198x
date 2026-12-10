@@ -59,37 +59,37 @@ threshold = float(sys.argv[2])
 # variants and their shared infrastructure).
 GATED_CRATES = [
     # Family commons + class layers
-    "common-sinclair-zx-spectrum",
-    "common-sinclair-zx-spectrum-48k-class",
-    "common-sinclair-zx-spectrum-128k-class",
-    "common-sinclair-zx-spectrum-amstrad-class",
+    "emu198x-common-sinclair-zx-spectrum",
+    "emu198x-common-sinclair-zx-spectrum-48k-class",
+    "emu198x-common-sinclair-zx-spectrum-128k-class",
+    "emu198x-common-sinclair-zx-spectrum-amstrad-class",
     # Machine crates — explicit 48K-class owners plus the 128K/Amstrad boards
-    "machine-sinclair-zx-spectrum-issue1",
-    "machine-sinclair-zx-spectrum-issue2",
-    "machine-sinclair-zx-spectrum-issue3",
-    "machine-sinclair-zx-spectrum-issue3b",
-    "machine-sinclair-zx-spectrum-issue4a",
-    "machine-sinclair-zx-spectrum-issue4b",
-    "machine-sinclair-zx-spectrum-issue5-6c001e6",
-    "machine-sinclair-zx-spectrum-issue5-6c001e7",
-    "machine-sinclair-zx-spectrum-issue6a",
-    "machine-sinclair-zx-spectrum-128k",
-    "machine-sinclair-zx-spectrum-plus2",
-    "machine-sinclair-zx-spectrum-plus2a",
-    "machine-sinclair-zx-spectrum-plus2b",
-    "machine-sinclair-zx-spectrum-plus3",
+    "emu198x-machine-sinclair-zx-spectrum-issue1",
+    "emu198x-machine-sinclair-zx-spectrum-issue2",
+    "emu198x-machine-sinclair-zx-spectrum-issue3",
+    "emu198x-machine-sinclair-zx-spectrum-issue3b",
+    "emu198x-machine-sinclair-zx-spectrum-issue4a",
+    "emu198x-machine-sinclair-zx-spectrum-issue4b",
+    "emu198x-machine-sinclair-zx-spectrum-issue5-6c001e6",
+    "emu198x-machine-sinclair-zx-spectrum-issue5-6c001e7",
+    "emu198x-machine-sinclair-zx-spectrum-issue6a",
+    "emu198x-machine-sinclair-zx-spectrum-128k",
+    "emu198x-machine-sinclair-zx-spectrum-plus2",
+    "emu198x-machine-sinclair-zx-spectrum-plus2a",
+    "emu198x-machine-sinclair-zx-spectrum-plus2b",
+    "emu198x-machine-sinclair-zx-spectrum-plus3",
     # Runtime
-    "runtime-sinclair-zx-spectrum",
+    "emu198x-runtime-sinclair-zx-spectrum",
 ]
 
 # Crates the gate reports but does not enforce — family-bar variants
 # without an October deadline. Promoted into GATED_CRATES when their
 # engineering bar work lands.
 REPORTED_CRATES = [
-    "machine-pentagon-128",
-    "machine-scorpion-zs256",
-    "machine-timex-tc2048",
-    "machine-timex-ts2068",
+    "emu198x-machine-pentagon-128",
+    "emu198x-machine-scorpion-zs256",
+    "emu198x-machine-timex-tc2048",
+    "emu198x-machine-timex-ts2068",
 ]
 
 # Data-only crates exempt from the line-coverage gate per
@@ -97,12 +97,12 @@ REPORTED_CRATES = [
 # reports 0 / 0 lines for them, which would be undefined under the
 # gate's coverage formula anyway. None remain: the Spectrum snapshot types
 # that made `format-sinclair-zx-spectrum-snapshot` data-only now live in
-# `common-sinclair-zx-spectrum`, which has code to measure.
+# `emu198x-common-sinclair-zx-spectrum`, which has code to measure.
 EXEMPT_CRATES: set[str] = set()
 
 # Group files by crate. Match `crates/<name>/` in the path so the
-# longest-name match wins (e.g. `common-sinclair-zx-spectrum-48k-class`
-# beats `common-sinclair-zx-spectrum`).
+# longest-name match wins (e.g. `emu198x-common-sinclair-zx-spectrum-48k-class`
+# beats `emu198x-common-sinclair-zx-spectrum`).
 crate_re = re.compile(r"/crates/([^/]+)/")
 gated_set = set(GATED_CRATES)
 reported_set = set(REPORTED_CRATES)

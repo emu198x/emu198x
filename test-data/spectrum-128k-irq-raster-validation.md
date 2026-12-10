@@ -54,7 +54,7 @@ Stage the 128K ROM pair in `EMU198X_SPECTRUM_128K_ROM0` and
 
 ```sh
 EMU198X_STRICT_FIXTURES=1 cargo test --locked --release \
-  -p machine-sinclair-zx-spectrum-128k \
+  -p emu198x-machine-sinclair-zx-spectrum-128k \
   --test contention_oracle --test float_bus_oracle --test float_bus \
   -- --include-ignored --nocapture
 ```

@@ -1,0 +1,17 @@
+[package]
+name = "emu198x-machine-sinclair-zx-spectrum-issue3"
+description = "Fixed Sinclair ZX Spectrum issue3 board owner with RAM population profiles"
+edition.workspace = true
+# Published, and versioned on its own, since 2026-12-10, when its family
+# moved to its own repository
+# (decisions/workspace-shape.md, § Amendment 2026-11-02).
+version = "0.53.3"
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+emu198x-common-sinclair-zx-spectrum = { path = "../emu198x-common-sinclair-zx-spectrum", version = "0.53.0" }
+emu198x-common-sinclair-zx-spectrum-48k-class = { path = "../emu198x-common-sinclair-zx-spectrum-48k-class", version = "0.53.0" }
+
+[lints]
+workspace = true

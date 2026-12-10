@@ -21,9 +21,9 @@
 //! border and the palette walk, all the places a target-dependent difference
 //! (float rounding, endianness, a `usize` width assumption) would surface.
 
+use emu198x_runtime_sinclair_zx_spectrum::{Model, SpectrumLiveAccess, SpectrumRuntimeKind};
 use emu198x_shell::{FamilyRuntime, FirmwareImage, FirmwareSet, MachineCore};
 use emu198x_web::WebMachine;
-use runtime_sinclair_zx_spectrum::{Model, SpectrumLiveAccess, SpectrumRuntimeKind};
 use twox_hash::XxHash64;
 
 #[cfg(target_arch = "wasm32")]

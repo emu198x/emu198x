@@ -16,12 +16,12 @@
 
 pub(crate) mod tools;
 
+use emu198x_runtime_sinclair_zx_spectrum::{Model, SpectrumSessionQueryProvider};
 use emu198x_shell::{
     HeadlessSession,
     mcp::{Server, ServerInfo, ToolRegistry, serve_stdio},
     mcp_tools::register_tools_for_profiles,
 };
-use runtime_sinclair_zx_spectrum::{Model, SpectrumSessionQueryProvider};
 
 use crate::app::{AppError, firmware_overrides};
 use crate::script::runner::boot_variant;
@@ -38,7 +38,11 @@ pub(crate) fn register_full_surface(
 ) {
     // Register the family catalogue, not just the boot variant: a client
     // may `set_machine` to a 128K, which needs the AY tier already registered.
-    register_tools_for_profiles(registry, session, &runtime_sinclair_zx_spectrum::profiles());
+    register_tools_for_profiles(
+        registry,
+        session,
+        &emu198x_runtime_sinclair_zx_spectrum::profiles(),
+    );
     tools::register_spectrum_tools(registry);
 }
 
@@ -75,8 +79,8 @@ pub fn run(model: Model, rom_specs: &[String]) -> Result<(), AppError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use emu198x_runtime_sinclair_zx_spectrum::{SpectrumIssue3Ram48kRuntime, SpectrumRuntimeKind};
     use emu198x_shell::mcp::{JsonRpcId, JsonRpcRequest};
-    use runtime_sinclair_zx_spectrum::{SpectrumIssue3Ram48kRuntime, SpectrumRuntimeKind};
     use serde_json::{Value, json};
 
     /// Every MCP tool the launch curriculum pipeline may call by name.

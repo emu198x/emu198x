@@ -42,7 +42,7 @@ sega-game-gear = ["dep:emu198x-runtime-sega-game-gear"]
 sega-mega-drive = ["dep:runtime-sega-mega-drive"]
 sega-master-system = ["dep:emu198x-runtime-sega-master-system"]
 sega-sg-1000 = ["dep:emu198x-runtime-sega-sg-1000"]
-sinclair-zx-spectrum = ["dep:runtime-sinclair-zx-spectrum", "dep:emu198x-spectrum-web"]
+sinclair-zx-spectrum = ["dep:emu198x-runtime-sinclair-zx-spectrum", "dep:emu198x-spectrum-web"]
 sinclair-zx80 = ["dep:emu198x-runtime-sinclair-zx80"]
 sinclair-zx81 = ["dep:emu198x-runtime-sinclair-zx81"]
 snk-neo-geo = ["dep:runtime-snk-neo-geo"]
@@ -83,7 +83,7 @@ emu198x-runtime-sega-game-gear = { path = "../emu198x-runtime-sega-game-gear", v
 runtime-sega-mega-drive = { path = "../runtime-sega-mega-drive", version = "0.53.0", optional = true }
 emu198x-runtime-sega-master-system = { path = "../emu198x-runtime-sega-master-system", version = "0.53.0", optional = true }
 emu198x-runtime-sega-sg-1000 = { path = "../emu198x-runtime-sega-sg-1000", version = "0.53.0", optional = true }
-runtime-sinclair-zx-spectrum = { path = "../runtime-sinclair-zx-spectrum", version = "0.53.0", optional = true }
+emu198x-runtime-sinclair-zx-spectrum = { path = "../emu198x-runtime-sinclair-zx-spectrum", version = "0.53.0", optional = true }
 emu198x-runtime-sinclair-zx80 = { path = "../emu198x-runtime-sinclair-zx80", version = "0.53.0", optional = true }
 emu198x-runtime-sinclair-zx81 = { path = "../emu198x-runtime-sinclair-zx81", version = "0.53.0", optional = true }
 runtime-snk-neo-geo = { path = "../runtime-snk-neo-geo", version = "0.53.0", optional = true }

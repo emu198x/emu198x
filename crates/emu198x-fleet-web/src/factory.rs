@@ -99,10 +99,10 @@ pub(super) fn create(
         "sega-sg-1000" => build::<emu198x_runtime_sega_sg_1000::Sg1000Runtime>(variant, firmware),
         #[cfg(feature = "sinclair-zx-spectrum")]
         "sinclair-zx-spectrum" => {
-            build_with_queries::<runtime_sinclair_zx_spectrum::SpectrumRuntimeKind, _>(
+            build_with_queries::<emu198x_runtime_sinclair_zx_spectrum::SpectrumRuntimeKind, _>(
                 variant,
                 firmware,
-                runtime_sinclair_zx_spectrum::SpectrumSessionQueryProvider,
+                emu198x_runtime_sinclair_zx_spectrum::SpectrumSessionQueryProvider,
             )
         }
         #[cfg(feature = "sinclair-zx80")]
@@ -236,9 +236,9 @@ pub(super) fn catalogue() -> Vec<Value> {
         "sega-sg-1000",
     ));
     #[cfg(feature = "sinclair-zx-spectrum")]
-    result.extend(
-        profiles::<runtime_sinclair_zx_spectrum::SpectrumRuntimeKind>("sinclair-zx-spectrum"),
-    );
+    result.extend(profiles::<
+        emu198x_runtime_sinclair_zx_spectrum::SpectrumRuntimeKind,
+    >("sinclair-zx-spectrum"));
     #[cfg(feature = "sinclair-zx80")]
     result.extend(profiles::<emu198x_runtime_sinclair_zx80::Zx80Runtime>(
         "sinclair-zx80",

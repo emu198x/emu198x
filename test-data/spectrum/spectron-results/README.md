@@ -38,12 +38,12 @@ different scale fails loudly rather than comparing blurred pixels.
 | `btime_48.png` | `machine-sinclair-zx-spectrum-48k` · `tape_smoke::btime_runs_to_completion` |
 | `floatspy_48.png` | `machine-sinclair-zx-spectrum-48k` · `tape_smoke::floatspy_selftest_ok` |
 | `halt2int_48.png` | `machine-sinclair-zx-spectrum-48k` · `tape_smoke::halt2int_runs_to_completion` |
-| `btime_128.png` | `machine-sinclair-zx-spectrum-128k` · `tape_smoke::btime128_matches_spectron` |
-| `floatspy_128.png` | `machine-sinclair-zx-spectrum-128k` · `tape_smoke::floatspy128_matches_spectron` |
-| `halt2int_129.png` | `machine-sinclair-zx-spectrum-128k` · `tape_smoke::halt2int128_runs_to_completion` |
-| `ptime_128.png` | `machine-sinclair-zx-spectrum-128k` · `tape_smoke::ptime128_matches_spectron` |
+| `btime_128.png` | `emu198x-machine-sinclair-zx-spectrum-128k` · `tape_smoke::btime128_matches_spectron` |
+| `floatspy_128.png` | `emu198x-machine-sinclair-zx-spectrum-128k` · `tape_smoke::floatspy128_matches_spectron` |
+| `halt2int_129.png` | `emu198x-machine-sinclair-zx-spectrum-128k` · `tape_smoke::halt2int128_runs_to_completion` |
+| `ptime_128.png` | `emu198x-machine-sinclair-zx-spectrum-128k` · `tape_smoke::ptime128_matches_spectron` |
 | `eihalt_49.png` | `machine-sinclair-zx-spectrum-48k` · `tape_smoke::eihalt48k_matches_spectron` |
-| `eihalt_129.png` | `machine-sinclair-zx-spectrum-128k` · `tape_smoke::eihalt128k_matches_spectron` |
+| `eihalt_129.png` | `emu198x-machine-sinclair-zx-spectrum-128k` · `tape_smoke::eihalt128k_matches_spectron` |
 
 There is no `ptime_48.png` upstream, so `ptime`'s 48K smoke has no reference to
 be held to and compares against its self-locked golden only.
@@ -55,7 +55,7 @@ from its own provisioned bundle. Unset — the developer default — the tests r
 this directory.
 
 The shared comparator lives in
-`crates/common-sinclair-zx-spectrum/test-support/spectron.rs`. It compares the
+`crates/emu198x-common-sinclair-zx-spectrum/test-support/spectron.rs`. It compares the
 256×192 active screen after palette normalisation and border alignment; border
 pixels themselves are outside this assertion. `halt2int_129.png` retains the
 upstream filename: it is the 128K diagnostic, whose test tape matches Spectron's

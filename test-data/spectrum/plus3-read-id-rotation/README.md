@@ -33,7 +33,7 @@ Run from the repository root. Generate the disk and run the Emu198x example.
 fixture="$PWD/test-data/spectrum/plus3-read-id-rotation"
 scratch=$(mktemp -d)
 python3 "$fixture/make_track.py" "$scratch/rotation.dsk"
-cargo run --locked --release -p runtime-sinclair-zx-spectrum \
+cargo run --locked --release -p emu198x-runtime-sinclair-zx-spectrum \
   --example read_id_rotation -- "$scratch/rotation.dsk"
 ```
 
@@ -98,7 +98,7 @@ Run the same Emu198x example against the empty track to check the
 two-index timeout.
 
 ```sh
-cargo run --locked --release -p runtime-sinclair-zx-spectrum \
+cargo run --locked --release -p emu198x-runtime-sinclair-zx-spectrum \
   --example read_id_rotation -- "$scratch/empty.dsk" --empty
 ```
 

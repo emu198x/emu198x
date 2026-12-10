@@ -260,7 +260,7 @@ class RealWorkspaceTest(unittest.TestCase):
         # emulator draws through it. Its tests are reached; the emulators of
         # the other families are not.
         dirs, dependents, test_users = workspace()
-        runtime = "runtime-sinclair-zx-spectrum"
+        runtime = "emu198x-runtime-sinclair-zx-spectrum"
         if runtime not in dirs:
             self.skipTest("the Spectrum family has left this workspace")
         result = affected([f"{dirs[runtime]}/src/lib.rs"], dirs, dependents, test_users=test_users)

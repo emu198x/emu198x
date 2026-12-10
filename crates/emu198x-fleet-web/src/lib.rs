@@ -150,9 +150,9 @@ impl<R: FamilyRuntime + 'static, Q: SessionQueryProvider<R> + 'static> Host for 
         }
         #[cfg(feature = "sinclair-zx-spectrum")]
         if matches!(slot, "sna" | "z80") {
-            use runtime_sinclair_zx_spectrum::SpectrumLiveAccess;
+            use emu198x_runtime_sinclair_zx_spectrum::SpectrumLiveAccess;
             if let Some(runtime) = (self.web.runtime_mut() as &mut dyn std::any::Any)
-                .downcast_mut::<runtime_sinclair_zx_spectrum::SpectrumRuntimeKind>(
+                .downcast_mut::<emu198x_runtime_sinclair_zx_spectrum::SpectrumRuntimeKind>(
             ) {
                 let snapshot = emu198x_spectrum_web::parse_snapshot(bytes, slot)?;
                 runtime.apply_snapshot(&snapshot);
@@ -227,7 +227,8 @@ impl<R: FamilyRuntime + 'static, Q: SessionQueryProvider<R> + 'static> Host for 
             .ok_or_else(|| "Nothing to export from this slot".into());
         }
         #[cfg(feature = "sinclair-zx-spectrum")]
-        if let Some(r) = runtime.downcast_ref::<runtime_sinclair_zx_spectrum::SpectrumRuntimeKind>()
+        if let Some(r) =
+            runtime.downcast_ref::<emu198x_runtime_sinclair_zx_spectrum::SpectrumRuntimeKind>()
             && slot == "tape-1"
         {
             // The Spectrum records a SAVE whatever tape is in the deck.

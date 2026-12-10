@@ -12,31 +12,31 @@
 use std::hash::Hasher;
 use std::path::{Path, PathBuf};
 
-use common_sinclair_zx_spectrum::memory::MemoryBus;
-use common_sinclair_zx_spectrum::timing::{TIMING_48K, TIMING_128K, TIMING_PLUS2A};
 use emu198x_common_commodore_c64::timing::{TIMING_NTSC_BREADBIN, TIMING_PAL_BREADBIN};
+use emu198x_common_sinclair_zx_spectrum::memory::MemoryBus;
+use emu198x_common_sinclair_zx_spectrum::timing::{TIMING_48K, TIMING_128K, TIMING_PLUS2A};
+use emu198x_machine_sinclair_zx_spectrum_128k::Spectrum128K;
+use emu198x_machine_sinclair_zx_spectrum_plus2::SpectrumPlus2;
+use emu198x_machine_sinclair_zx_spectrum_plus2a::SpectrumPlus2A;
+use emu198x_machine_sinclair_zx_spectrum_plus2b::SpectrumPlus2B;
+use emu198x_machine_sinclair_zx_spectrum_plus3::SpectrumPlus3;
 use emu198x_runtime_commodore_c64::{
     C64Runtime, C64SessionQueryProvider, DEFAULT_DISK_1581_AUTOLOAD_SLOT,
     DriveKind as C64DriveKind, Model as C64Model, autoload_basic_disk, autoload_basic_disk_1581,
     autoload_basic_tape as c64_autoload_basic_tape,
 };
 use emu198x_runtime_nintendo_nes::{Model as NesModel, NesRuntime, NesSessionQueryProvider};
+use emu198x_runtime_sinclair_zx_spectrum::{
+    DEFAULT_TAPE_AUTOLOAD_BOOT_FRAMES, Model, Spectrum128kRuntime, SpectrumPlus2ARuntime,
+    SpectrumPlus2BRuntime, SpectrumPlus2Runtime, SpectrumPlus3Runtime, SpectrumRuntimeKind,
+    SpectrumSessionQueryProvider, autoload_basic_tape,
+};
 use emu198x_shell::{
     ControlCommand, FamilyRuntime, FirmwareImage, FirmwareSet, HeadlessSession, InputEvent,
     MachineCore, MediaImage, MediaKind, MediaSet, MediaTransportAction, MediaTransportCommand,
     ScriptStep as ShellScriptStep, SessionQueryProvider, read_firmware_asset, read_media_asset,
 };
-use machine_sinclair_zx_spectrum_128k::Spectrum128K;
-use machine_sinclair_zx_spectrum_plus2::SpectrumPlus2;
-use machine_sinclair_zx_spectrum_plus2a::SpectrumPlus2A;
-use machine_sinclair_zx_spectrum_plus2b::SpectrumPlus2B;
-use machine_sinclair_zx_spectrum_plus3::SpectrumPlus3;
 use runtime_commodore_amiga::{AmigaRuntimeKind, AmigaSessionQueryProvider, Model as AmigaModel};
-use runtime_sinclair_zx_spectrum::{
-    DEFAULT_TAPE_AUTOLOAD_BOOT_FRAMES, Model, Spectrum128kRuntime, SpectrumPlus2ARuntime,
-    SpectrumPlus2BRuntime, SpectrumPlus2Runtime, SpectrumPlus3Runtime, SpectrumRuntimeKind,
-    SpectrumSessionQueryProvider, autoload_basic_tape,
-};
 use serde::Deserialize;
 use thiserror::Error;
 use twox_hash::XxHash64;
@@ -730,22 +730,23 @@ fn verify_routing_versions(manifest: &Manifest) -> Result<(), CatalogueError> {
     match manifest.system.id.as_str() {
         "spectrum" => {
             if let Some(found) = manifest.system.audio_routing_version
-                && found != common_sinclair_zx_spectrum::audio::AUDIO_ROUTING_VERSION
+                && found != emu198x_common_sinclair_zx_spectrum::audio::AUDIO_ROUTING_VERSION
             {
                 return Err(CatalogueError::RoutingVersionMismatch {
                     kind: "audio",
                     system: "spectrum".into(),
-                    expected: common_sinclair_zx_spectrum::audio::AUDIO_ROUTING_VERSION,
+                    expected: emu198x_common_sinclair_zx_spectrum::audio::AUDIO_ROUTING_VERSION,
                     found,
                 });
             }
             if let Some(found) = manifest.system.frame_routing_version
-                && found != common_sinclair_zx_spectrum::ula_engine::FRAME_ROUTING_VERSION
+                && found != emu198x_common_sinclair_zx_spectrum::ula_engine::FRAME_ROUTING_VERSION
             {
                 return Err(CatalogueError::RoutingVersionMismatch {
                     kind: "frame",
                     system: "spectrum".into(),
-                    expected: common_sinclair_zx_spectrum::ula_engine::FRAME_ROUTING_VERSION,
+                    expected:
+                        emu198x_common_sinclair_zx_spectrum::ula_engine::FRAME_ROUTING_VERSION,
                     found,
                 });
             }
@@ -2550,7 +2551,9 @@ fn parse_media_kind(kind: &str) -> Result<MediaKind, CatalogueError> {
     }
 }
 
-fn spectrum_frames_per_sec(timing: &common_sinclair_zx_spectrum::timing::FrameTiming) -> f64 {
+fn spectrum_frames_per_sec(
+    timing: &emu198x_common_sinclair_zx_spectrum::timing::FrameTiming,
+) -> f64 {
     (timing.master_hz as f64) / f64::from(timing.halfcycles_per_frame)
 }
 
@@ -3309,8 +3312,8 @@ hash = "xxh64:0000000000000000"
     #[test]
     fn routing_version_check_passes_when_manifest_matches_runtime() {
         let manifest = spectrum_manifest_with_versions(
-            Some(common_sinclair_zx_spectrum::audio::AUDIO_ROUTING_VERSION),
-            Some(common_sinclair_zx_spectrum::ula_engine::FRAME_ROUTING_VERSION),
+            Some(emu198x_common_sinclair_zx_spectrum::audio::AUDIO_ROUTING_VERSION),
+            Some(emu198x_common_sinclair_zx_spectrum::ula_engine::FRAME_ROUTING_VERSION),
         );
         verify_routing_versions(&manifest).expect("matching versions should pass");
     }

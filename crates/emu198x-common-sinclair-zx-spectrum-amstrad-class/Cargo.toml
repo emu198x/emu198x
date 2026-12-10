@@ -1,0 +1,26 @@
+[package]
+name = "emu198x-common-sinclair-zx-spectrum-amstrad-class"
+description = "Shared composition for Amstrad-built Spectrum variants (+2A, +2B, +3)"
+edition.workspace = true
+# Published, and versioned on its own, since 2026-12-10, when its family
+# moved to its own repository
+# (decisions/workspace-shape.md, § Amendment 2026-11-02).
+version = "0.53.3"
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+emu198x-amstrad-ula-40077 = "0.3.1"
+emu198x-common-sinclair-zx-spectrum = { path = "../emu198x-common-sinclair-zx-spectrum", version = "0.53.0" }
+emu198x-gi-ay-3-8912 = "0.1.0"
+emu198x-peripheral-sinclair-zx-spectrum-divmmc = "0.1.0"
+emu198x-nec-upd765a = "0.1.5"
+serde = { workspace = true }
+emu198x-zilog-z80 = "0.9.0"
+emu198x-peripheral-romantic-robot-sinclair-zx-spectrum-multiface = "0.1.0"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+serde_json = { workspace = true }

@@ -10,7 +10,7 @@
 //! chips on top of this substrate. Fixed A500+, A600 and A1200 regional
 //! machine owners select that shared wiring; OCS remains grouped.
 //!
-//! Mirrors the Spectrum's `common-sinclair-zx-spectrum` substrate
+//! Mirrors the Spectrum's `emu198x-common-sinclair-zx-spectrum` substrate
 //! pattern. See Seam 1 of
 //! `decisions/amiga-full-family-architecture-review.md`.
 

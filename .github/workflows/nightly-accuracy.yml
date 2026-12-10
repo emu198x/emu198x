@@ -347,7 +347,7 @@ jobs:
         run: cargo test --release -p emu198x-spectrum-web --test tape_transport damaged_tap_data_reaches_the_rom_tape_error_path -- --ignored --nocapture
 
       - name: Run z80test
-        run: cargo test --release -p runtime-sinclair-zx-spectrum --test legacy_spectrum_48k_z80test -- --include-ignored --nocapture
+        run: cargo test --release -p emu198x-runtime-sinclair-zx-spectrum --test legacy_spectrum_48k_z80test -- --include-ignored --nocapture
 
   # Floating-bus oracles: Float48K / Float128k (Woody) and floatspy (Ramsoft),
   # the latter byte-compared against Spectron's own reference screens.
@@ -460,7 +460,7 @@ jobs:
           done
 
       - name: Float48K (48K first-display-byte T-state)
-        run: cargo test --release -p runtime-sinclair-zx-spectrum --test legacy_spectrum_48k_float_bus -- --include-ignored --nocapture
+        run: cargo test --release -p emu198x-runtime-sinclair-zx-spectrum --test legacy_spectrum_48k_float_bus -- --include-ignored --nocapture
 
       - name: Float128k (128K first-display-byte T-state)
         # `float128k_prints_expected_tstate` ran skipped-by-name here while
@@ -469,23 +469,23 @@ jobs:
         # machine, the engine reads 14364, and the skip is gone — so this
         # step gates the 128K floating bus again.
         run: |
-          cargo test --release -p machine-sinclair-zx-spectrum-128k \
+          cargo test --release -p emu198x-machine-sinclair-zx-spectrum-128k \
             --test float_bus -- --include-ignored --nocapture
 
       - name: floatspy (golden + Spectron byte-compare)
-        run: cargo test --release -p runtime-sinclair-zx-spectrum --test legacy_spectrum_48k_tape_smoke -- --include-ignored --nocapture floatspy
+        run: cargo test --release -p emu198x-runtime-sinclair-zx-spectrum --test legacy_spectrum_48k_tape_smoke -- --include-ignored --nocapture floatspy
 
       - name: 128K Spectron screens (FloatSpy, border timing, paging timing, EIHALT)
-        run: cargo test --release -p machine-sinclair-zx-spectrum-128k --test tape_smoke -- --include-ignored --nocapture matches_spectron
+        run: cargo test --release -p emu198x-machine-sinclair-zx-spectrum-128k --test tape_smoke -- --include-ignored --nocapture matches_spectron
 
       - name: 48K EIHALT Spectron screen
-        run: cargo test --release -p runtime-sinclair-zx-spectrum --test legacy_spectrum_48k_tape_smoke -- --include-ignored --nocapture eihalt
+        run: cargo test --release -p emu198x-runtime-sinclair-zx-spectrum --test legacy_spectrum_48k_tape_smoke -- --include-ignored --nocapture eihalt
 
       - name: 48K btime and HALT2INT Spectron screens
         # Both compare to Spectron's 48K references, but no job ran them:
         # the steps above filter on `floatspy` and `eihalt`. A comparison
         # nobody runs reports nothing (#10).
-        run: cargo test --release -p runtime-sinclair-zx-spectrum --test legacy_spectrum_48k_tape_smoke -- --include-ignored --nocapture btime halt2int
+        run: cargo test --release -p emu198x-runtime-sinclair-zx-spectrum --test legacy_spectrum_48k_tape_smoke -- --include-ignored --nocapture btime halt2int
 
       - name: Live floating bus vs FUSE, frame-wide (48K)
         # Float48K and floatspy are *programs* reading the bus through the
@@ -497,13 +497,13 @@ jobs:
         # It is what disconfirmed `IDLE_TABLE`/`MEM_TABLE` as floatspy's
         # remaining wrong byte. Cheap: under a second once built.
         run: |
-          cargo test --release -p runtime-sinclair-zx-spectrum --test legacy_spectrum_48k_float_bus_oracle -- --include-ignored --nocapture
+          cargo test --release -p emu198x-runtime-sinclair-zx-spectrum --test legacy_spectrum_48k_float_bus_oracle -- --include-ignored --nocapture
 
       - name: Live floating bus vs FUSE, frame-wide (128K)
         # Compare live bus bytes in FUSE pattern coordinates. The 128K
         # master-clock interrupt edge is checked by contention_oracle.
         run: |
-          cargo test --release -p machine-sinclair-zx-spectrum-128k \
+          cargo test --release -p emu198x-machine-sinclair-zx-spectrum-128k \
             --test float_bus_oracle -- --include-ignored --nocapture
 
   # Contention oracles: the frame-wide I/O differential against FUSE, and
@@ -600,11 +600,11 @@ jobs:
         # scores elapsed instruction time for every port class. See
         # decisions/io-contention-is-a-count-not-a-level.md.
         run: |
-          cargo test --release -p runtime-sinclair-zx-spectrum --test legacy_spectrum_48k_contention_arming -- --include-ignored --nocapture \
+          cargo test --release -p emu198x-runtime-sinclair-zx-spectrum --test legacy_spectrum_48k_contention_arming -- --include-ignored --nocapture \
             --skip io_contention_matches_the_four_fuse_port_classes
 
       - name: I/O contention differential vs FUSE (ratchet)
-        run: cargo test --release -p runtime-sinclair-zx-spectrum --test legacy_spectrum_48k_io_contention_oracle -- --include-ignored --nocapture
+        run: cargo test --release -p emu198x-runtime-sinclair-zx-spectrum --test legacy_spectrum_48k_io_contention_oracle -- --include-ignored --nocapture
 
       - name: I/O contention differential vs FUSE, 128K page-aware
         # The 128K's own I/O instrument: IN and OUT across banks 0-3 and
@@ -612,10 +612,10 @@ jobs:
         # arrival T-state in the frame. ROM-free and about two seconds. Only
         # its short case ran anywhere (in the ordinary test suite); the
         # full-frame sweep is `#[ignore]`d and no step selected it.
-        run: cargo test --release -p machine-sinclair-zx-spectrum-128k --test io_contention_oracle -- --include-ignored --nocapture
+        run: cargo test --release -p emu198x-machine-sinclair-zx-spectrum-128k --test io_contention_oracle -- --include-ignored --nocapture
 
       - name: ZXSpectrum4.net timing survey (ratchet)
-        run: cargo test --release -p runtime-sinclair-zx-spectrum --test timing_survey -- --include-ignored --nocapture
+        run: cargo test --release -p emu198x-runtime-sinclair-zx-spectrum --test timing_survey -- --include-ignored --nocapture
 
       # The three arrival-resolved memory differentials. Each scores real
       # instruction costs against FUSE's per-M-cycle walk at every arrival
@@ -627,14 +627,14 @@ jobs:
       # this job already pays for.
       - name: Memory contention differential vs FUSE, 48K (zero mismatches)
         run: |
-          cargo test --release -p runtime-sinclair-zx-spectrum --test legacy_spectrum_48k_contention_oracle -- --include-ignored --nocapture
+          cargo test --release -p emu198x-runtime-sinclair-zx-spectrum --test legacy_spectrum_48k_contention_oracle -- --include-ignored --nocapture
 
       - name: Memory contention differential vs FUSE, 128K (zero mismatches)
         # The 128K's contention phase lives in two constants whose *sum*
         # was all HALT2INT128 could ever measure. This is what separates
         # them.
         run: |
-          cargo test --release -p machine-sinclair-zx-spectrum-128k \
+          cargo test --release -p emu198x-machine-sinclair-zx-spectrum-128k \
             --test contention_oracle -- --include-ignored --nocapture
 
       - name: Memory contention differential vs FUSE, +2A (ratchet)
@@ -645,7 +645,7 @@ jobs:
         # corpus — without it this harness returns early and passes
         # vacuously, which is how #856 went unmeasured in the first place.
         run: |
-          cargo test --release -p machine-sinclair-zx-spectrum-plus2a \
+          cargo test --release -p emu198x-machine-sinclair-zx-spectrum-plus2a \
             --test contention_oracle -- --include-ignored --nocapture
 
   # The 128K's own real-software oracle, plus the two fixtures that had
@@ -731,7 +731,7 @@ jobs:
         # the corpus, not just the one that motivated the reader — a parser
         # tested on one writer's output is tested on one writer's habits.
         run: |
-          cargo test --release -p common-sinclair-zx-spectrum --features szx \
+          cargo test --release -p emu198x-common-sinclair-zx-spectrum --features szx \
             --test szx_real_files -- --include-ignored --nocapture
 
       - name: HALT2INT128 (128K HALT-to-interrupt profile)
@@ -739,7 +739,7 @@ jobs:
         # 128K's contention window. It had never run: the tape was not in
         # any corpus.
         run: |
-          cargo test --release -p machine-sinclair-zx-spectrum-128k \
+          cargo test --release -p emu198x-machine-sinclair-zx-spectrum-128k \
             --test tape_smoke -- --include-ignored --nocapture \
             halt2int128
 
@@ -749,7 +749,7 @@ jobs:
         # other step's filter matches it, and a golden nobody runs drifts
         # silently (#1585).
         run: |
-          cargo test --release -p machine-sinclair-zx-spectrum-128k \
+          cargo test --release -p emu198x-machine-sinclair-zx-spectrum-128k \
             --test tape_smoke -- --include-ignored --nocapture \
             super_halt_invaders
 
@@ -757,7 +757,7 @@ jobs:
         # The provisioned corpus has Toastrack ROMs only. The grey +2
         # survey is run locally with its own ROMs; do not substitute 128K ROMs.
         run: |
-          cargo test --release -p runtime-sinclair-zx-spectrum \
+          cargo test --release -p emu198x-runtime-sinclair-zx-spectrum \
             --test timing_survey_128k -- --include-ignored --nocapture \
             --skip timing_survey_plus2_records_every_case
 
