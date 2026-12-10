@@ -375,6 +375,15 @@ class NightlyWorkflow(unittest.TestCase):
     FAMILY = {"artifact": "cpc-fixtures", "crates": ["emu198x-common-a", "emu198x-runtime-a"],
               "env_var": "EMU198X_A_DIR", "extra_env": {"EMU198X_A_ROM": "roms/a.rom"}}
 
+    def test_a_job_that_names_its_tests_checks_how_many_it_found(self) -> None:
+        corpus = {**self.SINGLE, "extra_args": "--exact one two", "expect_tests": 2}
+        workflow = extract_repo.nightly_workflow({"name": "msx", "corpus": [corpus]})
+        self.assertIn("-- --list --include-ignored --exact one two | grep -c ': test$'", workflow)
+        self.assertIn('if [ "$found" != "2" ]; then', workflow)
+        self.assertLess(workflow.index("selects 2 tests"), workflow.index("- name: Run harte-z80"))
+        plain = extract_repo.nightly_workflow({"name": "msx", "corpus": [self.SINGLE]})
+        self.assertNotIn("--list", plain)
+
     def test_a_bare_tarball_unpacks_into_a_directory_named_for_it(self) -> None:
         corpus = {**self.SINGLE, "bare": True}
         workflow = extract_repo.nightly_workflow({"name": "msx", "corpus": [corpus]})

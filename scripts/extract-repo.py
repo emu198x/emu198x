@@ -260,7 +260,8 @@ def nightly_workflow(entry: dict, deps: set[str] = frozenset()) -> str | None:
     included. `env_var` names the unpacked corpus's root and `extra_env` paths
     inside it; a corpus whose tests read only the latter can omit `env_var`.
     A `bare` tarball has no top-level directory of its own, so it is unpacked
-    into one named for the artifact.
+    into one named for the artifact. `expect_tests` is how many tests the job
+    must select, for one that picks them by name.
     """
     corpora = entry.get("corpus", [])
     if not corpora:
@@ -288,6 +289,22 @@ def nightly_workflow(entry: dict, deps: set[str] = frozenset()) -> str | None:
             target = f'-p {corpus["crate"]} --test {corpus["test"]}{filter_arg}'
         else:
             target = " ".join(f"-p {crate}" for crate in corpus["crates"])
+        # A filter that matches nothing runs no tests and passes, so a job
+        # that names its tests says how many it must find.
+        expect = (
+            f"""\
+      - name: Check {corpus["artifact"]} selects {corpus["expect_tests"]} tests
+        run: |
+          found=$(cargo test --release {target} -- --list --include-ignored{extra} | grep -c ': test$' || true)
+          if [ "$found" != "{corpus["expect_tests"]}" ]; then
+            echo "::error::expected {corpus["expect_tests"]} tests, found $found"
+            exit 1
+          fi
+
+"""
+            if "expect_tests" in corpus
+            else ""
+        )
         packages = (
             "\n      - name: Install emu198x-shell's Linux build dependencies\n"
             f"        run: sudo apt-get update && sudo apt-get install -y {SHELL_LINUX_PACKAGES}\n"
@@ -326,7 +343,7 @@ def nightly_workflow(entry: dict, deps: set[str] = frozenset()) -> str | None:
           {unpack}
 {exports}
 
-      - name: Run {corpus["artifact"]}
+{expect}      - name: Run {corpus["artifact"]}
         run: cargo test --release {target} -- --include-ignored{extra} --nocapture
 """)
     return f"""\
