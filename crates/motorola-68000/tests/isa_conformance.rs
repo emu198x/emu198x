@@ -1,7 +1,7 @@
 //! Cross-check Emu's hand-written 68000 disassembler against the Asm198x
 //! ISA-spec disassembler (`isa-disasm`).
 //!
-//! Rung-1 phase 2 of `198x/decisions/rung1-wiring.md`: the two decoders are
+//! Rung-1 phase 2 of the 198x family's decision *Wire Emu198x to consume the Asm198x ISA disassembler (rung 1)* (private): the two decoders are
 //! independent implementations of the same encoding table, so diffing them is a
 //! standing regression net for the class of bug we fixed three times by hand
 //! (DBcc decoded as Scc/ADDQ; the group-C and group-8 overlaps). Emu keeps its

@@ -73,7 +73,7 @@ Three constraints on doing this again:
 
 - **Check the licence of the specific file, not the project.** MAME is
   BSD-3-Clause; its hash files are CC0. Other emulators' equivalents may be
-  neither. See `198x/decisions/licensed-third-party-sources.md`.
+  neither. See the 198x family's decision *Take facts from licensed third-party sources; treat their expression by their licence* (private).
 - **Generate, commit, and record how to regenerate.** The vendored hash
   file lives in the umbrella tree, so CI cannot see it; the generated table
   is committed source and the script is the audit trail.

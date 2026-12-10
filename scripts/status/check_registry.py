@@ -40,7 +40,7 @@ def shipping_crates() -> set[str]:
     """The crates that ship a machine: `emu198x-*` with a binary to run.
 
     The prefix alone cannot answer this. Publishing a crate takes the
-    `emu198x-` prefix (198x/decisions/crate-naming.md binds it at
+    `emu198x-` prefix (the 198x family's decision *Published crates carry their org as a prefix* (private) binds it at
     publication), so `emu198x-mos-6502` is a CPU library sitting in the same
     namespace as `emu198x-spectrum`, which is an app. Naming the exceptions
     instead would mean listing every chip crate ever published, and failing

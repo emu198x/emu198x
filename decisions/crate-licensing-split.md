@@ -10,8 +10,8 @@ continues regardless. See the 2026-07-08 log entry for the rationale; the
 body below is retained as the historical record of the dual-license intent.
 Was companion to
 [`versioning-strategy.md`](versioning-strategy.md) (lockstep by default, carve
-out at publish time) and the umbrella
-[`emu198x-best-in-class.md`](../../../decisions/emu198x-best-in-class.md)
+out at publish time) and
+the 198x family's decision *Emu198x best-in-class* (private)
 (embeddable components as a moat).
 
 ## The decision

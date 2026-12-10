@@ -2,7 +2,7 @@
 
 **Date:** 2026-05-23
 **Status:** Locked. Brainstorm captured in
-[`docs/plans/2026-05-23-post-october-roadmap.md`](../../docs/plans/2026-05-23-post-october-roadmap.md)
+[`2026-05-23-post-october-roadmap.md`](https://github.com/emu198x/docs/blob/main/plans/2026-05-23-post-october-roadmap.md)
 § Phase C; this record promotes the design to a binding decision
 before code starts. Implementation phased across four waves below.
 
@@ -326,8 +326,8 @@ can consume `dbg198x` to know what the running bytes *mean*.
   (`symbol_at` / `addr_of` / `line_at`) rather than inventing a symbol format:
   address→label disassembly, breakpoint-by-label, and source-anchored stepping
   for any program we assembled. It is `serde`-only and authored in Asm198x —
-  see the umbrella
-  [`asm198x-and-shared-isa-spec.md`](../../../decisions/asm198x-and-shared-isa-spec.md)
+  see
+  the 198x family's decision *Asm198x is a third sibling, built on a shared declarative ISA-spec layer* (private)
   § The debug-info layer. Wiring it into the shared `DebugTarget` tier lights it
   up across all machines at once, and it directly serves Forge198x's dev loop.
 
@@ -448,12 +448,12 @@ dynamic trace); and source-anchored rewind (determinism makes rewind cheap;
 early product thoughts (flow chart, rewind) are Steve's. Also amended the
 "No source-level mapping" NOT-doing item — it reopens for programs we assemble.
 Umbrella capture of the `dbg198x` layer is in
-[`asm198x-and-shared-isa-spec.md`](../../../decisions/asm198x-and-shared-isa-spec.md).
+the 198x family's decision *Asm198x is a third sibling, built on a shared declarative ISA-spec layer* (private).
 
 ### 2026-05-23 — Decision locked
 
 Brainstorm captured in
-[`docs/plans/2026-05-23-post-october-roadmap.md`](../../docs/plans/2026-05-23-post-october-roadmap.md)
+[`2026-05-23-post-october-roadmap.md`](https://github.com/emu198x/docs/blob/main/plans/2026-05-23-post-october-roadmap.md)
 § Phase C and the in-session brainstorm thread. Audience direction
 (learner-first), architecture (MCP-client separate binary),
 transport (`--mcp-listen`), tech stack (egui), disassemblers
