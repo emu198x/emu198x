@@ -1,0 +1,142 @@
+name: Firmware boot
+
+# Spectrum boot evidence on every pull request. Amstrad permits the Sinclair
+# ROMs to be distributed, so unlike almost every other machine the Spectrum's
+# "does it boot" can be checked on a pull request rather than only in the
+# nightly. The ROMs are not committed, so they come from the private corpora
+# store the nightly uses. This was the Spectrum part of the firmware-boot job
+# in emu198x/emu198x's ci.yml and moved here with the crates.
+#
+# Deliberately a short, named set. z80test, the contention oracles and the
+# timing surveys take tens of minutes and stay nightly.
+#
+# `contention_arming`'s port-class case is not run here, and not because I/O
+# contention is broken: it is green, and `io_contention_oracle` below is the
+# instrument that says so, at zero against FUSE across a whole frame.
+#
+# Without the store (a fork pull request, Dependabot) the job passes with a
+# warning and runs nothing, as it did in emu198x/emu198x. The nightly's
+# preflight is the check that fails on the canonical repository.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: firmware-boot-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  firmware-boot:
+    name: Firmware boot evidence
+    runs-on: ubuntu-latest
+    # About five minutes of tests; the rest is room for a build with no cache.
+    timeout-minutes: 25
+    env:
+      CORPORA_REPO: ${{ vars.ACCURACY_CORPORA_REPO }}
+      CORPORA_TAG: ${{ vars.ACCURACY_CORPORA_TAG || 'v1' }}
+      # The ROM is provisioned in this job, so a test that skips for its
+      # absence is a provisioning failure, not an honest gap. Fail loudly.
+      EMU198X_STRICT_FIXTURES: "1"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Check the corpora store is configured
+        id: store
+        env:
+          CORPORA_TOKEN: ${{ secrets.ACCURACY_CORPORA_TOKEN }}
+        run: |
+          if [ -n "${CORPORA_TOKEN}" ] && [ -n "${CORPORA_REPO}" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Corpora store not configured — firmware boot evidence did NOT run."
+          fi
+
+      - name: Install emu198x-shell's Linux build dependencies
+        if: steps.store.outputs.configured == 'true'
+        run: sudo apt-get update && sudo apt-get install -y pkg-config libasound2-dev libudev-dev
+
+      - name: Read pinned toolchain
+        if: steps.store.outputs.configured == 'true'
+        id: toolchain
+        run: echo "channel=$(awk -F'"' '/^channel/{print $2}' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+
+      - name: Install Rust toolchain
+        if: steps.store.outputs.configured == 'true'
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.toolchain.outputs.channel }}
+
+      - name: Cache Rust build artifacts
+        if: steps.store.outputs.configured == 'true'
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: firmware-boot
+
+      - name: Provision the redistributable firmware from the store
+        if: steps.store.outputs.configured == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.ACCURACY_CORPORA_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p corpora
+          cd corpora
+          gh release download "${CORPORA_TAG}" -R "${CORPORA_REPO}" \
+            -p 'z80test.tar.zst' -p 'spectrum-roms.tar.zst' \
+            -p 'SHA256SUMS'
+          for tarball in z80test spectrum-roms; do
+            grep " ${tarball}.tar.zst\$" SHA256SUMS | sha256sum -c -
+          done
+          tar --zstd -xf 'z80test.tar.zst'
+          mkdir -p roms
+          tar --zstd -xf 'spectrum-roms.tar.zst' -C roms
+          # The 48K ROM travels inside the z80test tarball; the rest of the
+          # line has its own. `EMU198X_ROMS_ROOT` is the firmware root each
+          # machine's test joins its own directory onto.
+          echo "EMU198X_SPECTRUM_48K_ROM=$(pwd)/z80test/48.rom" >> "$GITHUB_ENV"
+          echo "EMU198X_ROMS_ROOT=$(pwd)/roms" >> "$GITHUB_ENV"
+
+      - name: Run the tests the provisioned firmware unlocks
+        if: steps.store.outputs.configured == 'true'
+        run: |
+          cargo test -p emu198x-runtime-sinclair-zx-spectrum --test legacy_spectrum_48k_boot_test -- --ignored
+          cargo test -p emu198x-runtime-sinclair-zx-spectrum --test physical_board_original_boot -- --ignored
+          cargo test -p emu198x-runtime-sinclair-zx-spectrum --test legacy_spectrum_48k_float_bus_oracle -- --ignored
+          # The authoritative I/O contention instrument: a whole-frame
+          # differential against FUSE, currently at zero. The longest thing
+          # here at ~17s, and worth it — this is the gate the contention
+          # campaign closed on.
+          cargo test -p emu198x-runtime-sinclair-zx-spectrum --test legacy_spectrum_48k_io_contention_oracle -- --ignored
+          cargo test -p emu198x-runtime-sinclair-zx-spectrum --test boot_invariants -- --ignored
+          # Only the goldens the 48K ROM covers. The 128K, +2 and +3 goldens
+          # want their own ROMs, which this job does not provision — and
+          # under strict fixtures their skips are failures rather than the
+          # silent passes they used to be.
+          cargo test -p emu198x-runtime-sinclair-zx-spectrum --test goldens \
+            golden_spectrum_16k_boot -- --ignored
+          cargo test -p emu198x-runtime-sinclair-zx-spectrum --test goldens \
+            golden_spectrum_48k_boot -- --ignored
+          cargo test -p emu198x-runtime-sinclair-zx-spectrum --test goldens \
+            golden_spectrum_plus_boot -- --ignored
+          # Only the two `runtime_48k` cases the ROM alone unlocks. The
+          # other three want commercial tape images, and under
+          # EMU198X_STRICT_FIXTURES their skips are failures — correctly,
+          # since this job claims to have provisioned what it runs.
+          cargo test -p emu198x-runtime-sinclair-zx-spectrum --test runtime_48k \
+            spectrum_boot_wait_and_prompt -- --ignored
+          cargo test -p emu198x-runtime-sinclair-zx-spectrum --test runtime_48k \
+            spectrum_query_provider_detects -- --ignored
+          # The rest of the Sinclair/Amstrad line. Each boots its own real
+          # firmware, which Amstrad permits to be distributed — so unlike
+          # most machines these need no synthetic stand-in.
+          for machine in 128k plus2 plus2a plus2b plus3; do
+            cargo test -p "emu198x-machine-sinclair-zx-spectrum-${machine}" \
+              --test boot_test -- --ignored
+          done
