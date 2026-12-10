@@ -94,7 +94,7 @@ for stable modern presentation. The offscreen `validate-interlace` experiment
 retains explicit field-isolation/bob shader probes, but those modes are not
 selected by the native presenter.
 
-Authority for retained field layout: *Amiga Hardware Reference Manual*, 3rd edition (Commodore-Amiga / Addison-Wesley), interlace section.
+Authority for retained field layout: *Amiga Hardware Reference Manual*, 3rd edition (Commodore-Amiga, Addison-Wesley, 1991), interlace section.
 Runtime lifecycle tests verify the existing board mapping and completed-row
 boundary. Display simplification does not change the chipset or raw captures.
 

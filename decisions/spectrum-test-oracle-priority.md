@@ -16,7 +16,7 @@ termination and cannot discriminate the intermediate rules. Their pass is
 therefore not independent evidence for BC-derived WZ during output repeats.
 The corrected core passes all 1,604,000 Tom Harte vectors exactly and all
 six Rak tape exercisers. FUSE retains six explicitly pinned disagreements.
-See [current test results](../knowledge/tests/spectrum.md) for versioned evidence.
+See the Spectrum test-results note in the project's local working notes (since retired) for versioned evidence.
 
 ## Context
 
@@ -65,7 +65,7 @@ The principle: **closest to the actual Spectrum silicon wins**.
 - The two `z80memptr` failures (INIR/INDR MEMPTR) and the two FUSE INIR/INDR accepted disagreements are now tracked as **bugs to fix**, not accepted disagreements. They share a root cause and a fix.
 - The fix needs silicon-level evidence to land confidently. Open research item filed in the project's open-questions list for the reference library (unpublished): investigate INIR/INDR MEMPTR behaviour on real Zilog Z80 silicon (Ken Shirriff Z80 decap work, z80.info pages, Visual6502 if Z80 coverage exists, contemporary Sinclair-era reports).
 - Once the silicon-level question resolves, the Z80 core's INIR/INDR MEMPTR handling gets fixed, the `z80memptr` allowlist in `crates/machine-sinclair-zx-spectrum-48k/tests/z80test.rs` is removed, the FUSE accepted-disagreement count drops from 6 to 4, and Tom Harte's pass count likely drops by ≤ 2 (the matching instruction tests will start failing). All three changes ship together in one commit, with a wiki update explaining the trade.
-- The headline metric on [`tests/spectrum.md`](../knowledge/tests/spectrum.md) of "Tom Harte 100%" is correct as a number but misleading as a framing. Future updates should lead with Spectrum-validated pass rates and mention Tom Harte secondarily.
+- The headline metric on the Spectrum test-results note in the project's local working notes (since retired) of "Tom Harte 100%" is correct as a number but misleading as a framing. Future updates should lead with Spectrum-validated pass rates and mention Tom Harte secondarily.
 
 ## Drift triggers
 
@@ -149,5 +149,5 @@ the project's open-questions list for the reference library (unpublished)
 ## See also
 
 - The project's local working notes on test methodology (since retired) — original adjudication paragraph, now superseded for the Spectrum case.
-- [`tests/spectrum.md`](../knowledge/tests/spectrum.md) — current pass rates and the FUSE / `z80test` disagreement tables.
+- The Spectrum test-results note in the project's local working notes (since retired) — current pass rates and the FUSE / `z80test` disagreement tables.
 - The project's catalogue of Spectrum test ROMs (unpublished).
