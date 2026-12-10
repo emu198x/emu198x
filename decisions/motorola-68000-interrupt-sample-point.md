@@ -45,7 +45,7 @@ photos match vAmiga's goldens in every case checked.
   Section 3.5: the levels "must remain asserted until the processor signals
   interrupt acknowledge". It does not say when, within an instruction, the
   levels are sampled.
-- `syntheses/commodore-amiga/amiga-68000-timing.md` (8.5): the comparison
+- The project's Amiga 68000 timing notes (unpublished), on IPL sampling: the comparison
   "happens at a specific point in the instruction execution", with a two-cycle
   latency; WinUAE samples just before each instruction's final prefetch. That is
   implementation precedent, not hardware authority.
@@ -196,8 +196,8 @@ recognises it 1 colour clock sooner, at the first boundary whose final
 prefetch latched it. The exception then takes 17 colour clocks to reach the
 handler's first instruction on both builds. The acknowledge is a ROM read
 synchronised to C1, not an E-clock cycle
-(`reference/by-system/commodore-amiga/amiga-a500-hardware-reference.md`,
-"Interrupt acknowledge — a ROM read, not a VPA cycle"). Main lands on the
+(Commodore *A500/A2000 Technical Reference Manual* (1987), A2000 mainboard
+PAL specification). Main lands on the
 hardware's phase although its VERTB entry is known to be early. In `vhpos2`
 (#2546) an A500's VERTB handler reads VHPOSR 13 colour clocks after main's
 did before the sample point, and 11 after it does now. `dropcpu66` and

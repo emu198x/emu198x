@@ -23,5 +23,6 @@ and advancing DMG/CGB continuations enforce compatibility across future changes.
 
 Firmware bytes stay in the local ignored asset library and user ROM directory.
 Committed snapshots contain an original synthetic cartridge and no boot ROM.
-Mapping evidence and dump identities are in the umbrella reference library at
-`reference/by-system/nintendo-gameboy/boot-rom-evidence.md`.
+Mapping evidence and dump identities are in the project's boot ROM notes
+(unpublished), which cite Gekkio's *Game Boy: Complete Technical Reference* and
+Nitro2k01's `whichboot.gb` hardware identification program.

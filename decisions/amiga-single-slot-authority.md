@@ -19,7 +19,7 @@ The final odd Copper input cell is eligible when DMA is enabled and the
 address stage is free. The old positional terminal exclusion must not be
 applied to this connected request stage: PAL h=$E1 can feed service at $E2,
 and NTSC's long-line h=$E3 can feed service at next-line h=0. The
-[Test Kit edge observations](../../../reference/by-system/commodore-amiga/2026-test-kit-display-edge-observations.md)
+project's own Test Kit display edge measurements (unpublished)
 record the source and guest evidence. This changes no output crop or clock.
 
 The approved version-50 integration replaces the positional decoder below
@@ -48,7 +48,7 @@ polled DMACONR from chip RAM. The HRM allows at most 4/3.
 With BLTPRI clear, "the DMA manager will monitor the 68000 cycle requests. If
 the 68000 is unsatisfied for three consecutive memory cycles, the blitter will
 release the bus for one cycle" (*Amiga Hardware Reference Manual*, 3rd
-edition, chapter 6, `reference/by-system/commodore-amiga/1989-amiga-hardware-reference-manual.txt`).
+edition, chapter 6).
 BLTPRI "disables /BLS pin, preventing micro from stealing any bus cycles while
 blitter DMA is running" (appendix A). The *A500/A2000 Technical Reference
 Manual* (1987) gives the pin: "BLS* ... When this line is asserted, the device
@@ -89,7 +89,7 @@ and audio at 16/18/20/22. Their actual services are one CCK later. Timing
 strobes and combined display/refresh descriptors follow the existing shared
 pipeline. These positions supersede the earlier compressed slot table below,
 not its single-authority or retained-ownership invariants. The
-[measured integration](../../../reference/by-system/commodore-amiga/2026-copper-blitter-wake-observations.md#shared-stage-live-integration-2026-10-06)
+project's own shared-stage integration measurements (unpublished)
 and `bus-ownership` fixture record the source and verification boundaries.
 
 ### Earlier positional decoder and retained invariants
@@ -141,7 +141,7 @@ An active Copper instruction owns both modeled fetch cells. Each accepted fetch 
 two bytes. IR1 is retained across denied cells and save/restore until IR2
 arrives. Later RAM writes cannot replace IR1; IR2 samples memory only in its
 own cell, following registered FS-UAE `custom.cpp::COP_read1/COP_read2` in
-[the primary observations](../../../reference/by-system/commodore-amiga/2026-copper-blitter-wake-observations.md#copper-instruction-words-are-separate-transfers).
+the project's own Copper instruction word measurements (unpublished).
 Marking only the
 second phase allowed a nasty blitter or CPU to reuse the first cell and changed
 real-software output.

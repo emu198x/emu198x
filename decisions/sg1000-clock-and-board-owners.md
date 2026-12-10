@@ -6,7 +6,9 @@ The PAL configuration uses independent nominal CPU/PSG (3,580,000 Hz) and VDP
 (10,738,635 Hz / 2) oscillators. VDP phase accumulates on CPU half-cycles with
 an integer rational ratio; native requests still finish at the chip wrap.
 NTSC retains its existing 3:2 dot/T-state ratio and original state bytes.
-Source: reference/by-system/sega-sg-1000/2026-pal-clock-observations.md.
+Source: the project's own PAL clock measurements (unpublished), which cite the
+Sega *SC-3000 Service Manual* and the *TMS9918A/TMS9928A/TMS9929A Video Display
+Processors Data Manual* (Texas Instruments, November 1982), section 3.6.
 The inspected Sega SC-3000 schematic and console report support this nominal
 model; no physical waveform or every PAL board revision is qualified. MAME's
 sc3000pal is clock-circuit precedent, not a full console execution oracle.

@@ -49,7 +49,7 @@ profile. A name is often set in the hardware, though. A CPC's start-up
 message comes from manufacturer-ID links read through the PPI (Amstrad,
 Schneider, Awa, Triumph and others), and a link is a circuit difference,
 so each of those boards is its own machine
-(`reference/by-system/amstrad-cpc/cpc-reference.md` § 10.2).
+(the project's CPC reference notes (unpublished), PPI section).
 
 When the code and the reference library disagree about what a board
 contains, the reference library decides. If it is silent, ask.

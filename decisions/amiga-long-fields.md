@@ -14,10 +14,8 @@ lines" for NTSC and "312,313" for PAL, and says the alternation is
 "interlace only". Its VPOSR/VPOSW register summary names LOF the long-frame
 bit, with "LOF=Long frame (auto toggle control bit in BPLCON0)". Table 7-5
 says VPOSR's V8 bit "Allows PAL line counts (313) to appear in PAL versions of
-the Amiga". Primary library identifier:
-`reference/by-system/commodore-amiga/1985-amiga-hardware-reference-manual.txt`
-(field table near line 1134, Table 7-5 near line 9117, register summary near
-line 11941).
+the Amiga". Source: *Amiga Hardware Reference Manual* (Commodore, 1985), Table 7-5 and the
+register summary.
 
 So LOF is a flop that selects the field length, and LACE only lets it toggle
 at the end of each field. With LACE clear, LOF holds. A display that never
@@ -57,8 +55,7 @@ VTOTAL "represents the number of lines in a field(+1)", and with interlace
 "the number of lines in the long field (+2) and the number of lines in the
 short field (+1)". WinUAE and Minimig add the LOF line there too, which
 contradicts that text. That needs its own decision and its own evidence.
-Primary library identifier:
-`reference/by-system/commodore-amiga/amiga-hardware-reference-manual-3rd-edition.txt`.
+Source: *Amiga Hardware Reference Manual*, 3rd edition (Commodore-Amiga, 1991).
 
 ### VPOSW sets LOF
 
@@ -66,9 +63,8 @@ Added 2026-12-09 for #2497. A VPOSW write sets LOF from bit 15, so software
 can choose the field length. The 1989 *Amiga Hardware Reference Manual*
 register summary describes VPOSW as "Write vert most signif. bit (and frame
 flop)", and its VPOSW entry gives the "Bits same as VPOSR above", where bit 15
-is LOF. Primary library identifier:
-`reference/by-system/commodore-amiga/1989-amiga-hardware-reference-manual.txt`
-(VPOSW entry near line 10174, register summary near line 13381).
+is LOF. Source: *Amiga Hardware Reference Manual* (Addison-Wesley, 1989), the VPOSW
+entry and the register summary.
 
 The vAmigaTS A500 photos confirm it. After `move.w #$0000,VPOSW`, `vhpos4`
 counts $138 lines per field (312, the short PAL field) on the A500 OCS. The

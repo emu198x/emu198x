@@ -12,14 +12,12 @@ Agnus asserts DBR* for each DMA cycle, and that stops register cycles as well
 as RAM cycles. The Agnus description in the Commodore *A500/A2000 Technical
 Reference Manual* (1987) says: "During a device DMA cycle, the multiplexer
 prevents the processor from doing a register access by asserting the DBR*
-line." Primary library identifier:
-`reference/by-system/commodore-amiga/commodore-amiga-a500-a2000-technical-reference-manual-1987-commodore-text.docling`.
+line."
 
 Slow RAM shares the same gate. The *Amiga Hardware Reference Manual*, 3rd
-edition, chapter 1, says: "Since slow memory is arbitrated by the same gate
+edition (Commodore-Amiga, 1991), chapter 1, says: "Since slow memory is arbitrated by the same gate
 that controls Chip memory, the custom chips can block processor access to slow
-memory in the higher resolution video modes." Primary library identifier:
-`reference/by-system/commodore-amiga/amiga-hardware-reference-manual-3rd-edition.txt`.
+memory in the higher resolution video modes."
 
 The A2000 board PAL equations in the same Technical Reference Manual agree:
 `/RGAE` for `$C00000-$D7FFFF` and `$DC0000-$DFFFFF` is gated on DBR exactly as

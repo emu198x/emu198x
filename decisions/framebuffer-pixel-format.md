@@ -64,7 +64,7 @@ abstractions for hypothetical futures" and "boring technology wins."
 
 - **RULES.md Rule 11** reworded: still true for the ULA family, now explicitly
   *not* a fleet-wide rule, with the ARGB32 majority named and a pointer here.
-- **`knowledge/chips/mos-vic-ii.md`** refreshed (the #774 fold-in) — the
+- **The VIC-II notes in the project's local working notes (since retired)** refreshed (the #774 fold-in) — the
   distillation was stale from the V2 sprite-sequencer rewrite
   (`FRAME_ROUTING_VERSION = 2`); re-derived from the current pipeline, including
   a note that ARGB32 output is deliberate per this decision. Local-only doc, so
@@ -78,5 +78,5 @@ abstractions for hypothetical futures" and "boring technology wins."
   `FRAME_ROUTING_VERSION`; the sprite-sequencer rewrite bumped it to 2.
 - [Runtime internal shape](runtime-internal-shape.md) — where `CapturedFrame`
   and the per-runtime frame construction live.
-- [`../knowledge/chips/mos-vic-ii.md`](../knowledge/chips/mos-vic-ii.md) — the VIC-II distillation
+- The VIC-II notes in the project's local working notes (since retired) — the VIC-II distillation
   (local-only) refreshed alongside this decision.

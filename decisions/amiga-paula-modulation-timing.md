@@ -13,8 +13,8 @@ requesting the next word. Retain one pending request, repeat the DMA output
 buffer during underflow, and load a waiting word on high-byte entry so a word
 arriving between the byte edges is not delayed by a full word.
 
-The [primary observations](../../../reference/by-system/commodore-amiga/2026-paula-modulation-observations.md)
-cite the original HRM and distinguish executable vAmiga component evidence
+The project's own Paula modulation measurements (unpublished)
+cite the original *Amiga Hardware Reference Manual* and distinguish executable vAmiga component evidence
 from UAE source corroboration and native output checks. The retained corpus is
 `test-data/commodore/amiga/paula-audio/modulation-probe/`.
 

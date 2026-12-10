@@ -339,7 +339,7 @@ In order of leverage for unblocking the C64's progression from "reaches stable t
 
 ## Reference library cross-links
 
-The C64 reference library at `reference/by-system/commodore-c64/` holds 300+ files. Most relevant to the seams below:
+The project's C64 reference library (unpublished) holds 300+ files, among them Marko Mäkelä's VIC-II article, the C64 Service Manual and the *Commodore 64 Programmer's Reference Guide*. Most relevant to the seams below:
 
 | Reference | Topic | Relevance |
 |---|---|---|

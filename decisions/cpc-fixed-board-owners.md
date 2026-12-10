@@ -6,8 +6,8 @@ The implemented CPC464, CPC664 and CPC6128 configurations have separate
 `machine-amstrad-cpc464`, `machine-amstrad-cpc664` and
 `machine-amstrad-cpc6128` owners over `common-amstrad-cpc`. The 464 has no
 built-in FDC, the 664 adds it, and the 6128 adds the HAL16L8 banking PAL.
-The primary source is `reference/by-system/amstrad-cpc/cpc-reference.md`
-§§1,3,10–12 at the umbrella. These owners retain the engine's HD6845S
+The primary source is the project's CPC reference notes (unpublished): the
+system overview, bank switching, PPI, cassette and disk sections. These owners retain the engine's HD6845S
 CRTC and generic Gate Array baseline; they do not establish independent
 implementations of every CRTC/Gate Array revision, regional board or
 manufacturer-ID link configuration.

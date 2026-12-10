@@ -7,8 +7,8 @@ The implemented NTSC and PAL configurations have separate owners over
 profile/model ID. This does not qualify every PCB or chip population, nor add
 CIC execution. OpenSFC's original board reconstruction documents SHVC-CPU-01
 and SNS-CPU-GPM-01 reuse across NTSC-U/J; a market name is not a motherboard.
-See the primary record in reference/by-system/nintendo-snes/
-opensfc-regional-board-scope.md and OpenSFC README commit 6574450b.
+See the OpenSFC README (starlightk7), commit 6574450b, Introduction and
+Parts Index.
 
 This narrow override of runtime-internal-shape.md keeps the existing shared
 runtime concerns, adding a closed `machine.rs` dispatcher rather than a new

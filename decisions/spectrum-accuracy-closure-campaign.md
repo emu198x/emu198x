@@ -142,7 +142,7 @@ not because no such residual exists, but because nothing measures one.
 **A graded, real-hardware-referenced instrument already exists and is already on
 disk.** `timingTests48k.sna`, in the `z80test` fixture directory, was catalogued
 as "unidentified — plausibly the ZXSpectrum4.net package" in
-`reference/by-topic/testing-suites/spectrum-test-roms.md`.
+the project's ZX Spectrum test ROM catalogue (unpublished).
 Structural identification at `a19de51c` confirms it: the RAM image carries the
 load title `Timing Tests 48k Spectrum`, the reporting address
 `to - richard@ZXSpectrum4.net`, the prompt `choose test 1-35 or leave blank for
@@ -393,8 +393,8 @@ evidence, or an explicit expansion of the supported configuration claim.
 - [Amiga accuracy closure campaign](amiga-accuracy-closure-campaign.md)
 - [October catalogue](october-catalogue.md)
 - [Spectrum test results](../knowledge/tests/spectrum.md)
-- [Spectrum contention](../knowledge/systems/spectrum/contention.md)
-- [Floating-bus accuracy](../knowledge/systems/spectrum/floating-bus-accuracy.md)
+- Spectrum contention (the project's local working notes (since retired))
+- Floating-bus accuracy (the project's local working notes (since retired))
 - [Accuracy corpora](../test-data/accuracy-corpora.md)
 - [Spectrum catalogue manifest](../crates/emu198x-catalogue/manifest/spectrum.toml)
-- `reference/by-topic/testing-suites/spectrum-test-roms.md`
+- The project's ZX Spectrum test ROM catalogue (unpublished)

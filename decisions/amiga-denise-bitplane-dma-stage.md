@@ -18,8 +18,9 @@ through `$00EE`, `$00DD`, `$00CC`. Alternating screen buffers retain the same
 coarse and fine scroll relationship. The host monitor shader is downstream of
 these already incorrect pixels.
 
-The [Amiga display synthesis](../../../reference/by-system/commodore-amiga/amiga-graphics-display.md#15-scrolling-bplcon1)
-records the primary HRM's fine-delay and whole-word pointer relationship.
+The *Amiga Hardware Reference Manual*, 3rd edition (Commodore-Amiga, 1991),
+in its BPLCON1 scrolling section, gives the fine-delay and whole-word pointer
+relationship.
 Implementation precedent is WinUAE `drawing.cpp`: `do_denise_cck` consumes the
 normal RGA stage through `expand_drga` at `idx1` (the preceding CCK); that
 stage handles `BPLxDAT` and `bpldat_docopy`. The copy comparator is tested after
@@ -83,8 +84,8 @@ one-CCK DMA transport established here.
 Lisa decodes all eight bitplane-data words, including BPL8DAT at `$DFF11E`.
 The AGA wrapper handles that final word without extending OCS register decode.
 It updates holding data only; BPL1DAT at `$DFF110` still queues parallel copy.
-The [primary AGA reference](../../../reference/by-system/commodore-amiga/amiga-aga-and-chip-revisions.md#manual-bitplane-data-register-decode)
-records WinUAE/Minimig precedent. A CPU guest-bus test verifies the final
+The WinUAE and Minimig-AGA_MiSTer sources (`denise_bitplanes.v`) are the
+precedent. A CPU guest-bus test verifies the final
 address reaches the holding register, and a pixel test verifies the eighth bit
 appears after the same BPL1DAT strobe as the other planes. This does not model
 CPU writes' shared-wide-bus interaction in FMODE 32/64-bit modes.
@@ -99,7 +100,7 @@ retained address, selects the actual width/lanes from immediate FMODE,
 and writes PT from that address plus actual bytes and captured signed MOD. The payload still crosses the same one-CCK normal Denise
 RGA stage described above. No extra clock or memory read at addressing exists.
 
-The [primary DMA observations](../../../reference/by-system/commodore-amiga/2026-copper-blitter-wake-observations.md)
+The project's own Copper and blitter wake measurements (unpublished)
 record the compiled registered PT/MOD sweep. Automatic display reservations,
 shared integration of other clients and independent raster-counter projection
 remain pending. Ordinary running guests still use the legacy display grant
@@ -123,7 +124,7 @@ No old-reference defect is copied into the native pipeline as a golden.
 ## Overlapping address/service order
 
 The next display PT/MOD sample precedes current outgoing service, as recorded
-in the [primary register-stage observations](../../../reference/by-system/commodore-amiga/2026-copper-blitter-wake-observations.md)
+in the project's own register-stage measurements (unpublished)
 and both registered `do_cck` implementations. Sample immediately after the
 shared Agnus stage shift and before claiming outgoing service or servicing
 other clients. A same-plane overlap must retain a register rewrite that

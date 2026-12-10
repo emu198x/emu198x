@@ -5,8 +5,8 @@
 
 ## Evidence
 
-The [primary display synthesis](../../../reference/by-system/commodore-amiga/amiga-graphics-display.md#15-scrolling-bplcon1)
-cites the HRM PF1H/PF2H layout: low nibble delays odd-numbered planes,
+The *Amiga Hardware Reference Manual*, 3rd edition (Commodore-Amiga, 1991),
+gives the PF1H/PF2H layout in its BPLCON1 scrolling section: low nibble delays odd-numbered planes,
 high nibble delays even-numbered planes. The old chip tests deliberately
 preserved an archive implementation that reversed those fields.
 
@@ -16,8 +16,8 @@ clock is two hires pixels. The archive discarded bit zero instead of masking
 bit three. DMA-rendered regressions fail for both the inverted fields and
 that hires rule before the correction.
 
-The [AGA synthesis](../../../reference/by-system/commodore-amiga/amiga-aga-and-chip-revisions.md#23-extended-horizontal-scroll-bplcon1)
-records the non-contiguous six-bit delay layout, fractional fields and
+The Minimig-AGA_MiSTer `denise_bitplanes.v` source
+shows the non-contiguous six-bit delay layout, fractional fields and
 FMODE-dependent mask. Its implementation precedent is Minimig
 `denise_bitplanes.v` and `denise_bitplane_shifter.v`: fetched data feeds a
 serial shifter, then a history scroller. WinUAE independently decodes the
@@ -75,7 +75,7 @@ of superhires, arbitrary DDF phase changes or mid-line resolution/FMODE changes.
 
 ## Mid-line reference discrepancy — 2026-10-05
 
-The [independent scroll sweep](../../../reference/by-system/commodore-amiga/2026-neutral-video-output-phase-observations.md#independent-mid-line-playfield-scroll-sweep--2026-10-05) establishes a limit of the history-selector decision above. All six fixed-offset controls match the reference exactly; all six changing-offset guests differ in three stable fields. Changing the history tap immediately is not equivalent to changing the physical parallel-copy comparator while holding data is pending. The registered reference independently copies and restarts each group on its selected phase.
+The independent scroll sweep in the project's own neutral video output phase measurements (unpublished) establishes a limit of the history-selector decision above. All six fixed-offset controls match the reference exactly; all six changing-offset guests differ in three stable fields. Changing the history tap immediately is not equivalent to changing the physical parallel-copy comparator while holding data is pending. The registered reference independently copies and restarts each group on its selected phase.
 
 The user approved the extension of the existing per-group timing stages and snapshot v45. The decision above supersedes the programmable history-tap model. Whole-raster verification of the implementation is recorded below.
 

@@ -14,7 +14,7 @@ The NES CPU is the Ricoh **2A03** — a 6502 with BCD-mode disabled, the APU and
 6. **Mesen2 cycle traces** — modern reference emulator, extensively cross-validated against silicon by Sour. Cycle-trace-oriented; NES-integration.
 7. **Real-hardware FM2 / FCEUX captures** — deterministic input-log replay against real NES hardware. Tooling pending.
 
-The previous adjudication wisdom from [`concepts/test-methodology.md`](../knowledge/concepts/test-methodology.md) made Tom Harte the primary CPU oracle for CPU-only work. The trigger for re-stating: blargg's `instr_test-v3/v5/02-immediate`, `nes_instr_test/03-immediate`, and `instr_test-v5/02-immediate` failures all point at one disagreement — the LXA / ATX `$AB` magic constant. Our core uses `(A | 0xEE) & data` to satisfy Tom Harte; blargg's CRC expects Mesen's stable `A = operand; X = A` model. The two oracles can't both be right.
+The previous adjudication wisdom from the test methodology page of the project's local working notes (since retired) made Tom Harte the primary CPU oracle for CPU-only work. The trigger for re-stating: blargg's `instr_test-v3/v5/02-immediate`, `nes_instr_test/03-immediate`, and `instr_test-v5/02-immediate` failures all point at one disagreement — the LXA / ATX `$AB` magic constant. Our core uses `(A | 0xEE) & data` to satisfy Tom Harte; blargg's CRC expects Mesen's stable `A = operand; X = A` model. The two oracles can't both be right.
 
 `blargg_nes_cpu_test5/official.nes` 01-implied is a similar shape: Tom Harte passes every implied opcode (ROL A, transfers, INX/INY/DEX/DEY, NOP, flag pairs); blargg's per-test CRC catches something Tom Harte's per-cycle bus probe misses. Two oracles disagree.
 
@@ -69,6 +69,6 @@ Stop and re-read this decision if you find yourself:
 
 ## See also
 
-- [`concepts/test-methodology.md`](../knowledge/concepts/test-methodology.md) — original adjudication paragraph, now superseded for the NES case.
+- The test methodology page of the project's local working notes (since retired) — original adjudication paragraph, now superseded for the NES case.
 - [`tests/nes.md`](../knowledge/tests/nes.md) — current pass rates and the sweep status.
 - [`spectrum-test-oracle-priority.md`](spectrum-test-oracle-priority.md) — parallel decision for ZX Spectrum (Z80) work, written 2026-05-18.

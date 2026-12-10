@@ -284,7 +284,7 @@ scrolls through the last N entries.
 - Breakpoints (PC, memory read/write, register equality).
 - Memory editor with hex / decimal / binary views.
 - Conditional pause / watch expressions.
-- Learner-mode tooltips wired to `knowledge/chips/` content.
+- Learner-mode tooltips wired to the project's local working notes (since retired) on chips.
 - Developer-mode layout toggle (denser, no tooltips, more panels).
 - Pop-out memory inspector / pop-out trace / pop-out chip state as
   separate `emu198x-debugger` instances (free once Wave 1 lands).
@@ -310,7 +310,7 @@ scrolls through the last N entries.
   predicates. Defer until the first concrete use case demands it.
 - **Code198x learner-mode integration shape.** Tooltips can be
   static text per opcode, or pull from per-system reference pages
-  in `knowledge/chips/` or `knowledge/systems/`. Decide when
+  in the project's local working notes (since retired). Decide when
   learner-mode lands, not now.
 
 ## Forward vision (added 2026-07-04)
