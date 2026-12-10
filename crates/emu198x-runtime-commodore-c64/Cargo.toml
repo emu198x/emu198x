@@ -1,6 +1,6 @@
 [package]
 name = "emu198x-runtime-commodore-c64"
-description = "Commodore 64 profile metadata and future runtime layer"
+description = "Commodore 64 and C128 family runtime over concrete board owners"
 edition.workspace = true
 # Published, and versioned on its own, since 2026-12-10, when its family
 # moved to its own repository
