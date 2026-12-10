@@ -397,16 +397,15 @@ jobs:
           mkdir -p corpora
           cd corpora
           gh release download "${CORPORA_TAG}" -R "${CORPORA_REPO}" \
-            -p 'z80test.tar.zst' -p 'spectrum-roms.tar.zst' -p 'cbios.tar.zst' \
+            -p 'z80test.tar.zst' -p 'spectrum-roms.tar.zst' \
             -p 'openroms-c64.tar.zst' -p 'altirraos-800xl.tar.zst' \
             -p 'SHA256SUMS'
-          for tarball in z80test spectrum-roms cbios openroms-c64 altirraos-800xl; do
+          for tarball in z80test spectrum-roms openroms-c64 altirraos-800xl; do
             grep " ${tarball}.tar.zst\$" SHA256SUMS | sha256sum -c -
           done
           tar --zstd -xf 'z80test.tar.zst'
           mkdir -p roms
           tar --zstd -xf 'spectrum-roms.tar.zst' -C roms
-          tar --zstd -xf 'cbios.tar.zst' -C roms
           tar --zstd -xf 'openroms-c64.tar.zst' -C roms
           tar --zstd -xf 'altirraos-800xl.tar.zst' -C roms
           # The 48K ROM travels inside the z80test tarball; the rest of the
