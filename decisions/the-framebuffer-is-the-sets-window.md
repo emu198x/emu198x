@@ -253,8 +253,8 @@ Two lessons, and the second is the one that generalises:
 ## The last two, settled by MAME
 
 Both machines held exactly their character grid with no border at all, and
-neither `reference/by-system/` folder covers what their chips put outside the
-active area. MAME's driver sources do, in one line each.
+neither machine's documentation in the project's reference notes (unpublished)
+covers what their chips put outside the active area. MAME's driver sources do, in one line each.
 
 **The Oric blanks it.** `mame/tangerine/oric.cpp`:
 
@@ -468,7 +468,8 @@ which is 24. It read as a derivation and it was not one.
 the bound that stops `run_frame` hanging on firmware that never syncs. Neither
 machine emits it. Sinclair's ROMs emit **310 lines**: the ZX80's frame measures
 64,167 T-states and the ZX81's 64,163, which at 207 a line is 310.0 for both.
-`reference/by-system/sinclair-zx80/zx80-video-generation-tynemouth.txt`
+Tynemouth Software's "How the ZX80 Generates Video" (2023,
+<http://blog.tynemouthsoftware.co.uk/2023/10/how-the-zx80-generates-video.html>)
 tabulates the UK field outright — 6 lines of sync, 56 of pad, 192 of text, 56
 of pad, 310 in total.
 

@@ -16,7 +16,8 @@ rework we explicitly chose to avoid.
 
 ## What 1C is
 
-Per `knowledge/systems/spectrum/solid-status.md` Track 1C: native menu bar with
+Per the Spectrum status page of the project's local working notes (since retired),
+Track 1C: native menu bar with
 **File** (Open Snapshot / Tape / Disk via `rfd`), **Machine** (variant
 selector across all 8), **State** (Save / Load), **View** (window sizing
 options). Wired to existing keyboard-shortcut equivalents (no duplicate
@@ -282,7 +283,8 @@ Implementation lands in:
 - `crates/emu198x-spectrum/src/menu.rs` (new) — muda menu construction +
   `MenuId → AppCommand` map.
 
-`knowledge/systems/spectrum/solid-status.md` Track 1C log entry on completion.
+The Track 1C log entry on the Spectrum status page of the project's local working
+notes (since retired) on completion.
 
 ## Log: 2026-05-18 — muda GTK backend disabled at the workspace level
 

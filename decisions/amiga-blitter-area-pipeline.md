@@ -7,7 +7,7 @@ Area blits advance through saved channel/fill phases. The user approved this
 extension and the version-49 snapshot break on 2026-10-05.
 
 The root cause and primary/reference evidence are recorded in
-[the shared observations](../../../reference/by-system/commodore-amiga/2026-area-blitter-stage-observations.md).
+the project's own area-blitter stage measurements (unpublished).
 The previous engine offered only enabled channels. D-only writes consequently
 ran at one CCK per word instead of the reference's two, and the engine could
 not retain overlapping source/previous-output holding stages.

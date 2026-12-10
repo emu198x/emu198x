@@ -270,7 +270,7 @@ focused tests and clean survey comparison to be rerun.
 - [PAL 6569 far-edge forced-badline C-data](c64-forced-badline-cdata-pipeline.md)
 - [CPU bus interface](cpu-bus-interface.md)
 - [Save state format](save-state-format.md)
-- [MOS 6569 / 6567 VIC-II](../knowledge/chips/mos-vic-ii.md)
+- MOS 6569 / 6567 VIC-II (the project's local working notes (since retired))
 - [C64 VIC-II reference survey](../processes/c64-vicii-vice-survey.md)
 - [VIC-II survey fixture notes](../test-data/commodore/c64/vicii-vice-survey/README.md)
 - [VIC-II VC/VCBASE/RC rewrite plan](../../docs/plans/2026-06-30-c64-vic-ii-vc-vcbase-rc-rewrite.md)

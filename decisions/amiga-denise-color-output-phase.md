@@ -25,7 +25,7 @@ producer pixel.
 The neutral COLOR00 program independently places the OCS edges at marker-relative
 hires samples 262, 278, 294 and 310 in both vAmiga and FS-UAE. Emu198x's
 common pre-output queue placed them two samples later. See the
-[primary observation record](../../../reference/by-system/commodore-amiga/2026-neutral-video-output-phase-observations.md).
+project's own neutral video output phase measurements (unpublished).
 This resolves the implementation-family question for the tested OCS profile;
 it does not establish physical hardware timing.
 

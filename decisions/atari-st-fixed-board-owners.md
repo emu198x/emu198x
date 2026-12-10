@@ -12,9 +12,11 @@ original regressions are shared evidence.
 The four names describe the implemented bank/clock configurations, not every
 ST/STF/STFM motherboard. This extraction does not establish every board
 revision, modulator, drive, power-supply arrangement or BLiTTER configuration.
-The existing reference describes the model and MMU bank distinctions in
-`reference/by-system/atari-st/atari-st-reference.md` §§1 and 3 at the umbrella;
-its original schematic records remain authority for more specific boards.
+The project's reference notes (unpublished) describe the model and MMU bank
+distinctions, drawing on *Atari ST Internals*, 3rd edition, 7th printing
+(Abacus Software / Data Becker, 1988) and *The Atari Compendium* (Scott D.
+Sanders, Software Development Systems, 1994); the original schematic records
+remain authority for more specific boards.
 
 The shared runtime uses a closed enum in `machine.rs`, following CPC, NES and
 Mega Drive. This narrowly overrides `runtime-internal-shape.md`'s generic

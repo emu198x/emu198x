@@ -32,10 +32,11 @@ backplane coverage is not newly established by extraction. A1000 ownership
 retains its bootstrap ROM, writable control store and lock transition;
 it does not claim every unexamined PCB or chip population.
 
-Primary library identifiers are `reference/by-system/commodore-amiga/`
-`a500-service-manual-pn-314981-04-oct-1990-text`,
-`a2000-system-schematics-rev-6-pn-314135-02-1989-08`,
-`amiga-an-update-for-the-service-technician` and `a1000-service-manual`.
+Primary sources are the Commodore *A500 Service Manual* (PN-314981-04, October
+1990), the *A2000 System Schematics*, Revision 6 (Commodore, PN-314135-02,
+August 1989), *Amiga: An Update for the Service Technician* (Commodore, 1990
+issues) and the *Amiga Computer Model 1000 Service Manual* (Commodore-Amiga,
+PN-314038-02, 1986).
 WinUAE is read-only implementation precedent. No chip, CPU or driver timing
 is rewritten. The preceding A2000 clock correction and exact v66/v67-to-v68
 migration policy are in `amiga-a2000-onboard-rtc-migration.md`.

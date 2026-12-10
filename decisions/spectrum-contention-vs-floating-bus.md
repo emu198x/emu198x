@@ -590,8 +590,8 @@ the ULA**:
 
 Defects 2 and 3 each name `uncontended, ULA` as the failing class — exactly
 the class the engine gets wrong. Defect 2 is corroborated three ways: the
-acceptance test, `reference/by-topic/cpu-z80/cpu-z80-reference.md` ("like
-memory read", wait state inserted between `T2` and `T3`), and the Z80 bus
+acceptance test, the Zilog *Z80 CPU User Manual* (UM008011-0816), "Input or Output Cycles"
+(like a memory read, wait state inserted between `T2` and `T3`), and the Z80 bus
 model paired with the HDL at `zx_ula/fpga_version/ula_test_for_ise_and_isim/
 cpu.v`. Defect 3 is the acceptance test plus Zilog; note that `cpu.v`
 *disagrees*, driving `/IORQ` across the whole of `T2` — but it is testbench

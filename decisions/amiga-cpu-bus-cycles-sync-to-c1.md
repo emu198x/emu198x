@@ -15,8 +15,7 @@ evidence and stated once so that no other rule bakes in a different one.
 
 ## Hardware rule
 
-Sources, distilled in `reference/by-system/commodore-amiga/amiga-a500-hardware-reference.md`
-under *Bus cycles synchronise to C1*:
+Sources:
 
 - **A500/A2000 Technical Reference Manual (1987), The Protocols:** "the DTACK*
   circuit will synch the master up with C1". A cycle whose AS* is asserted in

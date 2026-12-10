@@ -80,8 +80,8 @@ The neutral fixed-lores sprite program measures the sprite relative to a
 bitplane marker on the same scanline. vAmiga and FS-UAE both report 16 hires
 samples on OCS; FS-UAE also reports 16 on AGA. Emu198x originally reported
 16 on OCS and 14 on AGA. The
-[primary observation record](../../../reference/by-system/commodore-amiga/2026-neutral-video-output-phase-observations.md)
-records the programs, profiles and producer boundaries.
+project's own neutral video output phase measurements (unpublished)
+record the programs, profiles and producer boundaries.
 
 Lisa therefore retains the generated sprite code for one additional lores
 output step, matching its later bitplane output phase. The horizontal comparison
@@ -138,7 +138,7 @@ The AGA pointer discrepancy is resolved without moving reference crops.
 
 ## Initial AGA hires sprite sampling (v40)
 
-The [primary diagnostic record](../../../reference/by-system/commodore-amiga/2026-neutral-video-output-phase-observations.md#aga-sprite-resolution-diagnostic)
+The project's own AGA sprite resolution diagnostic (unpublished)
 reproduced missing SPRES and fractional-position handling with real DMA:
 explicit hires sprites were 32 hires samples wide instead of 16, and SPRxCTL
 bit 4 did not move the start by one hires sample. The lores baseline agreed.
@@ -174,7 +174,7 @@ Evidence and checks are in `target/amiga-hires-sprite-validation/`.
 
 ## AGA superhires and quarter-position extension
 
-The [full-superhires primary diagnostic record](../../../reference/by-system/commodore-amiga/2026-neutral-video-output-phase-observations.md#aga-full-superhires-sprite-capture--2026-10-05)
+The project's own full-superhires sprite capture (unpublished)
 now retains every 35 ns sample. Thirteen DMA probes at three adjacent fields
 confirm explicit SPRES=11 emits sixteen bits in sixteen samples, with CTL
 bits 3/4 moving the start by one/two samples. Patterned A5A5 probes confirm

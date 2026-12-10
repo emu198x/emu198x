@@ -26,8 +26,7 @@ Both original profile IDs and aliases remain. The family binary stays
 Primary scope: Commodore's A1200 service schematics record different X1 oscillator
 fittings and PAL-only video components. The scanned 1992 drawing, sheet 2 / PDF
 page 6, explicitly notes the PAL 28.37516 MHz oscillator; the NTSC oscillator is
-28.63636 MHz. See `reference/by-system/commodore-amiga/1992-a1200-schematics`
-and its source sidecar. The service-addendum index (PDF page 2) prints 28.37512
+28.63636 MHz. See Commodore's *A1200 Schematics* (1992). The service-addendum index (PDF page 2) prints 28.37512
 MHz for PAL; this extraction preserves the existing 28.37516 MHz nominal clock,
 not a claim to have measured a particular crystal. PDF page 4 shows the separate
 PAL colour-burst section. These sources evidence regional configurations, not

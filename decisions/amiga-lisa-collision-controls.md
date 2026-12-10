@@ -6,14 +6,14 @@
 
 ## Evidence
 
-The [AGA register synthesis](../../../reference/by-system/commodore-amiga/amiga-aga-and-chip-revisions.md#39-collision-detection-on-lisa-clxcon2)
+The Minimig-AGA_MiSTer `denise_collision.v` source
 records CLXCON2 at `$DFF10E`: bits 6/7 enable BP7/BP8 comparison and bits
 0/1 supply their requested values. WinUAE `drawing.cpp::expand_colmask`
 and Minimig `rtl/denise_collision.v` implement this same layout. Their base
 CLXCON write clears the extension. Reserved bits do not enter comparison.
 
-The [display synthesis](../../../reference/by-system/commodore-amiga/amiga-graphics-display.md#37-collisions)
-records source-family agreement on simultaneous collision matching. WinUAE's
+The *Amiga Hardware Reference Manual*, 3rd edition (Commodore-Amiga, 1991),
+section on collision detection, and the source families agree on simultaneous collision matching. WinUAE's
 `denise_collide_sprites` and Minimig's `oddmatch`/`evenmatch` distinguish
 single and dual playfields: in single-playfield mode, odd-plane sprite collision
 also requires the even planes to match; in dual mode they match independently.
