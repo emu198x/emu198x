@@ -6,9 +6,9 @@ Hard constraints. Non-negotiable. If you find yourself breaking one, stop and re
 
 This project lives at `Emu198x/emu198x/` inside the 198x tree, in the local `emu198x` org container. The umbrella binds rules that span sibling projects — see `../../CLAUDE.md` and `../../decisions/`. Neither is part of this repository; both are present only in a checkout of the wider tree.
 
-Hardware reference is **layered**, not single-canon. The primary library at [`../../reference/`](../../reference/) is the source of truth — Docling-extracted datasheets, manuals, magazines with sidecar metadata, organised by-system and by-topic. This project keeps no hardware notes of its own: what the emulator depends on is recorded in the primary library, in [`../../syntheses/`](../../syntheses/), and in the decision records under [`decisions/`](decisions/). When chip-level facts (Z80, 6502, 6510, 68000, VIC-II, ULA, Paula, SID, AY-3-8912) need updating, the primary library is the first port of call.
+Hardware reference is **layered**, not single-canon. Published primary sources are the source of truth: datasheets, manuals, service guides and period magazines. The project holds them in a private reference library, organised by system and by topic, with multi-source explanations built on them. That library is not part of this repository, and nothing here cites a path into it: name the published source instead ([`decisions/cite-published-sources-by-name.md`](decisions/cite-published-sources-by-name.md)). This project keeps no hardware notes of its own: what the emulator depends on is recorded in that library and in the decision records under [`decisions/`](decisions/). When chip-level facts (Z80, 6502, 6510, 68000, VIC-II, ULA, Paula, SID, AY-3-8912) need updating, the primary sources are the first port of call.
 
-Full layered model, citation direction, and drift triggers at [`../../decisions/shared-hardware-reference-canon.md`](../../decisions/shared-hardware-reference-canon.md).
+The full layered model, citation direction and drift triggers are set by the umbrella's shared-hardware-reference-canon decision.
 
 ## Session start
 
@@ -83,7 +83,7 @@ Rules 25 to 29 covered porting from the pre-rewrite archives and are retired; th
 
 ## Reference emulators
 
-32. **Check a reference emulator before changing chip, CPU or timing behaviour.** The primary library (`198x/reference/`: datasheets, manuals, service guides) is the authority for what the hardware does. A vendored, authoritative emulator under `198x/emulators/<system>/` is the required cross-check on how that behaviour plays out, not an optional one. If none exists for the system in hand, **stop and clone one** (canonical, readable, licence-compatible; e.g. VICE for Commodore, b-em for the BBC, Stella for the 2600, Elkulator for the Electron) and record it in that system's `INDEX.md` before touching code. Where the primary source and the reference emulator disagree, investigate before changing anything; neither wins on trust. **Drift trigger:** if you're about to settle a frame length, cycle count, register-bit meaning or interrupt behaviour from one source alone, STOP and check the other.
+32. **Check a reference emulator before changing chip, CPU or timing behaviour.** The published primary sources (datasheets, manuals, service guides) are the authority for what the hardware does. A vendored, authoritative emulator, kept in the project's private tree of reference emulators, is the required cross-check on how that behaviour plays out, not an optional one. If none exists for the system in hand, **stop and clone one** (canonical, readable, licence-compatible; e.g. VICE for Commodore, b-em for the BBC, Stella for the 2600, Elkulator for the Electron) and record it in that system's `INDEX.md` before touching code. Where the primary source and the reference emulator disagree, investigate before changing anything; neither wins on trust. **Drift trigger:** if you're about to settle a frame length, cycle count, register-bit meaning or interrupt behaviour from one source alone, STOP and check the other.
 
 ## Releases
 

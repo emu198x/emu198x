@@ -10,7 +10,7 @@ Read **[RULES.md](RULES.md)** before writing any code. It holds the binding cons
 
 ## Hardware reference layering
 
-Per [`../../decisions/shared-hardware-reference-canon.md`](../../decisions/shared-hardware-reference-canon.md), hardware reference is layered. The primary library at [`../../reference/`](../../reference/) is the source of truth — datasheets, manuals, magazines with sidecar metadata. Multi-source explanations live in [`../../syntheses/`](../../syntheses/). This project keeps no hardware notes of its own; its architectural decisions are in [`decisions/`](decisions/) and cite the library.
+Hardware reference is layered. Published primary sources are the source of truth: datasheets, manuals, service guides and period magazines. The project holds them, with multi-source explanations built on them, in a private reference library that is not part of this repository and is never cited by path. This project keeps no hardware notes of its own; its architectural decisions are in [`decisions/`](decisions/) and cite the published source by name, as [`decisions/cite-published-sources-by-name.md`](decisions/cite-published-sources-by-name.md) requires. The layering itself is set by the umbrella's shared-hardware-reference-canon decision.
 
 ## Where things live
 
