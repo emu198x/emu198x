@@ -949,7 +949,7 @@ impl<M: SpectrumMachine> SpectrumRuntime<M> {
             self.machine.load_tape_stream(stream);
         } else if is_tzx(bytes) {
             let stream =
-                format_sinclair_zx_spectrum_tzx::tzx_to_stream(bytes).map_err(|reason| {
+                common_sinclair_zx_spectrum::tzx::tzx_to_stream(bytes).map_err(|reason| {
                     MachineError::InvalidMedia {
                         slot: slot.to_owned(),
                         reason,

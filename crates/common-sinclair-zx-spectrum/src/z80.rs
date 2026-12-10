@@ -4,7 +4,7 @@
 //! compression, lives in `format198x-sinclair-zx-spectrum-z80`. This adapter
 //! turns one into the shared [`Snapshot`] the Spectrum machines restore from,
 //! as Format198x's graduation record (rule 5) leaves to the emulator. The
-//! `.sna` adapter lives in the sibling `format-sinclair-zx-spectrum-sna`.
+//! `.sna` adapter is the `sna` module beside this one.
 //!
 //! The format crate identifies the base machine separately from an attached
 //! Interface 1 or MGT. The shared snapshot restores base machine state only.
@@ -12,7 +12,7 @@
 //!
 //! Format reference: <https://worldofspectrum.org/faq/reference/z80format.htm>
 
-use format_sinclair_zx_spectrum_snapshot::{Snapshot, SnapshotModel};
+use crate::snapshot::{Snapshot, SnapshotModel};
 use format198x_sinclair_zx_spectrum_z80::{Machine, Z80Snapshot};
 
 /// Parse a .z80 file into machine state.

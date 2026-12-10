@@ -731,8 +731,8 @@ jobs:
         # the corpus, not just the one that motivated the reader — a parser
         # tested on one writer's output is tested on one writer's habits.
         run: |
-          cargo test --release -p format-sinclair-zx-spectrum-szx \
-            --test real_files -- --include-ignored --nocapture
+          cargo test --release -p common-sinclair-zx-spectrum --features szx \
+            --test szx_real_files -- --include-ignored --nocapture
 
       - name: HALT2INT128 (128K HALT-to-interrupt profile)
         # The oracle `spectrum-contention-the-way-out.md` cites for the

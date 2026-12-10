@@ -1,18 +1,18 @@
 //! TZX tapes for the Sinclair ZX Spectrum.
 //!
-//! The block parsing lives in [`emu198x_tape_playback::tzx`]; this crate is the Spectrum's
+//! The block parsing lives in [`emu198x_tape_playback::tzx`]; this module is the Spectrum's
 //! interpretation of it. That interpretation happens to be the identity
 //! function, because TZX quotes its pulse lengths against a 3.5 MHz clock and
 //! the Spectrum *is* a 3.5 MHz machine — the format was designed around it.
 //!
-//! The crate is not therefore redundant. It is where the Spectrum's reading of
+//! The module is not therefore redundant. It is where the Spectrum's reading of
 //! the format would go if it ever needed one, and it keeps machines depending
 //! on a system-named crate rather than reaching past it into the shared
 //! parser, which `decisions/crate-naming.md` names as the drift to
 //! watch for. The Amstrad's `emu198x-common-amstrad-cpc::cdt` is the same shape with a
 //! 40/35 scale where this one has nothing.
 
-use common_sinclair_zx_spectrum::TapeSpan;
+use crate::TapeSpan;
 
 /// Parses a TZX file into a Spectrum-facing timing stream.
 ///
@@ -43,7 +43,7 @@ mod tests {
         let first = spans.first().expect("at least one span");
         assert_eq!(
             *first,
-            common_sinclair_zx_spectrum::TapeSpan::Pulse(2_168),
+            crate::TapeSpan::Pulse(2_168),
             "pilot pulse should be the file's own figure"
         );
     }

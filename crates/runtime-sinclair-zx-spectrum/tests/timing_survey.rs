@@ -46,7 +46,7 @@ use std::path::PathBuf;
 use common_sinclair_zx_spectrum::MemoryBus;
 use common_sinclair_zx_spectrum::keyboard::SpectrumKey;
 use common_sinclair_zx_spectrum::screen_text::decode_screen_text;
-use format_sinclair_zx_spectrum_sna::parse_sna;
+use common_sinclair_zx_spectrum::sna::parse_sna;
 use machine_sinclair_zx_spectrum_issue3::SpectrumIssue3With48k;
 
 /// Directory holding `timingTests48k.sna`.

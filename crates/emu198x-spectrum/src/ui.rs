@@ -351,13 +351,13 @@ fn load_any_snapshot(runtime: &mut SpectrumRuntimeKind, path: &Path) -> Result<(
                 .unwrap_or_else(|| path.file_name().and_then(|n| n.to_str()).unwrap_or(""))
                 .to_ascii_lowercase();
             let snapshot = if inner.ends_with(".sna") {
-                format_sinclair_zx_spectrum_sna::parse_sna(&loaded.bytes)
+                common_sinclair_zx_spectrum::sna::parse_sna(&loaded.bytes)
                     .map_err(|e| e.to_string())?
             } else if inner.ends_with(".z80") {
-                format_sinclair_zx_spectrum_z80::parse_z80(&loaded.bytes)
+                common_sinclair_zx_spectrum::z80::parse_z80(&loaded.bytes)
                     .map_err(|e| e.to_string())?
             } else if inner.ends_with(".szx") {
-                format_sinclair_zx_spectrum_szx::parse_szx(&loaded.bytes)
+                common_sinclair_zx_spectrum::szx::parse_szx(&loaded.bytes)
                     .map_err(|e| e.to_string())?
             } else {
                 return Err(format!(

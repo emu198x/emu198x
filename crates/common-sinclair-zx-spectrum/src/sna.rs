@@ -9,7 +9,7 @@
 //! machine resumes with that word popped and SP two higher. A 48K snapshot
 //! whose SP does not point into the saved RAM has no recoverable PC, so it is
 //! rejected here even though the file parses.
-use format_sinclair_zx_spectrum_snapshot::{Snapshot, SnapshotModel};
+use crate::snapshot::{Snapshot, SnapshotModel};
 use format198x_sinclair_zx_spectrum_sna::Sna;
 
 /// Parse a .SNA file into machine state.

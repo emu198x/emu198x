@@ -570,7 +570,10 @@ dependencies = [
  "emu198x-sinclair-zx-spectrum-ula 0.3.0",
  "emu198x-tape-playback",
  "emu198x-zilog-z80 0.9.1",
- "format-sinclair-zx-spectrum-snapshot",
+ "flate2",
+ "format198x-sinclair-zx-spectrum-sna",
+ "format198x-sinclair-zx-spectrum-szx",
+ "format198x-sinclair-zx-spectrum-z80",
  "serde",
  "serde-big-array",
  "thiserror 2.0.21",
@@ -634,7 +637,6 @@ dependencies = [
  "emu198x-peripheral-kempston-sinclair-zx-spectrum-joystick",
  "emu198x-timex-scld",
  "emu198x-zilog-z80 0.9.1",
- "format-sinclair-zx-spectrum-snapshot",
  "serde",
  "serde-big-array",
 ]
@@ -3996,9 +3998,6 @@ dependencies = [
  "emu198x-test-skip",
  "emu198x-ui",
  "emu198x-zilog-z80 0.9.1",
- "format-sinclair-zx-spectrum-sna",
- "format-sinclair-zx-spectrum-szx",
- "format-sinclair-zx-spectrum-z80",
  "format198x-sinclair-zx-spectrum-bas",
  "runtime-sinclair-zx-spectrum",
  "serde",
@@ -4010,11 +4009,9 @@ dependencies = [
 name = "emu198x-spectrum-web"
 version = "0.53.3"
 dependencies = [
+ "common-sinclair-zx-spectrum",
  "emu198x-shell",
  "emu198x-web",
- "format-sinclair-zx-spectrum-sna",
- "format-sinclair-zx-spectrum-snapshot",
- "format-sinclair-zx-spectrum-z80",
  "format198x-sinclair-zx-spectrum-bas",
  "format198x-sinclair-zx-spectrum-tap",
  "js-sys",
@@ -4324,43 +4321,6 @@ name = "foreign-types-shared"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "aa9a19cbb55df58761df49b23516a86d432839add4af60fc256da840f66ed35b"
-
-[[package]]
-name = "format-sinclair-zx-spectrum-sna"
-version = "0.53.3"
-dependencies = [
- "format-sinclair-zx-spectrum-snapshot",
- "format198x-sinclair-zx-spectrum-sna",
-]
-
-[[package]]
-name = "format-sinclair-zx-spectrum-snapshot"
-version = "0.53.3"
-
-[[package]]
-name = "format-sinclair-zx-spectrum-szx"
-version = "0.53.3"
-dependencies = [
- "flate2",
- "format-sinclair-zx-spectrum-snapshot",
- "format198x-sinclair-zx-spectrum-szx",
-]
-
-[[package]]
-name = "format-sinclair-zx-spectrum-tzx"
-version = "0.53.3"
-dependencies = [
- "common-sinclair-zx-spectrum",
- "emu198x-tape-playback",
-]
-
-[[package]]
-name = "format-sinclair-zx-spectrum-z80"
-version = "0.53.3"
-dependencies = [
- "format-sinclair-zx-spectrum-snapshot",
- "format198x-sinclair-zx-spectrum-z80",
-]
 
 [[package]]
 name = "format-snk-neo-geo-romset"
@@ -5539,7 +5499,6 @@ dependencies = [
  "emu198x-peripheral-sinclair-zx-spectrum-beta-disk",
  "emu198x-test-skip",
  "emu198x-zilog-z80 0.9.1",
- "format-sinclair-zx-spectrum-z80",
  "png",
  "serde",
 ]
@@ -5555,7 +5514,6 @@ dependencies = [
  "emu198x-scorpion-ula",
  "emu198x-test-skip",
  "emu198x-zilog-z80 0.9.1",
- "format-sinclair-zx-spectrum-z80",
  "serde",
 ]
 
@@ -5724,7 +5682,6 @@ dependencies = [
  "emu198x-test-skip",
  "emu198x-timex-scld",
  "emu198x-zilog-z80 0.9.1",
- "format-sinclair-zx-spectrum-snapshot",
  "png",
  "serde",
  "serde-big-array",
@@ -6883,11 +6840,6 @@ dependencies = [
  "emu198x-tape-playback",
  "emu198x-test-skip",
  "emu198x-zilog-z80 0.9.1",
- "format-sinclair-zx-spectrum-sna",
- "format-sinclair-zx-spectrum-snapshot",
- "format-sinclair-zx-spectrum-szx",
- "format-sinclair-zx-spectrum-tzx",
- "format-sinclair-zx-spectrum-z80",
  "format198x-sinclair-zx-spectrum-bas",
  "format198x-sinclair-zx-spectrum-mdr",
  "format198x-sinclair-zx-spectrum-scl",

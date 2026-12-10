@@ -525,7 +525,7 @@ mod tests {
             data[30] = 55;
             data[34] = mode;
             data[37] = 0x80;
-            let snapshot = format_sinclair_zx_spectrum_z80::parse_z80(&data)
+            let snapshot = common_sinclair_zx_spectrum::z80::parse_z80(&data)
                 .expect("modified hardware header parses");
             assert_eq!(
                 resolve_boot_model(None, Some(snapshot.model)).expect("valid boot variant"),

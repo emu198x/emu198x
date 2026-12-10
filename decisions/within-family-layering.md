@@ -49,6 +49,8 @@ One crate per real silicon part. `zilog-z80`, `mos-6502`, `sharp-lr35902`, `mos-
 
 `format-sinclair-zx-spectrum-z80`, `format-sinclair-zx-spectrum-tap`, `format-sinclair-zx-spectrum-tzx`, `format-amstrad-dsk`, `format-nintendo-nes-ines`. Pure parsers / encoders. Don't reach into machine state.
 
+*(2026-12-10: the Spectrum's `format-sinclair-zx-spectrum-z80`, `-tzx` and the snapshot adapters `-sna` and `-szx` no longer exist as crates. They are the `z80`, `tzx`, `sna` and `szx` features of `common-sinclair-zx-spectrum`, per [workspace-shape.md](workspace-shape.md) § Amendment 2026-12-01. The `-tap` crate is gone too: `format198x-sinclair-zx-spectrum-tap` replaced it.)*
+
 ### Machine crates
 
 One crate per machine. Composes a CPU, video chip, sound chip, memory map, bus dispatch, port decode, peripheral wiring. Implements the family driver trait if there is one. The machine struct derives `Serialize`/`Deserialize` for whole-state snapshots.
