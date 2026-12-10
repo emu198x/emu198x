@@ -48,18 +48,8 @@
 /test-data/atari-st/board-split-v1/*.state binary
 /test-data/atari-st/board-split-v1/*.output binary
 
-test-data/commodore/board-split-v22/*.state binary
-test-data/commodore/board-split-v22/*.output binary
-
-# The Commodore 64 family's fixtures: light-pen and grey-dot dumps, the
-# debug-info program, and the byte-exact images its crates carry.
-/test-data/commodore/c64/lightpen/*.bin binary
-/test-data/commodore/c64/ntsc-greydot/*.png binary
-/test-data/commodore/c64/ntsc-greydot/*.bin binary
+# The debug-info program the shell's own test reads.
 /test-data/commodore/c64/debug198x/*.prg binary
-/crates/emu198x-common-commodore-c64/test-data/*.prg binary
-/crates/emu198x-common-commodore-c64/test-data/*.bin binary
-/crates/emu198x-runtime-commodore-c64/tests/fixtures/*.d64 binary
 
 # Original SG-1000 state/output evidence.
 test-data/sega-sg-1000/board-v5/*.state binary
@@ -75,12 +65,7 @@ test-data/sega-sg-1000/board-v5/*.output binary
 /test-data/synthetic-cartridges/atari-2600-logo.bin binary
 /test-data/synthetic-cartridges/atari-5200-logo.bin binary
 /test-data/synthetic-firmware/atari-5200-*.rom binary
-/test-data/commodore-pet/board-v5/*.state binary
-/test-data/commodore-pet/board-v5/*.output binary
 /test-data/synthetic-firmware/commodore-pet-*.rom binary
-/test-data/commodore/vic-20/split-v8/*.state binary
-/test-data/commodore/vic-20/split-v8/*.audio binary
-/test-data/commodore/vic-20/split-v8/*.pixels binary
 /test-data/commodore/vic-20/vici-vice-survey/programs/*.prg binary
 /test-data/synthetic-firmware/commodore-vic-20-*.rom binary
 /test-data/sega/board-split-v10/*.state binary
