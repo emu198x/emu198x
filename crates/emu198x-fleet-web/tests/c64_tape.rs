@@ -65,7 +65,7 @@ fn wait_for_count(fleet: &mut Fleet, text: &str, count: usize, max_frames: u32) 
 /// Types `text` with the C64's own keys, holding each for three frames.
 fn type_text(fleet: &mut Fleet, text: &str) {
     for ch in text.chars() {
-        let keys = runtime_commodore_c64::keys_for_char(ch).expect("typable");
+        let keys = emu198x_runtime_commodore_c64::keys_for_char(ch).expect("typable");
         for (pressed, keys) in [(true, keys.clone()), (false, keys)] {
             for key in keys {
                 fleet.key(key, pressed).expect("key");

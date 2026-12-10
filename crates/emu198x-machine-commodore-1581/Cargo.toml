@@ -1,0 +1,22 @@
+[package]
+name = "emu198x-machine-commodore-1581"
+description = "Commodore 1581 disk-drive machine substrate"
+edition.workspace = true
+# Published, and versioned on its own, since 2026-12-10, when its family
+# moved to its own repository
+# (decisions/workspace-shape.md, § Amendment 2026-11-02).
+version = "0.53.3"
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+emu198x-common-commodore-iec = { path = "../emu198x-common-commodore-iec", version = "0.53.0" }
+format198x-commodore-c64-d81 = "0.1.0"
+emu198x-mos-6502 = "0.6.1"
+emu198x-mos-cia-6526 = "0.1.0"
+emu198x-western-digital-wd1770 = "0.1.0"
+serde = { workspace = true }
+thiserror = { workspace = true }
+
+[lints]
+workspace = true

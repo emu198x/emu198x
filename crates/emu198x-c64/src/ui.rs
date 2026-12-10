@@ -31,13 +31,15 @@
 use std::borrow::Cow;
 use std::time::Duration;
 
+use emu198x_runtime_commodore_c64::{
+    AsC64Runtime, C64Runtime, C64RuntimeKind, C64Variant, DriveKind,
+};
 use emu198x_shell::{FirmwareOverrides, MachineError, build_variant};
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{
     ButtonInputMap, ButtonTarget, DriveOption, DrivePortInfo, HostControl, KeyCode, UiSystem,
     VariantInfo,
 };
-use runtime_commodore_c64::{AsC64Runtime, C64Runtime, C64RuntimeKind, C64Variant, DriveKind};
 
 use crate::app::C64;
 
@@ -45,7 +47,7 @@ const DEFAULT_SCALE: u32 = 2;
 const INPUT_SLICES_PER_FRAME: u32 = 8;
 
 // Seam-2 input port convention: port 0 = C64 gameport 2 (CIA1 PA,
-// the main "gameport"). See runtime-commodore-c64/src/input.rs for
+// the main "gameport"). See emu198x-runtime-commodore-c64/src/input.rs for
 // the full mapping rationale. The host gamepad's face buttons all
 // route to FIRE — the C64 stick is single-fire.
 const C64_JOYSTICK_MAP: ButtonInputMap = ButtonInputMap::new(&[
@@ -397,7 +399,7 @@ impl UiApp for C64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use runtime_commodore_c64::{C128Model, Model};
+    use emu198x_runtime_commodore_c64::{C128Model, Model};
 
     #[test]
     fn key_map_covers_cursors_and_shifted_function_keys() {

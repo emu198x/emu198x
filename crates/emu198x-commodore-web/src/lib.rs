@@ -2,10 +2,10 @@
 //! for comparison; the browser owns file selection, presentation and workers.
 use common_commodore_amiga_ocs::ExtendedRomWindow;
 use emu198x_pointer::PointerSync;
+use emu198x_runtime_commodore_c64::{C64Runtime, Model as C64Model};
 use emu198x_shell::{InputEvent, MediaKind};
 use emu198x_web::WebMachine;
 use runtime_commodore_amiga::{AmigaA500Rev5PalRuntime, AmigaRuntimeKind, Model as AmigaModel};
-use runtime_commodore_c64::{C64Runtime, Model as C64Model};
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
 

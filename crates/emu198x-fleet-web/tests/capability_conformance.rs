@@ -270,11 +270,11 @@ fn fleet() -> Vec<(&'static str, Vec<Result<Observation, String>>)> {
         ),
         (
             "commodore-c64",
-            observe::<runtime_commodore_c64::C64Runtime>(),
+            observe::<emu198x_runtime_commodore_c64::C64Runtime>(),
         ),
         (
             "commodore-c128",
-            observe::<runtime_commodore_c64::C128Runtime>(),
+            observe::<emu198x_runtime_commodore_c64::C128Runtime>(),
         ),
         (
             "commodore-pet",
