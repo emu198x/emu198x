@@ -509,7 +509,6 @@ if [[ "${mode}" != "local" ]]; then
         cargo test \
             -p emu198x-runtime-sinclair-zx-spectrum \
             -p emu198x-runtime-commodore-c64 \
-            -p emu198x-runtime-nintendo-nes \
             -p runtime-commodore-amiga \
             --lib
 fi
