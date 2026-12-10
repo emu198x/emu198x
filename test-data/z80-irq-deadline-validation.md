@@ -82,7 +82,7 @@ on the integrated machine (240.76s). Earlier ZEX results were not rerun.
 The unavailable eihalt TAP was not run.
 
 Original adapters and dated measurements are retained privately in
-`ops/experiments/z80-irq-cutoff/`; interpretation lives in the project's own measurements
+the project's own experiment records (unpublished); interpretation lives in the project's own measurements
 (unpublished). This is selected no-WAIT
 NMOS die-derived evidence, not a CMOS, physical-chip, or exhaustive IRQ/NMI-race
 claim. Independent timing sweeps for IM0/IM2 remain outside this experiment.

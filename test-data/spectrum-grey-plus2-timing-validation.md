@@ -27,7 +27,7 @@ Toastrack pulse is 35T; our independently validated Toastrack remains 36T.
 
 Primary family evidence is the project's own measurements (unpublished), and
 original replay adapters are retained in
-`198x/ops/experiments/spectrum-grey-plus2-profile/`.
+the project's own experiment records (unpublished).
 These are published hardware reports plus implementation precedent, not a
 new physical-chip capture. They do not establish every board revision's timing.
 

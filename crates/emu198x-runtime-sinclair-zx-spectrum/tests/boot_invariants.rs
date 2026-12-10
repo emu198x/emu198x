@@ -675,7 +675,7 @@ fn contention_table_matches_canonical_for_known_window() {
     assert_eq!(
         DELAY_TABLE_48K, expected_48k,
         "DELAY_TABLE_48K must match the canonical 16-entry mask — \
-         see knowledge/systems/spectrum/contention.md and \
+         see the project's local working notes on contention (since retired) and \
          decisions/spectrum-architecture-review.md Seam 5"
     );
 
