@@ -8,9 +8,8 @@
 //! transcript, and assert that the final `Result:` line says
 //! `all tests passed.`
 //!
-//! Upstream: <https://github.com/raxoft/z80test> (MIT, Patrik Rak).
-//! Reference catalogue: `_organised/by-topic/testing-suites/spectrum-test-roms.md`
-//! in `~/Projects/Emu198x-Reference`.
+//! Upstream: <https://github.com/raxoft/z80test> (MIT, Patrik Rak), *Zilog Z80
+//! CPU Test Suite*.
 //!
 //! The seven TAPs (`z80full`, `z80doc`, `z80flags`, `z80docflags`, `z80ccf`,
 //! `z80memptr`, plus the visual-only `z80ccfscr`) are expected at:

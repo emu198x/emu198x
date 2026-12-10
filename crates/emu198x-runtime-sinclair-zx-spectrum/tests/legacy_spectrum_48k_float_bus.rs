@@ -20,8 +20,9 @@
 //!
 //! Upstream: <https://github.com/oldbit-com/Spectron> bundles the canonical
 //! `Float48k.tap` and `Float128k.tap` under `tests/Spectron.Integration.Tests/TestFiles/`.
-//! Reference catalogue:
-//! `Emu198x-Reference/_organised/by-topic/testing-suites/spectrum-test-roms.md`.
+//! The floating-bus timing test
+//! is discussed in the World of Spectrum forum thread "Contention and floating
+//! bus timing" <https://worldofspectrum.org/forums/discussion/17551>.
 //!
 //! Run with:
 //!

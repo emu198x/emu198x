@@ -49,7 +49,7 @@ The principle: **closest to the actual 2A03 silicon wins**.
 
 - **Future undocumented-opcode disagreements** (ARR, ANE, SHA, SHX, SHY, TAS) follow the same rule. Tom Harte and blargg can both be silent on these or disagree; when they disagree, blargg wins.
 
-- The headline metric on [`tests/nes.md`](../knowledge/tests/nes.md) of "Tom Harte 100%" is correct as a number but misleading as a framing. Future updates should lead with blargg pass-rate and mention Tom Harte secondarily.
+- The headline metric on the NES test-results note in the project's local working notes (since retired) of "Tom Harte 100%" is correct as a number but misleading as a framing. Future updates should lead with blargg pass-rate and mention Tom Harte secondarily.
 
 ## Drift triggers
 
@@ -70,5 +70,5 @@ Stop and re-read this decision if you find yourself:
 ## See also
 
 - The test methodology page of the project's local working notes (since retired) — original adjudication paragraph, now superseded for the NES case.
-- [`tests/nes.md`](../knowledge/tests/nes.md) — current pass rates and the sweep status.
+- The NES test-results note in the project's local working notes (since retired) — current pass rates and the sweep status.
 - [`spectrum-test-oracle-priority.md`](spectrum-test-oracle-priority.md) — parallel decision for ZX Spectrum (Z80) work, written 2026-05-18.

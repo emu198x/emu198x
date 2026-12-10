@@ -15,7 +15,7 @@ revision, modulator, drive, power-supply arrangement or BLiTTER configuration.
 The project's reference notes (unpublished) describe the model and MMU bank
 distinctions, drawing on *Atari ST Internals*, 3rd edition, 7th printing
 (Abacus Software / Data Becker, 1988) and *The Atari Compendium* (Scott D.
-Sanders, Software Development Systems, 1994); the original schematic records
+Sanders, Software Development Systems, 1992); the original schematic records
 remain authority for more specific boards.
 
 The shared runtime uses a closed enum in `machine.rs`, following CPC, NES and
