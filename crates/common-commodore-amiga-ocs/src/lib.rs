@@ -67,6 +67,14 @@ use rtc::Msm6242Rtc;
 const CUSTOM_BASE: u32 = 0x00DF_0000;
 const CUSTOM_TOP: u32 = 0x00E0_0000;
 const SLOW_RAM_BASE: u32 = 0x00C0_0000;
+/// `$D80000-$DDFFFF`: the part of Gary's `$C00000-$DFFFFF` bank that does
+/// not answer as the custom registers on a 5719 Gary board.
+const GARY_CUSTOM_GAP_BASE: u32 = 0x00D8_0000;
+const GARY_CUSTOM_GAP_TOP: u32 = 0x00DE_0000;
+/// `$E00000-$E7FFFF`: the 5719 Gary's second Kickstart window.
+const GARY_ROM_ALIAS_BASE: u32 = 0x00E0_0000;
+const GARY_ROM_ALIAS_TOP: u32 = 0x00E8_0000;
+const KICKSTART_BASE: u32 = 0x00F8_0000;
 /// Zorro-II autoconfig probe window — the first unconfigured board
 /// answers here until `expansion.library` writes its base-address
 /// pair to `$E8004A` / `$E80048`.
@@ -173,6 +181,12 @@ impl OcsBoard {
     #[must_use]
     pub const fn uses_fat_agnus(self) -> bool {
         matches!(self, Self::A500Rev6A | Self::A2000CrRev6)
+    }
+    /// True for the boards that decode through the 5719 Gary gate array
+    /// (A500 and A2000 rev 6 schematics). The A1000 decodes with PALs.
+    #[must_use]
+    pub const fn has_gary_5719(self) -> bool {
+        matches!(self, Self::A500Rev5 | Self::A500Rev6A | Self::A2000CrRev6)
     }
     #[must_use]
     pub const fn has_onboard_rtc(self) -> bool {
@@ -1327,10 +1341,16 @@ impl<C: Configuration> OcsCore<C> {
         self.slow_ram_hole_custom_offset(addr24)
     }
 
-    /// On A500/A2000-style machines, the unbacked portion of the
-    /// slow-RAM aperture exposes the same low-16-bit `x?Fxxx`
-    /// custom-register mirror that KS 1.x uses for its slow-RAM
-    /// probe. Installed slow RAM must mask this completely.
+    /// The unbacked part of the slow-RAM aperture that answers as the
+    /// custom registers. Installed slow RAM masks it completely.
+    ///
+    /// On a 5719 Gary board, every unbacked address in `$C00000-$D7FFFF`
+    /// and `$DE0000-$DFFFFF` reaches register `addr & $1FE`, and
+    /// `$D80000-$DDFFFF` does not answer. The vAmigaTS Memory/Rom/mirror
+    /// `custC` and `custD` A500 photos and the `customC1`-`customD2` A500+
+    /// photos show this. Kickstart 1.x relies on it to find absent slow RAM
+    /// through `$C0F09A` / `$C0F01C`. Other boards keep only the `$xxFxxx`
+    /// alias.
     fn slow_ram_hole_custom_offset(&self, addr24: u32) -> Option<u16> {
         if self.gary.decode(addr24) != ChipSelect::SlowRam {
             return None;
@@ -1339,10 +1359,28 @@ impl<C: Configuration> OcsCore<C> {
         if slow_off < self.memory.slow_ram_size() {
             return None;
         }
-        if (addr24 & 0x0000_F000) != 0x0000_F000 {
-            return None;
+        let mirrored = if C::BOARD.has_gary_5719() {
+            !(GARY_CUSTOM_GAP_BASE..GARY_CUSTOM_GAP_TOP).contains(&addr24)
+        } else {
+            (addr24 & 0x0000_F000) == 0x0000_F000
+        };
+        mirrored.then_some((addr24 & 0x1FE) as u16)
+    }
+
+    /// Where a memory read at `addr` lands. The 5719 Gary also selects the
+    /// Kickstart ROM at `$E00000-$E7FFFF` (NROM in the A500/A2000 Gary
+    /// specification), with the same bytes as `$F80000-$FFFFFF`, as the
+    /// vAmigaTS `kickmirror1` A500 and A500+ photos show. A fitted extended
+    /// ROM keeps its own window.
+    fn gary_rom_alias(&self, addr: u32) -> u32 {
+        if C::BOARD.has_gary_5719()
+            && (GARY_ROM_ALIAS_BASE..GARY_ROM_ALIAS_TOP).contains(&addr)
+            && self.gary.decode(addr) == ChipSelect::Unmapped
+        {
+            addr - GARY_ROM_ALIAS_BASE + KICKSTART_BASE
+        } else {
+            addr
         }
-        Some((addr24 & 0x1FE) as u16)
     }
 
     /// Push the next rotational MFM word from the drive's encoded track
@@ -2050,6 +2088,7 @@ impl<C: Configuration> OcsCore<C> {
                 _ => 0xFFFF,
             };
         }
+        let addr24 = self.gary_rom_alias(addr24);
         if drive_memory_bus {
             self.memory.read_word(addr24)
         } else {
@@ -2306,10 +2345,11 @@ impl<C: Configuration> OcsCore<C> {
     /// Writes go through the watch-range diagnostic before landing.
     fn dispatch_memory(&mut self, tx: &BusTransaction) -> BusResponse {
         if tx.is_read {
+            let addr = self.gary_rom_alias(tx.addr);
             if tx.is_word {
-                BusResponse::Word(self.memory.read_word(tx.addr))
+                BusResponse::Word(self.memory.read_word(addr))
             } else {
-                BusResponse::Byte(self.memory.read_byte(tx.addr))
+                BusResponse::Byte(self.memory.read_byte(addr))
             }
         } else {
             self.record_debug_watch_write(tx.addr, tx.data, tx.is_word);
