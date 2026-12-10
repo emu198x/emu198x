@@ -95,4 +95,4 @@ Rules 25 to 29 covered porting from the pre-rewrite archives and are retired; th
 
 ## Knowledge
 
-Emu198x-only decisions live in [`decisions/`](decisions/) and are binding; the index is [`knowledge/index.md`](knowledge/index.md).
+Emu198x-only decisions live in [`decisions/`](decisions/) and are binding.
