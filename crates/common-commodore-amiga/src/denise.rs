@@ -819,10 +819,24 @@ impl<C: DeniseChip> Denise<C> {
             // pending word. Only framebuffer storage is viewport-clipped.
             // The bitplane pipeline uses DDF-relative coordinates, while the
             // sprite comparator consumes the extended absolute beam position.
+            //
+            // Denise copies a BPL1DAT word into its shifters when its own
+            // horizontal counter matches BPLCON1, so the copy keeps to a
+            // 16-pixel grid fixed to the raster, not to DDFSTRT. The A500
+            // photos of vAmigaTS Agnus/DDF/DDF ddf1, ddf3 and ddf5 show a lores
+            // picture fetched from $3C starting where one fetched from $40
+            // does (#2489). The comparator therefore counts from the start of
+            // the line: the distance from the DDF start plus the DDF start
+            // itself. For a DDFSTRT on the fetch grid this is the same phase
+            // as the DDF-relative count.
+            let shift_load_x = match raster_ddf_start {
+                Some(start) => pipeline_x + u32::from(start) * 2,
+                None => pipeline_x,
+            };
             let dbg = self.ocs.output_pixel_with_sample_gates(
                 pipeline_x,
                 raster_pipeline_y,
-                pipeline_x,
+                shift_load_x,
                 raster_pipeline_y,
                 beam_x_lores,
                 u32::from(raster_vpos),
