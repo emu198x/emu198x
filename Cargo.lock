@@ -1378,12 +1378,12 @@ dependencies = [
 [[package]]
 name = "emu198x-common-atari-2600"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9787df3f9577b1d0b2b54e711633dca88bae05714c7bfa54efb46601ebb9ed2e"
 dependencies = [
  "emu198x-atari-tia",
  "emu198x-mos-6502",
  "emu198x-mos-riot-6532",
- "emu198x-test-skip",
- "postcard",
  "serde",
  "serde-big-array",
 ]
@@ -1391,12 +1391,13 @@ dependencies = [
 [[package]]
 name = "emu198x-common-atari-5200"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "982cc14250790e4707e1b6e3217ad20d0c1a77de32b866fad3427c223fde6732"
 dependencies = [
  "emu198x-atari-antic",
  "emu198x-atari-gtia",
  "emu198x-atari-pokey",
  "emu198x-mos-6502",
- "postcard",
  "serde",
  "serde-big-array",
 ]
@@ -1570,18 +1571,18 @@ dependencies = [
 [[package]]
 name = "emu198x-common-msx"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a3a044929ee99d29870de958084b5975778c8bbd509f0df525af318936412080"
 dependencies = [
  "emu198x-gi-ay-3-8912",
  "emu198x-intel-8255",
  "emu198x-konami-scc",
  "emu198x-ricoh-rp5c01",
- "emu198x-test-skip",
  "emu198x-ti-tms9918",
  "emu198x-yamaha-v9938",
  "emu198x-yamaha-ym2413",
  "emu198x-z80-cadence",
  "emu198x-zilog-z80 0.9.1",
- "postcard",
  "serde",
 ]
 
@@ -2082,6 +2083,8 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-atari-2600"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a076b50e82c930a107da6f582a32e7313ec963ce888fb7e204e00ea307bac93d"
 dependencies = [
  "emu198x-common-atari-2600",
 ]
@@ -2089,6 +2092,8 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-atari-2600-pal"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f1a9ffdcf90140d933cd96752477e3f842941ece3bf64db06f69860c5f53017c"
 dependencies = [
  "emu198x-common-atari-2600",
 ]
@@ -2096,25 +2101,28 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-atari-5200-ca018087"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "18ce60adbd0e87e661bafb3cd2f34810c01734b6776240cfbb4ecebfad151cad"
 dependencies = [
  "emu198x-common-atari-5200",
- "postcard",
 ]
 
 [[package]]
 name = "emu198x-machine-atari-5200-ca020108"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "030ac14b4e13ca3f11eec05e228a3a972bec944d51da383f277ac2112dc5ec9c"
 dependencies = [
  "emu198x-common-atari-5200",
- "postcard",
 ]
 
 [[package]]
 name = "emu198x-machine-atari-5200-ca021374"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2fcf9df193e01c8902c7bb9c677ebac48faba93cbf995988e8906558683570c6"
 dependencies = [
  "emu198x-common-atari-5200",
- "postcard",
 ]
 
 [[package]]
@@ -2365,19 +2373,19 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-mitsubishi-ml-f80"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e1f925efaf27ba7c342c26d58ec34883de8bc7f3bc242b0751d93d9dd2bb40c8"
 dependencies = [
  "emu198x-common-msx",
- "emu198x-test-skip",
- "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
 name = "emu198x-machine-mitsubishi-ml-fx1"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4bea97b0a26582413f76671d375f4c21418951915b3467a77be60b3fb5e1afb9"
 dependencies = [
  "emu198x-common-msx",
- "emu198x-test-skip",
- "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
@@ -2471,10 +2479,10 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-panasonic-fs-a1"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0c8d8ae0d79088a37536cd86197c362181e2362431aef28a4b2bf1a7d8c70e04"
 dependencies = [
  "emu198x-common-msx",
- "emu198x-test-skip",
- "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
@@ -2495,10 +2503,10 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-philips-vg-8235-00"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "542cad17b7ec12a63d4a7d675289a60be833e193185c741dfb53bbd9e33be321"
 dependencies = [
  "emu198x-common-msx",
- "emu198x-test-skip",
- "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
@@ -2771,28 +2779,28 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-sony-hb-10"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bb768439e32f4d6ed721094dd76b6fc3ab2aee6095ccd21f01157678f99ddaf0"
 dependencies = [
  "emu198x-common-msx",
- "emu198x-test-skip",
- "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
 name = "emu198x-machine-sony-hb-10p"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5c44423decfcbe4f22c9f84171c367662ffbda4a8ea59638bd06ab3cc57ba866"
 dependencies = [
  "emu198x-common-msx",
- "emu198x-test-skip",
- "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
 name = "emu198x-machine-sony-hb-f1"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8b0d738780a09c491d46d32cd0f4034510d2dde8b7f7a0695bba5f783cb027b8"
 dependencies = [
  "emu198x-common-msx",
- "emu198x-test-skip",
- "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
@@ -2908,19 +2916,19 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-toshiba-hx-10"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "24d5b84383ad1a46f130aca1cb794fbf978a5a7f7fce1e6464a41a62ab9dff47"
 dependencies = [
  "emu198x-common-msx",
- "emu198x-test-skip",
- "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
 name = "emu198x-machine-yamaha-cx5m"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7ff7daed4de505daa5d8cb1cd10a846f5d1f9c7e9d3aeb7ccb1895cd1111cdf5"
 dependencies = [
  "emu198x-common-msx",
- "emu198x-test-skip",
- "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
@@ -3460,6 +3468,8 @@ dependencies = [
 [[package]]
 name = "emu198x-runtime-atari-2600"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ceaed50db90a568d898a372e0ec8f84800be05ee18c8c27586d1baf1649e7bae"
 dependencies = [
  "emu198x-atari-tia",
  "emu198x-common-atari-2600",
@@ -3474,6 +3484,8 @@ dependencies = [
 [[package]]
 name = "emu198x-runtime-atari-5200"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "96860a6532533ea680ae022f08be01573e84fbbc6aba44730535449f469c777d"
 dependencies = [
  "emu198x-atari-gtia",
  "emu198x-common-atari-5200",
@@ -3676,6 +3688,8 @@ dependencies = [
 [[package]]
 name = "emu198x-runtime-msx"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9781cc0701c0a3c09e18a7270cc39bdbf59ba08b9360f0eb62ff296362522a27"
 dependencies = [
  "emu198x-common-msx",
  "emu198x-machine-mitsubishi-ml-f80",
@@ -3688,13 +3702,11 @@ dependencies = [
  "emu198x-machine-toshiba-hx-10",
  "emu198x-machine-yamaha-cx5m",
  "emu198x-shell",
- "emu198x-test-skip",
  "emu198x-ti-tms9918",
  "emu198x-zilog-z80 0.9.1",
  "postcard",
  "serde",
  "serde_json",
- "sha2",
 ]
 
 [[package]]

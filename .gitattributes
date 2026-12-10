@@ -7,15 +7,8 @@
 # The Dragon 32's synthetic firmware.
 /test-data/synthetic-firmware/dragon-32.rom binary
 /test-data/synthetic-firmware/dragon-32-control.rom binary
-# Frozen whole-state and native-output regression data.
-/test-data/msx/board-split-v10/*.state binary
-/test-data/msx/board-split-v10/*.frames binary
-/test-data/msx/board-split-v10/*.audio binary
 
 # Original Atari board state and native-output continuations.
-/test-data/atari-2600/board-split-v2/*.state binary
-/test-data/atari-2600/board-split-v2/*.frames binary
-/test-data/atari-2600/board-split-v2/*.audio binary
 /test-data/atari-7800/board-split-v6/*.state binary
 /test-data/atari-7800/board-split-v6/*.frames binary
 /test-data/atari-7800/board-split-v6/*.audio binary
@@ -81,8 +74,6 @@ test-data/sega-sg-1000/board-v5/*.output binary
 # Frozen board states, native output and synthetic images for the Atari 5200,
 # Atari 2600, PET, VIC-20 and Sega 8-bit families. Their opening bytes can
 # lack a NUL, so Git's own guess is not enough on a Windows checkout.
-/test-data/atari/5200-board-owners/*.state binary
-/test-data/atari/5200-board-owners/*.bin binary
 /test-data/atari/dli-timing/*.bin binary
 /test-data/atari/gtia-modes/*.bin binary
 /test-data/atari/pm-dma/*.bin binary
