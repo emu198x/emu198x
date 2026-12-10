@@ -261,8 +261,11 @@ def nightly_workflow(entry: dict, deps: set[str] = frozenset()) -> str | None:
     inside it; a corpus whose tests read only the latter can omit `env_var`.
     A `bare` tarball has no top-level directory of its own, so it is unpacked
     into one named for the artifact. `expect_tests` is how many tests the job
-    must select, for one that picks them by name. A family whose jobs these
-    keys cannot express lists `workflows` instead: files copied verbatim.
+    must select, for one that picks them by name. `checksums` names a
+    `sha256sum` list in the new repository, with paths relative to the
+    unpacked corpus, that every file must match: the store's own checksum
+    covers only the tarball. A family whose jobs these keys cannot express
+    lists `workflows` instead: files copied verbatim.
     """
     corpora = entry.get("corpus", [])
     if not corpora:
@@ -277,6 +280,11 @@ def nightly_workflow(entry: dict, deps: set[str] = frozenset()) -> str | None:
         unpack = f"tar --zstd -xf '{corpus["artifact"]}.tar.zst'"
         if corpus.get("bare"):
             unpack = f"mkdir -p '{corpus["artifact"]}'\n          {unpack} -C '{corpus["artifact"]}'"
+        if "checksums" in corpus:
+            unpack += (
+                f"\n          (cd '{corpus["artifact"]}' && "
+                f'sha256sum -c "${{GITHUB_WORKSPACE}}/{corpus["checksums"]}")'
+            )
         if len(exports) == 1:
             exports = [f'{exports[0]} >> "$GITHUB_ENV"']
         else:
