@@ -67,6 +67,7 @@ fn save_records_a_readable_tap_on_a_writable_tape() {
     let tap_bytes = session
         .machine()
         .flush_tape_image()
+        .expect("the recorded tape should encode")
         .expect("writable tape should flush a .tap image");
     // A valid TAP header, and a payload big enough that the KERNAL clearly laid
     // down its leader + program (each pulse is at least one payload byte).
@@ -150,6 +151,7 @@ fn kernal_loads_back_a_tape_it_saved() {
     let tap_bytes = session
         .machine()
         .flush_tape_image()
+        .expect("the recorded tape should encode")
         .expect("writable tape should flush a .tap image");
 
     // A fresh machine, the recorded tape, and the stock KERNAL's LOAD + RUN.
