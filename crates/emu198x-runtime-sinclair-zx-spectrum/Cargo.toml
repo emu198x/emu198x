@@ -1,6 +1,6 @@
 [package]
 name = "emu198x-runtime-sinclair-zx-spectrum"
-description = "Sinclair ZX Spectrum runtime metadata and future family runtime layer"
+description = "Sinclair ZX Spectrum family runtime over concrete board owners"
 edition.workspace = true
 # Published, and versioned on its own, since 2026-12-10, when its family
 # moved to its own repository
