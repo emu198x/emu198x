@@ -15,7 +15,7 @@ emu198x-common-commodore-iec = { path = "../emu198x-common-commodore-iec", versi
 emu198x-common-commodore-iec-drive = { path = "../emu198x-common-commodore-iec-drive", version = "0.53.0" }
 format198x-commodore-c64-d64 = "0.1.0"
 format198x-commodore-c128-d71 = "0.1.0"
-format198x-commodore-c64-g64 = "0.1.0"
+format198x-commodore-c64-g64 = "0.2.0"
 emu198x-mos-6502 = "0.6.1"
 emu198x-mos-via-6522 = "0.1.0"
 emu198x-mos-cia-6526 = "0.1.0"

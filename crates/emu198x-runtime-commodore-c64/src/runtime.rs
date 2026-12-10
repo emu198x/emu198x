@@ -503,8 +503,11 @@ impl C64Runtime {
     /// Flushes the recorded SAVE tape to `.tap` bytes for the writable work
     /// image, or `None` when no writable tape is mounted. Rides the same
     /// write-back model as [`Self::flush_drive8_image`].
-    #[must_use]
-    pub fn flush_tape_image(&self) -> Option<Vec<u8>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the recorded tape cannot be written as TAP.
+    pub fn flush_tape_image(&self) -> Result<Option<Vec<u8>>, String> {
         self.machine.flush_tape_image()
     }
 }
