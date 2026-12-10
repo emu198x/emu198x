@@ -18,96 +18,6 @@
 # when the crates do.
 
 [[repo]]
-name = "dragon"
-crates = [
-    "emu198x-common-dragon",
-    "emu198x-machine-dragon-32",
-    "emu198x-machine-dragon-64",
-    "emu198x-runtime-dragon",
-]
-summary = "The Dragon family: shared Dragon wiring, the Dragon 32 and 64 boards, and the headless runtime."
-consumers = "Used by the Emu198x Dragon binary and the browser fleet."
-# 80.39% line coverage across the family's crates on 2026-12-09, measured
-# in the extracted repository without a corpus.
-coverage_floor = 80
-data = [
-    "test-data/dragon",
-    "test-data/synthetic-firmware/build-synthetic-firmware.py",
-    "test-data/synthetic-firmware/dragon-32-control.rom",
-    "test-data/synthetic-firmware/dragon-32.rom",
-]
-
-[[repo]]
-name = "tandy-coco"
-crates = [
-    "emu198x-common-tandy-coco",
-    "emu198x-machine-tandy-coco-1",
-    "emu198x-machine-tandy-coco-2",
-    "emu198x-runtime-tandy-coco",
-]
-summary = "The Tandy CoCo family: shared CoCo wiring, the CoCo 1 and 2 boards, and the headless runtime."
-consumers = "Used by the Emu198x Tandy CoCo binary and the browser fleet."
-# 82.08% line coverage across the family's crates on 2026-12-09, measured
-# in the extracted repository without a corpus.
-coverage_floor = 82
-# The CoCo boards' tests boot the Dragon 32's synthetic ROMs, which were the
-# CoCo's first firmware; they keep their Dragon names here.
-data = [
-    "test-data/tandy-coco",
-    "test-data/synthetic-firmware/build-synthetic-firmware.py",
-    "test-data/synthetic-firmware/dragon-32-control.rom",
-    "test-data/synthetic-firmware/dragon-32.rom",
-]
-
-[[repo]]
-name = "sinclair-zx80"
-crates = [
-    "emu198x-common-sinclair-zx80",
-    "emu198x-machine-sinclair-zx80",
-    "emu198x-machine-sinclair-zx80-usa",
-    "emu198x-runtime-sinclair-zx80",
-]
-summary = "The Sinclair ZX80 family: shared ZX80 wiring, the UK and US boards, and the headless runtime."
-consumers = "Used by the Emu198x ZX80 binary and the browser fleet."
-# 78.11% line coverage across the family's crates on 2026-12-09, measured
-# in the extracted repository without a corpus.
-coverage_floor = 78
-# The tests boot the ZX80's synthetic ROMs and replay the saved board states.
-# The .asm files are the sources the build script's byte images come from.
-data = [
-    "test-data/zx80",
-    "test-data/synthetic-firmware/build-synthetic-firmware.py",
-    "test-data/synthetic-firmware/sinclair-zx80-control.rom",
-    "test-data/synthetic-firmware/sinclair-zx80-display.asm",
-    "test-data/synthetic-firmware/sinclair-zx80.rom",
-]
-
-[[repo]]
-name = "sinclair-zx81"
-crates = [
-    "emu198x-common-sinclair-zx81",
-    "emu198x-machine-sinclair-zx81",
-    "emu198x-machine-timex-ts1000",
-    "emu198x-runtime-sinclair-zx81",
-]
-summary = "The Sinclair ZX81 family: shared ZX81 wiring, the ZX81 and Timex TS1000 boards, and the headless runtime."
-consumers = "Used by the Emu198x ZX81 binary and the browser fleet."
-# 80.18% line coverage across the family's crates on 2026-12-09, measured
-# in the extracted repository without a corpus.
-coverage_floor = 80
-# The tests boot the ZX81's synthetic ROMs and replay the saved board states.
-# The .asm files are the sources the build script's byte images come from.
-data = [
-    "test-data/zx81",
-    "test-data/synthetic-firmware/build-synthetic-firmware.py",
-    "test-data/synthetic-firmware/sinclair-zx81-control.rom",
-    "test-data/synthetic-firmware/sinclair-zx81-display.asm",
-    "test-data/synthetic-firmware/sinclair-zx81-keyboard.asm",
-    "test-data/synthetic-firmware/sinclair-zx81-keyboard.rom",
-    "test-data/synthetic-firmware/sinclair-zx81.rom",
-]
-
-[[repo]]
 name = "msx"
 crates = [
     "emu198x-common-msx",
@@ -363,27 +273,6 @@ data = [
     "test-data/sega/synthetic-cart/build-synthetic-cart.py",
     "test-data/sega/synthetic-cart/sg-1000.sg",
 ]
-
-# The Acorn cassette crate publishes first, from here, because the Atom,
-# Electron and BBC Micro repositories all depend on it (the plan's Acorn
-# boundary of 2026-12-09). Its `uef` feature reads and writes UEF images over
-# format198x-acorn-uef; the family's own CI runs the default features only.
-# The two UEF tests that read a real tape stay ignored and take it from
-# ACORN_UEF; no corpus carries it.
-[[repo]]
-name = "acorn-cassette"
-crates = [
-    "emu198x-common-acorn-cassette",
-]
-summary = "The Acorn cassette crate: the Kansas City tape waveform and demodulator the Atom, Electron and BBC Micro share, with optional UEF support."
-consumers = "Used by the Acorn Atom, Electron and BBC Micro repositories."
-# 91.21% line coverage across the family's crates on 2026-12-09, measured
-# in the extracted repository without a corpus, with default features as the
-# shared CI runs them.
-coverage_floor = 91
-# The `uef` feature is off by default and no crate here enables it, so CI
-# builds and tests with every feature as well.
-all_features = true
 
 [[repo]]
 name = "acorn-atom"

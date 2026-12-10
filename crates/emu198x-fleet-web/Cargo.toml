@@ -70,7 +70,7 @@ runtime-commodore-amiga = { path = "../runtime-commodore-amiga", version = "0.53
 emu198x-runtime-commodore-c64 = { path = "../emu198x-runtime-commodore-c64", version = "0.53.0", optional = true }
 emu198x-runtime-commodore-pet = { path = "../emu198x-runtime-commodore-pet", version = "0.53.0", optional = true }
 emu198x-runtime-commodore-vic-20 = { path = "../emu198x-runtime-commodore-vic-20", version = "0.53.0", optional = true }
-emu198x-runtime-dragon = { path = "../emu198x-runtime-dragon", version = "0.53.0", optional = true }
+emu198x-runtime-dragon = { version = "0.53.3", optional = true }
 emu198x-runtime-jupiter-ace = { version = "0.48.8", optional = true }
 emu198x-runtime-mattel-aquarius = { version = "0.48.10", optional = true }
 emu198x-runtime-memotech-mtx = { version = "0.48.12", optional = true }
@@ -84,12 +84,12 @@ runtime-sega-mega-drive = { path = "../runtime-sega-mega-drive", version = "0.53
 emu198x-runtime-sega-master-system = { path = "../emu198x-runtime-sega-master-system", version = "0.53.0", optional = true }
 emu198x-runtime-sega-sg-1000 = { path = "../emu198x-runtime-sega-sg-1000", version = "0.53.0", optional = true }
 emu198x-runtime-sinclair-zx-spectrum = { path = "../emu198x-runtime-sinclair-zx-spectrum", version = "0.53.0", optional = true }
-emu198x-runtime-sinclair-zx80 = { path = "../emu198x-runtime-sinclair-zx80", version = "0.53.0", optional = true }
-emu198x-runtime-sinclair-zx81 = { path = "../emu198x-runtime-sinclair-zx81", version = "0.53.0", optional = true }
+emu198x-runtime-sinclair-zx80 = { version = "0.53.3", optional = true }
+emu198x-runtime-sinclair-zx81 = { version = "0.53.3", optional = true }
 runtime-snk-neo-geo = { path = "../runtime-snk-neo-geo", version = "0.53.0", optional = true }
 emu198x-runtime-sord-m5 = { version = "0.48.8", optional = true }
 emu198x-runtime-spectravideo-svi-328 = { version = "0.48.8", optional = true }
-emu198x-runtime-tandy-coco = { path = "../emu198x-runtime-tandy-coco", version = "0.53.0", optional = true }
+emu198x-runtime-tandy-coco = { version = "0.53.3", optional = true }
 emu198x-runtime-tatung-einstein = { version = "0.48.9", optional = true }
 # The capability conformance test probes every family, so its build links them
 # all whichever features the caller selected. A dev-dependency on this crate

@@ -512,7 +512,6 @@ if [[ "${mode}" != "local" ]]; then
             -p emu198x-runtime-nintendo-nes \
             -p runtime-commodore-amiga \
             -p emu198x-runtime-nintendo-game-boy \
-            -p emu198x-runtime-dragon \
             --lib
 fi
 
@@ -725,25 +724,8 @@ if [[ "${mode}" != "unit" ]]; then
 
     dragon_joystick_game_cas="${EMU198X_DRAGON_JOYSTICK_GAME_CAS:-}"
 
-    if [[ -n "${dragon_rom}" && -f "${dragon_rom}" ]]; then
-        run_step "dragon-real-rom-runtime" \
-            env EMU198X_DRAGON32_ROM="${dragon_rom}" \
-            cargo test -p emu198x-runtime-dragon --test golden_basic \
-                dragon32_real_rom_reaches_basic_prompt_and_captures_frame -- --exact
-    else
-        skip_step "dragon-real-rom-runtime" "missing Dragon 32 ROM; set EMU198X_DRAGON32_ROM"
-    fi
-
-    if [[ -n "${dragon64_compat_rom}" && -f "${dragon64_compat_rom}" && -n "${dragon64_rom}" && -f "${dragon64_rom}" ]]; then
-        run_step "dragon64-real-rom-runtime" \
-            env \
-                EMU198X_DRAGON64_COMPAT_ROM="${dragon64_compat_rom}" \
-                EMU198X_DRAGON64_ROM="${dragon64_rom}" \
-            cargo test -p emu198x-runtime-dragon --test golden_basic \
-                dragon64_exec_48000_enters_sixty_four_kib_mode -- --exact
-    else
-        skip_step "dragon64-real-rom-runtime" "missing Dragon 64 ROM pair; set EMU198X_DRAGON64_COMPAT_ROM and EMU198X_DRAGON64_ROM"
-    fi
+    # The Dragon runtime's real-ROM `golden_basic` tests live in
+    # emu198x/dragon with the crate, which this workspace takes from crates.io.
 
     if [[ -n "${dragon_rom}" && -f "${dragon_rom}" && -n "${dragon_textstar_cas}" && -f "${dragon_textstar_cas}" ]]; then
         run_step_expect_file "dragon-textstar-cload-run" \

@@ -1350,8 +1350,9 @@ dependencies = [
 [[package]]
 name = "emu198x-common-acorn-cassette"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c006d459516778e5a071a3623d860a9418c8798640d491a8043eda595f6a16d4"
 dependencies = [
- "flate2",
  "format198x-acorn-uef",
  "format198x-csw",
  "serde",
@@ -1541,6 +1542,8 @@ dependencies = [
 [[package]]
 name = "emu198x-common-dragon"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3e3db9a3513b5d9238b8f295221bd6bb71f06ed33666ccf0c5e8bd78235c8b70"
 dependencies = [
  "emu198x-mos-acia-6551",
  "emu198x-motorola-6809",
@@ -1548,9 +1551,7 @@ dependencies = [
  "emu198x-motorola-sam-6883",
  "emu198x-motorola-vdg-6847",
  "format198x-dragon-data-dragon-disk",
- "postcard",
  "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -1724,28 +1725,26 @@ dependencies = [
 [[package]]
 name = "emu198x-common-sinclair-zx80"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "146fc6516e9de4a5c3131131bdf62e837d445b20727e3146b76addae07964fc2"
 dependencies = [
  "emu198x-sinclair-zx81-ula",
- "emu198x-test-skip",
  "emu198x-z80-cadence",
  "emu198x-zilog-z80 0.9.1",
  "format198x-sinclair-zx80-o",
- "png",
- "postcard",
  "serde",
 ]
 
 [[package]]
 name = "emu198x-common-sinclair-zx81"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7b859e94acadebed94dce5c9593641e3d6f22dc730991dc353c6cbaa10921bb8"
 dependencies = [
  "emu198x-sinclair-zx81-ula",
- "emu198x-test-skip",
  "emu198x-z80-cadence",
  "emu198x-zilog-z80 0.9.1",
  "format198x-sinclair-zx81-p",
- "png",
- "postcard",
  "serde",
 ]
 
@@ -1781,15 +1780,15 @@ dependencies = [
 [[package]]
 name = "emu198x-common-tandy-coco"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8c449e542c68508fe1dbd9a8cfe00852997ad70d2ed3bc86382bbc0de65b8502"
 dependencies = [
  "emu198x-motorola-6809",
  "emu198x-motorola-pia-6821",
  "emu198x-motorola-sam-6883",
  "emu198x-motorola-vdg-6847",
  "format198x-dragon-data-dragon-disk",
- "postcard",
  "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -2305,19 +2304,19 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-dragon-32"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dddc729304dff64026a4fce058880ba61455111498a459d0babd87acc63c0b78"
 dependencies = [
  "emu198x-common-dragon",
- "emu198x-motorola-vdg-6847",
- "postcard",
 ]
 
 [[package]]
 name = "emu198x-machine-dragon-64"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "141216ffec64c5db4e5ef817bcf2906c799d5ce911a989277ff8414799bf48a6"
 dependencies = [
  "emu198x-common-dragon",
- "emu198x-motorola-vdg-6847",
- "postcard",
 ]
 
 [[package]]
@@ -2745,6 +2744,8 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-sinclair-zx80"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "67a29e1c1b11295b514aeef3ce98016cad6b15b5773ea986fc7de63b9f453b34"
 dependencies = [
  "emu198x-common-sinclair-zx80",
 ]
@@ -2752,6 +2753,8 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-sinclair-zx80-usa"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ca36d6306922aecb6fd656fcc8a403b43b8fbc5b2be4960437f886941de3f92f"
 dependencies = [
  "emu198x-common-sinclair-zx80",
 ]
@@ -2759,6 +2762,8 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-sinclair-zx81"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "946d8280977f9f83261d8d3c4791d35fec52fda12ea7c83b0bc7a1e44a618458"
 dependencies = [
  "emu198x-common-sinclair-zx81",
 ]
@@ -2829,19 +2834,19 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-tandy-coco-1"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e1c9ad2392191c16c162e689b899ae61cc3bf247f967b0d59174bc5112251e2b"
 dependencies = [
  "emu198x-common-tandy-coco",
- "emu198x-motorola-vdg-6847",
- "postcard",
 ]
 
 [[package]]
 name = "emu198x-machine-tandy-coco-2"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b61c4da50c2e821e1a6556c8ac062a4ec1f20f20e947c6a20e7b2642449205c8"
 dependencies = [
  "emu198x-common-tandy-coco",
- "emu198x-motorola-vdg-6847",
- "postcard",
 ]
 
 [[package]]
@@ -2884,6 +2889,8 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-timex-ts1000"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9b986e80e6c3f22d44687a3598288d89006b66655f1d1d3cfe46f8ebc550728b"
 dependencies = [
  "emu198x-common-sinclair-zx81",
 ]
@@ -3602,18 +3609,18 @@ dependencies = [
 [[package]]
 name = "emu198x-runtime-dragon"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1e226a438d707f7f51a62a6873d22f8023d6a8dd2829124ae05912b07a10cf73"
 dependencies = [
  "emu198x-common-dragon",
  "emu198x-machine-dragon-32",
  "emu198x-machine-dragon-64",
  "emu198x-motorola-vdg-6847",
  "emu198x-shell",
- "emu198x-test-skip",
  "format198x-dragon-data-dragon-bin",
  "format198x-dragon-data-dragon-cas",
  "format198x-dragon-data-dragon-disk",
  "format198x-dragon-data-dragon-pak",
- "png",
  "postcard",
  "serde",
  "serde_json",
@@ -3873,6 +3880,8 @@ dependencies = [
 [[package]]
 name = "emu198x-runtime-sinclair-zx80"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d6f7a172990256b54e65c9004915ef734b66997a2c0f97c035193a6eaa5da27e"
 dependencies = [
  "emu198x-common-sinclair-zx80",
  "emu198x-machine-sinclair-zx80",
@@ -3888,12 +3897,13 @@ dependencies = [
 [[package]]
 name = "emu198x-runtime-sinclair-zx81"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "689ab0f252c5695a1c73adb7244bc65282e2ad2baf2f2753a65002796efd10e8"
 dependencies = [
  "emu198x-common-sinclair-zx81",
  "emu198x-machine-sinclair-zx81",
  "emu198x-machine-timex-ts1000",
  "emu198x-shell",
- "emu198x-test-skip",
  "emu198x-zilog-z80 0.9.1",
  "format198x-sinclair-zx81-p",
  "postcard",
@@ -3939,6 +3949,8 @@ dependencies = [
 [[package]]
 name = "emu198x-runtime-tandy-coco"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "79a97a71fe549606398c51b10d61a0fed54ad3fd8321792ea06c2c8eeca6287d"
 dependencies = [
  "emu198x-common-tandy-coco",
  "emu198x-machine-tandy-coco-1",

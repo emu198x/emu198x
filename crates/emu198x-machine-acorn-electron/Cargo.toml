@@ -10,7 +10,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-emu198x-common-acorn-cassette = { path = "../emu198x-common-acorn-cassette", version = "0.53.0" }
+emu198x-common-acorn-cassette = "0.53.3"
 emu198x-mos-6502 = "0.6.1"
 emu198x-western-digital-wd1770 = "0.1.0"
 format198x-acorn-adfs = "0.1.0"
@@ -18,7 +18,7 @@ serde = { workspace = true }
 serde-big-array = { workspace = true }
 
 [dev-dependencies]
-emu198x-common-acorn-cassette = { path = "../emu198x-common-acorn-cassette", version = "0.53.0", features = ["uef"] }
+emu198x-common-acorn-cassette = { version = "0.53.3", features = ["uef"] }
 postcard = { workspace = true }
 
 [lints]

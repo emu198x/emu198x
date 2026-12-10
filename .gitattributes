@@ -4,19 +4,7 @@
 # Generated text is compared byte-for-byte with these reviewed reference files.
 /crates/emu198x-shell/tests/snapshots/isa-disasm-*.txt text eol=lf
 
-# Frozen postcard state is binary even when its opening ROM bytes have no NUL.
-/test-data/dragon/board-split-v2/*.state binary
-/test-data/dragon/board-split-v2/*.frames binary
-/test-data/dragon/board-split-v2/*.audio binary
-/test-data/dragon/board-split-v2/foreign/*.state binary
-
-# The Tandy CoCo's frozen saves, and the one save the Dragon's emulator wrote.
-/test-data/tandy-coco/boards-v1/*.state binary
-/test-data/tandy-coco/boards-v1/*.frames binary
-/test-data/tandy-coco/boards-v1/*.audio binary
-/test-data/tandy-coco/boards-v1/written-by-emu198x-dragon/*.state binary
-/test-data/tandy-coco/boards-v1/control.rom binary
-/test-data/dragon/board-split-v2/control.rom binary
+# The Dragon 32's synthetic firmware.
 /test-data/synthetic-firmware/dragon-32.rom binary
 /test-data/synthetic-firmware/dragon-32-control.rom binary
 # Frozen whole-state and native-output regression data.
@@ -31,14 +19,6 @@
 /test-data/atari-7800/board-split-v6/*.state binary
 /test-data/atari-7800/board-split-v6/*.frames binary
 /test-data/atari-7800/board-split-v6/*.audio binary
-
-# Original ZX board states and complete output.
-/test-data/zx80/board-split-v4/*.state binary
-/test-data/zx80/board-split-v4/*.frames binary
-/test-data/zx80/board-split-v4/*.audio binary
-/test-data/zx81/board-split-v5/*.state binary
-/test-data/zx81/board-split-v5/*.frames binary
-/test-data/zx81/board-split-v5/*.audio binary
 
 # ZX Spectrum family: frozen postcard state and complete output, golden
 # screens, the Spectron reference screens and the tape and program binaries.
