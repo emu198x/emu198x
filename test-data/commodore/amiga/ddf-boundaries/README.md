@@ -41,5 +41,5 @@ start/end pointers over an already-running cross-wrap sequence cannot measure
 display bytes. Combined-service expectations are supported separately by the
 registered `rga-conflicts` corpus.
 
-Primary provenance and interpretation are in the
-[shared observations](../../../../../../reference/by-system/commodore-amiga/2026-copper-blitter-wake-observations.md).
+Primary provenance and interpretation are in the project's own measurements
+of completion-dependent Copper wake behaviour (unpublished).

@@ -654,7 +654,7 @@ fn kempston_attaches_on_first_gamepad_event_128k() -> Result<(), Box<dyn Error>>
 /// Sinclair 7K010E, Amstrad 40077, Timex SCLD) all index when deciding
 /// whether to withhold the CPU clock at each 16-pixel phase. The
 /// canonical T-state delay sequences documented in
-/// `knowledge/systems/spectrum/contention.md` — `[6,5,4,3,2,1,0,0]` for
+/// the project's local working notes (since retired) — `[6,5,4,3,2,1,0,0]` for
 /// 48K/128K and `[1,0,7,6,5,4,3,2]` for +2A/+3 — fall out of these
 /// masks once sampled at the two-pixel-per-T-state rate. If either
 /// table shifts, the contention window over T=14335..14400 shifts with
@@ -675,7 +675,7 @@ fn contention_table_matches_canonical_for_known_window() {
     assert_eq!(
         DELAY_TABLE_48K, expected_48k,
         "DELAY_TABLE_48K must match the canonical 16-entry mask — \
-         see knowledge/systems/spectrum/contention.md and \
+         see the project's local working notes on contention (since retired) and \
          decisions/spectrum-architecture-review.md Seam 5"
     );
 

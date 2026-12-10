@@ -1,5 +1,7 @@
 //! VIC-II electrical palette, calibrated to the 6569R3 measurement table.
-//! See umbrella reference/by-system/commodore-c64/vic-ii-video-levels.md.
+//! The levels are the `6569R3 (PAL)` table in VICE 3.10's
+//! `src/vicii/vicii-color.c`: reference-implementation precedent, not an
+//! independent measurement.
 //! Chroma phase/gain use VICE precedent; these are receiver calibration choices.
 use std::sync::LazyLock;
 pub(crate) static LEVELS: LazyLock<[[f32; 4]; 16]> = LazyLock::new(|| palette(false));

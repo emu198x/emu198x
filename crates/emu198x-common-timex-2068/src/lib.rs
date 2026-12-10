@@ -1,7 +1,7 @@
 //! Shared wiring for fixed TC2068 (PAL) and TS2068 (NTSC) owners.
 //!
 //! Source references:
-//! - `knowledge/systems/spectrum/variants.md`
+//! - the project's local working notes (since retired)
 //! - Adapted from `../Emu198x-Older/crates/emu198x-machine-timex-ts2068/src/lib.rs`
 //!
 //! Hardware:

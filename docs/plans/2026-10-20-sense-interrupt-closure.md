@@ -59,8 +59,10 @@ User approved explicit READY input and Spectrum native v6→v7 rejection on
 not the older application note's Specify-only start. Preserve READY input through
 reset, reset sampled levels and rational poll phase; at4MHz each logical drive is
 sampled every2.048ms between commands. This supplies nominal digital cadence,
-not a physical +3 timing/revision trace. Source provenance is retained at umbrella
-reference/by-topic/fdc-765/nec-upd765ab-datasheet-transcription.source.json.
+not a physical +3 timing/revision trace. The source is an HTML transcription of
+the NEC µPD765A/µPD765B datasheet at
+<https://www.tiffe.de/Robotron/Bausteinuebersicht/FDC/necfdc.htm>; the original
+scan is not identified.
 
 set_ready(unit,bool) is independent of image bytes. Legacy callers without an
 external input retain their existing image-presence default; +3 supplies motor

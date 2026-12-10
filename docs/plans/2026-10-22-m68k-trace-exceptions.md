@@ -3,7 +3,7 @@
 Lane: engineering frontier (Amiga compatibility, #1966). Re-consulted
 RULES.md: the reference emulators for this CPU work are vAmiga's Moira core
 (`emulators/amiga/vAmiga/Core/Components/CPU/Moira`) and the MC68000 User's
-Manual, 9th edition, §6.3.8, in `reference/by-topic/cpu-68000/`. No archive
+Manual, 9th edition (Motorola), §6.3.8. No archive
 port.
 
 ## Problem

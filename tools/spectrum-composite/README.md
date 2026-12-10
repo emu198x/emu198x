@@ -177,12 +177,13 @@ tools/spectrum-composite/target/release/decode-gpu \
 
 ## Evidence and assumptions
 
-Primary prose evidence is held in the shared library:
+Primary prose evidence comes from Chris Smith's *The ZX Spectrum ULA: How to
+design a microcomputer* (ZX Design and Media):
 
-- [Smith Chapter 16](../../../../reference/by-system/sinclair-zx-spectrum/zx-spectrum-ula-chapter-16-analogue-video.md):
+- Smith Chapter 16, "Analogue Video":
   Tables 16-1, 16-2 and the non-inverted half of 16-3; luminance inversion;
   bright affecting Y without changing U/V; black/white zero chroma.
-- [Smith Chapter 11](../../../../reference/by-system/sinclair-zx-spectrum/zx-spectrum-ula-chapter-11-video-synchronisation.md):
+- Smith Chapter 11, "Video Synchronisation":
   Table 11-1 for horizontal blanking/sync, plus Chapter 16's burst window.
 
 Implementation precedent consulted:

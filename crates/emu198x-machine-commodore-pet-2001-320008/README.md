@@ -7,8 +7,8 @@ assemblies (320081, 320132, 320137) are separate machines; the later dynamic-RAM
 
 The family runtime profile is `commodore-pet-2001-320008-8k`; its machine ID is
 `commodore-pet-2001-320008`. Source: Commodore schematic 320026 sheets 2/3,
-common logic 320130 sheet 1, and original parts cross-reference in the shared
-`reference/by-system/commodore-pet/` library. VICE supplies implementation
+common logic 320130 sheet 1, and original parts cross-reference (Commodore Business Machines).
+VICE supplies implementation
 cross-checks, not hardware authority.
 
 RAM occupies 0000–1FFF. The same 1 KiB display store repeats across
