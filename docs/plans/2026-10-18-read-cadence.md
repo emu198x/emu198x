@@ -27,8 +27,8 @@ policy remains an approximation, not a conformance claim.
    an owning PR. Track normal v0.38.0 publication separately. Clean task builds
    and worktree after commits/evidence are retained remotely.
 
-Primary sources held in umbrella reference/by-topic/fdc-765:
-NEC December 1978 datasheet p.12 (13/27 us); NEC March 1979 application note
+Primary sources: NEC December 1978 datasheet p.12 (13/27 us); NEC March 1979
+µPD765 application note (NEC Microcomputers, Inc.)
 p.1 (16/32 us nominal, 13/29 us worst case), p.3 (8 MHz clock). The figures
 are at the documented standard-drive rate, not direct +3 service deadlines.
 +3 service schematic p.19 shows the SED9420 clock path. MAME specpls3.cpp

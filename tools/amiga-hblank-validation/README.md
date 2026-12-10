@@ -20,6 +20,5 @@ observations to the Rust consumer. Run verifier checks with:
 python3.13 -m unittest discover -s tools/amiga-hblank-validation
 ```
 
-Primary evidence and counter origins are recorded in
-`reference/by-system/commodore-amiga/2026-ecs-colour-blanking-observations.md`
-at the family root. The retained input packages are unchanged.
+Primary evidence and counter origins are recorded in the project's own
+measurements of ECS Copper colour and programmable blanking (unpublished). The retained input packages are unchanged.

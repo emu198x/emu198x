@@ -1,7 +1,7 @@
 //! Scorpion ZS-256 machine.
 //!
 //! Source references:
-//! - `knowledge/systems/spectrum/variants.md`
+//! - the project's local working notes (since retired)
 //! - Adapted from `../Emu198x-Older/crates/emu198x-machine-scorpion-zs256/src/lib.rs`
 //!
 //! Hardware:

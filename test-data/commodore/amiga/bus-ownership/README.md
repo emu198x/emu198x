@@ -42,6 +42,6 @@ area-blitter and combined-RGA provenance also relies on the existing shared
 stage corpora and live timing observations; this pass adds no new whole-raster
 conformance claim.
 
-The [primary observations](../../../../../../reference/by-system/commodore-amiga/2026-copper-blitter-wake-observations.md)
-record the measured failures and interpretation. `validation.json` records the
+The project's own measurements (unpublished), on completion-dependent Copper
+wake behaviour, record the measured failures and interpretation. `validation.json` records the
 release sweep, corrected failure names, limits and log hashes.

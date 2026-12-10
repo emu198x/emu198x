@@ -25,9 +25,9 @@ signal trace gives +2 assertion/release at native ULA edges 113091/113163
 and 254907/254979. The new +2 regression pins those values. SpecIde's
 Toastrack pulse is 35T; our independently validated Toastrack remains 36T.
 
-Primary family evidence and original replay adapters are retained in
-`198x/reference/by-system/sinclair-zx-spectrum/zx-spectrum-grey-plus2-timing-evidence.md`
-and `198x/ops/experiments/spectrum-grey-plus2-profile/`.
+Primary family evidence is the project's own measurements (unpublished), and
+original replay adapters are retained in
+`198x/ops/experiments/spectrum-grey-plus2-profile/`.
 These are published hardware reports plus implementation precedent, not a
 new physical-chip capture. They do not establish every board revision's timing.
 

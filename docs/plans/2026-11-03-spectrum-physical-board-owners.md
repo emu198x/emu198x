@@ -11,11 +11,11 @@ separate `issue5-6c001e6` and `issue5-6c001e7` fittings.
 RAM fitted on one PCB and a Spectrum+ case remain profiles of that PCB under
 RULES.md 34. Do not infer a PCB from a generic 16K/48K/Plus label.
 
-Primary sources: held Sinclair Issue 2/3/3B/4AB/5/6A schematic GIFs in
-/Volumes/Data/WOS-Archive/technical-docs/ and Smith chapter 24 printed 249–255
-(held photographed PDF). Navigation and confidence limits:
-reference/by-system/sinclair-zx-spectrum/zx-spectrum-board-revisions.md and
-zx-spectrum-ula-chapter-24-ula-versions.md. Inspect the originals before adding
+Primary sources: the Sinclair Research Issue 2/3/3B/4AB/5/6A schematics and
+chapter 24 of Chris Smith's *The ZX Spectrum ULA: How to design a
+microcomputer* (ZX Design and Media), printed 249–255. Navigation and
+confidence limits are in the project's reference notes on board revisions and
+ULA versions (unpublished). Inspect the originals before adding
 or changing a hardware fact. Cross-check vendored Fuse before changing timing.
 Do not mistake PCB issue numbers for ULA issue numbers, or assume a universal
 ULA fitting from a secondary account. AMI SAGA-1A and unverified fittings must

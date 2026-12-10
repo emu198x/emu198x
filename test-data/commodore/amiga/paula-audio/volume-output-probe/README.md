@@ -53,5 +53,4 @@ The Python checker rejects empty output and a single corrupted gate, and
 checks exact scenario/clock inventories. `comparison.json` retains source
 and artifact hashes. A second regeneration must match the artifacts exactly.
 Primary evidence and the remaining phase/resampling questions are recorded
-in `reference/by-system/commodore-amiga/2026-paula-volume-output-observations.md`
-in the umbrella repository.
+in the project's own measurements of Paula volume duty cycle (unpublished).

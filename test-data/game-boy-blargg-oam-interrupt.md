@@ -138,8 +138,8 @@ and standalone 1–6 and 8 on DMG-B. Standalone 7 does not reach a verdict withi
 output above; CGB-E reports speed 01 in the last two rows and passes.
 
 This is software/reference evidence, not a physical-hardware measurement.
-The primary observation record is
-`198x/reference/by-topic/cpu-sm83/2026-blargg-oam-interrupt-observations.md`.
+The primary observation record is the project's own measurements (unpublished)
+of the Blargg OAM and interrupt-time test ROMs.
 Full logs and the reference host are retained with the
 [docs plan](https://github.com/emu198x/docs/blob/main/plans/2026-10-11-game-boy-blargg-oam-interrupt.md).
 The local knowledge overview also records these results.

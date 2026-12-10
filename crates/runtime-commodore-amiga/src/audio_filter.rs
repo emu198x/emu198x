@@ -2,8 +2,7 @@
 //!
 //! Between the DAC and the RCA jacks the Amiga runs the mixed stereo
 //! signal through up to three analog filter stages. We model the vAmiga
-//! topology (`AudioFilter.cpp`), distilled in
-//! `syntheses/commodore-amiga/amiga-paula-audio-model.md`:
+//! topology (`AudioFilter.cpp`):
 //!
 //! 1. **Static low-pass** — 1-pole RC, R=360Ω / C=100nF → ~4421 Hz.
 //!    Fitted on the A500/A1000 only; the A1200 omits it.

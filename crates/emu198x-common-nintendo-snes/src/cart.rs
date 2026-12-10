@@ -10,7 +10,8 @@
 //! A ROM whose size is not a power of two is mirrored the way the board's
 //! decoder does it: the part past the largest power of two repeats to fill
 //! the next one. The maps follow ares's board definitions (ISC licence) and
-//! `198x/reference/by-system/nintendo-snes/`.
+//! the *Super NES Development Manual, Book I* (Nintendo) and the Super
+//! Famicom Development Wiki's "Memory Mapping" page.
 //!
 //! Coprocessor boards (DSP, SuperFX, SA-1 and the rest) are refused: none is
 //! modelled yet.

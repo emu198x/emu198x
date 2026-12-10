@@ -18,7 +18,7 @@ python3.14 docs/plans/2026-10-19-read-id-crc/verify.py
 
 ## Why these result bits
 
-Primary NEC December 1978 data sheet, printed p14: Read ID returns the first encountered ID; p17: DE marks an ID/data CRC error and ND is set when Read ID cannot read an ID without error; p18: DD concerns only the data field. Primary source: `reference/by-topic/fdc-765/upd765-data-sheet-dec78.md` in the umbrella library, original `/Volumes/Data/Reference-PDFs/by-topic/fdc-765/upd765-data-sheet-dec78.pdf`.
+Primary NEC December 1978 data sheet, printed p14: Read ID returns the first encountered ID; p17: DE marks an ID/data CRC error and ND is set when Read ID cannot read an ID without error; p18: DD concerns only the data field. Primary source: *NEC µPD765 Single/Double Density Floppy Disk Controller* data sheet (NEC Microcomputers, Inc., December 1978).
 
 Unchanged vendored Fuse `peripherals/disk/upd_fdc.c`, `read_id` and `start_read_id`, sets DE|ND and abnormal termination on bad ID CRC, preserving CHRN. The independent raw-MAME study #1860 distinguishes real ID-only and data-only corruption; MAME additionally sets MA on the Read ID ID-CRC case. That extra MA remains a reference disagreement, not an instruction to copy an unexplained bit.
 

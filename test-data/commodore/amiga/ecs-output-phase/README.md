@@ -5,7 +5,8 @@ space. The old image comparison omitted four samples of reference output
 padding. This corpus preserves that failure and measures the counter-to-buffer
 mapping independently of image content.
 
-See the [primary observations](../../../../../../reference/by-system/commodore-amiga/2026-ecs-output-phase-observations.md).
+The project's own measurements of the ECS counter and captured-output origin
+(unpublished) record the primary observations.
 No production rendering or save-state schema changes are part of this result.
 
 Apply `tools/fs-uae-counter-origin-trace.patch` to a writable copy of the

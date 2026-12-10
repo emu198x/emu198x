@@ -29,7 +29,9 @@ FUSE 1.7.0 retains BC-derived WZ at this boundary. The die-derived probe
 supports correcting the core rather than preserving that FUSE value.
 
 These are simulation observations, not new physical-chip measurements.
-The umbrella source note is `reference/by-topic/cpu-z80/z80-output-repeat-memptr.md`.
+The project's own notes on WZ during repeated Z80 output (unpublished) cite
+David Banks' 2022 OTIR investigation in the hoglet67/Z80Decoder repository
+(<https://github.com/hoglet67/Z80Decoder/issues/2#issuecomment-1062812573>).
 
 ## Regression and coverage
 

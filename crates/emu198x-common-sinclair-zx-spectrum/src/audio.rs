@@ -1,7 +1,7 @@
 //! Speaker audio mixing for Spectrum-family machines.
 //!
 //! Source references:
-//! - `knowledge/concepts/audio-mixing.md`
+//! - the project's local working notes (since retired)
 //! - Adapted from `../Emu198x-Older/crates/emu198x-common-sinclair-zx-spectrum/src/audio.rs`
 //!
 //! The real 48K Spectrum speaker is driven by the beeper output and the tape

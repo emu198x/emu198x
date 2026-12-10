@@ -1,7 +1,7 @@
 //! Timex TC2048 — 48K Spectrum-compatible with SCLD video modes.
 //!
 //! Source references:
-//! - `knowledge/systems/spectrum/variants.md`
+//! - the project's local working notes (since retired)
 //! - Adapted from `../Emu198x-Older/crates/emu198x-machine-timex-tc2048/src/lib.rs`
 //!
 //! Hardware:

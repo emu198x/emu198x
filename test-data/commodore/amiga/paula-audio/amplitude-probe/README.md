@@ -26,9 +26,8 @@ python3.13 test-data/commodore/amiga/paula-audio/amplitude-probe/reference.py \
 cargo test --locked --release -p emu198x-commodore-paula-8364 --test audio forced_full_volume_preserves
 ```
 
-The primary evidence is
-`reference/by-system/commodore-amiga/2026-paula-sample-amplitude-observations.md`
-in the umbrella repository. Real DAC calibration and PWM timing remain open;
+The primary evidence is the project's own measurements of Paula nominal
+amplitude (unpublished). Real DAC calibration and PWM timing remain open;
 this correction changes neither timing nor snapshot v61.
 
 After correction, all 2,048 amplitudes match. Validation passes 120 component

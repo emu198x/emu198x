@@ -59,8 +59,8 @@ come from `cargo run --release -p runtime-commodore-amiga --example midline_trac
 
 Current captures, original guest sources, deterministic rebuilds, reports,
 hashes and measurements live at `/private/tmp/emu198x-midline-display/`.
-The primary [observations](../../../../../../reference/by-system/commodore-amiga/2026-neutral-video-output-phase-observations.md#mid-line-display-register-discovery--2026-10-05)
-distinguish measured failures, source-supported causes and unresolved timing.
+The project's own measurements of the mid-line display register behaviour
+(unpublished) distinguish measured failures, source-supported causes and unresolved timing.
 
 ## Phase sweep
 

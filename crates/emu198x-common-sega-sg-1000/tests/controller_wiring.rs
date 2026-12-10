@@ -1,5 +1,6 @@
 //! Home-console controller wiring, not the SC-3000 PPI or arcade board.
-//! Sources: shared reference/by-system/sega-sg-1000/2026-controller-wiring-observations.md;
+//! Sources: Nicole Express's SG-1000 controller wiring experiment (2023,
+//! <https://nicole.express/2023/neo-geo-eat-your-heart-out.html>);
 //! Ares ares/sg/cpu/memory.cpp and MAME sg1000_state::peripheral_r.
 use emu198x_common_sega_sg_1000::{ControllerState, Sg1000, Sg1000Region};
 use emu198x_z80_cadence::Z80Machine;

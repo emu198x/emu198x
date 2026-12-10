@@ -44,8 +44,8 @@ playback startup or interrupt timing. The existing three-case full-machine
 waveform gate separately checks that ordinary period-512 playback retains its
 registered routing, cadence and volume relationships.
 
-Primary observations:
-[`2026-paula-period-observations.md`](../../../../../../../reference/by-system/commodore-amiga/2026-paula-period-observations.md).
+Primary observations: the project's own measurements of Paula period reload
+(unpublished).
 
 ## Validation
 

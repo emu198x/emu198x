@@ -28,7 +28,7 @@ Clean result, hexadecimal: `40 80 00 00 00 01 00`. Corrupted data CRC at DTL0 st
 
 The original [NEC December 1978 datasheet](https://bitsavers.org/components/nec/_dataSheets/uPD765_Data_Sheet_Dec78.pdf), PDF page 12, explains that N=0 uses DTL to limit host delivery while the controller internally reads/checks the complete field. It does not explicitly identify zero's encoding or legality. The [NEC A/B datasheet](https://hxc2001.com/download/datasheet/floppy/thirdparty/FDC/NEC/UPD765_Datasheet_OCRed.pdf), PDF page 11, defines the parameter without resolving zero. The recorded application note's parameter definition, PDF page 32, adds no zero-specific rule.
 
-The December datasheet and application-note PDFs were recovered from the existing library's original URLs and required to match their stored SHA256 identities exactly. Their text extracts were restored in the primary `reference/by-topic/fdc-765/` library. `primary-identities.json` records identities; the manufacturer PDFs/full text are not in this Git packet.
+The December datasheet and application-note PDFs were recovered from the existing library's original URLs and required to match their stored SHA256 identities exactly. Their text extracts were restored in the project's private reference library (unpublished). `primary-identities.json` records identities; the manufacturer PDFs/full text are not in this Git packet.
 
 Part and density matter. An old NEC text reproduced in the APC reference excludes MFM 128-byte/N00 operations. This is not transferred wholesale to the +3's A/B part or every clone/revision. No identified-hardware experiment was available here. Zero could not responsibly be declared zero bytes, 128, 256 or reserved merely from the inspected prose and emulator agreement.
 

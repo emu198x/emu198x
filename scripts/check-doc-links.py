@@ -98,9 +98,10 @@ SKIP_DIRS = ("target", "docs/plans", "docs/brainstorms")
 ILLUSTRATIVE = {"knowledge/SCHEMA.md"}
 
 # Trees that exist on no machine. `Emu198x-Reference/` was the old reference
-# library; the family's prose sources now live in `198x/reference/`. A path
-# naming one of these is dead wherever it is read, so it is caught by name
-# rather than by looking, and the backlog below holds the known ones.
+# library; the family's prose sources now live in a separate private
+# reference library. A path naming one of these is dead wherever it is read,
+# so it is caught by name rather than by looking, and the backlog below holds
+# the known ones.
 RETIRED_TREES = ("Emu198x-Reference/",)
 
 # The dead references that survive, because the paths inside the retired tree
@@ -198,7 +199,7 @@ def classify_local(
     # anything in it. Directories are not themselves tracked objects.
     if rel in dirs:
         return "resolves"
-    # `.gitignore` directory patterns carry a trailing slash — `knowledge/chips/`
+    # `.gitignore` directory patterns carry a trailing slash — `<dir>/`
     # — and git matches those only when it can tell the path is a directory. It
     # cannot, for a path that does not exist, which is every ignored directory
     # in a clean checkout. Asking in both forms keeps the verdict a property of

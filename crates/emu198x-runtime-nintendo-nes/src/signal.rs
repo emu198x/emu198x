@@ -1,5 +1,8 @@
 //! 2C02 NTSC waveform source. Measurement provenance and calibration limits:
-//! umbrella reference/by-system/nintendo-nes/2c02-video-levels.md.
+//! the NESdev forum's voltage measurement thread
+//! <https://forums.nesdev.org/viewtopic.php?t=2113> (community measurements,
+//! not a Ricoh specification) and the NESdev wiki's "NTSC video" page
+//! <https://www.nesdev.org/wiki/NTSC_video>.
 use std::sync::LazyLock;
 pub(crate) static LEVELS: LazyLock<Vec<[f32; 4]>> = LazyLock::new(|| {
     let low = [0.350, 0.518, 0.962, 1.550];
