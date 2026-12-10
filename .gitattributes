@@ -51,10 +51,6 @@
 # The debug-info program the shell's own test reads.
 /test-data/commodore/c64/debug198x/*.prg binary
 
-# Original SG-1000 state/output evidence.
-test-data/sega-sg-1000/board-v5/*.state binary
-test-data/sega-sg-1000/board-v5/*.output binary
-
 # Frozen board states, native output and synthetic images for the Atari 5200,
 # Atari 2600, PET, VIC-20 and Sega 8-bit families. Their opening bytes can
 # lack a NUL, so Git's own guess is not enough on a Windows checkout.
@@ -75,8 +71,8 @@ test-data/sega-sg-1000/board-v5/*.output binary
 /test-data/sega/synthetic-cart/*.gg binary
 /test-data/sega/synthetic-cart/*.sg binary
 
-# Frozen board states, native output and synthetic images for the Acorn, Game
-# Boy and SNES families. Their opening bytes can lack a NUL, so Git's own guess
+# Frozen board states, native output and synthetic images for the Acorn and Game
+# Boy families. Their opening bytes can lack a NUL, so Git's own guess
 # is not enough on a Windows checkout.
 /test-data/synthetic-firmware/acorn-atom*.rom binary
 /test-data/synthetic-firmware/acorn-electron*.rom binary
@@ -85,8 +81,6 @@ test-data/sega-sg-1000/board-v5/*.output binary
 /test-data/nintendo/synthetic-cart/*.nes binary
 /test-data/synthetic-cartridges/nintendo-nes-logo.nes binary
 /test-data/synthetic-cartridges/nintendo-game-boy-logo.gb binary
-/test-data/nintendo-snes/board-v1/*.state binary
-/test-data/nintendo-snes/board-v1/*.output binary
 
 # Preserve original bytes required by registered reference SHA256 contracts.
 /test-data/amiga-test-kit-v1.21/a1200-aga-pal/manifest.json text eol=lf

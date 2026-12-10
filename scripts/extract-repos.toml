@@ -90,50 +90,6 @@ data = [
 ]
 
 [[repo]]
-name = "sega-sg-1000"
-crates = [
-    "emu198x-common-sega-sg-1000",
-    "emu198x-machine-sega-sg-1000-ntsc",
-    "emu198x-machine-sega-sg-1000-pal",
-    "emu198x-machine-sega-sg-1000-ii-ntsc",
-    "emu198x-runtime-sega-sg-1000",
-]
-summary = "The Sega SG-1000 family: shared SG-1000 wiring, the NTSC, PAL and SG-1000 II boards, and the headless runtime."
-consumers = "Used by the Emu198x SG-1000 binary and the browser fleet."
-# 83.54% line coverage across the family's crates on 2026-12-09, measured
-# in the extracted repository without a corpus.
-coverage_floor = 83
-# The tests boot the SG-1000's synthetic cartridge and replay the saved board
-# states. The script builds all four Sega images, so its `--check` will name
-# the three Master System and Game Gear cartridges this repository does not
-# carry.
-data = [
-    "test-data/sega-sg-1000",
-    "test-data/sega/synthetic-cart/README.md",
-    "test-data/sega/synthetic-cart/build-synthetic-cart.py",
-    "test-data/sega/synthetic-cart/sg-1000.sg",
-]
-
-[[repo]]
-name = "nintendo-snes"
-crates = [
-    "emu198x-common-nintendo-snes",
-    "emu198x-machine-nintendo-snes-ntsc",
-    "emu198x-machine-nintendo-snes-pal",
-    "emu198x-runtime-nintendo-snes",
-]
-summary = "The Nintendo SNES family: shared SNES wiring, the NTSC and PAL consoles, and the headless runtime."
-consumers = "Used by the Emu198x SNES binary and the browser fleet."
-# 89.23% line coverage across the family's crates on 2026-12-09, measured
-# in the extracted repository without a corpus.
-coverage_floor = 89
-# The runtime replays frozen board states and native output (38 MB) for the
-# NTSC and PAL consoles, progressive and interlaced.
-data = [
-    "test-data/nintendo-snes/board-v1",
-]
-
-[[repo]]
 name = "sinclair-zx-spectrum"
 crates = [
     "emu198x-common-sinclair-zx-spectrum",
