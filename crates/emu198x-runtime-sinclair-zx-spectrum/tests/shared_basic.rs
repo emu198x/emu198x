@@ -24,16 +24,15 @@ fn shared_basic_native_loader_preserves_rom_editor_bytes_and_runs() {
         SpectrumSessionQueryProvider,
     );
     // Independent ROM captures, with provenance beside the shared fixture.
-    let source = include_str!("../../emu198x-spectrum-web/tests/fixtures/rom-editor/cases.bas");
-    let expected: Vec<u8> =
-        include_str!("../../emu198x-spectrum-web/tests/fixtures/rom-editor/cases.hex")
-            .lines()
-            .flat_map(|hex| {
-                (0..hex.len())
-                    .step_by(2)
-                    .map(|at| u8::from_str_radix(&hex[at..at + 2], 16).expect("captured hex"))
-            })
-            .collect();
+    let source = include_str!("fixtures/rom-editor/cases.bas");
+    let expected: Vec<u8> = include_str!("fixtures/rom-editor/cases.hex")
+        .lines()
+        .flat_map(|hex| {
+            (0..hex.len())
+                .step_by(2)
+                .map(|at| u8::from_str_radix(&hex[at..at + 2], 16).expect("captured hex"))
+        })
+        .collect();
     assert!(!expected.is_empty());
     let result = SpectrumRuntimeKind::load_basic_program(&mut session, source, false)
         .expect("native source loader");
