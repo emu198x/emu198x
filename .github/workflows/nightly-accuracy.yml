@@ -98,7 +98,7 @@ jobs:
         include:
           - name: NES 2A03 interrupt timing
             artifact: nes-cpu-interrupts
-            crate: common-nintendo-nes
+            crate: emu198x-common-nintendo-nes
             test: nes_sweep
             env_var: NES_BLARGG_ROOT
             filter: cpu_interrupts_v2

@@ -1,7 +1,7 @@
 # Original NES regional save/output baseline
 
 Captured before extraction from Emu198x main `4cf6a2b022d75bf2abd280cb416b863e55d91527` using
-`runtime-nintendo-nes/src/board_baseline_tests.rs`. The capture source is
+`emu198x-runtime-nintendo-nes/src/board_baseline_tests.rs`. The capture source is
 committed with these files. These are native version-2 saves and complete
 continued output, not hardware qualification or commercial ROM dumps.
 

@@ -1,0 +1,27 @@
+[package]
+name = "emu198x-runtime-nintendo-nes"
+description = "Fresh-workspace NES family metadata and headless runtime wrapper"
+edition.workspace = true
+# Published, and versioned on its own, since 2026-12-10, when its family
+# moved to its own repository
+# (decisions/workspace-shape.md, § Amendment 2026-11-02).
+version = "0.53.3"
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+emu198x-shell = { workspace = true }
+emu198x-ricoh-ppu-2c02 = "0.1.2"
+emu198x-nintendo-nes-cartridge = { path = "../emu198x-nintendo-nes-cartridge", version = "0.53.0" }
+emu198x-common-nintendo-nes = { path = "../emu198x-common-nintendo-nes", version = "0.53.0" }
+emu198x-machine-nintendo-nes-ntsc = { path = "../emu198x-machine-nintendo-nes-ntsc", version = "0.53.0" }
+emu198x-machine-nintendo-nes-pal = { path = "../emu198x-machine-nintendo-nes-pal", version = "0.53.0" }
+postcard = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+emu198x-test-skip = { path = "../emu198x-test-skip", version = "0.1.0" }
+
+[lints]
+workspace = true

@@ -82,7 +82,7 @@ pub(super) fn create(
             build::<emu198x_runtime_nintendo_game_boy::GameBoyRuntime>(variant, firmware)
         }
         #[cfg(feature = "nintendo-nes")]
-        "nintendo-nes" => build::<runtime_nintendo_nes::NesRuntime>(variant, firmware),
+        "nintendo-nes" => build::<emu198x_runtime_nintendo_nes::NesRuntime>(variant, firmware),
         #[cfg(feature = "nintendo-snes")]
         "nintendo-snes" => build::<emu198x_runtime_nintendo_snes::SnesRuntime>(variant, firmware),
         #[cfg(feature = "oric-atmos")]
@@ -208,7 +208,9 @@ pub(super) fn catalogue() -> Vec<Value> {
     result
         .extend(profiles::<emu198x_runtime_nintendo_game_boy::GameBoyRuntime>("nintendo-game-boy"));
     #[cfg(feature = "nintendo-nes")]
-    result.extend(profiles::<runtime_nintendo_nes::NesRuntime>("nintendo-nes"));
+    result.extend(profiles::<emu198x_runtime_nintendo_nes::NesRuntime>(
+        "nintendo-nes",
+    ));
     #[cfg(feature = "nintendo-snes")]
     result.extend(profiles::<emu198x_runtime_nintendo_snes::SnesRuntime>(
         "nintendo-snes",

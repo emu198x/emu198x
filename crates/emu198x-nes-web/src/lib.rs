@@ -1,7 +1,7 @@
 //! Canvas-free NTSC NES binding. Emulation and pacing stay in the shared host.
+use emu198x_runtime_nintendo_nes::{Model, NesRuntime};
 use emu198x_shell::{InputEvent, MediaKind};
 use emu198x_web::WebMachine;
-use runtime_nintendo_nes::{Model, NesRuntime};
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]

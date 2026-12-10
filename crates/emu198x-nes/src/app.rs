@@ -5,6 +5,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use emu198x_runtime_nintendo_nes::{
+    FDS_BIOS_FIRMWARE_ID, FDS_DISK_SLOT, InputDevices, Model, NesRuntime, NesSessionQueryProvider,
+};
 use emu198x_shell::launch::{Args, CommonCli, LaunchError, MachineApp, script_report};
 use emu198x_shell::mcp::ToolRegistry;
 use emu198x_shell::mcp_tools::register_tools_for;
@@ -12,9 +15,6 @@ use emu198x_shell::query::SessionQueryProvider;
 use emu198x_shell::{
     FirmwareOverrides, HeadlessSession, MachineCore, MediaKind, build_variant, read_media_asset,
     startup_media,
-};
-use runtime_nintendo_nes::{
-    FDS_BIOS_FIRMWARE_ID, FDS_DISK_SLOT, InputDevices, Model, NesRuntime, NesSessionQueryProvider,
 };
 use serde::Serialize;
 use serde_json::{Map, Value};

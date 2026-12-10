@@ -1,7 +1,7 @@
 # Corrected pre-split NES v3 baseline
 
 Captured after the #2213 save-fidelity fix and before regional extraction,
-using `crates/runtime-nintendo-nes/src/board_baseline_tests.rs`. The earlier
+using `crates/emu198x-runtime-nintendo-nes/src/board_baseline_tests.rs`. The earlier
 `../board-split/` v2 fixtures remain the original execution control and
 legacy rejection inputs. All frame pixels, dimensions, timestamps and exact
 audio sample bits agree with those original controls.

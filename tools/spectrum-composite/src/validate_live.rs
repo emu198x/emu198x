@@ -249,7 +249,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         println!("{name}: {ms:.3} ms");
     }
     let cart = fs::read("test-data/synthetic-cartridges/nintendo-nes-logo.nes")?;
-    let mut nes = runtime_nintendo_nes::NesRuntime::blank(runtime_nintendo_nes::Model::NesNtsc);
+    let mut nes = emu198x_runtime_nintendo_nes::NesRuntime::blank(
+        emu198x_runtime_nintendo_nes::Model::NesNtsc,
+    );
     let mut media = MediaSet::new();
     media.push(MediaImage::new("cartridge-1", MediaKind::Cartridge, &cart));
     nes.load_media(&media)?;

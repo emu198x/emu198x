@@ -7,6 +7,6 @@ The [`cpu_interrupts_v2` test ROMs](https://github.com/christopherpow/nes-test-r
 Run the same check from a checkout of Emu198x with `NES_BLARGG_ROOT` pointing at the directory containing `cpu_interrupts_v2/`.
 
 ```sh
-cargo test --locked --release -p common-nintendo-nes --test nes_sweep \
+cargo test --locked --release -p emu198x-common-nintendo-nes --test nes_sweep \
   cpu_interrupts_v2 -- --exact --ignored --nocapture
 ```
