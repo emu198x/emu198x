@@ -1,11 +1,17 @@
 ---
 title: Citations to the reference library are provenance records, not links
 date: 2026-08-24
-status: binding
+status: superseded
+superseded-by: cite-published-sources-by-name.md
 scope: documentation / provenance
 ---
 
 # Citations to the reference library are provenance records, not links
+
+> **Superseded on 10 December 2026** by
+> [Cite published sources by name](cite-published-sources-by-name.md). Public
+> files no longer cite paths into the private library at all. This record is
+> kept as it was written.
 
 ## Decision
 
