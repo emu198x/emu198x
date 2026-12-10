@@ -2141,6 +2141,7 @@ fn run_typed_command(
         .disk_output
         .is_some()
         .then(|| session.machine().export_drive_vdk(0))
+        .transpose()?
         .flatten();
 
     Ok(TypedCommandReport {

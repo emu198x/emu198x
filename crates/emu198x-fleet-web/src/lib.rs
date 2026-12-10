@@ -265,7 +265,7 @@ impl<R: FamilyRuntime + 'static, Q: SessionQueryProvider<R> + 'static> Host for 
             && slot == "drive-1"
         {
             return r
-                .export_drive_vdk(0)
+                .export_drive_vdk(0)?
                 .ok_or_else(|| "No disk in this slot".into());
         }
         let _ = (runtime, slot);

@@ -110,7 +110,8 @@ struct HarnessReport {
     framebuffer_cycles: Option<u64>,
     framebuffer_master_ticks: Option<u64>,
     video_phase: DragonVideoPhase,
-    disk_vdk: Option<Vec<u8>>,
+    /// The exported drive 1 image, or why it could not be written as VDK.
+    disk_vdk: Option<Result<Vec<u8>, String>>,
 }
 
 #[derive(Debug, Serialize)]
@@ -839,7 +840,13 @@ fn run_cli(cli: &Dragon) -> Result<(), String> {
         println!("ram: {}", path.display());
     }
     if let Some(path) = &cli.disk_output {
-        write_exported_disk(path, report.disk_vdk.as_deref())?;
+        let disk = report
+            .disk_vdk
+            .as_ref()
+            .map(Result::as_deref)
+            .transpose()
+            .map_err(String::clone)?;
+        write_exported_disk(path, disk)?;
         println!("disk: {}", path.display());
     }
     if let Some(path) = &cli.dump_text_png {
@@ -2691,6 +2698,7 @@ fn run_typed_command(
         .disk_output
         .is_some()
         .then(|| session.machine().export_drive_vdk(0))
+        .transpose()?
         .flatten();
 
     Ok(TypedCommandReport {
@@ -5955,7 +5963,8 @@ struct HarnessCaptures {
     framebuffer_cycles: Option<u64>,
     framebuffer_master_ticks: Option<u64>,
     video_phase: DragonVideoPhase,
-    disk_vdk: Option<Vec<u8>>,
+    /// The exported drive 1 image, or why it could not be written as VDK.
+    disk_vdk: Option<Result<Vec<u8>, String>>,
 }
 
 fn run_harness_with_keyboard(
@@ -6035,7 +6044,12 @@ fn run_harness_with_keyboard(
     let ram = options.dump_ram.then(|| machine.ram().to_vec());
     let disk_vdk = options
         .export_disk
-        .then(|| machine.disk_image(0).map(DragonDiskImage::to_vdk_bytes))
+        .then(|| {
+            machine.disk_image(0).map(|disk| {
+                disk.to_vdk_bytes()
+                    .map_err(|err| format!("cannot write drive 1 as VDK: {err}"))
+            })
+        })
         .flatten();
     let framebuffer = options.capture_framebuffer.then(|| {
         framebuffer_cycles = Some(machine.cycles());
@@ -6718,7 +6732,10 @@ mod tests {
                 capture_framebuffer_source: ScreenshotSource::Beam,
             },
         );
-        let exported = report.disk_vdk.expect("disk export should be captured");
+        let exported = report
+            .disk_vdk
+            .expect("disk export should be captured")
+            .expect("the disk should encode");
         let reparsed = parse_vdk(&exported).expect("exported VDK should parse");
 
         assert_eq!(reparsed.sector(0, 0, 1).expect("sector 1")[0], 0x5a);
