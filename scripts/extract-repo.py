@@ -261,7 +261,8 @@ def nightly_workflow(entry: dict, deps: set[str] = frozenset()) -> str | None:
     inside it; a corpus whose tests read only the latter can omit `env_var`.
     A `bare` tarball has no top-level directory of its own, so it is unpacked
     into one named for the artifact. `expect_tests` is how many tests the job
-    must select, for one that picks them by name.
+    must select, for one that picks them by name. A family whose jobs these
+    keys cannot express lists `workflows` instead: files copied verbatim.
     """
     corpora = entry.get("corpus", [])
     if not corpora:
@@ -405,6 +406,40 @@ jobs:
 """ + "\n".join(jobs)
 
 
+# The workflows the skeleton writes itself. A hand-written one may not take
+# their names; `nightly-accuracy.yml` is generated only for an entry with
+# `corpus`.
+GENERATED_WORKFLOWS = {
+    "ci.yml", "codeql.yml", "pr-title.yml", "release-plz.yml",
+    "release-pr.yml", "rust-toolchain.yml",
+}
+
+
+def hand_written_workflows(entry: dict) -> dict[str, pathlib.Path]:
+    """The entry's `workflows`, as {file name: source path in this workspace}.
+
+    A family whose nightly or CI jobs the corpus keys cannot express carries
+    workflows written by hand: each file is copied verbatim into the new
+    repository's `.github/workflows/` under its own name. Exits on a missing
+    file, a repeated name, or a name the skeleton already writes.
+    """
+    reserved = GENERATED_WORKFLOWS | ({"nightly-accuracy.yml"} if entry.get("corpus") else set())
+    found: dict[str, pathlib.Path] = {}
+    for relative in entry.get("workflows", []):
+        source = ROOT / relative
+        if not source.is_file():
+            sys.exit(f"workflow {relative!r} for {entry['name']} is not a file in this workspace")
+        if source.name in reserved:
+            sys.exit(
+                f"workflow {relative!r} would overwrite the generated {source.name}; "
+                "rename it, or drop the `corpus` entries that generate that name"
+            )
+        if source.name in found:
+            sys.exit(f"two workflows for {entry['name']} share the name {source.name}")
+        found[source.name] = source
+    return found
+
+
 def skeleton(entry: dict, repo_dir: pathlib.Path, crates: list[str], deps: set[str]) -> None:
     name = entry["name"]
     url = f"https://github.com/{ORG}/{name}"
@@ -546,6 +581,8 @@ An interface shape alone neither proves accuracy nor justifies a rewrite.
         target.write_text(content)
     for relative in COPIED:
         shutil.copy2(ROOT / relative, repo_dir / relative)
+    for filename, source in hand_written_workflows(entry).items():
+        shutil.copy2(source, repo_dir / ".github" / "workflows" / filename)
     claude = repo_dir / "CLAUDE.md"
     if not claude.is_symlink():
         claude.symlink_to("AGENTS.md")
@@ -554,6 +591,7 @@ An interface shape alone neither proves accuracy nor justifies a rewrite.
 def extract(repo: str, ref: str = "main") -> tuple[pathlib.Path, dict, list[str]]:
     entry = load_config(repo)
     crates = entry["crates"]
+    hand_written_workflows(entry)  # fail before the slow steps
     repo_dir = ROOT / "target" / "extract" / repo
     if repo_dir.exists():
         shutil.rmtree(repo_dir)
