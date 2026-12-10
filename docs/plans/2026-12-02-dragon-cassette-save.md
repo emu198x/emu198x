@@ -8,7 +8,7 @@ Engineering-frontier work for [#334](https://github.com/emu198x/emu198x/issues/3
 
 ## Waveform evidence
 
-*Inside the Dragon*, §8.4.4, describes one DAC sine cycle per bit at nominal 1,200 or 2,400 Hz. The vendored XRoar `src/dragon.c` uses PIA1 PA7–PA2 for cassette output and CA2 for the relay. The independent Emu198x probe sampled the pins at the bus write phase, before CAS conversion. [Inside the Dragon transcription](https://github.com/stevehill1981/198x/blob/main/reference/by-system/dragon-32/1983-inside-the-dragon.txt)
+*Inside the Dragon*, §8.4.4 (Addison-Wesley, 1983), describes one DAC sine cycle per bit at nominal 1,200 or 2,400 Hz. The vendored XRoar `src/dragon.c` uses PIA1 PA7–PA2 for cassette output and CA2 for the relay. The independent Emu198x probe sampled the pins at the bus write phase, before CAS conversion.
 
 With the Dragon 32 ROM at SHA-256 `fc0e900bfec6b52f0f80ba1e65a4712808d2a411b5b00496639ef1a2152351f1`, keyboard-entered `CSAVEM"MARK",20480,20495,20480` produced 1,192 and 1,248 rising crossings in two motor windows. The high halves were 3,312 master ticks for one and 6,336 for zero. The low half varied with ROM bookkeeping. A 600-byte save produced a 60,064-tick rising-to-rising interval where the high half still identified the bit.
 
