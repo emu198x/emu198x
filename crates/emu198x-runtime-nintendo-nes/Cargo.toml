@@ -1,6 +1,6 @@
 [package]
 name = "emu198x-runtime-nintendo-nes"
-description = "Fresh-workspace NES family metadata and headless runtime wrapper"
+description = "Nintendo NES family runtime over concrete board owners"
 edition.workspace = true
 # Published, and versioned on its own, since 2026-12-10, when its family
 # moved to its own repository
