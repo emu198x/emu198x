@@ -243,8 +243,11 @@ solid-colour demos are labelled so their expected behaviour is clear.
 
 `demos.json` is the explicit distribution allowlist. `stage-demos.mjs` copies
 only those binaries, their build scripts and assembly sources, provenance and
-the GPL-2.0-or-later licence. The sources are under
-`test-data/synthetic-cartridges` and `test-data/sega/synthetic-cart`.
+the GPL-2.0-or-later licence. The images and sources are pinned copies from
+the family repositories, listed in `test-data/family-images.toml`; the sources
+are under `test-data/synthetic-cartridges/source` and
+`test-data/sega/synthetic-cart/source`, and `provenance.json` names each
+demo's family repository, commit and path.
 No files from the firmware fixture directory or a user's ROM library are staged.
 Other families currently offer local media loading; they do not yet have a
 bundled demo. The default models are the browser-validated demo targets.
