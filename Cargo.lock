@@ -1637,13 +1637,14 @@ dependencies = [
 [[package]]
 name = "emu198x-common-sega-master-system"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d6e00e984e17f13de23e024c014c4114f1611ab411c13c9de0a020e877a7395d"
 dependencies = [
  "emu198x-sega-315-5124",
  "emu198x-ti-sn76489",
  "emu198x-yamaha-ym2413",
  "emu198x-z80-cadence",
  "emu198x-zilog-z80 0.9.1",
- "postcard",
  "serde",
  "serde-big-array",
 ]
@@ -2589,83 +2590,82 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-sega-game-gear"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2c026e9a2c75d9a0bd234f0ebe3feb956364d8429a141e21618b5bbbda48f41c"
 dependencies = [
  "emu198x-common-sega-master-system",
- "emu198x-sega-315-5124",
- "emu198x-zilog-z80 0.9.1",
- "sha2",
 ]
 
 [[package]]
 name = "emu198x-machine-sega-mark-iii"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a40ac603bcf4348cf66b25731f204326190c6295bc31884823e41b7de4f533f7"
 dependencies = [
  "emu198x-common-sega-master-system",
- "emu198x-sega-315-5124",
- "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
 name = "emu198x-machine-sega-master-system"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9ae856ead41eb009cefb63f53465bac0fae2cdfad06a769521b5576606e0f905"
 dependencies = [
  "emu198x-common-sega-master-system",
- "emu198x-sega-315-5124",
- "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
 name = "emu198x-machine-sega-master-system-1-ntsc"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3df99d5d59310a37c0e9feb644594754d6f16ffb528a0bce4795b20c550d5120"
 dependencies = [
  "emu198x-common-sega-master-system",
- "emu198x-sega-315-5124",
- "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
 name = "emu198x-machine-sega-master-system-1-pal"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "be2f5547db54d76f1f6ca61a760c797163371551349af0892b40926f789fee73"
 dependencies = [
  "emu198x-common-sega-master-system",
- "emu198x-sega-315-5124",
- "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
 name = "emu198x-machine-sega-master-system-2-ntsc"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2217db83ff81ffcb56f389027f416987e44c23ec7640c2144d15fa7e2b31646b"
 dependencies = [
  "emu198x-common-sega-master-system",
- "emu198x-sega-315-5124",
- "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
 name = "emu198x-machine-sega-master-system-2-pal"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8388ab71395c484602177f3711676c4f6c4e42420c1e3aeff722489ae9971909"
 dependencies = [
  "emu198x-common-sega-master-system",
- "emu198x-sega-315-5124",
- "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
 name = "emu198x-machine-sega-master-system-japan"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3c6c093336b2f28bf3e235ea9cb418ab4bb4b571c42e32aede4250300e9bc083"
 dependencies = [
  "emu198x-common-sega-master-system",
- "emu198x-sega-315-5124",
- "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
 name = "emu198x-machine-sega-master-system-pal"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2a1ee6e0423e83527771da64b19a290590a8e2a351ae6339ae21a895c59275b7"
 dependencies = [
  "emu198x-common-sega-master-system",
- "emu198x-sega-315-5124",
- "emu198x-zilog-z80 0.9.1",
 ]
 
 [[package]]
@@ -3853,30 +3853,30 @@ dependencies = [
 [[package]]
 name = "emu198x-runtime-sega-game-gear"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cbaaf043f4bce275b5b96553ffe93b456b5bbf2f7bf6a9e386755e02948aca40"
 dependencies = [
  "emu198x-machine-sega-master-system",
  "emu198x-runtime-sega-master-system-class",
  "emu198x-shell",
- "serde_json",
 ]
 
 [[package]]
 name = "emu198x-runtime-sega-master-system"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2f5d0daada9d9da1618289a48889ea30fe5c6683eb4ee9730a7327eb86224334"
 dependencies = [
  "emu198x-machine-sega-master-system",
- "emu198x-runtime-sega-game-gear",
  "emu198x-runtime-sega-master-system-class",
- "emu198x-sega-315-5124",
  "emu198x-shell",
- "emu198x-zilog-z80 0.9.1",
- "postcard",
- "serde_json",
 ]
 
 [[package]]
 name = "emu198x-runtime-sega-master-system-class"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "24c832c5036df5ce5888d439efca154f7ad4d5a5aec7521550aceb62ba158706"
 dependencies = [
  "emu198x-common-sega-master-system",
  "emu198x-machine-sega-game-gear",

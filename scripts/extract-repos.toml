@@ -18,40 +18,6 @@
 # when the crates do.
 
 [[repo]]
-name = "sega-master-system"
-crates = [
-    "emu198x-common-sega-master-system",
-    "emu198x-machine-sega-master-system",
-    "emu198x-machine-sega-master-system-pal",
-    "emu198x-machine-sega-master-system-japan",
-    "emu198x-machine-sega-master-system-1-ntsc",
-    "emu198x-machine-sega-master-system-1-pal",
-    "emu198x-machine-sega-master-system-2-ntsc",
-    "emu198x-machine-sega-master-system-2-pal",
-    "emu198x-machine-sega-mark-iii",
-    "emu198x-machine-sega-game-gear",
-    "emu198x-runtime-sega-master-system-class",
-    "emu198x-runtime-sega-master-system",
-    "emu198x-runtime-sega-game-gear",
-]
-summary = "The Sega Master System family: shared wiring, the Master System, Mark III and Game Gear boards, and the headless runtimes."
-consumers = "Used by the Emu198x Master System and Game Gear binaries and the browser fleet."
-# 90.75% line coverage across the family's crates on 2026-12-09, measured
-# in the extracted repository without a corpus.
-coverage_floor = 90
-# The boards' tests boot the synthetic cartridges, and the runtime replays
-# frozen board states (15 MB). The script builds all four Sega images, so its
-# `--check` will name the SG-1000 cartridge this repository does not carry.
-data = [
-    "test-data/sega/board-split-v10",
-    "test-data/sega/synthetic-cart/README.md",
-    "test-data/sega/synthetic-cart/build-synthetic-cart.py",
-    "test-data/sega/synthetic-cart/game-gear.gg",
-    "test-data/sega/synthetic-cart/master-system-raster.sms",
-    "test-data/sega/synthetic-cart/master-system.sms",
-]
-
-[[repo]]
 name = "sinclair-zx-spectrum"
 crates = [
     "emu198x-common-sinclair-zx-spectrum",

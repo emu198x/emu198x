@@ -651,6 +651,7 @@ milestone = "Oric 100%"
 [[system]]
 machine_id = "sega-game-gear"
 machine_crate = "emu198x-machine-sega-game-gear"
+machine_repository = "emu198x/sega-master-system"
 crate = "emu198x-sega-game-gear"
 label = "system:game-gear"
 milestone = "Game Gear 100%"
@@ -658,6 +659,7 @@ milestone = "Game Gear 100%"
 [[system]]
 machine_id = "sega-master-system"
 machine_crate = "emu198x-machine-sega-master-system"
+machine_repository = "emu198x/sega-master-system"
 crate = "emu198x-sega-master-system"
 label = "system:master-system"
 milestone = "Master System 100%"
@@ -665,6 +667,7 @@ milestone = "Master System 100%"
 [[system]]
 machine_id = "sega-master-system-pal"
 machine_crate = "emu198x-machine-sega-master-system-pal"
+machine_repository = "emu198x/sega-master-system"
 crate = "emu198x-sega-master-system"
 # Family backlog applies to this board; this is not a board qualification.
 label = "system:master-system"
@@ -673,6 +676,7 @@ milestone = "Master System 100%"
 [[system]]
 machine_id = "sega-master-system-japan"
 machine_crate = "emu198x-machine-sega-master-system-japan"
+machine_repository = "emu198x/sega-master-system"
 crate = "emu198x-sega-master-system"
 # Family backlog applies to this board; this is not a board qualification.
 label = "system:master-system"
@@ -681,6 +685,7 @@ milestone = "Master System 100%"
 [[system]]
 machine_id = "sega-master-system-1-ntsc"
 machine_crate = "emu198x-machine-sega-master-system-1-ntsc"
+machine_repository = "emu198x/sega-master-system"
 crate = "emu198x-sega-master-system"
 # Family backlog applies to this board; this is not a board qualification.
 label = "system:master-system"
@@ -689,6 +694,7 @@ milestone = "Master System 100%"
 [[system]]
 machine_id = "sega-master-system-1-pal"
 machine_crate = "emu198x-machine-sega-master-system-1-pal"
+machine_repository = "emu198x/sega-master-system"
 crate = "emu198x-sega-master-system"
 # Family backlog applies to this board; this is not a board qualification.
 label = "system:master-system"
@@ -697,6 +703,7 @@ milestone = "Master System 100%"
 [[system]]
 machine_id = "sega-master-system-2-ntsc"
 machine_crate = "emu198x-machine-sega-master-system-2-ntsc"
+machine_repository = "emu198x/sega-master-system"
 crate = "emu198x-sega-master-system"
 # Family backlog applies to this board; this is not a board qualification.
 label = "system:master-system"
@@ -705,6 +712,7 @@ milestone = "Master System 100%"
 [[system]]
 machine_id = "sega-master-system-2-pal"
 machine_crate = "emu198x-machine-sega-master-system-2-pal"
+machine_repository = "emu198x/sega-master-system"
 crate = "emu198x-sega-master-system"
 # Family backlog applies to this board; this is not a board qualification.
 label = "system:master-system"
@@ -713,6 +721,7 @@ milestone = "Master System 100%"
 [[system]]
 machine_id = "sega-mark-iii"
 machine_crate = "emu198x-machine-sega-mark-iii"
+machine_repository = "emu198x/sega-master-system"
 crate = "emu198x-sega-master-system"
 # Family backlog applies to this board; this is not a board qualification.
 label = "system:master-system"
