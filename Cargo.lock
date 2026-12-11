@@ -1421,6 +1421,8 @@ dependencies = [
 [[package]]
 name = "emu198x-common-atari-800xl"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0603c5edcfad6639f0b98a2871b039e6bfece0b8499e1e1163588ef39a6821b9"
 dependencies = [
  "emu198x-atari-antic",
  "emu198x-atari-gtia",
@@ -1428,13 +1430,7 @@ dependencies = [
  "emu198x-atari-sio",
  "emu198x-mos-6502",
  "emu198x-mos-pia-6520",
- "emu198x-test-skip",
- "format198x-atari-8bit-atr",
- "format198x-atari-8bit-xex",
- "postcard",
  "serde",
- "serde_json",
- "sha2",
 ]
 
 [[package]]
@@ -2086,6 +2082,8 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-atari-130xe-ntsc"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4ed01bb3d6483c8bf0658bfe0e0a9cea70d260a94b0971d5bcf8422f35a1ffaf"
 dependencies = [
  "emu198x-common-atari-800xl",
 ]
@@ -2093,6 +2091,8 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-atari-130xe-pal"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "da98ee407abed0b67499fd2205f22290c5348cc40b8b53e9b8c4a9717dc5bc35"
 dependencies = [
  "emu198x-common-atari-800xl",
 ]
@@ -2163,6 +2163,8 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-atari-800xl"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "80f44aac1228c5cac5de1088db18aca9b2f9936d50939efe183c1caef153ab4c"
 dependencies = [
  "emu198x-common-atari-800xl",
 ]
@@ -2170,6 +2172,8 @@ dependencies = [
 [[package]]
 name = "emu198x-machine-atari-800xl-pal"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7a2a8a22e55c25d5636eadb22364c761fb1eff1054b07e512e7dfd238bf35b6b"
 dependencies = [
  "emu198x-common-atari-800xl",
 ]
@@ -3585,6 +3589,8 @@ dependencies = [
 [[package]]
 name = "emu198x-runtime-atari-800xl"
 version = "0.53.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "691de335538ae1db5ade1c2b7dc45a9875e2602cb0dce4c8a0487b5d536db486"
 dependencies = [
  "emu198x-atari-gtia",
  "emu198x-common-atari-800xl",
