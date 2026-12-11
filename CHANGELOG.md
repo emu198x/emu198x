@@ -4,6 +4,38 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.54.0] - 2026-12-11
+
+
+### Added
+
+- *(tandy-coco)* Give the Tandy CoCo its own emulator
+- **Breaking** — *(dragon)* Run the Tandy CoCo from its own emulator only. Emu198x-dragon --model coco1|coco|coco2 now fails and names emu198x-tandy-coco. The fleet's dragon family no longer offers CoCo variants; use the tandy-coco family.
+- **Breaking** — *(tandy-coco)* Give the Tandy CoCo its own save format. Tandy CoCo saves written by emu198x-dragon, or by emu198x-tandy-coco before this change, no longer load. The CocoCore and CocoState cassette recorder accessors and the CassetteRecording and CassetteDacRun types are removed.
+
+
+### Fixed
+
+- *(amiga)* Play a sample's first pass when its loop length is set straight after DMA on
+- *(dragon)* Capture a frame with --frames like every other machine
+- *(amiga)* Let a VPOSW write choose the field length
+- *(extract)* Carry the attribute rules inside a data directory
+- *(amiga)* Start the Copper from the list pointer set while its DMA was off
+- *(amiga)* Answer the custom-register and Kickstart mirrors that Gary decodes
+- *(amiga)* Keep the bitplane picture on Denise's 16-pixel grid when DDFSTRT is off it
+- *(c64)* Keep long gaps on a recorded tape instead of corrupting them
+- *(dragon)* Report a disk that a VDK file cannot hold instead of exporting another
+
+
+### Reverted
+
+- Move the C64 tape fix to the commodore-c64 repository
+
+
+### Refactor
+
+- **Breaking** — *(dragon)* Take the Tandy CoCo out of the Dragon's common crate. Emu198x-common-dragon no longer exports
+
 ## [0.53.3] - 2026-12-08
 
 
