@@ -244,7 +244,7 @@ class RealWorkspaceTest(unittest.TestCase):
 
     def test_every_member_is_reachable_from_itself(self) -> None:
         dirs, dependents, test_users = workspace()
-        self.assertGreater(len(dirs), 100)
+        self.assertGreater(len(dirs), 90)
         for name, directory in dirs.items():
             result = affected([f"{directory}/src/lib.rs"], dirs, dependents, test_users=test_users)
             self.assertIn(name, result["packages"], name)

@@ -13,27 +13,11 @@
 /test-data/atari-7800/board-split-v6/*.frames binary
 /test-data/atari-7800/board-split-v6/*.audio binary
 
-# ZX Spectrum family: frozen postcard state and complete output, golden
-# screens, the Spectron reference screens and the tape and program binaries.
-/crates/emu198x-runtime-sinclair-zx-spectrum/tests/fixtures/*.postcard binary
-/crates/emu198x-runtime-sinclair-zx-spectrum/tests/fixtures/amstrad_wait_v19/*.state binary
-/crates/emu198x-runtime-sinclair-zx-spectrum/tests/fixtures/physical_boards/*.state binary
-/crates/emu198x-runtime-sinclair-zx-spectrum/tests/fixtures/physical_boards/snow-v19/*.state binary
-/crates/emu198x-runtime-sinclair-zx-spectrum/tests/fixtures/read-data-id-crc/*.postcard binary
-/crates/emu198x-runtime-sinclair-zx-spectrum/tests/goldens/*.png binary
-/crates/emu198x-runtime-sinclair-zx-spectrum/tests/physical_board_legacy/48k/goldens/*.png binary
-/crates/emu198x-machine-pentagon-128/tests/goldens/*.png binary
-/crates/emu198x-machine-sinclair-zx-spectrum-128k/tests/goldens/*.png binary
-/crates/emu198x-machine-timex-tc2048/tests/goldens/*.png binary
-/crates/emu198x-machine-timex-ts2068/tests/goldens/*.png binary
+# The tape images the Spectrum binary's own tests replay, and the Spectron
+# reference screens.
 /test-data/sinclair/zx-spectrum/csw/*.csw binary
-/test-data/sinclair/zx-spectrum/cycle-profile/*.bin binary
-/test-data/sinclair/zx-spectrum/routine-profile/*.bin binary
 /test-data/sinclair/zx-spectrum/pzx/*.pzx binary
 /test-data/spectrum/spectron-results/*.png binary
-/test-data/timex-2068/board-split-v17/*.state binary
-/test-data/timex-2068/board-split-v17/*.output binary
-/test-data/timex-2068/legacy-v16/*.state binary
 
 # Original complete CPC v4 states and native continuation packets.
 /test-data/amstrad-cpc/board-split-v4/*.state binary

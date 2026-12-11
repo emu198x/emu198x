@@ -4,11 +4,6 @@ members = [
     # Active members
     "crates/emu198x-test-skip",
     "crates/common-commodore-amiga",
-    "crates/emu198x-common-sinclair-zx-spectrum",
-    "crates/emu198x-common-sinclair-zx-spectrum-48k-class",
-    "crates/emu198x-common-sinclair-zx-spectrum-128k-class",
-    "crates/emu198x-common-sinclair-zx-spectrum-amstrad-class",
-    "crates/emu198x-common-timex-2068",
     "crates/emu198x-c64",
     "crates/emu198x-amiga",
     "crates/emu198x-app-icon",
@@ -51,25 +46,6 @@ members = [
     "crates/machine-commodore-amiga-a600-ntsc",
 
     
-    "crates/emu198x-machine-sinclair-zx-spectrum-issue1",
-    "crates/emu198x-machine-sinclair-zx-spectrum-issue2",
-    "crates/emu198x-machine-sinclair-zx-spectrum-issue3",
-    "crates/emu198x-machine-sinclair-zx-spectrum-issue3b",
-    "crates/emu198x-machine-sinclair-zx-spectrum-issue4a",
-    "crates/emu198x-machine-sinclair-zx-spectrum-issue4b",
-    "crates/emu198x-machine-sinclair-zx-spectrum-issue5-6c001e6",
-    "crates/emu198x-machine-sinclair-zx-spectrum-issue5-6c001e7",
-    "crates/emu198x-machine-sinclair-zx-spectrum-issue6a",
-    "crates/emu198x-machine-pentagon-128",
-    "crates/emu198x-machine-scorpion-zs256",
-    "crates/emu198x-machine-timex-tc2048",
-    "crates/emu198x-machine-timex-tc2068",
-    "crates/emu198x-machine-timex-ts2068",
-    "crates/emu198x-machine-sinclair-zx-spectrum-128k",
-    "crates/emu198x-machine-sinclair-zx-spectrum-plus2",
-    "crates/emu198x-machine-sinclair-zx-spectrum-plus2a",
-    "crates/emu198x-machine-sinclair-zx-spectrum-plus2b",
-    "crates/emu198x-machine-sinclair-zx-spectrum-plus3",
     "crates/emu198x-acorn-bbc-micro",
     "crates/emu198x-acorn-electron",
     "crates/emu198x-acorn-atom",
@@ -121,7 +97,6 @@ members = [
     "crates/runtime-atari-st",
     "crates/runtime-sega-mega-drive",
     "crates/runtime-snk-neo-geo",
-    "crates/emu198x-runtime-sinclair-zx-spectrum",
 ]
 
 # Standalone dev tool that compiles Musashi (C) in its build.rs. Kept
