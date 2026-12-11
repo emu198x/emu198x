@@ -817,6 +817,6 @@ regressions also pass with external firmware; their ROMs remain private.
 
 The retained HD6845S and generic Gate Array baseline does not qualify every
 CRTC/Gate Array revision, regional board or manufacturer-link configuration.
-See the [CPC ownership decision](../../decisions/cpc-fixed-board-owners.md).
+See the [CPC ownership decision](https://github.com/emu198x/amstrad-cpc/blob/main/decisions/cpc-fixed-board-owners.md).
 Native menu click-through and host audio-device output have not been tested
 in this slice.

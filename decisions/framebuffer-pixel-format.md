@@ -74,7 +74,7 @@ abstractions for hypothetical futures" and "boring technology wins."
 ## Related
 
 - [RULES.md](../RULES.md) Rule 11 — the rule this narrows.
-- [C64 architecture review](c64-architecture-review.md) — the review that set up
+- [C64 architecture review](https://github.com/emu198x/commodore-c64/blob/main/decisions/c64-architecture-review.md) — the review that set up
   `FRAME_ROUTING_VERSION`; the sprite-sequencer rewrite bumped it to 2.
 - [Runtime internal shape](runtime-internal-shape.md) — where `CapturedFrame`
   and the per-runtime frame construction live.

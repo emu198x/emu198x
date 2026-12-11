@@ -13,7 +13,7 @@ id = "nes"
 # against AUDIO_ROUTING_VERSION (emu198x-ricoh-apu-2a03) and
 # FRAME_ROUTING_VERSION (emu198x-ricoh-ppu-2c02). Mismatch fails loud with a
 # re-capture instruction. See
-# decisions/nes-architecture-review.md Seam 4.
+# https://github.com/emu198x/nintendo-nes/blob/main/decisions/nes-architecture-review.md Seam 4.
 #
 # Audio re-blessed for version 3 (#1568, the downsampler emits a true
 # 48 kHz). Every audio hash changes because each 2 s window now holds

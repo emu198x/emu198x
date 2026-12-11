@@ -211,7 +211,7 @@ Stop and re-read this decision if you find yourself:
 
 ## Related Documents
 
-- [Spectrum accuracy closure campaign](spectrum-accuracy-closure-campaign.md)
-- [Spectrum architecture review](spectrum-architecture-review.md) — Seam 4
+- [Spectrum accuracy closure campaign](https://github.com/emu198x/sinclair-zx-spectrum/blob/main/decisions/spectrum-accuracy-closure-campaign.md)
+- [Spectrum architecture review](https://github.com/emu198x/sinclair-zx-spectrum/blob/main/decisions/spectrum-architecture-review.md) — Seam 4
 - [Routing versions do not cover CPU timing](routing-versions-do-not-cover-cpu-timing.md)
 - [October catalogue](october-catalogue.md)

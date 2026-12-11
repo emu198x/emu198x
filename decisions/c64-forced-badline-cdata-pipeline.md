@@ -169,7 +169,7 @@ advance.
 The `videomode` residual is not evidence for changing the C-data carry or the
 specified counter phase behind the hidden cells. **Amended 2026-10-06:** it is
 the raster-edge phase fault in
-[Stage 3a of the closure campaign](c64-accuracy-closure-campaign.md#stage-3a-re-phase-the-raster-edge-796).
+[Stage 3a of the closure campaign](https://github.com/emu198x/commodore-c64/blob/main/decisions/c64-accuracy-closure-campaign.md#stage-3a-re-phase-the-raster-edge-796).
 That stage re-derives the far-edge origin and this carry's timing, because
 both were measured against a CPU that saw the line edge 2 cycles early.
 
@@ -220,9 +220,9 @@ exact retained-disagreement assertion and full revision-keyed survey.
 - [PAL 6569 far-edge late-badline DMA window](c64-far-edge-badline-window.md)
 - [PAL 6569 late-badline display phase](c64-late-badline-display-phase.md)
 - [C64 BA-to-AEC handover](c64-ba-aec-handover.md)
-- [C64 accuracy closure campaign](c64-accuracy-closure-campaign.md)
-- [C64 architecture review](c64-architecture-review.md)
+- [C64 accuracy closure campaign](https://github.com/emu198x/commodore-c64/blob/main/decisions/c64-accuracy-closure-campaign.md)
+- [C64 architecture review](https://github.com/emu198x/commodore-c64/blob/main/decisions/c64-architecture-review.md)
 - [Save state format](save-state-format.md)
 - MOS 6569 / 6567 VIC-II (the project's local working notes, since retired)
-- [C64 VIC-II reference survey](../processes/c64-vicii-vice-survey.md)
+- [C64 VIC-II reference survey](https://github.com/emu198x/commodore-c64/blob/main/processes/c64-vicii-vice-survey.md)
 - [VIC-II survey fixture notes](https://github.com/emu198x/commodore-c64/blob/main/test-data/commodore/c64/vicii-vice-survey/README.md)

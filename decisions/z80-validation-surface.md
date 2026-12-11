@@ -122,7 +122,7 @@ Spectron screen comparison is skipped entirely when
 `EMU198X_SPECTRON_RESULTS_DIR` is unset — "Unset → that extra check is
 skipped" — and the test then reports `ok`. This caused a false "floatspy
 now passes" claim during the contention campaign; see
-[`spectrum-contention-vs-floating-bus.md`](spectrum-contention-vs-floating-bus.md).
+[`spectrum-contention-vs-floating-bus.md`](https://github.com/emu198x/sinclair-zx-spectrum/blob/main/decisions/spectrum-contention-vs-floating-bus.md).
 
 ## What is missing for a cross-machine proof
 

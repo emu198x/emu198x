@@ -288,7 +288,7 @@ run→snapshot→restore→run test would close this — tracked as a follow-up.
 - [MC68020/MC68030 dynamic bus sizing](motorola-68020-dynamic-bus-sizing.md)
 - [Amiga disk rotation and DMA arbitration](amiga-disk-dma-fifo-arbitration.md)
 - [Runtime internal shape](runtime-internal-shape.md)
-- [Spectrum architecture review](spectrum-architecture-review.md)
+- [Spectrum architecture review](https://github.com/emu198x/sinclair-zx-spectrum/blob/main/decisions/spectrum-architecture-review.md)
 
 ## Spectrum +3 disk-write amendment
 

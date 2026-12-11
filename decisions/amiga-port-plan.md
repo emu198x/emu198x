@@ -239,5 +239,5 @@ From the archive survey, these lift intact (same finding as NES PPU):
 - [RULES.md](../RULES.md) item 1 — master oscillator drives the loop.
 - [RULES.md](../RULES.md) item 5 — 68000 at native granularity (cycle-accurate).
 - [cpu-bus-interface.md](cpu-bus-interface.md) — pin-level for every CPU.
-- [nes-clock-topology.md](nes-clock-topology.md) — the NES precedent (PPU drives, CPU subordinate).
+- [nes-clock-topology.md](https://github.com/emu198x/nintendo-nes/blob/main/decisions/nes-clock-topology.md) — the NES precedent (PPU drives, CPU subordinate).
 - [archives-as-source.md](archives-as-source.md) — port from archive, same lifecycle.

@@ -15,7 +15,7 @@ lands against this, the spine is load-bearing; tightening within it
 is fine, replacing it is a new decision record.
 
 This sits at the same architectural level as
-[`spectrum-driver.md`](spectrum-driver.md),
+[`spectrum-driver.md`](https://github.com/emu198x/sinclair-zx-spectrum/blob/main/decisions/spectrum-driver.md),
 [`runtime-internal-shape.md`](runtime-internal-shape.md), and
 [`native-ui-strategy.md`](native-ui-strategy.md) — a long-lived
 shape decision the rest of the codebase organises around.
@@ -175,7 +175,7 @@ disappear).
 
 Every chip in the workspace ticks at master-clock granularity (the
 `tick_one_halfcycle` discipline established by
-[spectrum-driver.md](spectrum-driver.md) and equivalent per-system
+[spectrum-driver.md](https://github.com/emu198x/sinclair-zx-spectrum/blob/main/decisions/spectrum-driver.md) and equivalent per-system
 drivers). Every chip serialises losslessly per the
 [save-state-format.md](save-state-format.md) discipline.
 

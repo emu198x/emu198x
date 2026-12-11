@@ -26,7 +26,7 @@ All methods default to no-op / idle-bus so implementors override only what they 
 
 The project's plan document originally specified a `PeripheralBus` struct holding `Vec<Box<dyn Peripheral>>`. Static dispatch won instead, for three reasons:
 
-1. **The hot path is performance-sensitive.** Phase 0.6's `SpectrumDriver` refactor needed `#[inline(always)]` on every hook method to avoid an 8% regression — see [SpectrumDriver decision](spectrum-driver.md). A `Vec<Box<dyn Peripheral>>` on the I/O path adds indirection LLVM cannot inline through.
+1. **The hot path is performance-sensitive.** Phase 0.6's `SpectrumDriver` refactor needed `#[inline(always)]` on every hook method to avoid an 8% regression — see [SpectrumDriver decision](https://github.com/emu198x/sinclair-zx-spectrum/blob/main/decisions/spectrum-driver.md). A `Vec<Box<dyn Peripheral>>` on the I/O path adds indirection LLVM cannot inline through.
 2. **Every peripheral is known at compile time.** Pentagon always has Beta disk. +3 always has Upd765a. +2A / +2B share the SpectrumPlus struct but carry a disabled FDC (via `enabled: bool`). There is no "user plugs Multiface in at runtime" story — that would be a configuration change at machine construction, not a runtime bus rewrite.
 3. **The trait is a *vocabulary*, not a container.** Its value is: documented shape, proven against real peripherals (Beta disk, Upd765a), ready for Phase 2 consumers to plug in without API churn. The shape is what matters; the storage is per-machine.
 
@@ -73,9 +73,9 @@ This decision explicitly rejected the originally-planned dynamic dispatch approa
 - Unifying core chips and peripherals under the same abstraction
 - Moving memory-bus intercepts (Beta disk TR-DOS, Multiface banked RAM, Interface 1 shadow ROM) into the I/O trait
 
-**What to do when triggered:** the trait's value is the *shape*, not the storage. If dynamic dispatch later becomes a genuine need, wrapping the existing trait in a `Vec<Box<dyn Peripheral>>` is a mechanical change. Introducing it speculatively is the drift. Also: the 8% regression measurement from Phase 0.6 is real and load-bearing — see [spectrum-driver.md](spectrum-driver.md). Do not remove the inline hints.
+**What to do when triggered:** the trait's value is the *shape*, not the storage. If dynamic dispatch later becomes a genuine need, wrapping the existing trait in a `Vec<Box<dyn Peripheral>>` is a mechanical change. Introducing it speculatively is the drift. Also: the 8% regression measurement from Phase 0.6 is real and load-bearing — see [spectrum-driver.md](https://github.com/emu198x/sinclair-zx-spectrum/blob/main/decisions/spectrum-driver.md). Do not remove the inline hints.
 
 ## Related
 
-- [SpectrumDriver decision](spectrum-driver.md) — where `tick_peripherals` is hooked into the run loop.
+- [SpectrumDriver decision](https://github.com/emu198x/sinclair-zx-spectrum/blob/main/decisions/spectrum-driver.md) — where `tick_peripherals` is hooked into the run loop.
 - [CPU bus interfaces](cpu-bus-interface.md) — hardware signals and timing govern the CPU↔machine boundary; interface shape is free. This peripheral decision handles the *machine↔device* boundary.

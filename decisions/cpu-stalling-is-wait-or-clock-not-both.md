@@ -91,7 +91,7 @@ something finer and more direct — where an interrupt lands **within** an
 instruction. A model can reproduce every total and still place events wrongly
 inside them, which is exactly what clock gating does here.
 
-Per [`hardware-outranks-fuse.md`](hardware-outranks-fuse.md), real software
+Per [`hardware-outranks-fuse.md`](https://github.com/emu198x/sinclair-zx-spectrum/blob/main/decisions/hardware-outranks-fuse.md), real software
 measuring real behaviour outranks a reference emulator's table. So:
 
 - **The CPC stays on `/WAIT`.**

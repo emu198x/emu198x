@@ -13,7 +13,7 @@ id = "c64"
 # against AUDIO_ROUTING_VERSION (emu198x-mos-sid-6581) and
 # FRAME_ROUTING_VERSION (emu198x-mos-vic-ii). Mismatch fails loud with a
 # re-capture instruction. See
-# decisions/c64-architecture-review.md Seam 4.
+# https://github.com/emu198x/commodore-c64/blob/main/decisions/c64-architecture-review.md Seam 4.
 # Version 5 is the #777 waveform-generator series (pulse comparator and
 # ring-mod polarity, grounded triangle LSB, TEST-bit noise drift, floating
 # DAC input). Re-captured with `catalogue capture`: the eight music entries'

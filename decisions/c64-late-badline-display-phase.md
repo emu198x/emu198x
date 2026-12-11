@@ -212,7 +212,7 @@ instruction-timing lead too, on the grounds that the pins-against-monitor gap
 was a difference of observation convention. **Amended 2026-10-06:** that gap
 is a real 2-cycle lead. The CPU sees the raster-line edge and raster IRQ
 2 cycles early, and a 2-cycle-late colour output hides it. See
-[Stage 3a of the closure campaign](c64-accuracy-closure-campaign.md#stage-3a-re-phase-the-raster-edge-796). Revision `d140a36f` then removes the excess far-edge c-access
+[Stage 3a of the closure campaign](https://github.com/emu198x/commodore-c64/blob/main/decisions/c64-accuracy-closure-campaign.md#stage-3a-re-phase-the-raster-edge-796). Revision `d140a36f` then removes the excess far-edge c-access
 and aligns the following store at cycle 55. The 2026-08-13 C-data follow-up
 resolves the hidden-output and carry state without changing the exact display
 phase, ownership or window-length results. Its retained 28-pixel character
@@ -263,14 +263,14 @@ focused tests and clean survey comparison to be rerun.
 
 ## Related Documents
 
-- [C64 accuracy closure campaign](c64-accuracy-closure-campaign.md)
-- [C64 architecture review](c64-architecture-review.md)
+- [C64 accuracy closure campaign](https://github.com/emu198x/commodore-c64/blob/main/decisions/c64-accuracy-closure-campaign.md)
+- [C64 architecture review](https://github.com/emu198x/commodore-c64/blob/main/decisions/c64-architecture-review.md)
 - [C64 BA-to-AEC handover](c64-ba-aec-handover.md)
 - [PAL 6569 far-edge late-badline DMA window](c64-far-edge-badline-window.md)
 - [PAL 6569 far-edge forced-badline C-data](c64-forced-badline-cdata-pipeline.md)
 - [CPU bus interface](cpu-bus-interface.md)
 - [Save state format](save-state-format.md)
 - MOS 6569 / 6567 VIC-II (the project's local working notes (since retired))
-- [C64 VIC-II reference survey](../processes/c64-vicii-vice-survey.md)
+- [C64 VIC-II reference survey](https://github.com/emu198x/commodore-c64/blob/main/processes/c64-vicii-vice-survey.md)
 - [VIC-II survey fixture notes](https://github.com/emu198x/commodore-c64/blob/main/test-data/commodore/c64/vicii-vice-survey/README.md)
 - [VIC-II VC/VCBASE/RC rewrite plan](../../docs/plans/2026-06-30-c64-vic-ii-vc-vcbase-rc-rewrite.md)

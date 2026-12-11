@@ -42,7 +42,7 @@ differently labelled VICE monitor phases.
 
 **Amended 2026-10-06:** the recorded-cycle-53 threshold was measured while
 the CPU saw the raster-line edge 2 cycles early. Stage B of
-[Stage 3a of the closure campaign](c64-accuracy-closure-campaign.md#stage-3a-re-phase-the-raster-edge-796)
+[Stage 3a of the closure campaign](https://github.com/emu198x/commodore-c64/blob/main/decisions/c64-accuracy-closure-campaign.md#stage-3a-re-phase-the-raster-edge-796)
 re-derives it against VICE once that phase is corrected.
 
 A broader experiment applied a shortened counter to every dynamically forced
@@ -214,9 +214,9 @@ tests, strict colour-fetch lane, sequencer trace and clean survey to be rerun.
 - [PAL 6569 late-badline display phase](c64-late-badline-display-phase.md)
 - [C64 BA-to-AEC handover](c64-ba-aec-handover.md)
 - [PAL 6569 far-edge forced-badline C-data](c64-forced-badline-cdata-pipeline.md)
-- [C64 accuracy closure campaign](c64-accuracy-closure-campaign.md)
-- [C64 architecture review](c64-architecture-review.md)
+- [C64 accuracy closure campaign](https://github.com/emu198x/commodore-c64/blob/main/decisions/c64-accuracy-closure-campaign.md)
+- [C64 architecture review](https://github.com/emu198x/commodore-c64/blob/main/decisions/c64-architecture-review.md)
 - [Save state format](save-state-format.md)
 - MOS 6569 / 6567 VIC-II (the project's local working notes (since retired))
-- [C64 VIC-II reference survey](../processes/c64-vicii-vice-survey.md)
+- [C64 VIC-II reference survey](https://github.com/emu198x/commodore-c64/blob/main/processes/c64-vicii-vice-survey.md)
 - [VIC-II survey fixture notes](https://github.com/emu198x/commodore-c64/blob/main/test-data/commodore/c64/vicii-vice-survey/README.md)
