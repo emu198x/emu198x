@@ -16,11 +16,11 @@ def metadata() -> dict:
     return {
         "workspace_members": ["bin", "lib", "disabled", "macro"],
         "packages": [
-            {"id": "bin", "name": "app", "targets": [{"kind": ["bin"], "doctest": False}]},
-            {"id": "lib", "name": "core", "targets": [{"kind": ["rlib", "cdylib"], "doctest": True}]},
-            {"id": "disabled", "name": "no-docs", "targets": [{"kind": ["lib"], "doctest": False}]},
-            {"id": "macro", "name": "derive", "targets": [{"kind": ["proc-macro"], "doctest": True}]},
-            {"id": "external", "name": "dependency", "targets": [{"kind": ["lib"], "doctest": True}]},
+            {"id": "bin", "name": "app", "version": "1.2.3", "targets": [{"kind": ["bin"], "doctest": False}]},
+            {"id": "lib", "name": "core", "version": "1.2.3", "targets": [{"kind": ["rlib", "cdylib"], "doctest": True}]},
+            {"id": "disabled", "name": "no-docs", "version": "1.2.3", "targets": [{"kind": ["lib"], "doctest": False}]},
+            {"id": "macro", "name": "derive", "version": "1.2.3", "targets": [{"kind": ["proc-macro"], "doctest": True}]},
+            {"id": "external", "name": "dependency", "version": "1.2.3", "targets": [{"kind": ["lib"], "doctest": True}]},
         ],
     }
 
@@ -30,10 +30,10 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(doctest_packages(metadata(), ["app"]), [])
 
     def test_mixed_selection_keeps_only_real_library_targets(self) -> None:
-        self.assertEqual(doctest_packages(metadata(), ["app", "core", "no-docs"]), ["core"])
+        self.assertEqual(doctest_packages(metadata(), ["app", "core", "no-docs"]), ["core@1.2.3"])
 
     def test_all_mode_covers_workspace_libraries_and_proc_macros(self) -> None:
-        self.assertEqual(doctest_packages(metadata(), []), ["core", "derive"])
+        self.assertEqual(doctest_packages(metadata(), []), ["core@1.2.3", "derive@1.2.3"])
 
     def test_missing_or_external_package_is_an_error(self) -> None:
         for name in ["typo", "dependency"]:

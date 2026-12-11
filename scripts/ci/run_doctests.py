@@ -23,8 +23,11 @@ def doctest_packages(metadata: dict[str, Any], selected: list[str]) -> list[str]
     missing = requested - by_name.keys()
     if missing:
         raise ValueError(f"selected packages absent from workspace metadata: {sorted(missing)}")
+    # Name each package with its version. A release can bump a workspace
+    # crate that a published dependency still pulls in at the old version,
+    # and a bare name then matches both copies in the lockfile.
     return sorted(
-        name for name in requested
+        f"{name}@{by_name[name]['version']}" for name in requested
         if any(t["doctest"] and LIBRARY_KINDS.intersection(t["kind"])
                for t in by_name[name]["targets"])
     )
