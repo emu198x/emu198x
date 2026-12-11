@@ -18,44 +18,6 @@
 # when the crates do.
 
 [[repo]]
-name = "atari-800xl"
-crates = [
-    "emu198x-common-atari-800xl",
-    "emu198x-machine-atari-800xl",
-    "emu198x-machine-atari-800xl-pal",
-    "emu198x-machine-atari-130xe-ntsc",
-    "emu198x-machine-atari-130xe-pal",
-    "emu198x-runtime-atari-800xl",
-]
-summary = "The Atari 8-bit XL/XE family: shared 800XL wiring, the 800XL and 130XE boards in NTSC and PAL, and the headless runtime."
-consumers = "Used by the Emu198x Atari 800XL binary and the browser fleet."
-# 88.63% line coverage across the family's crates on 2026-12-09, measured
-# in the extracted repository without a corpus.
-coverage_floor = 88
-# The tests run three small probe programs (with their sources and build
-# scripts), and the runtime replays frozen board states (21 MB) and compares
-# envelopes against one shared POKEY helper.
-data = [
-    "test-data/atari-800xl",
-    "test-data/atari-pokey/legacy-envelope-comparison.rs",
-    "test-data/atari/dli-timing",
-    "test-data/atari/gtia-modes",
-    "test-data/atari/pm-dma",
-]
-
-# The suite's CI boots the 800XL on AltirraOS, Avery Lee's reimplementation of
-# the XL/XE OS under an all-permissive notice, fetched from the private store.
-# That check moves with the crates. The tarball carries an `atari-800xl/`
-# directory of its own, which the test joins onto EMU198X_ROMS_ROOT.
-[[repo.corpus]]
-artifact = "altirraos-800xl"
-crate = "emu198x-common-atari-800xl"
-test = "altirraos_boot"
-env_var = "EMU198X_ROMS_ROOT"
-bare = true
-timeout = 20
-
-[[repo]]
 name = "sega-master-system"
 crates = [
     "emu198x-common-sega-master-system",

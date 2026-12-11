@@ -398,15 +398,13 @@ jobs:
           cd corpora
           gh release download "${CORPORA_TAG}" -R "${CORPORA_REPO}" \
             -p 'z80test.tar.zst' -p 'spectrum-roms.tar.zst' \
-            -p 'altirraos-800xl.tar.zst' \
             -p 'SHA256SUMS'
-          for tarball in z80test spectrum-roms altirraos-800xl; do
+          for tarball in z80test spectrum-roms; do
             grep " ${tarball}.tar.zst\$" SHA256SUMS | sha256sum -c -
           done
           tar --zstd -xf 'z80test.tar.zst'
           mkdir -p roms
           tar --zstd -xf 'spectrum-roms.tar.zst' -C roms
-          tar --zstd -xf 'altirraos-800xl.tar.zst' -C roms
           # The 48K ROM travels inside the z80test tarball; the rest of the
           # line has its own. `EMU198X_ROMS_ROOT` is the firmware root each
           # machine's test joins its own directory onto.
@@ -450,10 +448,6 @@ jobs:
             cargo test -p "emu198x-machine-sinclair-zx-spectrum-${machine}" \
               --test boot_test -- --ignored
           done
-          # The 800XL boots AltirraOS: Avery Lee's XL/XE OS reimplementation,
-          # under an all-permissive notice of its own rather than the GPLv2
-          # that covers the emulator around it.
-          cargo test -p emu198x-common-atari-800xl --test altirraos_boot -- --ignored
 
   # Pull requests build and test on Linux only. macOS left on 2026-11-02 and
   # Windows on 2026-11-03, at Steve's request: GitHub's runners for them were

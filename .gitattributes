@@ -35,11 +35,6 @@
 /test-data/timex-2068/board-split-v17/*.output binary
 /test-data/timex-2068/legacy-v16/*.state binary
 
-# Original XL/XE whole-state and native-output continuation.
-/test-data/atari-800xl/board-split-v21/*.state binary
-/test-data/atari-800xl/board-split-v21/*.frames binary
-/test-data/atari-800xl/board-split-v21/*.audio binary
-
 # Original complete CPC v4 states and native continuation packets.
 /test-data/amstrad-cpc/board-split-v4/*.state binary
 /test-data/amstrad-cpc/board-split-v4/*.output binary
