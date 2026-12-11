@@ -205,7 +205,11 @@ The Amiga compares against FS-UAE. The ZX80 and ZX81 compare against **MAME
 0.289**, for the same reason and under the same caveat: it is an independent
 implementation, not a machine.
 
-Capture with `tools/zx8x-mame-capture/capture.sh`, which repackages the ROMs
+Capture with the `tools/mame-capture/capture.sh` script in
+[`sinclair-zx80`](https://github.com/emu198x/sinclair-zx80/blob/main/tools/mame-capture/capture.sh)
+or
+[`sinclair-zx81`](https://github.com/emu198x/sinclair-zx81/blob/main/tools/mame-capture/capture.sh),
+which repackages the ROMs
 already staged for Emu198x's own tests into the zips MAME expects. Nothing is
 downloaded. One detail decides whether the comparison means anything: **our
 ZX81 ROM is MAME's `zx81a`, the 2nd revision, and MAME's default is the 3rd.**
