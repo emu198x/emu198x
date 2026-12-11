@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build synthetic, fully-free Sega cartridges that prove a machine boots.
 
-The Master System, Game Gear and SG-1000 declare no firmware: a cartridge
+The Master System and Game Gear declare no firmware: a cartridge
 is all they need to run. So "does it boot" can be verified with no
 commercial ROM anywhere — but only if a cartridge exists that the project
 is free to ship. This builds one.
@@ -52,13 +52,6 @@ GG_CRAM_LO = 0xF0  # G=F, R=0
 GG_CRAM_HI = 0x00  # B=0
 GG_EXPECTED_ARGB = 0xFF00FF00
 
-# The SG-1000's TMS9918 has no CRAM at all: the backdrop is an index into a
-# palette fixed in silicon, taken from the low nibble of register 7. Entry
-# 15 is white, and entry 0 — the power-on value — is transparent, so the
-# two cannot be confused.
-SG_BACKDROP_INDEX = 0x0F
-SG_EXPECTED_ARGB = 0xFFFFFFFF
-
 # The raster cartridge's two backdrop colours, and the line its interrupt is
 # aimed at. Green above the split and red below it, so which is which cannot
 # be mistaken for a shade of the other.
@@ -95,23 +88,6 @@ def cram_address(entry: int) -> bytes:
         bytes([0xD3, 0xBF]),  # out ($BF), a
         bytes([0x3E, 0xC0]),  # ld a, $C0
         bytes([0xD3, 0xBF]),  # out ($BF), a
-    )
-
-
-def sg_1000_program() -> bytes:
-    """The SG-1000's cartridge: shorter, because it has no palette to load.
-
-    Same Z80, same VDP ports, no CRAM. That difference is the reason this
-    is a third image rather than the Master System's reused: a machine
-    whose backdrop comes from a register cannot be proven by a cartridge
-    that writes colour memory.
-    """
-    return z80(
-        bytes([0xF3]),  # di
-        vdp_register(7, SG_BACKDROP_INDEX),
-        vdp_register(1, 0x40),  # display enable
-        vdp_register(0, 0x00),  # graphics I
-        bytes([0x18, 0xFE]),  # jr $
     )
 
 
@@ -250,7 +226,6 @@ def main() -> int:
     images = (
         ("master-system.sms", program(game_gear=False)),
         ("game-gear.gg", program(game_gear=True)),
-        ("sg-1000.sg", sg_1000_program()),
         ("master-system-raster.sms", raster_split_program()),
     )
     drifted = []

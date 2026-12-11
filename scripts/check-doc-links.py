@@ -90,7 +90,15 @@ LINK = re.compile(r"\]\(([^)\s]+)\)")
 # scheme, a protocol-relative host, a bare anchor, an absolute path.
 NOT_LOCAL = re.compile(r"^(?:[A-Za-z][A-Za-z0-9+.-]*:|//|#|/)")
 
-SKIP_DIRS = ("target", "docs/plans", "docs/brainstorms")
+# The `source/` folders hold verbatim copies pinned to family repositories, so
+# their relative links are right for that repository and cannot be repaired here.
+SKIP_DIRS = (
+    "target",
+    "docs/plans",
+    "docs/brainstorms",
+    "test-data/synthetic-cartridges/source",
+    "test-data/sega/synthetic-cart/source",
+)
 
 # Lines that show a link rather than make one. `SCHEMA.md` documents the
 # cross-reference convention by example; its paths are correct for the pages
