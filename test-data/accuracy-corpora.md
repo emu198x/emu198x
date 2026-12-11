@@ -401,7 +401,7 @@ and the proprietary Kickstart ROMs must not be added to the corpus store.
 The C64 VIC-II survey consumes 17 PAL 6569 programs and reference images from
 13 testbench categories. It registers all five colour-fetch-bug programs and
 one representative from each other category. Its tracked
-[`assets-v1.json`](commodore/c64/vicii-vice-survey/assets-v1.json) manifest pins
+[`assets-v1.json`](https://github.com/emu198x/commodore-c64/blob/main/test-data/commodore/c64/vicii-vice-survey/assets-v1.json) manifest pins
 the 34 external testbench files and three ROMs by byte count and SHA-256 while
 leaving their bytes external. The wrapper compares nearest C64 palette indices,
 records exact integer pixel counts and writes a revision-keyed report. The
@@ -413,7 +413,7 @@ xvic's full-raster screenshot of the same cycle for 29 cases on the PAL 6561
 and the NTSC 6560: the BASIC boot screen, 17 of VICE's own VIC-20 test
 programs and four raster programs this project wrote, which are tracked with
 their source in PAL and NTSC builds. Its
-[`cases-v1.json`](commodore/vic-20/vici-vice-survey/cases-v1.json) manifest
+[`cases-v1.json`](https://github.com/emu198x/commodore-vic-20/blob/main/test-data/commodore/vic-20/vici-vice-survey/cases-v1.json) manifest
 pins every program, every reference capture, the sixteen palette-calibration
 captures per standard and the four ROMs by SHA-256; `scripts/capture-vic20-vici-vice-references.py`
 regenerates the captures from a local VICE and checks them against it. The

@@ -49,6 +49,6 @@ campaign record under stage 5.
 ## Tooling
 
 All committed and reusable — see
-[`tools/mesen-nes-cross-check/`](../tools/mesen-nes-cross-check/) and its
+[`tools/mesen-nes-cross-check/`](https://github.com/emu198x/nintendo-nes/tree/main/tools/mesen-nes-cross-check/) and its
 README for the Mesen2 oracle build, plus the `probe_*` diagnostics in
 `crates/machine-nintendo-nes/tests/sprdma_dmc_probe.rs`.

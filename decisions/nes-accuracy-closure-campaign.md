@@ -145,9 +145,9 @@ them. Sixteen numbers with nothing to compare them against cannot distinguish
 "one cycle out" from "the wrong shape", so the first move was to obtain the
 expected sixteen rather than edit DMA timing until a CRC matched. Mesen2's core
 was built headless and driven through its C API by
-[`tools/mesen-nes-cross-check`](../tools/mesen-nes-cross-check/); the full
+[`tools/mesen-nes-cross-check`](https://github.com/emu198x/nintendo-nes/tree/main/tools/mesen-nes-cross-check/); the full
 table is at
-[`test-data/nintendo/nes/blargg-survey/sprdma-dmc-dma-expected.tsv`](../test-data/nintendo/nes/blargg-survey/sprdma-dmc-dma-expected.tsv).
+[`test-data/nintendo/nes/blargg-survey/sprdma-dmc-dma-expected.tsv`](https://github.com/emu198x/nintendo-nes/blob/main/test-data/nintendo/nes/blargg-survey/sprdma-dmc-dma-expected.tsv).
 
 **The defect is narrow.** Every difference is `+1`, never `-1` and never more
 than 1, at exactly the alignments where the reference takes the shorter path.
@@ -177,7 +177,7 @@ Reproducing the ROM's experiment in-process kept producing approximations of
 it, so the next step compared the two emulators directly instead. Both sides
 now emit the same thing: the address of every DMA read cycle, split into
 episodes at the halt. Mesen2's side is a Lua script
-([`dma-trace.lua`](../tools/mesen-nes-cross-check/dma-trace.lua)) using its
+([`dma-trace.lua`](https://github.com/emu198x/nintendo-nes/blob/main/tools/mesen-nes-cross-check/dma-trace.lua)) using its
 scripting API, so no struct layout has to be matched; Emu198x's side is
 [`Nes::start_dma_trace`], with every read in `dma_cycle` routed through one
 helper so a trace cannot silently miss a cycle. The 256th `$2004` write ends an
@@ -225,7 +225,7 @@ the reference alternates. It accounts for the whole failure:
 | 30 sample fetches against Mesen's 35 | the sweep terminates an iteration early |
 
 Measured with `probe_dmc_rearm_vs_fetch` against
-[`dmc-fetch-cycles.lua`](../tools/mesen-nes-cross-check/dmc-fetch-cycles.lua).
+[`dmc-fetch-cycles.lua`](https://github.com/emu198x/nintendo-nes/blob/main/tools/mesen-nes-cross-check/dmc-fetch-cycles.lua).
 
 **The fix** belongs in `ricoh-apu-2a03`: hold a countdown on `$4015` re-arm
 instead of raising `dma_pending` at once. ⚠ The delay's length depends on the
