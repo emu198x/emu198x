@@ -498,14 +498,14 @@ Different visible *symptoms* per version but all fail before reaching a playable
 
 - **Microsphere fast / Bleepload / Alkatraz coverage:** three entries (`back-to-skool-tape-microsphere`, `back-to-the-future-tape-bleepload`, `ace-of-aces-tape-alkatraz`) all load end-to-end via TZX turbo blocks. Validates the pulse-stream pipeline is correct for non-Speedlock custom loaders.
 - **Speedlock-tape coverage:** none. Hit Squad re-release TZXs of Op Wolf / RoboCop / WTSS / Dragon Ninja / Head over Heels / Bubble Bobble all remain in the reference library; entries can be authored once the timing-precision work above lands.
-- **Speedlock-disk coverage:** four entries via the marginal-encoding model (see `marginal-encoding-model.md`). Different mechanism, different bug, separately closed.
+- **Speedlock-disk coverage:** four entries via the marginal-encoding model (see https://github.com/emu198x/nec-upd765a/blob/main/docs/disk-model.md). Different mechanism, different bug, separately closed.
 
 ## Related rules and decisions
 
 - RULES.md rule 20 — "No stub implementations. Every chip does what the silicon does."
 - RULES.md rule 21 — "Accuracy is foundational, not retrofitted."
 - `decisions/no-rom-trap-load.md` — the contrast: cycle-accurate playback stays, ROM-trap shortcuts are rejected.
-- `decisions/marginal-encoding-model.md` — the +3 disk Speedlock cousin that *is* closed.
+- https://github.com/emu198x/nec-upd765a/blob/main/docs/disk-model.md — the +3 disk Speedlock cousin that *is* closed.
 
 ## Resolution (2026-05-13)
 
