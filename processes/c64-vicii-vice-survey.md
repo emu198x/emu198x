@@ -17,7 +17,7 @@ The runner requires two explicit directories:
 - `EMU198X_C64_ROM_DIR` contains `kernal.rom`, `basic.rom` and `chargen.rom`.
 
 The tracked
-[`assets-v1.json`](../test-data/commodore/c64/vicii-vice-survey/assets-v1.json)
+[`assets-v1.json`](https://github.com/emu198x/commodore-c64/blob/main/test-data/commodore/c64/vicii-vice-survey/assets-v1.json)
 manifest identifies 17 selected PRGs across 13 categories, 17 reference PNGs
 and three firmware
 images by logical path, byte count and SHA-256. The wrapper refuses missing,
@@ -139,5 +139,5 @@ similarity does not make any implementation the specification.
 - [C64 architecture review](../decisions/c64-architecture-review.md)
 - MOS 6569 / 6567 VIC-II: the project's local working notes (since retired)
 - [Accuracy corpora](../test-data/accuracy-corpora.md)
-- [Survey fixture manifest](../test-data/commodore/c64/vicii-vice-survey/assets-v1.json)
-- [Survey fixture notes](../test-data/commodore/c64/vicii-vice-survey/README.md)
+- [Survey fixture manifest](https://github.com/emu198x/commodore-c64/blob/main/test-data/commodore/c64/vicii-vice-survey/assets-v1.json)
+- [Survey fixture notes](https://github.com/emu198x/commodore-c64/blob/main/test-data/commodore/c64/vicii-vice-survey/README.md)

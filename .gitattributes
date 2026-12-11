@@ -33,15 +33,11 @@
 # Frozen board states, native output and synthetic images for the Atari 5200,
 # Atari 2600, PET, VIC-20 and Sega 8-bit families. Their opening bytes can
 # lack a NUL, so Git's own guess is not enough on a Windows checkout.
-/test-data/atari/dli-timing/*.bin binary
-/test-data/atari/gtia-modes/*.bin binary
-/test-data/atari/pm-dma/*.bin binary
 /test-data/atari/synthetic-cart/*.a26 binary
 /test-data/synthetic-cartridges/atari-2600-logo.bin binary
 /test-data/synthetic-cartridges/atari-5200-logo.bin binary
 /test-data/synthetic-firmware/atari-5200-*.rom binary
 /test-data/synthetic-firmware/commodore-pet-*.rom binary
-/test-data/commodore/vic-20/vici-vice-survey/programs/*.prg binary
 /test-data/synthetic-firmware/commodore-vic-20-*.rom binary
 /test-data/sega/synthetic-cart/*.sms binary
 /test-data/sega/synthetic-cart/*.gg binary

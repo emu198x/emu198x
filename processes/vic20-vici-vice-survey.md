@@ -15,8 +15,8 @@ with VICE, not a hardware-conformance claim.
 
 | Input | Where | Pinned by |
 |---|---|---|
-| Case list, program and reference SHA-256 | [`cases-v1.json`](../test-data/commodore/vic-20/vici-vice-survey/cases-v1.json) | tracked |
-| Four raster programs written for the survey, each in a PAL and an NTSC build | [`programs/`](../test-data/commodore/vic-20/vici-vice-survey/programs/) | tracked; `build.py --check` |
+| Case list, program and reference SHA-256 | [`cases-v1.json`](https://github.com/emu198x/commodore-vic-20/blob/main/test-data/commodore/vic-20/vici-vice-survey/cases-v1.json) | tracked |
+| Four raster programs written for the survey, each in a PAL and an NTSC build | [`programs/`](https://github.com/emu198x/commodore-vic-20/tree/main/test-data/commodore/vic-20/vici-vice-survey/programs/) | tracked; `build.py --check` |
 | VICE's VIC-20 test programs, SVN revision 46281 | `<fixture>/vice-testprogs/` | SHA-256 per program |
 | VICE reference captures and palette calibration | `<fixture>/references/{pal,ntsc}/` | SHA-256 per PNG |
 | `kernal.rom` (901486-07, PAL), `kernal-ntsc.rom` (901486-06), `basic.rom`, `char.rom` | the VIC-20 ROM directory | SHA-256 per ROM |
@@ -208,7 +208,7 @@ Where the primary sources and VICE disagree:
 
 ## Related documents
 
-- [Survey inputs](../test-data/commodore/vic-20/vici-vice-survey/README.md)
+- [Survey inputs](https://github.com/emu198x/commodore-vic-20/blob/main/test-data/commodore/vic-20/vici-vice-survey/README.md)
 - [C64 VIC-II survey](c64-vicii-vice-survey.md), the pattern this follows
 - [Accuracy corpora](../test-data/accuracy-corpora.md)
 - [The framebuffer is the set's window](../decisions/the-framebuffer-is-the-sets-window.md)

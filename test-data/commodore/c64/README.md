@@ -20,5 +20,5 @@ boundary.
 
 - [`synthetic-kernal/`](synthetic-kernal/) contains the minimal KERNAL fixture
   used by focused tests.
-- [`vicii-vice-survey/`](vicii-vice-survey/) pins the external programs,
+- [`vicii-vice-survey/`](https://github.com/emu198x/commodore-c64/tree/main/test-data/commodore/c64/vicii-vice-survey/) pins the external programs,
   reference images and firmware used by the VIC-II breadth survey.
