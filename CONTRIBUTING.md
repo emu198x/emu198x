@@ -10,7 +10,7 @@ Read [`RULES.md`](RULES.md). It holds the binding constraints — clock model,
 CPU timing and bus behaviour, ULA pattern — that any new chip or
 machine work has to honour.
 
-Skim [`decisions/`](decisions/). The 44 records explain
+Skim [`decisions/`](decisions/). The records there explain
 why specific architectural choices were made. Most "shouldn't we just…"
 questions are answered there. If you find yourself wanting to relitigate one,
 open an issue rather than a PR.
