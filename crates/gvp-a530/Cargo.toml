@@ -9,7 +9,7 @@ repository.workspace = true
 
 [dependencies]
 emu198x-commodore-amiga-autoconfig = "0.1.1"
-motorola-68k-common = { path = "../motorola-68k-common", version = "0.53.0" }
+motorola-68k-common = { path = "../motorola-68k-common", version = "0.54.0" }
 serde = { workspace = true }
 
 [dev-dependencies]
