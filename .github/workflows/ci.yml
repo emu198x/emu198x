@@ -97,6 +97,9 @@ jobs:
       - name: Check crate extraction rewrites manifests and lists movable crates
         run: python3 scripts/test_extract_repo.py
 
+      - name: Check the family image pins catch a tampered, missing or unlisted copy
+        run: python3 scripts/test_family_images.py
+
       - name: Check the vAmigaTS comparison and gate
         run: python3 scripts/vamigats/test_vamigats.py
 
@@ -252,51 +255,21 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # The five cartridges are committed as binaries because the tests that
-      # boot them need an image, and they are ours from source so they carry
-      # no provenance question. A committed binary can drift from the source
-      # that claims to produce it, though — and it would drift silently, since
-      # every test would keep passing against the stale image. This job is the
-      # only thing that ties the two together.
-      #
-      # asm198x is the family's own assembler and lives in a sibling
-      # repository, so it is not a Cargo dependency and has to be fetched.
-      # Pinned to one release rather than tracking the latest: an assembler
-      # change that altered a single encoding would otherwise turn this
-      # repository red for work done elsewhere. Raise the pin deliberately and
-      # rebuild the images in the same commit.
-      #
-      # The hash is here rather than taken from the published `.sha256`, which
-      # is served from the same place as the tarball and so proves only that
-      # the download was not corrupted. Pinned here, it also fixes which bytes
-      # this workflow will run.
-      - name: Install asm198x
-        env:
-          ASM198X_TAG: asm198x-v0.0.56
-          ASM198X_SHA256: 84ea0acce839f05d7e9fe8956daea5fc9750eff9eed9a55980dce85c1e37211c
-        run: |
-          set -euo pipefail
-          base="https://github.com/asm198x/asm198x/releases/download/${ASM198X_TAG}"
-          curl -fsSL --retry 3 --retry-all-errors --max-time 120 \
-            -o asm198x.tar.xz "${base}/asm198x-x86_64-unknown-linux-gnu.tar.xz"
-          echo "${ASM198X_SHA256}  asm198x.tar.xz" | sha256sum -c -
-          mkdir -p "${RUNNER_TEMP}/asm198x"
-          tar -xJf asm198x.tar.xz -C "${RUNNER_TEMP}/asm198x" --strip-components=1
-          echo "${RUNNER_TEMP}/asm198x" >> "${GITHUB_PATH}"
+      # The synthetic cartridges and firmware ROMs the tests boot are built
+      # and checked in the family repository for each system. The copies
+      # committed here are pinned to the repository and commit they came from
+      # in test-data/family-images.toml, so this check fails if a copy was
+      # edited, is missing, or sits in the managed folders without a pin.
+      # It is offline: refresh the copies with scripts/family-images.py.
+      - name: Check the family image copies match their pins
+        run: python3 scripts/family-images.py --check
 
-      # Rebuilds all five from source and compares. A mismatch means either
-      # the images were not rebuilt after a source change, or the pinned
-      # assembler now encodes something differently — the message names which
-      # cartridge, and rerunning without `--check` writes the new bytes.
-      - name: Check the committed cartridges match their source
-        run: python3 test-data/synthetic-cartridges/build-synthetic-cartridges.py --check
-
-      # The Sega images are built by their own script, in their own folder,
-      # and were not covered here at all. One of them now encodes the timing
-      # constants a test asserts against, so a stale binary would not simply
-      # fail — it would keep passing against the wrong numbers.
-      - name: Check the committed Sega cartridges match their source
-        run: python3 test-data/sega/synthetic-cart/build-synthetic-cart.py --check
+      # The Amiga has no family repository yet, so its two Kickstart images
+      # are built here. A committed binary can drift from the script that
+      # claims to produce it, silently, because every test keeps passing
+      # against the stale image; this rebuilds and compares.
+      - name: Check the Amiga synthetic firmware matches its source
+        run: python3 test-data/synthetic-firmware/build-synthetic-firmware.py --check
 
   # Pull requests build and test on Linux only. macOS left on 2026-11-02 and
   # Windows on 2026-11-03, at Steve's request: GitHub's runners for them were

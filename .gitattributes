@@ -6,7 +6,6 @@
 
 # The Dragon 32's synthetic firmware.
 /test-data/synthetic-firmware/dragon-32.rom binary
-/test-data/synthetic-firmware/dragon-32-control.rom binary
 
 # Original Atari board state and native-output continuations.
 /test-data/atari-7800/board-split-v6/*.state binary
@@ -33,7 +32,6 @@
 # Frozen board states, native output and synthetic images for the Atari 5200,
 # Atari 2600, PET, VIC-20 and Sega 8-bit families. Their opening bytes can
 # lack a NUL, so Git's own guess is not enough on a Windows checkout.
-/test-data/atari/synthetic-cart/*.a26 binary
 /test-data/synthetic-cartridges/atari-2600-logo.bin binary
 /test-data/synthetic-cartridges/atari-5200-logo.bin binary
 /test-data/synthetic-firmware/atari-5200-*.rom binary
@@ -49,8 +47,6 @@
 /test-data/synthetic-firmware/acorn-atom*.rom binary
 /test-data/synthetic-firmware/acorn-electron*.rom binary
 /test-data/synthetic-firmware/acorn-bbc-micro*.rom binary
-/test-data/nintendo/synthetic-cart/*.gb binary
-/test-data/nintendo/synthetic-cart/*.nes binary
 /test-data/synthetic-cartridges/nintendo-nes-logo.nes binary
 /test-data/synthetic-cartridges/nintendo-game-boy-logo.gb binary
 

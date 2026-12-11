@@ -1,0 +1,362 @@
+# Copies of synthetic images and their sources that the family repositories
+# build and check. Each entry pins a file to the repository and commit it came
+# from. Refresh with `python3 scripts/family-images.py --update`; verify with
+# `--check`. Do not edit a listed file by hand.
+#
+# `managed` folders may hold only listed files and the `suite_owned` files,
+# which this repository builds itself.
+
+managed = [
+  "test-data/synthetic-cartridges",
+  "test-data/sega/synthetic-cart",
+  "test-data/synthetic-firmware",
+]
+suite_owned = [
+  "test-data/synthetic-firmware/README.md",
+  "test-data/synthetic-firmware/build-synthetic-firmware.py",
+  "test-data/synthetic-firmware/commodore-amiga-kickstart.rom",
+  "test-data/synthetic-firmware/commodore-amiga-kickstart-control.rom",
+]
+
+[[file]]
+path = "test-data/synthetic-firmware/acorn-atom.rom"
+repo = "acorn-atom"
+source = "test-data/synthetic-firmware/acorn-atom.rom"
+commit = "138dbc31caa68066849354e9695cdb16c9c134ae"
+sha256 = "064304e0f4f605a34e6805dbeb4a29a1b1b57bae046d2b2a647cc4398ef7f504"
+
+[[file]]
+path = "test-data/synthetic-firmware/acorn-bbc-micro.rom"
+repo = "acorn-bbc-micro"
+source = "test-data/synthetic-firmware/acorn-bbc-micro.rom"
+commit = "40723b68a34f486f09db69a33c51dab1fefa9548"
+sha256 = "9c41a51d8a356e43d5ad441723ea1770f0cc242e068314116c0fc42af67c57c9"
+
+[[file]]
+path = "test-data/synthetic-firmware/acorn-electron.rom"
+repo = "acorn-electron"
+source = "test-data/synthetic-firmware/acorn-electron.rom"
+commit = "a9063de14fb9686f0fbbc79d175e0a3284ab3451"
+sha256 = "663d3747e7a9efa15f0d942242ade8bb40d3a4727992e85494b7738b94908998"
+
+[[file]]
+path = "test-data/synthetic-firmware/acorn-electron-basic.rom"
+repo = "acorn-electron"
+source = "test-data/synthetic-firmware/acorn-electron-basic.rom"
+commit = "a9063de14fb9686f0fbbc79d175e0a3284ab3451"
+sha256 = "4fe7b59af6de3b665b67788cc2f99892ab827efae3a467342b3bb4e3bc8e5bfe"
+
+[[file]]
+path = "test-data/synthetic-firmware/amstrad-cpc.rom"
+repo = "amstrad-cpc"
+source = "test-data/synthetic-firmware/amstrad-cpc.rom"
+commit = "366cb05bf56f1d9d1f7370385a2210e927e7f169"
+sha256 = "b7ced996800be6c846a3b18797c918660a272983ec14de0ea6b91caa6edbfc09"
+
+[[file]]
+path = "test-data/synthetic-firmware/atari-5200-bios-handover.rom"
+repo = "atari-5200"
+source = "test-data/synthetic-firmware/atari-5200-bios-handover.rom"
+commit = "f56475c49deae4d98c2c1e0d8cffca84d7f22c34"
+sha256 = "58002e77450d88564bb2ca8dc0b1f40d8089df16b29343a8acec80eae1aa169f"
+
+[[file]]
+path = "test-data/synthetic-firmware/coleco-colecovision.rom"
+repo = "coleco-colecovision"
+source = "test-data/synthetic-firmware/coleco-colecovision.rom"
+commit = "7874b708f4fb1013f7be3b0e691720f22c3aa0c2"
+sha256 = "6c5060438c5fa7f058b59176e5762b56ec7d025d9f912e35d05521220fe28de5"
+
+[[file]]
+path = "test-data/synthetic-firmware/commodore-pet-kernal.rom"
+repo = "commodore-pet"
+source = "test-data/synthetic-firmware/commodore-pet-kernal.rom"
+commit = "52b37a7a2708bd29cec3b6b469387f07d5631044"
+sha256 = "2355dbb6eecdce90d941a158907372ff92e73c8b7de4aa2a767c75a917047ee8"
+
+[[file]]
+path = "test-data/synthetic-firmware/commodore-pet-basic.rom"
+repo = "commodore-pet"
+source = "test-data/synthetic-firmware/commodore-pet-basic.rom"
+commit = "52b37a7a2708bd29cec3b6b469387f07d5631044"
+sha256 = "9f1dcbc35c350d6027f98be0f5c8b43b42ca52b7604459c0c42be3aa88913d47"
+
+[[file]]
+path = "test-data/synthetic-firmware/commodore-pet-editor.rom"
+repo = "commodore-pet"
+source = "test-data/synthetic-firmware/commodore-pet-editor.rom"
+commit = "52b37a7a2708bd29cec3b6b469387f07d5631044"
+sha256 = "e5a00aa9991ac8a5ee3109844d84a55583bd20572ad3ffcd42792f3c36b183ad"
+
+[[file]]
+path = "test-data/synthetic-firmware/commodore-pet-chargen.rom"
+repo = "commodore-pet"
+source = "test-data/synthetic-firmware/commodore-pet-chargen.rom"
+commit = "52b37a7a2708bd29cec3b6b469387f07d5631044"
+sha256 = "f968b5d98e72b612d6cccf73e1726d11ad434e598716b981d1557c0ef40d07f1"
+
+[[file]]
+path = "test-data/synthetic-firmware/commodore-pet-basic-4.rom"
+repo = "commodore-pet"
+source = "test-data/synthetic-firmware/commodore-pet-basic-4.rom"
+commit = "52b37a7a2708bd29cec3b6b469387f07d5631044"
+sha256 = "f3cc103136423a57975750907ebc1d367e2985ac6338976d4d5a439f50323f4a"
+
+[[file]]
+path = "test-data/synthetic-firmware/commodore-vic-20-kernal.rom"
+repo = "commodore-vic-20"
+source = "test-data/synthetic-firmware/commodore-vic-20-kernal.rom"
+commit = "653ab9cf3947d18cbb3290bead9b34936d291576"
+sha256 = "1e5b4867d200e83c0f42f5e5a45e995e98d16d6cefa2eb539e7b18f55a604350"
+
+[[file]]
+path = "test-data/synthetic-firmware/commodore-vic-20-basic.rom"
+repo = "commodore-vic-20"
+source = "test-data/synthetic-firmware/commodore-vic-20-basic.rom"
+commit = "653ab9cf3947d18cbb3290bead9b34936d291576"
+sha256 = "9f1dcbc35c350d6027f98be0f5c8b43b42ca52b7604459c0c42be3aa88913d47"
+
+[[file]]
+path = "test-data/synthetic-firmware/commodore-vic-20-chargen.rom"
+repo = "commodore-vic-20"
+source = "test-data/synthetic-firmware/commodore-vic-20-chargen.rom"
+commit = "653ab9cf3947d18cbb3290bead9b34936d291576"
+sha256 = "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7"
+
+[[file]]
+path = "test-data/synthetic-firmware/dragon-32.rom"
+repo = "dragon"
+source = "test-data/synthetic-firmware/dragon-32.rom"
+commit = "e25d79a948b9aa9bf8b238654bdaec2cb45e443b"
+sha256 = "8373fe72cb965dfe99b6d95dafb446516ff48dfe22fea88a8acca0bf98462bc5"
+
+[[file]]
+path = "test-data/synthetic-firmware/jupiter-ace.rom"
+repo = "jupiter-ace"
+source = "test-data/synthetic-firmware/jupiter-ace.rom"
+commit = "28235c31352ad7f33953d37a16a573e1892b42ee"
+sha256 = "31217d693382ea0764a7f6c3f94d32a4a43d3a1c5a6a312d9609d3b6e3467e84"
+
+[[file]]
+path = "test-data/synthetic-firmware/mattel-aquarius.rom"
+repo = "mattel-aquarius"
+source = "test-data/synthetic-firmware/mattel-aquarius.rom"
+commit = "7f5f8485de779d5716db4048f9056077fa778739"
+sha256 = "837421ccfb271051f3cf667f62b474e1698ea023d5b29624319d19f11c2d5646"
+
+[[file]]
+path = "test-data/synthetic-firmware/memotech-mtx.rom"
+repo = "memotech-mtx"
+source = "test-data/synthetic-firmware/memotech-mtx.rom"
+commit = "3ef27e86953a213dccc547052595f08a27476b08"
+sha256 = "f91e9f33358ad52008d0c49beab4669b203ffc36e3faf05024cd0872d7a64daa"
+
+[[file]]
+path = "test-data/synthetic-firmware/msx.rom"
+repo = "msx"
+source = "test-data/synthetic-firmware/msx.rom"
+commit = "9fdc61d6bba4b22b33416ed3fd2d3ec362da1dec"
+sha256 = "2d584a518b27571bd7f2b3017be8a576af69d6052dc0ca2469cce595bdf116a4"
+
+[[file]]
+path = "test-data/synthetic-firmware/oric-atmos.rom"
+repo = "oric-atmos"
+source = "test-data/synthetic-firmware/oric-atmos.rom"
+commit = "3a0a8b7f92bfae475ee563a24b5cefa9c0dfda36"
+sha256 = "f7ae80489efe9cdf66a38157ed7faf51c8e22950f8635f2c73547cb316b6ba58"
+
+[[file]]
+path = "test-data/synthetic-firmware/sinclair-zx80.rom"
+repo = "sinclair-zx80"
+source = "test-data/synthetic-firmware/sinclair-zx80.rom"
+commit = "72c941754e676a8e2fedce419d10d570266cfd69"
+sha256 = "01e93d7970bb6b7a6aa0a0c0defcb221085dc17e3766314398efac91ba786ec5"
+
+[[file]]
+path = "test-data/synthetic-firmware/sinclair-zx81.rom"
+repo = "sinclair-zx81"
+source = "test-data/synthetic-firmware/sinclair-zx81.rom"
+commit = "85429ffab47e548466eef67fc42fb14c2aac4736"
+sha256 = "8b340cf3e55025a1a1dc61bff997c80e3d24039321a3808e16f751341c0ad9fb"
+
+[[file]]
+path = "test-data/synthetic-firmware/sord-m5.rom"
+repo = "sord-m5"
+source = "test-data/synthetic-firmware/sord-m5.rom"
+commit = "46a220df2a9810f22fea16fa443ebedbed4bd137"
+sha256 = "2482a3fdc0585cc2d35b77d13384b0314550ce6f2d12d21f5d4f05b305f77984"
+
+[[file]]
+path = "test-data/synthetic-firmware/spectravideo-svi-328.rom"
+repo = "spectravideo-svi-328"
+source = "test-data/synthetic-firmware/spectravideo-svi-328.rom"
+commit = "8ea355c8d1963a85cb82fdb724dc9853ba4af7c2"
+sha256 = "cfb9f30b2a516a258771f9158643135979bac204bdfe5819a50d3dc20eebeaa4"
+
+[[file]]
+path = "test-data/synthetic-firmware/tatung-einstein.rom"
+repo = "tatung-einstein"
+source = "test-data/synthetic-firmware/tatung-einstein.rom"
+commit = "024b28a944b3e4380e42cf347b61da0eb5b38c9d"
+sha256 = "013507ef86bd380ff3f1a80acb42eb3c2270e54d666cae0345545501201b5747"
+
+[[file]]
+path = "test-data/synthetic-cartridges/nintendo-game-boy-logo.gb"
+repo = "nintendo-game-boy"
+source = "test-data/synthetic-cartridges/nintendo-game-boy-logo.gb"
+commit = "326c04c5289c2c609fd69c59b055ee8f4fe0e1de"
+sha256 = "ac0f3787a618c991908cfe62a94b7c9c13d2f4ad3d58066a72edd6f21d3ddd99"
+
+[[file]]
+path = "test-data/synthetic-cartridges/source/nintendo-game-boy/nintendo-game-boy-plate.asm"
+repo = "nintendo-game-boy"
+source = "test-data/synthetic-cartridges/nintendo-game-boy-plate.asm"
+commit = "326c04c5289c2c609fd69c59b055ee8f4fe0e1de"
+sha256 = "88f85a8cf5513a7d171b4fa15a4c63a5488b7d9e3b36287e62204326be5c87a4"
+
+[[file]]
+path = "test-data/synthetic-cartridges/source/nintendo-game-boy/build-synthetic-cartridges.py"
+repo = "nintendo-game-boy"
+source = "test-data/synthetic-cartridges/build-synthetic-cartridges.py"
+commit = "326c04c5289c2c609fd69c59b055ee8f4fe0e1de"
+sha256 = "07529675289aca6f1ae45100da2c18eb33274bd7f6e5a41ba9f2ff25626fa7e0"
+
+[[file]]
+path = "test-data/synthetic-cartridges/nintendo-nes-logo.nes"
+repo = "nintendo-nes"
+source = "test-data/synthetic-cartridges/nintendo-nes-logo.nes"
+commit = "1c80fd28c3267bc3aae1ff423619bb25a5a410aa"
+sha256 = "31ce39e11ff74c830c89d88ed868dbf52ce5601e589eb7d7a50359b1c3cb894b"
+
+[[file]]
+path = "test-data/synthetic-cartridges/source/nintendo-nes/nintendo-nes-plate.s"
+repo = "nintendo-nes"
+source = "test-data/synthetic-cartridges/nintendo-nes-plate.s"
+commit = "1c80fd28c3267bc3aae1ff423619bb25a5a410aa"
+sha256 = "86b4ac1cb5ef50804147c25f5f9e86cc967f4d28a4f1e5d317f935502ff72878"
+
+[[file]]
+path = "test-data/synthetic-cartridges/source/nintendo-nes/build-synthetic-cartridges.py"
+repo = "nintendo-nes"
+source = "test-data/synthetic-cartridges/build-synthetic-cartridges.py"
+commit = "1c80fd28c3267bc3aae1ff423619bb25a5a410aa"
+sha256 = "7ccecf44d95ddf6ca9145c7c096e5aeabbccc4863e3a6f64f166a553aaf946c5"
+
+[[file]]
+path = "test-data/synthetic-cartridges/atari-2600-logo.bin"
+repo = "atari-2600"
+source = "test-data/synthetic-cartridges/atari-2600-logo.bin"
+commit = "d0f184bbb989f2934ee8b214a25ff8a229561e30"
+sha256 = "577c716b6c8eebbe71f6f992869fbabfce8b0233a0bff49ca36fcc6fb0c523f6"
+
+[[file]]
+path = "test-data/synthetic-cartridges/source/atari-2600/atari-2600-plate.s"
+repo = "atari-2600"
+source = "test-data/synthetic-cartridges/atari-2600-plate.s"
+commit = "d0f184bbb989f2934ee8b214a25ff8a229561e30"
+sha256 = "6538861a712ecd485a9500cc2bf629f2cd6d75a624303654e431d347d043c2bc"
+
+[[file]]
+path = "test-data/synthetic-cartridges/source/atari-2600/build-synthetic-cartridges.py"
+repo = "atari-2600"
+source = "test-data/synthetic-cartridges/build-synthetic-cartridges.py"
+commit = "d0f184bbb989f2934ee8b214a25ff8a229561e30"
+sha256 = "3963e3a40d17f545c1b6c5cffd5ab4cd1fe30d5e31507e2701662dee7a5641bb"
+
+[[file]]
+path = "test-data/synthetic-cartridges/atari-5200-logo.bin"
+repo = "atari-5200"
+source = "test-data/synthetic-cartridges/atari-5200-logo.bin"
+commit = "f56475c49deae4d98c2c1e0d8cffca84d7f22c34"
+sha256 = "060f7fde95a8b4134737cfbf54dec0fb9b05ba36caa4019b3a938c8e1c2a8b23"
+
+[[file]]
+path = "test-data/synthetic-cartridges/source/atari-5200/atari-5200-plate.s"
+repo = "atari-5200"
+source = "test-data/synthetic-cartridges/atari-5200-plate.s"
+commit = "f56475c49deae4d98c2c1e0d8cffca84d7f22c34"
+sha256 = "d5ec11af3a45dc03719947c1c1bf55073251f264f9b1e41fce7e17efd451a9e4"
+
+[[file]]
+path = "test-data/synthetic-cartridges/source/atari-5200/build-synthetic-cartridges.py"
+repo = "atari-5200"
+source = "test-data/synthetic-cartridges/build-synthetic-cartridges.py"
+commit = "f56475c49deae4d98c2c1e0d8cffca84d7f22c34"
+sha256 = "9df9f4618d0bf212acd46a3bb4070c13642d48ce30bb9530fd9ed8b48fdd8151"
+
+[[file]]
+path = "test-data/synthetic-cartridges/atari-7800-logo.bin"
+repo = "atari-7800"
+source = "test-data/synthetic-cartridges/atari-7800-logo.bin"
+commit = "2ee7ba90c2117553909176a8cbd308c706d7f719"
+sha256 = "ce1b2bd7e9f34be65e36aa159da7987a16730c049d37b0595d063ebdfab1e73e"
+
+[[file]]
+path = "test-data/synthetic-cartridges/source/atari-7800/atari-7800-plate.s"
+repo = "atari-7800"
+source = "test-data/synthetic-cartridges/atari-7800-plate.s"
+commit = "2ee7ba90c2117553909176a8cbd308c706d7f719"
+sha256 = "a2f4478ae4c314d80eb3e720ed31aacd348c217e9085a9e242bccee4c92d10bc"
+
+[[file]]
+path = "test-data/synthetic-cartridges/source/atari-7800/build-synthetic-cartridges.py"
+repo = "atari-7800"
+source = "test-data/synthetic-cartridges/build-synthetic-cartridges.py"
+commit = "2ee7ba90c2117553909176a8cbd308c706d7f719"
+sha256 = "5ef788be34b1578e880894eeabf131d8e7f1df639a5b7981be3dc84591a7c050"
+
+[[file]]
+path = "test-data/sega/synthetic-cart/master-system.sms"
+repo = "sega-master-system"
+source = "test-data/sega/synthetic-cart/master-system.sms"
+commit = "ee11c446f100e67d2d2139aa74b1bafa1831550a"
+sha256 = "f284d06b6024aa9eed09dc0af64b75704474abc42a78de75a803ce44130bd62a"
+
+[[file]]
+path = "test-data/sega/synthetic-cart/game-gear.gg"
+repo = "sega-master-system"
+source = "test-data/sega/synthetic-cart/game-gear.gg"
+commit = "ee11c446f100e67d2d2139aa74b1bafa1831550a"
+sha256 = "4a7257504c76cd6aeb7404f1702f14aadd270092249b3fc0b6ab7aa7b0cec165"
+
+[[file]]
+path = "test-data/sega/synthetic-cart/master-system-raster.sms"
+repo = "sega-master-system"
+source = "test-data/sega/synthetic-cart/master-system-raster.sms"
+commit = "ee11c446f100e67d2d2139aa74b1bafa1831550a"
+sha256 = "dc9b8aa963fbf64c8af41e3d673bb85a9800df6a71c1f48b89cb0f3c37168d03"
+
+[[file]]
+path = "test-data/sega/synthetic-cart/source/sega-master-system/build-synthetic-cart.py"
+repo = "sega-master-system"
+source = "test-data/sega/synthetic-cart/build-synthetic-cart.py"
+commit = "ee11c446f100e67d2d2139aa74b1bafa1831550a"
+sha256 = "e1f1841b05ac3602bfe99674a1f00d78fdd0c61bf22304bd9be19b4a50aea679"
+
+[[file]]
+path = "test-data/sega/synthetic-cart/source/sega-master-system/README.md"
+repo = "sega-master-system"
+source = "test-data/sega/synthetic-cart/README.md"
+commit = "ee11c446f100e67d2d2139aa74b1bafa1831550a"
+sha256 = "ae89c6458dd76a90d7aed0160b8570c539aeca94e63a320f62439358849b3772"
+
+[[file]]
+path = "test-data/sega/synthetic-cart/sg-1000.sg"
+repo = "sega-sg-1000"
+source = "test-data/sega/synthetic-cart/sg-1000.sg"
+commit = "24dbe573358be1c35ef4006730d6e02017197159"
+sha256 = "0dc3b3e2e5994ef79f8f80bbe00638f9af0b6665f4644c0e263e842685b59317"
+
+[[file]]
+path = "test-data/sega/synthetic-cart/source/sega-sg-1000/build-synthetic-cart.py"
+repo = "sega-sg-1000"
+source = "test-data/sega/synthetic-cart/build-synthetic-cart.py"
+commit = "24dbe573358be1c35ef4006730d6e02017197159"
+sha256 = "7dfec965f4220a209da826e415c9cc4b0b402dc4ab5e7a0b9c744ada11098ae2"
+
+[[file]]
+path = "test-data/sega/synthetic-cart/source/sega-sg-1000/README.md"
+repo = "sega-sg-1000"
+source = "test-data/sega/synthetic-cart/README.md"
+commit = "24dbe573358be1c35ef4006730d6e02017197159"
+sha256 = "15b7874a5c4e3e999a9ff5b8b6b26737cc4efa182dd6d1e8e97fd6052983cc31"
