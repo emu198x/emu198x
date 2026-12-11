@@ -188,7 +188,7 @@ def self_test() -> int:
         ),
         (
             '#[ignore = "KNOWN LIMITATION: see \\\n'
-            '            decisions/io-contention-is-a-count-not-a-level.md"]\n'
+            '            decisions/workspace-shape.md"]\n'
             "fn f() {}",
             [],
         ),

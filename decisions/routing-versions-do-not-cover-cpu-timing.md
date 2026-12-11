@@ -88,7 +88,7 @@ Stop and re-read this decision if you find yourself:
 
 ## Related Documents
 
-- [Spectrum accuracy closure campaign](spectrum-accuracy-closure-campaign.md)
+- [Spectrum accuracy closure campaign](https://github.com/emu198x/sinclair-zx-spectrum/blob/main/decisions/spectrum-accuracy-closure-campaign.md)
 - [A gate nobody runs is a silent gate](a-gate-nobody-runs-is-a-silent-gate.md)
-- [Spectrum architecture review](spectrum-architecture-review.md) — Seam 4
+- [Spectrum architecture review](https://github.com/emu198x/sinclair-zx-spectrum/blob/main/decisions/spectrum-architecture-review.md) — Seam 4
 - [Spectrum catalogue manifest](../crates/emu198x-catalogue/manifest/spectrum.toml) — `sabre-wulf-kempston-start`

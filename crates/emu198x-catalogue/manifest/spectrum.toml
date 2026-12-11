@@ -15,7 +15,7 @@ id = "spectrum"
 # FRAME_ROUTING_VERSION (emu198x-sinclair-zx-spectrum-ula, re-exported as
 # emu198x-common-sinclair-zx-spectrum::ula_engine).
 # Mismatch fails loud with a re-capture instruction. See
-# decisions/spectrum-architecture-review.md Seam 4.
+# https://github.com/emu198x/sinclair-zx-spectrum/blob/main/decisions/spectrum-architecture-review.md Seam 4.
 #
 # Audio version 4 (2026-10-06) is two fixes. The beeper mixer now divides
 # each sample by the T-states its own bin holds, not the mean bin width
@@ -506,7 +506,7 @@ hash = "xxh64:2f99db11eda56a85"
 # Speedlock-tape (Hit Squad re-releases of Ocean's 1988 titles)
 # remains unsupported — pulse-timing precision in our edge polling
 # isn't yet tight enough for Speedlock 7's cycle-counted byte read.
-# Documented at decisions/speedlock-tape-incomplete.md.
+# Documented at https://github.com/emu198x/sinclair-zx-spectrum/blob/main/decisions/speedlock-tape-incomplete.md.
 
 
 [[entry]]
@@ -609,7 +609,7 @@ hash = "xxh64:6e9f8c9625bc69e8"
 
 # ─── Speedlock-tape cluster ─────────────────────────────────────
 # Unlocked 2026-05-13 by the TZX partial-last-byte parser fix (see
-# `decisions/speedlock-tape-incomplete.md`). Speedlock-5 and
+# https://github.com/emu198x/sinclair-zx-spectrum/blob/main/decisions/speedlock-tape-incomplete.md). Speedlock-5 and
 # Speedlock-7 protections both fail without the fix because their
 # anti-tamper signature byte is delivered via a 0x14 block with
 # `bits_in_last_byte = 6` — the parser was reading the lower six
@@ -953,7 +953,7 @@ variant = "spectrum_issue3_48k"
 # chip and two wedge:
 #   - Hit Squad 1989 SpeedLock-7 re-release: wedges (block-7 pause
 #     1335ms is 435ms below the SpeedLock-7 catalogue norm, fill
-#     overruns into pilot tone — see speedlock-tape-incomplete.md).
+#     overruns into pilot tone — see https://github.com/emu198x/sinclair-zx-spectrum/blob/main/decisions/speedlock-tape-incomplete.md).
 #   - Plain Imagine 1986 rip: wedges at a different sled ($fbd1).
 #   - Imagine 1986 [SpeedLock 2] rip: passes (this entry).
 # The [SpeedLock 2] label on the rip is interesting: Head over Heels
@@ -1278,7 +1278,7 @@ path = "Sinclair/ZX Spectrum/Games/[TZX]/RoboCop (1988)(Ocean)(48K-128K).zip"
 # Formerly a known-failure anchor: until 2026-08-31 this combo TZX
 # wedged on the SpeedLock "SORRY LOAD ERROR" anti-tamper screen. The
 # TZX end-of-file terminating pulse (19e43599, see
-# decisions/speedlock-tape-incomplete.md) lets the loader's
+# https://github.com/emu198x/sinclair-zx-spectrum/blob/main/decisions/speedlock-tape-incomplete.md) lets the loader's
 # final edge wait return, and the game now loads. At this waypoint the
 # 128K and +2 show the post-load handover (black paper, red border,
 # one yellow block); by frame 600 they reach the high-score table that
@@ -2189,7 +2189,7 @@ hash = "xxh64:7d335937455497a1"
 # `autoload_plus3_loader` presses ENTER (Loader option), the FDC
 # streams sectors from the parsed disk image, and the protected
 # loader unpacks the game into RAM. See
-# `decisions/spectrum-plus3-disk-loading-incomplete.md` for the
+# https://github.com/emu198x/sinclair-zx-spectrum/blob/main/decisions/spectrum-plus3-disk-loading-incomplete.md for the
 # five-bug fix history that made this path work.
 #
 # Each title was picked to exercise a different copy-protection
@@ -2957,7 +2957,7 @@ hash = "xxh64:2f99db11eda56a85"
 # joystick state byte. This entry closes the loop — it proves the
 # *catalogue's* `ScriptStep::Button` reaches a real game's input
 # polling code and changes observable behaviour. See
-# `decisions/spectrum-architecture-review.md` Seam 2.
+# https://github.com/emu198x/sinclair-zx-spectrum/blob/main/decisions/spectrum-architecture-review.md Seam 2.
 
 [[entry]]
 id = "sabre-wulf-kempston-start"

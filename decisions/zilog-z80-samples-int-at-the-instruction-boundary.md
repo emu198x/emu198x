@@ -40,7 +40,7 @@ literally, the datasheet supports neither.
 
 **FUSE samples at the boundary**, and FUSE is this project's governing
 reference for Spectrum timing
-([`fuse-governs-the-contended-window.md`](fuse-governs-the-contended-window.md)).
+([`fuse-governs-the-contended-window.md`](https://github.com/emu198x/sinclair-zx-spectrum/blob/main/decisions/fuse-governs-the-contended-window.md)).
 `spectrum.c:91` wraps the frame and calls `z80_interrupt()` in the same
 event handler, and FUSE runs events only between instructions.
 
@@ -261,10 +261,10 @@ be held to without reading a bitmap at all.
 
 ## See also
 
-- [`spectrum-contention-vs-floating-bus.md`](spectrum-contention-vs-floating-bus.md)
+- [`spectrum-contention-vs-floating-bus.md`](https://github.com/emu198x/sinclair-zx-spectrum/blob/main/decisions/spectrum-contention-vs-floating-bus.md)
   — the campaign this came out of, and the `HALT` convergence loop in
   Float48K that made the defect visible.
-- [`fuse-governs-the-contended-window.md`](fuse-governs-the-contended-window.md)
+- [`fuse-governs-the-contended-window.md`](https://github.com/emu198x/sinclair-zx-spectrum/blob/main/decisions/fuse-governs-the-contended-window.md)
   — the precedent for preferring FUSE to a paper reading.
 - [`z80-validation-surface.md`](z80-validation-surface.md) — which Z80
   gates are real, which are silent, and what a cross-machine proof needs.

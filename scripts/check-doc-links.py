@@ -279,13 +279,13 @@ def self_test() -> int:
     """
     shape = [
         # The real shape: a Markdown link inside a `//!` comment.
-        ("//! [x](../../decisions/nes-clock-topology.md)", 1),
+        ("//! [x](../../decisions/cpu-bus-interface.md)", 1),
         # With an anchor — the fragment must not defeat the check.
-        ("/// [x](../../decisions/nes-clock-topology.md#pin-contracts)", 1),
+        ("/// [x](../../decisions/cpu-bus-interface.md#pin-contracts)", 1),
         # Code, not a comment: a path in a string literal is not a doc link.
-        ('let p = "../../decisions/nes-clock-topology.md";', 0),
+        ('let p = "../../decisions/cpu-bus-interface.md";', 0),
         # No `../` prefix at all — not the shape this checks.
-        ("//! see decisions/nes-clock-topology.md", 0),
+        ("//! see decisions/cpu-bus-interface.md", 0),
     ]
 
     # (file, reference, expected verdict) — all four taken from the tree.
@@ -311,7 +311,7 @@ def self_test() -> int:
         ),
         # A tree that exists nowhere, caught by name rather than by looking.
         (
-            "decisions/spectrum-test-oracle-priority.md",
+            "decisions/workspace-shape.md",
             "../../../Emu198x-Reference/_organised/known-unknowns.md",
             "retired",
         ),
@@ -335,7 +335,7 @@ def self_test() -> int:
         # A bare anchor into the same page.
         ("see [Building](#building)", 0),
         # `../` targets are REF's half of the surface, not this one.
-        ("[x](../../decisions/nes-clock-topology.md)", 0),
+        ("[x](../../decisions/cpu-bus-interface.md)", 0),
         # A path named in prose rather than linked. `RULES.md` cites globs and
         # placeholder paths this way, and neither is a link.
         ("The standard is `docs/testing-policy.md`, see `knowledge/*.md`", 0),

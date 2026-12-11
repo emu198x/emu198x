@@ -25,9 +25,9 @@ accommodate the rest of the Amiga zoo.
 The spine still stays. The seams that need work are different.
 
 This document mirrors the structure of
-[`spectrum-architecture-review.md`](spectrum-architecture-review.md),
-[`c64-architecture-review.md`](c64-architecture-review.md), and
-[`nes-architecture-review.md`](nes-architecture-review.md). The seam
+[`spectrum-architecture-review.md`](https://github.com/emu198x/sinclair-zx-spectrum/blob/main/decisions/spectrum-architecture-review.md),
+[`c64-architecture-review.md`](https://github.com/emu198x/commodore-c64/blob/main/decisions/c64-architecture-review.md), and
+[`nes-architecture-review.md`](https://github.com/emu198x/nintendo-nes/blob/main/decisions/nes-architecture-review.md). The seam
 findings are grounded against the OCS implementation in
 `machine-commodore-amiga-ocs`, the ECS sibling in
 `machine-commodore-amiga-ecs`, the 68k-family substrate in
@@ -635,11 +635,11 @@ In order of leverage for unblocking the full Amiga family:
 
 - [`amiga-architecture-review.md`](amiga-architecture-review.md) —
   the previous review, all 5 seams landed 2026-05-21
-- [`spectrum-architecture-review.md`](spectrum-architecture-review.md)
+- [`spectrum-architecture-review.md`](https://github.com/emu198x/sinclair-zx-spectrum/blob/main/decisions/spectrum-architecture-review.md)
   — the per-class crate pattern (Seam 1's precedent)
-- [`c64-architecture-review.md`](c64-architecture-review.md) —
+- [`c64-architecture-review.md`](https://github.com/emu198x/commodore-c64/blob/main/decisions/c64-architecture-review.md) —
   sibling review for the more mature Commodore family
-- [`nes-architecture-review.md`](nes-architecture-review.md) —
+- [`nes-architecture-review.md`](https://github.com/emu198x/nintendo-nes/blob/main/decisions/nes-architecture-review.md) —
   sibling review for the engineering-bar third system
 - [`cpu-bus-interface.md`](cpu-bus-interface.md) — universal
   pin-level CPU rule

@@ -65,7 +65,7 @@ The temptation here is universality. Every time I propose "one pattern for all s
 - `trait UniversalRunLoop` or any generic trait intended to cover all systems
 - Shared generic `run_frame` implementations across system families
 - `impl RunLoop for Spectrum` + `impl RunLoop for C64` + `impl RunLoop for NES` with shared bodies
-- Extending [spectrum-driver.md](spectrum-driver.md)'s `SpectrumDriver` trait to non-Spectrum systems
+- Extending [spectrum-driver.md](https://github.com/emu198x/sinclair-zx-spectrum/blob/main/decisions/spectrum-driver.md)'s `SpectrumDriver` trait to non-Spectrum systems
 - Abstracting clock-gating, bus arbitration, beam-racing, and NMI-driven display under one interface
 - A `Machine` trait with `tick_frame()` as a universal hook
 

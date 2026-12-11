@@ -61,4 +61,4 @@ through the public runtime envelope, and advances both machines in lockstep.
 - [Save-state: serde the live machine](savestate-live-machine-serde.md)
 - [Half-cycle signals](half-cycle-signals.md)
 - [CPU bus interface](cpu-bus-interface.md)
-- [Spectrum architecture review](spectrum-architecture-review.md)
+- [Spectrum architecture review](https://github.com/emu198x/sinclair-zx-spectrum/blob/main/decisions/spectrum-architecture-review.md)

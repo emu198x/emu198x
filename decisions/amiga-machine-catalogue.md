@@ -16,7 +16,7 @@ and sequenced by
 [`amiga-machine-rollout-plan.md`](amiga-machine-rollout-plan.md), and
 the migration sequencing that brings the Amiga MCP layer to parity
 with the Spectrum family-MCP pattern established by
-[`spectrum-architecture-review.md`](spectrum-architecture-review.md).
+[`spectrum-architecture-review.md`](https://github.com/emu198x/sinclair-zx-spectrum/blob/main/decisions/spectrum-architecture-review.md).
 
 This document is **catalogue + sequencing**. It does not revisit:
 
@@ -335,7 +335,7 @@ Stop and re-consult before:
   — chipset axis, `AmigaMachine` trait, 68k family substrate. Binding.
 - [`amiga-machine-rollout-plan.md`](amiga-machine-rollout-plan.md) —
   rollout order, chip-extraction queue. Binding.
-- [`spectrum-architecture-review.md`](spectrum-architecture-review.md)
+- [`spectrum-architecture-review.md`](https://github.com/emu198x/sinclair-zx-spectrum/blob/main/decisions/spectrum-architecture-review.md)
   — the pattern this Amiga migration mirrors (kind enum +
   `SpectrumLiveAccess` + match_kind! dispatch).
 - [`motorola-68k-variant-pattern.md`](motorola-68k-variant-pattern.md)

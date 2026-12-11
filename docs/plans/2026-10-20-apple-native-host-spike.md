@@ -171,7 +171,7 @@ ad hoc for local runs only.
   Screen), each with a shortcut. Every one calls the same
   `SpectrumSession` method, which sends one `HostCommand`.
 - Tapes wait for the Spectrum's own `LOAD ""` and Play Tape, as in the
-  other hosts (`loading-a-tape-is-not-pressing-play.md`). `Fleet` loads
+  other hosts (https://github.com/emu198x/sinclair-zx80/blob/main/decisions/loading-a-tape-is-not-pressing-play.md). `Fleet` loads
   `.sna` and `.z80` snapshots directly.
 - Keyboard: Mac key codes map to browser key codes by physical position,
   then through the runtime's `keymap()`. Machine keys are counted, so

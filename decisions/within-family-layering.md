@@ -120,7 +120,7 @@ The lift in step 6 is small (~hours, not days) because the structural pieces are
 - **"This family only has one machine, so I'll skip the runtime crate."** The runtime crate is where `MachineCore` lives. The shell can't reach the machine without it. Always create `runtime-{family}` even for single-machine families.
 - **"I'll put the profile data in `lib.rs` for now."** It will sit there for years. Spectrum proved 800-line profile blocks hide the public API. Start with `profiles.rs` from day one.
 - **"This new chip is only used by one machine, so I'll inline it."** Chip-per-crate from day one. The next system you add probably uses the same chip — the AY-3-8912 is in Spectrum 128K + MSX + CPC + Apple Mockingboard. The 6502 is everywhere. Discover the reuse later, not refactor for it later.
-- **"Let me make the family driver trait now even though there's only one machine."** Per [SpectrumDriver](spectrum-driver.md), the trait is justified by ≥ 2 machines sharing cadence. With one machine, the trait is speculation. Wait.
+- **"Let me make the family driver trait now even though there's only one machine."** Per [SpectrumDriver](https://github.com/emu198x/sinclair-zx-spectrum/blob/main/decisions/spectrum-driver.md), the trait is justified by ≥ 2 machines sharing cadence. With one machine, the trait is speculation. Wait.
 - **"I'll generalise the snapshot helpers across families."** Spectrum's `.z80` helpers don't apply to Game Boy `.sna`. Each family's snapshot world is its own.
 - **"I'll let `common-{family}` depend on `emu198x-shell` for `InputEvent`."** No. `common` is hardware-only. The runtime layer maps host events into hardware terms. (Spectrum learned this and reverted the dep.)
 - **"Two machines in this family can share one runtime crate."** Only if they are models of one machine. Two distinct `machine_id`s in one crate hides the second from every crate-derived view — see § Amendment 2026-08-18 and #998. Split into `runtime-{family}-class` plus one runtime crate per machine.
@@ -187,7 +187,7 @@ This isn't a universal pattern that applies to every project structure decision.
 ## Related decisions
 
 - [System-specific run loops](system-specific-run-loops.md) — why the run loop is per-system, not universal
-- [SpectrumDriver](spectrum-driver.md) — within the Spectrum family, one shared driver trait
+- [SpectrumDriver](https://github.com/emu198x/sinclair-zx-spectrum/blob/main/decisions/spectrum-driver.md) — within the Spectrum family, one shared driver trait
 - [Crate naming](crate-naming.md) — `manufacturer-chipname` for chip crates, `format-{family}-{format}` for parsers
 - [Save state format](save-state-format.md) — postcard + serde, derive on everything from day one
 - [Archive-port methodology](archive-port-methodology.md) — three-phase port discipline for lifting archived code into the fresh workspace

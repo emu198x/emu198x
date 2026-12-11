@@ -1,7 +1,7 @@
 # Decision: joystick input-port numbering follows the documented hardware ports
 
 **Status:** Landed 2026-06-04 for the C64 and Amiga. The Spectrum was already
-conformant (see [spectrum-joystick-architecture.md](spectrum-joystick-architecture.md)).
+conformant (see [spectrum-joystick-architecture.md](https://github.com/emu198x/sinclair-zx-spectrum/blob/main/decisions/spectrum-joystick-architecture.md)).
 
 **Drift trigger:** if you map a joystick onto input **port 0** "because that's
 the default" and silently drop the hardware-labelled number, or you use a
