@@ -10,7 +10,7 @@ repository.workspace = true
 [dependencies]
 emu198x-common-sinclair-zx-spectrum = "0.53.3"
 emu198x-shell = { workspace = true }
-emu198x-common-commodore-c64 = "0.53.3"
+emu198x-common-commodore-c64 = "0.54.0"
 emu198x-machine-sinclair-zx-spectrum-128k = "0.53.3"
 emu198x-machine-sinclair-zx-spectrum-plus2 = "0.53.3"
 emu198x-machine-sinclair-zx-spectrum-plus2a = "0.53.3"
@@ -21,7 +21,7 @@ emu198x-mos-vic-ii = "0.1.0"
 emu198x-ricoh-apu-2a03 = "0.6.2"
 emu198x-ricoh-ppu-2c02 = "0.1.2"
 runtime-commodore-amiga = { path = "../runtime-commodore-amiga", version = "0.53.0" }
-emu198x-runtime-commodore-c64 = "0.53.3"
+emu198x-runtime-commodore-c64 = "0.54.0"
 emu198x-runtime-nintendo-nes = "0.53.3"
 emu198x-runtime-sinclair-zx-spectrum = "0.53.3"
 serde = { workspace = true }

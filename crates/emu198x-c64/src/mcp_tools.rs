@@ -227,6 +227,7 @@ impl Tool<C64Session> for SaveTapeTool {
         let path = required_str(&arguments, "path")?;
         let bytes = c64(session, "save_tape")?
             .flush_tape_image()
+            .map_err(|message| ToolError::Execution(format!("save_tape: {message}")))?
             .ok_or_else(|| {
                 ToolError::Execution("save_tape: no writable tape mounted".to_owned())
             })?;
