@@ -780,6 +780,10 @@ commit_parsers = [
   { message = "^perf", group = "Performance" },
   { message = "^revert", group = "Reverted" },
   { message = '^(chore|build)\\(deps\\)', group = "Dependencies" },
+  # release-plz's own note for a crate bumped only because a crate it depends
+  # on was released. Without this the `chore` rule below drops it, and the
+  # crate gets a new version with no changelog entry.
+  { message = '^chore: updated the following local packages', group = "Dependencies" },
   { message = "^(docs|test|chore|ci|build|refactor|style)", skip = true },
   { message = "^Merge", skip = true },
   { message = ".*", group = "Other" },
