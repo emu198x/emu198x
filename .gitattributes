@@ -59,9 +59,6 @@
 /test-data/synthetic-firmware/commodore-pet-*.rom binary
 /test-data/commodore/vic-20/vici-vice-survey/programs/*.prg binary
 /test-data/synthetic-firmware/commodore-vic-20-*.rom binary
-/test-data/sega/board-split-v10/*.state binary
-/test-data/sega/board-split-v10/*.frames binary
-/test-data/sega/board-split-v10/*.audio binary
 /test-data/sega/synthetic-cart/*.sms binary
 /test-data/sega/synthetic-cart/*.gg binary
 /test-data/sega/synthetic-cart/*.sg binary
