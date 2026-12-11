@@ -690,6 +690,39 @@ def unreleased_siblings(repo_dir: pathlib.Path) -> set[str]:
     return names
 
 
+def unordered_dev_dependencies(repo_dir: pathlib.Path) -> list[str]:
+    """Versioned dev-dependencies on a sibling the crate does not otherwise need.
+
+    release-plz orders a release by normal dependencies only. When a crate
+    names a sibling as a dev-dependency with a version, and nothing else
+    makes it depend on that sibling, release-plz may package the crate
+    first; cargo then refuses, because the sibling's new version is not on
+    crates.io yet. A path-only dev-dependency avoids this: cargo drops it
+    from the published manifest.
+    """
+    crates = {}
+    for manifest in sorted(repo_dir.glob("crates/*/Cargo.toml")):
+        data = tomllib.loads(manifest.read_text())
+        crates[data["package"]["name"]] = data
+
+    def reachable(name: str) -> set[str]:
+        seen: set[str] = set()
+        stack = [name]
+        while stack:
+            for dep in crates[stack.pop()].get("dependencies", {}):
+                if dep in crates and dep not in seen:
+                    seen.add(dep)
+                    stack.append(dep)
+        return seen
+
+    found = []
+    for name, data in crates.items():
+        for dep, spec in data.get("dev-dependencies", {}).items():
+            if dep in crates and isinstance(spec, dict) and "version" in spec and dep not in reachable(name):
+                found.append(f"{name} -> {dep}")
+    return found
+
+
 def verify(repo_dir: pathlib.Path) -> None:
     """Format, Clippy and tests, as the shared CI runs them.
 
@@ -712,6 +745,12 @@ def verify(repo_dir: pathlib.Path) -> None:
         print(f"verification uses local path overrides for {', '.join(local)}; not registry-only", flush=True)
     else:
         print("verification uses no temporary path overrides", flush=True)
+    unordered = unordered_dev_dependencies(repo_dir)
+    if unordered:
+        sys.exit(
+            "make these dev-dependencies path only, or release-plz may publish the crate before the sibling: "
+            + ", ".join(unordered)
+        )
     run("cargo", "fmt", "--all", "--check", cwd=repo_dir)
     run("cargo", "clippy", *patches, "--workspace", "--all-targets", "--", "-D", "warnings", cwd=repo_dir)
     run("cargo", "test", *patches, "--workspace", cwd=repo_dir)

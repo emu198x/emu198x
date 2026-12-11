@@ -80,6 +80,38 @@ class UnreleasedSiblings(unittest.TestCase):
             self.assertEqual(siblings, {"emu198x-atari-gtia", "emu198x-mos-6502"})
 
 
+class UnorderedDevDependencies(unittest.TestCase):
+    def write(self, root: pathlib.Path, name: str, body: str) -> None:
+        crate = root / "crates" / name
+        crate.mkdir(parents=True)
+        (crate / "Cargo.toml").write_text(f'[package]\nname = "{name}"\n' + textwrap.dedent(body))
+
+    def test_a_versioned_dev_dependency_on_an_unneeded_sibling_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            self.write(root, "common", """\
+                [dev-dependencies]
+                drive = { path = "../drive", version = "0.54.0" }
+                """)
+            self.write(root, "drive", "")
+            self.assertEqual(extract_repo.unordered_dev_dependencies(root), ["common -> drive"])
+
+    def test_path_only_or_already_needed_siblings_are_fine(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            self.write(root, "runtime", """\
+                [dependencies]
+                common = { path = "../common", version = "0.54.0" }
+                [dev-dependencies]
+                common = { path = "../common", version = "0.54.0", features = ["test-support"] }
+                game-gear = { path = "../game-gear" }
+                serde_json = { workspace = true }
+                """)
+            self.write(root, "common", "")
+            self.write(root, "game-gear", "")
+            self.assertEqual(extract_repo.unordered_dev_dependencies(root), [])
+
+
 class VerificationMode(unittest.TestCase):
     def check(self, registry_has_helper: bool) -> tuple[str, list[tuple[str, ...]]]:
         with tempfile.TemporaryDirectory() as tmp:
