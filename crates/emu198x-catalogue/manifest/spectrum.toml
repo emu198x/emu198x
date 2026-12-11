@@ -2608,7 +2608,7 @@ hash = "xxh64:453ad3f649dfab72"
 # learned to model marginal-encoding physics on sectors with
 # recorded ST1.DE / ST2.DD set — at which point all four progress
 # past the protection and reach loaded game code. See
-# `decisions/marginal-encoding-model.md`.
+# https://github.com/emu198x/nec-upd765a/blob/main/docs/disk-model.md.
 
 [[entry]]
 id = "operation-wolf-plus3"
