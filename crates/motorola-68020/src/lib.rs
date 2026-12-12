@@ -1,11 +1,12 @@
 //! Motorola 68020 CPU.
 //!
-//! The 68020 is the first 32-bit-everywhere member of the family:
-//! 32-bit external data and address buses, a 32-bit ALU, a barrel
-//! shifter, an on-die 256-byte instruction cache, and the
-//! coprocessor interface used to bolt on the 68881 / 68882 FPU and
-//! the 68851 PMMU. The 68EC020 omits the coprocessor interface (no
-//! FPU, no MMU); it shows up in the Amiga CD32 and A1200.
+//! The MC68020 has a 32-bit external data and address bus, a 32-bit
+//! ALU, a barrel shifter, and a 256-byte instruction cache. The
+//! MC68EC020 used in the Amiga A1200 and CD32 retains the 32-bit data
+//! bus but exposes only A23–A0. Both CPUs implement the external
+//! coprocessor protocol (Motorola M68020 User's Manual, §§1.1, 7.1).
+//! Neither has an integrated FPU or MMU; fitted coprocessors are a
+//! property of the machine.
 //!
 //! # Current implementation
 //!
@@ -145,19 +146,19 @@
 //! wrapper itself — there's only one source of truth for each
 //! register.
 //!
-//! [`Cpu68EC020`] is currently a type alias to [`Cpu68020`]. The two
-//! diverge only when Phase 8 routes F-line opcodes (the EC020 takes
-//! `LINE 1111 EMULATOR`; the full 68020 performs the coprocessor
-//! handshake).
+//! [`Cpu68EC020`] is a type alias to [`Cpu68020`]. The alias does not
+//! select the installed coprocessors. A machine with no FPU can take
+//! the line-F exception on an FPU instruction regardless of which
+//! processor package is fitted.
 
 pub mod cpu;
 
 pub use cpu::Cpu68020;
 pub use motorola_68k_common::{CpuCapabilities, CpuModel, TimingClass};
 
-/// 68EC020 — the embedded-controller variant of the 68020. No FPU
-/// coprocessor socket, no MMU. Used by the Amiga A1200 and CD32.
-/// Currently identical to [`Cpu68020`]; Phase 8 forks the F-line path.
+/// MC68EC020, the embedded 68020 with 24 external address lines.
+/// Shares the CPU implementation with [`Cpu68020`]. Coprocessor
+/// presence is configured by the machine, not by this alias.
 pub type Cpu68EC020 = Cpu68020;
 
 /// Marker zero-sized type identifying the 68020 variant.
