@@ -128,12 +128,9 @@ autovector offset `$006C`.
 
 The MC68010 exception description obtains the interrupt vector through
 acknowledge and stores that vector multiplied by four in the
-Format/Vector word. The canonical rules are recorded in
-[MC68010 Exception Vectoring](../../../codex/05-specifications/processors/m68010/exception-vectoring.md)
-and
-[MC68010 Exception Stack Frames](../../../codex/05-specifications/processors/m68010/exception-stack-frames.md),
-based on sections 6.2.5 and 6.3.2 of Motorola's ninth-edition family
-user's manual.
+Format/Vector word. The rules rest on Motorola, *M68000 8-/16-/32-Bit Microprocessors User's Manual*, Ninth Edition (1993), section 6.2.1, Table 6-2, pp. 6-4 to 6-7;
+section 6.2.4, Figure 6-6 and Table 6-4, pp. 6-9 to 6-11; and section 6.3.2,
+pp. 6-12 to 6-13.
 
 The bus-sequence distinction uses the processor-specific MC68010
 interrupt-exception timing diagram (section 5.3.2, Figure 5-7). The

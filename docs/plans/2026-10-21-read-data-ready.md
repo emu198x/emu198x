@@ -10,7 +10,7 @@ Use existing interfaces only; no new dependency, API, state field or native vers
 3. Correct only shared `start_read` admission, reusing `drive_ready` and result formatting. Do not change mid-transfer READY events, IRQ timing, single-sided drive wiring or mechanical timing.
 4. Run controller tests, format and strict all-target controller Clippy. Save commands/results and red witness, push a narrow PR, retain for root review. Do not merge or release during v0.42.0 publication.
 
-Primary: NEC uPD765A/B datasheet, printed 5-12, ST0.NR: not-ready Read/Write sets NR. Local source: `reference/by-topic/fdc-765/nec-upd765ab-datasheet.txt`, lines 509–515; original PDF SHA in source sidecar. Reference: vendored MAME `src/devices/machine/upd765.cpp` read_data_start lines 1838–1855 and read_track_start lines 2257–2273 sample READY and return NR|FAIL before data. Source inspection, not a fresh reference execution.
+Primary: NEC uPD765A/B datasheet, printed 5-12, ST0.NR: not-ready Read/Write sets NR. Source: *NEC uPD765A/uPD765B Single/Double Density Floppy-Disk Controller* datasheet (NEC, undated), ST0 definitions. Reference: vendored MAME `src/devices/machine/upd765.cpp` read_data_start lines 1838–1855 and read_track_start lines 2257–2273 sample READY and return NR|FAIL before data. Source inspection, not a fresh reference execution.
 
 ## Reproducer
 

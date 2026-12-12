@@ -17,7 +17,7 @@ first. The body below is history for everything the amendment moves, and still
 governs what stays until it moves. Governs whether and when the 113-crate workspace
 splits into multiple workspaces or repos as the project grows
 through Waves 2 / 3 (per the
-[post-October roadmap](../../docs/plans/2026-05-23-post-october-roadmap.md)).
+[post-October roadmap](https://github.com/emu198x/docs/blob/main/plans/2026-05-23-post-october-roadmap.md)).
 Companion to [`versioning-strategy.md`](versioning-strategy.md) —
 that record covers crate version management; this one covers
 workspace organisation.
@@ -35,7 +35,7 @@ exceptions)."
 - **A format adapter becomes a feature of the crate whose types it
   produces**, not a crate of its own. Format198x crates stay dependency-free
   and never see emulator types
-  ([`emu198x-format-layouts-move-to-format198x.md`](../../../decisions/emu198x-format-layouts-move-to-format198x.md)),
+  (the 198x family's decision *Emu198x's format layouts move to Format198x* (private)),
   so the binding from a published layout to emulator types lives on the
   emulator side, behind an optional feature: the TZX binding becomes
   `emu198x-tape-playback`'s `tzx` feature, and the DSK binding becomes
@@ -171,8 +171,8 @@ published versions, never `git` + `rev` pins.
    `common-tape` (with the TZX adapter) get one each too. ~~A chip only one
    family uses moves with that family.~~ *(Superseded 2026-10-25: every
    chip gets its own repository; see § Amendment 2026-10-25.)*
-3. **Format layouts go to Format198x**, under the umbrella
-   [`emu198x-format-layouts-move-to-format198x.md`](../../../decisions/emu198x-format-layouts-move-to-format198x.md).
+3. **Format layouts go to Format198x**, under
+   the 198x family's decision *Emu198x's format layouts move to Format198x* (private).
 4. **One repository per system family**, single-machine families included,
    holding its machines, runtimes, ~~family-only chips~~ and binaries.
    *(Chips leave too since 2026-10-25.)*

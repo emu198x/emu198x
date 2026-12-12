@@ -42,7 +42,8 @@ asked to cover the remaining commands in one campaign. The user explicitly appro
 6. Preserve source commits and evidence before removing task worktree/build
    caches/private reference firmware and processes. Never touch other worktrees.
 
-Primary: NEC December 1978 µPD765 datasheet pp13–15,17–18, held in umbrella
-`reference/by-topic/fdc-765/`. Precedent: vendored Fuse 1.7.0 upd_fdc.c and MAME
+Primary: NEC December 1978 µPD765 datasheet pp13–15,17–18 (*NEC µPD765
+Single/Double Density Floppy Disk Controller* data sheet, NEC Microcomputers,
+Inc.). Precedent: vendored Fuse 1.7.0 upd_fdc.c and MAME
 upd765.cpp. The three historic home-directory archives are absent; the umbrella
 retired trees yielded no reusable FDC file. Reuse the active write engine.

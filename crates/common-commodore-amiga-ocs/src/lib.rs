@@ -2325,9 +2325,9 @@ impl<C: Configuration> OcsCore<C> {
             }
             // A 68000 byte write drives the byte on both halves of the data
             // bus, and the custom registers take the whole word: `move.b`
-            // writes the byte into both halves (vAmigaTS byteacc1 on an A500,
-            // umbrella `reference/by-system/commodore-amiga/
-            // 2026-vamigats-hardware-observations.md`). Chip RAM honours the
+            // writes the byte into both halves (vAmigaTS byteacc1 on an A500;
+            // the project's own reading of the test's hardware photo,
+            // unpublished). Chip RAM honours the
             // byte strobes, so this applies to custom registers only.
             let data = if tx.is_word {
                 tx.data

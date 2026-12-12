@@ -22,8 +22,7 @@ active READY-loss semantics or qualify the complete operation.
 
 Reference: NEC December1978 printed14, Format A Track, states initially
 missing READY gives abnormal termination. Its ST0 table printed17 supplies
-NR for not-ready conditions. Primary-library locator:
-`reference/by-topic/fdc-765/upd765-data-sheet-dec78.md` in the umbrella.
+NR for not-ready conditions. Primary source: *NEC µPD765 Single/Double Density Floppy Disk Controller* data sheet (NEC Microcomputers, Inc., December 1978).
 Vendored MAME commit9391e1eff80eb04abd58d48218a1d3b9643c1ea8,
 `src/devices/machine/upd765.cpp::format_track_start`, independently checks
 READY before protection and enters result with NR|FAIL. That code was read,

@@ -113,9 +113,7 @@ uninitialized-interrupt entry.
 
 ## Evidence basis
 
-The canonical behaviour is defined by
-[MC68000 Interrupt Processing](../../../codex/05-specifications/processors/m68000/interrupt-processing.md),
-based on the Motorola ninth-edition user's manual.
+The behaviour rests on Motorola, *M68000 8-/16-/32-Bit Microprocessors User's Manual*, Ninth Edition (1993), sections 6.3.2 to 6.3.4, pp. 6-12 to 6-13.
 
 ## Related Documents
 

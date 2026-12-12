@@ -395,7 +395,7 @@ When a new test ROM corpus is added:
 The shared web-player distribution now ships as the npm package
 `@emu198x/player`, built once by this repository's `publish-npm.yml` from each
 release tag, and the consuming sites install it instead of compiling the
-player themselves (umbrella `decisions/browser-bundles-ship-as-npm-packages.md`).
+player themselves (the 198x family's decision *Browser bundles ship as npm packages, built once by their producer* (private)).
 The same artifact carries the same image. What changes is who compiles it and
 how it travels: this repository's encrypted `EMU198X_SPECTRUM_48K_ROM_B64`
 secret instead of each site's, and npm, whose wider mirroring this section
@@ -459,8 +459,8 @@ are to be deprecated in favour of 0.4.1 once it is live.
 
 Steve approved extending § Firmware in a published browser build from the
 npm package to the Spectrum module of the shared web-player distribution, so
-Code198x lesson players start without asking a reader for firmware (umbrella
-`decisions/browser-player-rollout.md`). The scope stays one verified image,
+Code198x lesson players start without asking a reader for firmware (the 198x family's decision
+*Browser players on both public sites* (private)). The scope stays one verified image,
 embedded in wasm, supplied by a consuming site's encrypted CI secret, never
 committed and never served as a file. Only the player's 48K model uses it;
 every other Spectrum model stays bring-your-own. The build refuses any image

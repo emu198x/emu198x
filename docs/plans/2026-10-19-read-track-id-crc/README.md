@@ -87,5 +87,5 @@ raw gaps and flux, drive behaviour and other variants remain unqualified.
 Completed Read Track data-CRC status differences need their own fully drained
 experiment. Basic ROM loading does not qualify those features or upgrade prior
 FORMAT/export evidence to this binary. Umbrella artifact-retention
-[#76](https://github.com/stevehill1981/198x/issues/76) remains a separate hosted
+issue #76 (private) remains a separate hosted
 storage blocker; it does not invalidate the retained local runs.

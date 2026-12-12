@@ -1,5 +1,6 @@
 //! Lisa's 35 ns serial stream through real Agnus grants and chip RAM.
-//! Fetch cadence: reference/by-system/commodore-amiga/amiga-graphics-display.md.
+//! Fetch cadence: *Amiga Hardware Reference Manual*, 3rd edition (Commodore-Amiga, Addison-Wesley, 1991), chapter 3
+//! (Playfield Hardware).
 //! Scroll masks: vendored WinUAE drawing.cpp update_bplcon1().
 use common_commodore_amiga::{
     denise::{BitplaneDmaFetch, Denise},

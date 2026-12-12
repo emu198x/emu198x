@@ -45,7 +45,6 @@ whole/half-CCK checkpoints around delivery: 192 snapshots.
 Existing version-60 fields preserve the corrected state. The change does not
 establish full DMAL timing, every simultaneous-edge priority, a new physical
 DMACON write latency, live attachment switching, PWM or analogue response.
-Primary observations are in
-`reference/by-system/commodore-amiga/2026-paula-cancelled-startup-observations.md`
-in the umbrella repository. `validation.json` records the failing baseline,
+Primary observations are the project's own measurements of Paula DAT delivery
+after cancelled DMA startup (unpublished). `validation.json` records the failing baseline,
 final checks and file hashes.

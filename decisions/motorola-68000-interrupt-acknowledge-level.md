@@ -139,12 +139,12 @@ signals, not architectural vector identity; see
 
 ## Evidence basis
 
-The accepted-level address, active-mask and autovector rules are defined
-canonically by the Codex's
-[MC68000 Interrupt Processing](../../../codex/05-specifications/processors/m68000/interrupt-processing.md)
-specification, based on the Motorola ninth-edition user's manual. The
-Amiga-side level and autovector boundary is defined by
-[Commodore Amiga Interrupt Architecture](../../../codex/05-specifications/systems/commodore-amiga/interrupt-architecture.md).
+The accepted-level address, active-mask and autovector rules rest on
+Motorola, *M68000 8-/16-/32-Bit Microprocessors User's Manual*, Ninth Edition (1993), section 6.3.2, pp. 6-12 to 6-13. The
+Amiga-side level and autovector boundary rests on Commodore-Amiga, *Amiga
+Hardware Reference Manual*, third edition (1991), Chapter 7, printed
+pp. 216-220, and Appendix A, printed pp. 279-280, and on Commodore, *Amiga
+A500/A2000 Technical Reference Manual* (1987), printed pp. 79-80.
 
 ## Related Documents
 

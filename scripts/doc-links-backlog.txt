@@ -1,10 +1,11 @@
 # Doc references whose target tree no longer exists.
 #
 # Almost all point into `Emu198x-Reference/`, the old reference library.
-# The family's prose sources now live in `198x/reference/`, but the paths
-# inside the old tree do not map across one-for-one, so repointing these
-# is research against the new library rather than arithmetic. Guessing a
-# target would be worse than leaving the reference visibly dead.
+# The family's prose sources now live in a separate private reference
+# library, but the paths inside the old tree do not map across one-for-one,
+# so repointing these is research against the new library rather than
+# arithmetic. Guessing a target would be worse than leaving the reference
+# visibly dead.
 #
 # This list may shrink, never grow. A new dead reference fails the check;
 # so does a line here that no longer matches, so it cannot rot.
