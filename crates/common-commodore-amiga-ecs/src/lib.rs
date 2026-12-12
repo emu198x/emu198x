@@ -2352,6 +2352,11 @@ impl<C: Configuration> AmigaDriver for EcsCore<C> {
     fn cpu_custom_register_offset(&self, addr24: u32) -> Option<u16> {
         self.custom_offset_for_addr(addr24)
     }
+    fn cpu_board_uses_chip_bus(&self, addr24: u32) -> bool {
+        // The A500 Plus retains the 5719 Gary's BANK6 slowdown. The A600's
+        // Gayle has its own address decode.
+        !C::HAS_GAYLE && (SLOW_RAM_BASE..CUSTOM_TOP).contains(&addr24)
+    }
     fn memory_mut(&mut self) -> &mut Memory {
         &mut self.memory
     }
@@ -2683,6 +2688,18 @@ mod bus_plan_dispatch_tests {
 
     fn machine() -> AmigaEcs {
         AmigaEcs::new(vec![0; 512 * 1024])
+    }
+
+    #[test]
+    fn gary_bank6_gap_contends_on_a500_plus() {
+        let gary = machine();
+        let gayle = a600();
+        for addr in [0x00D8_0000, 0x00DD_FFFE] {
+            for is_read in [true, false] {
+                assert!(gary.cpu_cycle_uses_chip_bus(addr, is_read));
+                assert!(!gayle.cpu_cycle_uses_chip_bus(addr, is_read));
+            }
+        }
     }
 
     fn a600() -> EcsCore<LegacyA600Pal> {
