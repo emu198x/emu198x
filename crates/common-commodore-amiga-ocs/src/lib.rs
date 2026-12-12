@@ -2607,6 +2607,11 @@ impl<C: Configuration> AmigaDriver for OcsCore<C> {
     fn cpu_custom_register_offset(&self, addr24: u32) -> Option<u16> {
         self.custom_offset_for_addr(addr24)
     }
+    fn cpu_board_uses_chip_bus(&self, addr24: u32) -> bool {
+        // Commodore's A500/A2000 Gary Specification asserts NBLS across
+        // BANK6 ($C00000-$DFFFFF), including the custom-register gap.
+        C::BOARD.has_gary_5719() && (SLOW_RAM_BASE..CUSTOM_TOP).contains(&addr24)
+    }
     fn memory_mut(&mut self) -> &mut Memory {
         &mut self.memory
     }
@@ -4555,6 +4560,40 @@ mod tests {
         advance_to_cck(&mut amiga, 0x40);
         assert!(amiga.agnus.blitter_bus_used_this_cck());
         amiga
+    }
+
+    #[test]
+    fn gary_bank6_gap_waits_for_dma_and_reads_open_bus() {
+        let mut amiga = primed_a_to_d_blitter(true);
+        let addr = 0x00DD_F000;
+        assert_eq!(amiga.custom_offset_for_addr(addr), None);
+        amiga.tick();
+        advance_to_cck(&mut amiga, 0x41);
+
+        amiga.cpu.state = State::BusCycle {
+            op: MicroOp::ReadWord,
+            addr,
+            fc: FunctionCode::SupervisorData,
+            is_read: true,
+            is_word: true,
+            data: None,
+            cycle_count: 2,
+        };
+        amiga.cpu.bus_status = BusStatus::Wait;
+
+        // The C1 access in $41 uses cell $40, where the blitter drove RAM.
+        amiga.tick();
+        assert_eq!(amiga.cpu.bus_status, BusStatus::Wait, "DMA owns cell $40");
+
+        amiga.agnus.dmacon &= !bits::DMACON_BLTEN;
+        for _ in 0..8 {
+            amiga.tick();
+            if amiga.cpu.bus_status == BusStatus::Ready(0xFFFF) {
+                return;
+            }
+            assert_eq!(amiga.cpu.bus_status, BusStatus::Wait);
+        }
+        panic!("the BANK6 read did not return open bus after DMA released the bus");
     }
 
     /// Run a CPU chip-RAM write against an A-to-D blit, reaching its response

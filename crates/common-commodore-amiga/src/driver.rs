@@ -506,6 +506,12 @@ pub trait AmigaDriver {
     /// `$DFFxxx` register window.
     fn cpu_custom_register_offset(&self, addr24: u32) -> Option<u16>;
 
+    /// Whether board glue makes this address contend regardless of which
+    /// device, if any, answers it.
+    fn cpu_board_uses_chip_bus(&self, _addr24: u32) -> bool {
+        false
+    }
+
     /// Whether a motherboard CPU cycle at `addr24` runs on the chip bus,
     /// and so can only use a cell that DMA leaves free.
     ///
@@ -530,7 +536,10 @@ pub trait AmigaDriver {
         let slow_ram = addr24
             .checked_sub(SLOW_RAM_BASE)
             .is_some_and(|offset| (offset as usize) < self.memory().slow_ram_size());
-        chip_ram || slow_ram || self.cpu_custom_register_offset(addr24).is_some()
+        chip_ram
+            || slow_ram
+            || self.cpu_board_uses_chip_bus(addr24)
+            || self.cpu_custom_register_offset(addr24).is_some()
     }
 
     // ---------- the shared body (provided) ----------
@@ -1261,9 +1270,8 @@ pub trait AmigaDriver {
 
         // Chip-bus arbitration: CPU chip-bus accesses stall to the next
         // cell the concrete chipset plan leaves to the CPU (see
-        // `chip_bus_cell_held_by_dma`). Chip RAM, slow RAM and custom
-        // registers share that bus (see `cpu_cycle_uses_chip_bus`); CIA,
-        // ROM, expansion and unmapped accesses bypass arbitration.
+        // `chip_bus_cell_held_by_dma`). The board can require arbitration
+        // even where no device answers (see `cpu_cycle_uses_chip_bus`).
         let Some(addr24) = self.motherboard_address(addr) else {
             self.complete_motherboard_response(BusStatus::Error);
             return;
