@@ -1,0 +1,18 @@
+name: Release failure issues
+on:
+  # Pilot the shared call on this branch before enabling the listener on main.
+  push:
+    branches: [ci/pilot-release-failure]
+  workflow_run:
+    workflows: [Release, Maintain release, Publish crates, Publish to npm]
+    types: [completed]
+
+permissions: {}
+jobs:
+  report:
+    concurrency:
+      group: report-release-failure-${{ github.event.workflow_run.id || github.run_id }}
+      cancel-in-progress: false
+    permissions:
+      issues: write
+    uses: stevehill1981/198x-workflows/.github/workflows/release-failure.yml@ci/report-release-failures
