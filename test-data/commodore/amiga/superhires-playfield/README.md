@@ -42,8 +42,8 @@ with its environment switch set. Capture adjacent guest fields 9, 10 and 11;
 the same beam line is raw row 212 at 1512×576. Compare the retained sample
 streams using the recorded framebuffer origins; do not search for alignment.
 
-The observations and their limits are recorded in the primary
-[video output phase reference](../../../../../../reference/by-system/commodore-amiga/2026-neutral-video-output-phase-observations.md).
+The observations and their limits are recorded in the project's own measurements of video output phase
+(unpublished).
 DMA/serial/scroll regression checks live in
 `crates/runtime-commodore-amiga/tests/superhires_dma.rs`.
 

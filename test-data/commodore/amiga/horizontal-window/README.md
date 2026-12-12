@@ -40,8 +40,8 @@ records native DIW mirrors, gate state and the next output-counter position
 after each machine tick on lines 134..137. It requires a settled SPHX guest.
 It is diagnostic observation, not an independent expected-value generator.
 
-See [primary observations](../../../../../../reference/by-system/commodore-amiga/2026-horizontal-window-observations.md)
-for register sources and evidence boundaries. `validation.json` records the
+The project's own measurements of the horizontal display window (unpublished)
+give the register sources and evidence boundaries. `validation.json` records the
 baseline and corrected capture counts and producer identities. The raw captures, original
 guest sources, native traces and logs are retained under
 `/private/tmp/emu198x-horizontal-window/`.

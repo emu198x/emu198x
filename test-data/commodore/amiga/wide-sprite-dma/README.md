@@ -51,7 +51,7 @@ The same gate accepts the playfield builder's manifest, enabling whole-raster
 checks of lores/hires/superhires playfields. Historical hires reference gates
 retain their stated even-sample coverage.
 
-The primary [observations and limitations](../../../../../../reference/by-system/commodore-amiga/2026-neutral-video-output-phase-observations.md#wide-sprite-dma-and-full-raster-origins--2026-10-05)
-record the memory-lane table, control stride, corrected vertical origin,
+The project's own measurements of wide sprite DMA and full-raster origins
+(unpublished) record the memory-lane table, control stride, corrected vertical origin,
 reference producer bug and full-raster results. Current artifacts live under
 `/private/tmp/emu198x-wide-sprite-validation/`.

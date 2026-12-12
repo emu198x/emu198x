@@ -20,8 +20,7 @@ that disagreement is retained rather than silently treating consensus as proof.
    formatting checks. Retain commands and outputs here; push an owning issue/PR
    for parent review. This fixes one bug; it does not qualify the whole operation.
 
-Primary source: umbrella `reference/by-topic/fdc-765/upd765-data-sheet-dec78.md`,
-PDF `/Volumes/Data/Reference-PDFs/by-topic/fdc-765/upd765-data-sheet-dec78.pdf`.
+Primary source: *NEC µPD765 Single/Double Density Floppy Disk Controller* data sheet (NEC Microcomputers, Inc., December 1978).
 Read-only precedent: umbrella `emulators/multi-system/mame/src/devices/machine/upd765.cpp`
 (SIS discussion and `fifo_w`) and Fuse `peripherals/disk/upd_fdc.c` (SIS handling).
 

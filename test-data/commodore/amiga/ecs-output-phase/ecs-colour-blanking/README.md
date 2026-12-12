@@ -13,7 +13,7 @@ are implemented in snapshot 54; `stage54/` retains their separate results.
 The primary observation record is the project's own measurements of ECS Copper
 colour and programmable blanking (unpublished).
 The implementation, approved design and remaining work are in
-[`2026-10-07-amiga-ecs-colour-blanking.md`](../../../../../../docs/plans/2026-10-07-amiga-ecs-colour-blanking.md).
+[`2026-10-07-amiga-ecs-colour-blanking.md`](https://github.com/emu198x/docs/blob/main/plans/2026-10-07-amiga-ecs-colour-blanking.md).
 
 The wider sweep completes at 125/128 exact guests (375/384 exact fields).
 Only the three palette-XOR variants differ, by 128 RGB samples per field.

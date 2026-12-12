@@ -108,7 +108,7 @@ this adds a distinct observation rather than another vote for their result.
 The DTL=0 question remains separate in
 [Emu #1947](https://github.com/emu198x/emu198x/issues/1947). The recovered
 first-hand hardware report and its different physical-field conditions are
-recorded in [umbrella #253](https://github.com/stevehill1981/198x/pull/253).
+recorded in private 198x pull request #253.
 The additional published-source search did not recover a directly applicable
 raw capture in this task. This is a bounded search result, not a claim that
 such a capture does not exist.
