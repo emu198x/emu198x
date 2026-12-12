@@ -327,15 +327,17 @@ path = "commodore-amiga/workbench-3.1.adf"
 [entry.boot]
 # Complete desktop at frame 1800, captured at Lisa's native 1536 x 576
 # resolution. Retains corrected output phase, blanking and the independently
-# clocked pointer; no ignored region. See the October classification.
+# clocked pointer; no ignored region. The PAL long-field correction draws
+# the grey background on the final scanline (framebuffer rows 574–575).
+# The rest of the desktop matches the previous capture pixel for pixel.
 wait_frames = 1800
-frame_hash = "xxh64:72942c77632541ea"
+frame_hash = "xxh64:22338382d8a78e2a"
 
 [entry.audio]
-# Workbench is silent at the measured window.
+# Workbench remains silent. The 100 long fields yield 96,153 stereo sample frames.
 from_frame = 60
 secs = 2.0
-hash = "xxh64:f6389c53ba66240d"
+hash = "xxh64:792a6f3055e06626"
 
 [[entry]]
 id = "banshee-demo-aga"
