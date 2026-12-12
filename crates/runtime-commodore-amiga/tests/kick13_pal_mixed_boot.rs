@@ -10,15 +10,20 @@ use std::{
 const ROM_SHA256: &str = "ee05862d8102a08436ac4056da7d549db31625c7d47b24dfb7b3c9a5c113ca53";
 // The unchanged original-engine capture has this identity. Independent PNG
 // decoders reveal its disk/hand graphic; the inspection thumbnail hid it.
-const FRAME_SHA256: &str = "f28bfeb54f3397f7983077641057b561e150627267c133eaeafbd7552624d436";
+const ORIGINAL_FRAME_SHA256: &str =
+    "f28bfeb54f3397f7983077641057b561e150627267c133eaeafbd7552624d436";
+// The progressive PAL long-field correction (e7d8cccb1) changes only the
+// bottom four rows at this checkpoint. Both boards produce this full frame.
+const LONG_FIELD_FRAME_SHA256: &str =
+    "0de41847218208d4f9d1961ac075edf1ebcc4a82973365577db764764134ad59";
 fn hash(bytes: &[u8]) -> String {
     Sha256::digest(bytes)
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect()
 }
-fn matches_reference(pixels: &[u8]) -> bool {
-    pixels.len() == 768 * 576 * 4 && hash(pixels) == FRAME_SHA256
+fn matches_frame(pixels: &[u8], expected_sha256: &str) -> bool {
+    pixels.len() == 768 * 576 * 4 && hash(pixels) == expected_sha256
 }
 fn decode_png_rgba(encoded: Vec<u8>) -> Vec<u8> {
     let mut decoder = png::Decoder::new(BufReader::new(Cursor::new(encoded)))
@@ -35,7 +40,7 @@ fn decode_png_rgba(encoded: Vec<u8>) -> Vec<u8> {
     decoded.truncate(info.buffer_size());
     decoded
 }
-fn assert_negative_controls(pixels: &[u8]) {
+fn assert_negative_controls(pixels: &[u8], expected_sha256: &str) {
     let mut blank = pixels.to_vec();
     for p in blank.as_chunks_mut::<4>().0.iter_mut() {
         if p[..3] != [0, 0, 0] {
@@ -43,25 +48,25 @@ fn assert_negative_controls(pixels: &[u8]) {
         }
     }
     assert!(
-        !matches_reference(&blank),
+        !matches_frame(&blank, expected_sha256),
         "white screen with black border must reject"
     );
     let mut mutated = pixels.to_vec();
     mutated[1000] ^= 1;
     assert!(
-        !matches_reference(&mutated),
+        !matches_frame(&mutated, expected_sha256),
         "one changed pixel byte must reject"
     );
 }
 #[test]
 fn original_capture_contains_the_disk_graphic_even_when_a_thumbnail_hides_it() {
     let pixels = decode_png_rgba(include_bytes!("fixtures/kick13-pal-mixed.png").to_vec());
-    assert!(matches_reference(&pixels));
+    assert!(matches_frame(&pixels, ORIGINAL_FRAME_SHA256));
     assert_eq!(
         &pixels[(150 * 768 + 300) * 4..(150 * 768 + 300) * 4 + 4],
         &[119, 119, 204, 255]
     );
-    assert_negative_controls(&pixels);
+    assert_negative_controls(&pixels, ORIGINAL_FRAME_SHA256);
 }
 fn check(owner: &str, chip_kb: u32) {
     let root = std::env::var_os("EMU198X_AMIGA_REFERENCE_ROM_DIR")
@@ -91,9 +96,10 @@ fn check(owner: &str, chip_kb: u32) {
         (frame.width, frame.height, frame.format),
         (768, 576, PixelFormat::Rgba8888)
     );
-    assert!(
-        matches_reference(&frame.pixels),
-        "{owner}: original disk/hand graphic"
+    assert_eq!(
+        hash(&frame.pixels),
+        LONG_FIELD_FRAME_SHA256,
+        "{owner}: disk/hand graphic and PAL raster"
     );
     let native: Vec<_> = session
         .machine()
@@ -135,7 +141,7 @@ fn check(owner: &str, chip_kb: u32) {
     let encoded = frame.png_bytes().expect("encode actual capture");
     let decoded = decode_png_rgba(encoded);
     assert_eq!(decoded, frame.pixels, "PNG must retain every native pixel");
-    assert_negative_controls(&frame.pixels);
+    assert_negative_controls(&frame.pixels, LONG_FIELD_FRAME_SHA256);
     let saved = session.machine().snapshot().expect("live snapshot");
     let mut restored = AmigaRuntimeKind::with_config(config, rom).expect("same owner");
     restored
@@ -153,7 +159,7 @@ fn check(owner: &str, chip_kb: u32) {
         replay.machine().snapshot().expect("restored")
     );
     println!(
-        "{owner}: exact original identity; live/captured/decoded disk graphic; white/mutation controls; exact continuation"
+        "{owner}: exact long-field frame with disk/hand graphic; PNG and native readback; white/mutation controls; exact continuation"
     );
 }
 #[test]
