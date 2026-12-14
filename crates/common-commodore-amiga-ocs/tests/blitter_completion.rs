@@ -193,3 +193,47 @@ fn copper_bfd_and_final_d_follow_distinct_pre_aga_completion_edges() {
     }
     assert_eq!(amiga.color(0) & 0x0FFF, 0x0F00);
 }
+
+#[test]
+fn copper_rechecks_wait_on_first_odd_cell_after_direct_finish() {
+    let mut finish_parities = [false; 2];
+    for enable_hpos in [0x50, 0x51] {
+        let mut amiga = AmigaOcs::new(parked_kickstart());
+        install_matching_bfd0_wait(&mut amiga);
+        amiga.poke_word(BLTCON0, 0x00FF); // Generate a result with D disabled.
+        amiga.poke_word(BLTSIZE, (1 << 6) | 1);
+        amiga.poke_word(DMACON, 0x8280); // SETCLR | DMAEN | COPEN
+        for _ in 0..enable_hpos + 1 {
+            if amiga.agnus().hpos == enable_hpos {
+                break;
+            }
+            tick_one_cck(&mut amiga);
+        }
+        assert_eq!(amiga.agnus().hpos, enable_hpos);
+        assert!(amiga.copper().wait_blitter_blocked);
+
+        amiga.poke_word(DMACON, 0x8440); // SETCLR | BLTPRI | BLTEN
+        for _ in 0..16 {
+            if !amiga.agnus().blitter_busy {
+                break;
+            }
+            tick_one_cck(&mut amiga);
+        }
+        assert!(!amiga.agnus().blitter_busy);
+        assert_ne!(amiga.read_word(INTREQR) & INT_BLIT, 0);
+        assert!(amiga.agnus().blitter_busy_copper());
+        assert!(amiga.copper().waiting);
+        let finish = amiga.agnus().hpos;
+        finish_parities[usize::from(finish & 1)] = true;
+
+        tick_one_cck(&mut amiga);
+        assert!(!amiga.agnus().blitter_busy_copper());
+        if finish & 1 != 0 {
+            assert!(amiga.copper().waiting, "WAIT only compares on odd CCKs");
+            tick_one_cck(&mut amiga);
+        }
+        assert!(!amiga.copper().waiting);
+        assert!(amiga.copper().pending_dma_fetch.is_none());
+    }
+    assert_eq!(finish_parities, [true, true]);
+}

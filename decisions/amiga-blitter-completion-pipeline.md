@@ -99,9 +99,12 @@ mean that a CPU read or Copper fetch completes on that CCK.
 | --- | --- | --- | --- | --- | --- | --- |
 | Pre-AGA area blit with D | `F` | `F+1` | `F+2` | `F+2` | `F+1` | `F+2` |
 | AGA area blit with D | `F+2` | `F+1` | `F+2` | `F+2` | `F+3` | `F+4` |
-| Area blit without D, any revision | `F` | `F` | none | `F` | `F+1` | `F+2` |
-| Line blit with an emitted D write, any revision | `F` | by `F` | `F` | `F` | `F+1` | `F+2` |
-| Line blit with final D suppressed by ONEDOT, any revision | `F` | by `F` | none | `F` | `F+1` | `F+2` |
+| Area blit without D, pre-AGA | `F` | `F` | none | `F` | `F+1` | `F+1` |
+| Area blit without D, AGA | `F` | `F` | none | `F` | `F+1` | `F+2` |
+| Line blit with an emitted D write, pre-AGA | `F` | by `F` | `F` | `F` | `F+1` | `F+1` |
+| Line blit with an emitted D write, AGA | `F` | by `F` | `F` | `F` | `F+1` | `F+2` |
+| Line blit with final D suppressed by ONEDOT, pre-AGA | `F` | by `F` | none | `F` | `F+1` | `F+1` |
+| Line blit with final D suppressed by ONEDOT, AGA | `F` | by `F` | none | `F` | `F+1` | `F+2` |
 
 Pre-AGA covers A1000 and later original Agnus revisions as well as ECS
 Agnus. AGA denotes Alice.
@@ -161,10 +164,21 @@ offsets for that pipeline.
 
 `DMACONR.BBUSY` and Copper BFD retain separate completion observations.
 For a source-finish event `S`, `DMACONR` remains busy through `S` and
-can first report idle at `S+1`. Copper BFD remains busy through `S+1`
-and can first treat the blitter as finished at `S+2`. Applying that
-common rule after Alice's delayed `S = F+2` produces the AGA offsets in
-the table.
+can first report idle at `S+1`. Copper BFD first sees idle at `S+1` for
+pre-AGA line and D-disabled area blits. It first sees idle at `S+2` for
+pre-AGA D-enabled area blits and on Alice.
+
+Dirk Hoffmann's A500 ECS and A500+ hardware photographs in
+[vAmigaTS](https://github.com/dirkwhoffmann/vAmigaTS/tree/119af0adc097a93ce5b6d3bfd30f72efd44f0fa8/Agnus/Blitter)
+show the raster edges for `sblit4`, `copbbusy0` and `copbbusy11l`.
+Registered to the fixtures' ruler and palette marks, the edges favor a
+Copper fetch two CCK earlier when the modeled blitter finish is on an
+even beam position. The odd-position finishes retain their fetch timing.
+On the model, dropping the extra hold after a direct finish lets the
+next odd WAIT comparison proceed and leaves final D service and the
+source interrupt at the same CCK. The photographs support this
+pre-AGA raster behavior. They do not measure BFD directly or establish
+Alice timing.
 
 A line-mode ONEDOT operation still generates its D result and advances
 the line pipeline, but a suppressed D does not drive the chip bus. If
