@@ -481,7 +481,7 @@ fn original_v67_native_and_boot_phase_continuations_remain_exact() {
                     if refrozen.is_refrozen(&name) {
                         // A re-freeze that moves the guest's progress has its
                         // own final save, compared whole.
-                        assert_eq!(current_final.first(), Some(&72), "{name}: v72 final save");
+                        assert_eq!(current_final.first(), Some(&73), "{name}: v73 final save");
                         assert!(
                             refrozen::matches_final_save(
                                 &current_final,
@@ -493,8 +493,8 @@ fn original_v67_native_and_boot_phase_continuations_remain_exact() {
                         );
                     } else if cpu_progress_may_differ(model) {
                         // Guest CPU state (registers, counters, bridge phase)
-                        // legitimately differs; the envelope must still be v72.
-                        assert_eq!(current_final.first(), Some(&72), "{name}: v72 final save");
+                        // legitimately differs; the envelope must still be v73.
+                        assert_eq!(current_final.first(), Some(&73), "{name}: v73 final save");
                     } else {
                         legacy_v67::assert_migrated_save(&final_state, &current_final, rtc_added);
                     }

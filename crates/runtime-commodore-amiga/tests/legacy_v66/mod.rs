@@ -1,7 +1,7 @@
 //! Exact comparisons for the approved version/RTC-presence migration.
 pub fn assert_migrated_save(old: &[u8], current: &[u8], rtc_added: bool) {
     assert_eq!(old.first(), Some(&66), "immutable v66 envelope");
-    assert_eq!(current.first(), Some(&72), "new writer emits v72");
+    assert_eq!(current.first(), Some(&73), "new writer emits v73");
     // Versions 69–72 append C1 bus-cycle state, the CPU's prefetch interrupt
     // latch, Paula's IPL stage, the ERSY latch and a pending Copper jump after
     // the envelope body.

@@ -118,6 +118,13 @@ pub trait AmigaMachine {
     fn restore_snapshot_ersy_beam_readback(state: &mut Self::Snapshot, readback: Option<[u16; 2]>);
 
     /// A Copper jump strobed while Copper DMA was off, stored in the runtime
+    fn snapshot_blitter_b_shift_latch(state: &Self::Snapshot) -> Option<(u16, u16)>;
+
+    fn restore_snapshot_blitter_b_shift_latch(
+        state: &mut Self::Snapshot,
+        latch: Option<(u16, u16)>,
+    );
+
     /// envelope.
     fn snapshot_copper_pending_jump(state: &Self::Snapshot) -> Option<u8>;
 
@@ -1446,6 +1453,17 @@ impl<C: OcsConfiguration> AmigaMachine for OcsCore<C> {
         state.restore_ersy_beam_readback(readback);
     }
 
+    fn snapshot_blitter_b_shift_latch(state: &Self::Snapshot) -> Option<(u16, u16)> {
+        state.blitter_b_shift_latch()
+    }
+
+    fn restore_snapshot_blitter_b_shift_latch(
+        state: &mut Self::Snapshot,
+        latch: Option<(u16, u16)>,
+    ) {
+        state.restore_blitter_b_shift_latch(latch);
+    }
+
     fn snapshot_copper_pending_jump(state: &Self::Snapshot) -> Option<u8> {
         state.copper_pending_jump()
     }
@@ -1750,6 +1768,17 @@ impl<C: EcsConfiguration> AmigaMachine for EcsCore<C> {
 
     fn restore_snapshot_ersy_beam_readback(state: &mut Self::Snapshot, readback: Option<[u16; 2]>) {
         state.restore_ersy_beam_readback(readback);
+    }
+
+    fn snapshot_blitter_b_shift_latch(state: &Self::Snapshot) -> Option<(u16, u16)> {
+        state.blitter_b_shift_latch()
+    }
+
+    fn restore_snapshot_blitter_b_shift_latch(
+        state: &mut Self::Snapshot,
+        latch: Option<(u16, u16)>,
+    ) {
+        state.restore_blitter_b_shift_latch(latch);
     }
 
     fn snapshot_copper_pending_jump(state: &Self::Snapshot) -> Option<u8> {
@@ -2071,6 +2100,17 @@ impl<C: A1200Configuration> AmigaMachine for A1200Core<C> {
 
     fn restore_snapshot_ersy_beam_readback(state: &mut Self::Snapshot, readback: Option<[u16; 2]>) {
         state.restore_ersy_beam_readback(readback);
+    }
+
+    fn snapshot_blitter_b_shift_latch(state: &Self::Snapshot) -> Option<(u16, u16)> {
+        state.blitter_b_shift_latch()
+    }
+
+    fn restore_snapshot_blitter_b_shift_latch(
+        state: &mut Self::Snapshot,
+        latch: Option<(u16, u16)>,
+    ) {
+        state.restore_blitter_b_shift_latch(latch);
     }
 
     fn snapshot_copper_pending_jump(state: &Self::Snapshot) -> Option<u8> {

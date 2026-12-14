@@ -36,7 +36,8 @@ pub fn decode(output: &[u8]) -> (Vec<Field>, [u8; 32]) {
 
 /// Compare the full final save with a frozen hash. Version 71 appends a
 /// single zero byte when ERSY holds no latch, and version 72 another when no
-/// Copper jump is pending. Recreate the version-71 and version-70 bytes for
+/// Copper jump is pending. Version 73 adds a five-byte B shifter tail.
+/// Recreate the version-72, version-71 and version-70 bytes for
 /// older hashes so the original expectations still check every field.
 ///
 /// Before version 72, a Copper jump strobed with Copper DMA off loaded the
@@ -55,15 +56,14 @@ pub fn matches_final_save(
         return true;
     }
     [current, jump_taken].into_iter().any(|save| {
-        if save.first() != Some(&72) {
+        if save.first() != Some(&73) {
             return false;
         }
-        let mut body = save;
-        for version in [71_u8, 70] {
-            let Some((&0, older)) = body.split_last() else {
-                return false;
-            };
-            body = older;
+        let Some(len) = save.len().checked_sub(5) else {
+            return false;
+        };
+        let mut body = &save[..len];
+        for version in [72_u8, 71, 70] {
             let hash: [u8; 32] = Sha256::new()
                 .chain_update([version])
                 .chain_update(&body[1..])
@@ -72,6 +72,10 @@ pub fn matches_final_save(
             if hash == expected {
                 return true;
             }
+            let Some((&0, older)) = body.split_last() else {
+                return false;
+            };
+            body = older;
         }
         false
     })
