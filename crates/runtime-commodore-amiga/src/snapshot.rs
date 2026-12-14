@@ -64,7 +64,10 @@ use emu198x_peripheral_commodore_amiga_floppy::MAX_DRIVES;
 // initialize the latch from their saved internal beam position.
 // Version 72 appends a Copper jump strobed while Copper DMA was off. Older
 // saves restore with no jump pending.
-const SNAPSHOT_VERSION: u32 = 72;
+// Version 73 appends the B shifter's held word and previous input.
+// Older saves retain the pre-latch interpretation of the saved B register.
+const SNAPSHOT_VERSION: u32 = 73;
+const COPPER_JUMP_TAIL: u32 = 72;
 /// The version that first appended the beam readback latch.
 const ERSY_TAIL: u32 = 71;
 /// The version that first appended the prefetch latch and Paula IPL stage.
@@ -85,12 +88,41 @@ struct EnvelopeTail {
     paula_ipl_stage: PaulaIplStage,
 }
 
+/// Fixed-size so frozen tests can compare the entire preceding v72 save.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+struct BShiftTail {
+    hold: [u8; 2],
+    previous: [u8; 2],
+    valid: bool,
+}
+
+impl BShiftTail {
+    fn from_latch(latch: Option<(u16, u16)>) -> Self {
+        latch.map_or_else(Self::default, |(hold, previous)| Self {
+            hold: hold.to_be_bytes(),
+            previous: previous.to_be_bytes(),
+            valid: true,
+        })
+    }
+
+    fn latch(self) -> Option<(u16, u16)> {
+        self.valid.then(|| {
+            (
+                u16::from_be_bytes(self.hold),
+                u16::from_be_bytes(self.previous),
+            )
+        })
+    }
+}
+
 /// Run `f` with the machine payload in its version-68 layout, which leaves
 /// out everything the tail carries.
 fn in_body_layout<R>(f: impl FnOnce() -> R) -> R {
     let _c1 = EnvelopeCarriesC1Sync::enter();
     motorola_68000::snapshot_layout::with_layout_before_prefetch_latch(|| {
-        common_commodore_amiga::paula_ipl::with_layout_before_paula_ipl_stage(f)
+        common_commodore_amiga::paula_ipl::with_layout_before_paula_ipl_stage(|| {
+            emu198x_commodore_agnus_ocs::snapshot_layout::with_layout_before_b_shift_latch(f)
+        })
     })
 }
 
@@ -151,8 +183,15 @@ pub(crate) fn encode<M: AmigaMachine>(runtime: &AmigaRuntime<M>) -> Result<Vec<u
     };
     let ersy_beam_readback = M::snapshot_ersy_beam_readback(&envelope.machine);
     let copper_pending_jump = M::snapshot_copper_pending_jump(&envelope.machine);
+    let b_shift = BShiftTail::from_latch(M::snapshot_blitter_b_shift_latch(&envelope.machine));
     in_body_layout(|| {
-        postcard::to_allocvec(&(&envelope, tail, ersy_beam_readback, copper_pending_jump))
+        postcard::to_allocvec(&(
+            &envelope,
+            tail,
+            ersy_beam_readback,
+            copper_pending_jump,
+            b_shift,
+        ))
     })
     .map_err(|reason| MachineError::InvalidSnapshot {
         reason: reason.to_string(),
@@ -191,20 +230,28 @@ pub(crate) fn encode_with_copper_jump_taken<M: AmigaMachine>(
         reason: reason.to_string(),
     };
     let bytes = encode(runtime)?;
-    let (mut envelope, tail, ersy_beam_readback, copper_pending_jump) = in_body_layout(|| {
-        postcard::from_bytes::<(
-            SnapshotEnvelopeV68<M>,
-            EnvelopeTail,
-            Option<[u16; 2]>,
-            Option<u8>,
-        )>(&bytes)
-    })
-    .map_err(invalid)?;
+    let (mut envelope, tail, ersy_beam_readback, copper_pending_jump, b_shift) =
+        in_body_layout(|| {
+            postcard::from_bytes::<(
+                SnapshotEnvelopeV68<M>,
+                EnvelopeTail,
+                Option<[u16; 2]>,
+                Option<u8>,
+                BShiftTail,
+            )>(&bytes)
+        })
+        .map_err(invalid)?;
     if let Some(list) = copper_pending_jump {
         M::take_snapshot_copper_jump(&mut envelope.machine, list);
     }
     in_body_layout(|| {
-        postcard::to_allocvec(&(&envelope, tail, ersy_beam_readback, Option::<u8>::None))
+        postcard::to_allocvec(&(
+            &envelope,
+            tail,
+            ersy_beam_readback,
+            Option::<u8>::None,
+            b_shift,
+        ))
     })
     .map_err(invalid)
 }
@@ -237,22 +284,34 @@ pub(crate) fn decode<M: AmigaMachine>(
     let invalid = |reason: postcard::Error| MachineError::InvalidSnapshot {
         reason: reason.to_string(),
     };
-    let (mut envelope, tail, ersy_beam_readback, copper_pending_jump) =
+    let (mut envelope, tail, ersy_beam_readback, copper_pending_jump, b_shift) =
         in_body_layout(|| match version {
             SNAPSHOT_VERSION => postcard::from_bytes::<(
                 SnapshotEnvelopeV68<M>,
                 EnvelopeTail,
                 Option<[u16; 2]>,
                 Option<u8>,
+                BShiftTail,
             )>(bytes),
+            COPPER_JUMP_TAIL => postcard::from_bytes::<(
+                SnapshotEnvelopeV68<M>,
+                EnvelopeTail,
+                Option<[u16; 2]>,
+                Option<u8>,
+            )>(bytes)
+            .map(|(envelope, tail, readback, jump)| {
+                (envelope, tail, readback, jump, BShiftTail::default())
+            }),
             ERSY_TAIL => {
                 postcard::from_bytes::<(SnapshotEnvelopeV68<M>, EnvelopeTail, Option<[u16; 2]>)>(
                     bytes,
                 )
-                .map(|(envelope, tail, readback)| (envelope, tail, readback, None))
+                .map(|(envelope, tail, readback)| {
+                    (envelope, tail, readback, None, BShiftTail::default())
+                })
             }
             IPL_TAIL => postcard::from_bytes::<(SnapshotEnvelopeV68<M>, EnvelopeTail)>(bytes)
-                .map(|(envelope, tail)| (envelope, tail, None, None)),
+                .map(|(envelope, tail)| (envelope, tail, None, None, BShiftTail::default())),
             C1_TAIL => postcard::from_bytes::<(SnapshotEnvelopeV68<M>, C1BusSync)>(bytes).map(
                 |(envelope, c1_bus_sync)| {
                     (
@@ -263,11 +322,19 @@ pub(crate) fn decode<M: AmigaMachine>(
                         },
                         None,
                         None,
+                        BShiftTail::default(),
                     )
                 },
             ),
-            _ => postcard::from_bytes::<SnapshotEnvelopeV68<M>>(bytes)
-                .map(|envelope| (envelope, EnvelopeTail::default(), None, None)),
+            _ => postcard::from_bytes::<SnapshotEnvelopeV68<M>>(bytes).map(|envelope| {
+                (
+                    envelope,
+                    EnvelopeTail::default(),
+                    None,
+                    None,
+                    BShiftTail::default(),
+                )
+            }),
         })
         .map_err(invalid)?;
     M::set_snapshot_c1_bus_sync(&mut envelope.machine, tail.c1_bus_sync);
@@ -328,6 +395,7 @@ pub(crate) fn decode<M: AmigaMachine>(
     M::restore_snapshot_ersy_beam_readback(&mut envelope.machine, ersy_beam_readback);
     M::restore_snapshot_copper_pending_jump(&mut envelope.machine, copper_pending_jump)
         .map_err(|reason| MachineError::InvalidSnapshot { reason })?;
+    M::restore_snapshot_blitter_b_shift_latch(&mut envelope.machine, b_shift.latch());
     let mut candidate_machine = M::build(runtime.firmware_rom(), envelope.config);
     candidate_machine
         .restore_snapshot_state(envelope.machine)
@@ -423,7 +491,13 @@ mod tests {
     /// Re-encode an envelope the way `encode` writes the current version.
     fn seal_envelope(envelope: &SnapshotEnvelopeV68<AmigaOcs>, tail: EnvelopeTail) -> Vec<u8> {
         in_body_layout(|| {
-            postcard::to_allocvec(&(envelope, tail, Option::<[u16; 2]>::None, Option::<u8>::None))
+            postcard::to_allocvec(&(
+                envelope,
+                tail,
+                Option::<[u16; 2]>::None,
+                Option::<u8>::None,
+                BShiftTail::default(),
+            ))
         })
         .expect("encode internal envelope")
     }
@@ -663,7 +737,7 @@ mod tests {
     }
 
     #[test]
-    fn a_pending_copper_jump_survives_v72_and_older_saves_have_none() {
+    fn a_pending_copper_jump_survives_restore_and_v71_saves_have_none() {
         let config = Model::A500OcsPal.config();
         let blank = || {
             crate::AmigaA500Rev5PalRuntime::blank_with_config(config).expect("matching fixed owner")
@@ -678,7 +752,7 @@ mod tests {
         let saved = encode(&source).expect("encode with a pending jump");
 
         let mut restored = blank();
-        decode(&mut restored, &saved).expect("restore v72");
+        decode(&mut restored, &saved).expect("restore with pending jump");
         assert_eq!(pending(&restored), Some(2));
 
         let (envelope, tail) = open_envelope(&saved);
@@ -691,8 +765,10 @@ mod tests {
         assert_eq!(pending(&restored), None);
 
         let (envelope, tail) = open_envelope(&saved);
-        let forged = in_body_layout(|| postcard::to_allocvec(&(&envelope, tail, ersy, Some(3_u8))))
-            .expect("encode a jump to a third list");
+        let forged = in_body_layout(|| {
+            postcard::to_allocvec(&(&envelope, tail, ersy, Some(3_u8), BShiftTail::default()))
+        })
+        .expect("encode a jump to a third list");
         assert!(
             matches!(
                 decode(&mut restored, &forged),

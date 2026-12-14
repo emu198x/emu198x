@@ -412,6 +412,14 @@ pub struct AmigaA1200Snapshot {
 }
 
 impl AmigaA1200Snapshot {
+    pub fn blitter_b_shift_latch(&self) -> Option<(u16, u16)> {
+        self.agnus.blitter_b_shift_latch()
+    }
+
+    pub fn restore_blitter_b_shift_latch(&mut self, latch: Option<(u16, u16)>) {
+        self.agnus.restore_blitter_b_shift_latch(latch);
+    }
+
     /// The beam readback held by ERSY, stored in the runtime envelope.
     #[must_use]
     pub fn ersy_beam_readback(&self) -> Option<[u16; 2]> {

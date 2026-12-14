@@ -1559,6 +1559,43 @@ const INTREQ: u32 = 0x00DF_F09C;
 const DMACON_SET_DMA_BLITTER_NASTY: u16 = 0x8640;
 const INT_BLIT: u16 = 0x0040;
 
+#[test]
+fn bltbdat_hold_survives_restore_and_v72_retains_the_old_result() -> Result<(), Box<dyn Error>> {
+    let mut runtime = AmigaA500Rev5PalRuntime::new(Model::A500OcsPal, blank_kickstart())?;
+    for (address, value) in [
+        (BLTCON0, 0x01cc), // D=B with B DMA disabled.
+        (BLTCON1, 0x4000),
+        (BLTBDAT, 0xf00f),
+        (BLTCON1, 0),
+        (BLTDPTH, 0),
+        (BLTDPTL, 0x4000),
+        (DMACON, DMACON_SET_DMA_BLITTER_NASTY),
+    ] {
+        runtime.machine_mut().poke_word(address, value);
+    }
+    let current = runtime.snapshot()?;
+    let v73_tail = [0x0f, 0x00, 0xf0, 0x0f, 1];
+    assert!(current.ends_with(&v73_tail));
+    let mut legacy = current[..current.len() - v73_tail.len()].to_vec();
+    legacy[0] = 72;
+    for (bytes, expected) in [(&current, [0x0f, 0x00]), (&legacy, [0xf0, 0x0f])] {
+        let mut restored = AmigaA500Rev5PalRuntime::new(Model::A500OcsPal, blank_kickstart())?;
+        restored.restore(bytes)?;
+        restored.machine_mut().poke_word(BLTSIZE, 0x0041);
+        for _ in 0..128 {
+            restored.machine_mut().tick();
+        }
+        assert_eq!(
+            [
+                restored.machine().read_chip_ram_byte(0x4000),
+                restored.machine().read_chip_ram_byte(0x4001)
+            ],
+            expected
+        );
+    }
+    Ok(())
+}
+
 fn blank_kickstart() -> Vec<u8> {
     let mut kickstart = vec![0u8; 256 * 1024];
     // Minimal reset vector — supervisor stack at $00080000, PC at the
@@ -4525,7 +4562,7 @@ fn ecs_snapshot_restore_preserves_model_specific_gayle_composition() -> Result<(
 /// field back to 65, and confirm the version-mismatch arm fires with a
 /// human-readable reason naming the snapshot version. The first byte
 /// of the envelope is the postcard varint encoding of `version`; for
-/// `SNAPSHOT_VERSION = 72` that byte is `0x48`.
+/// `SNAPSHOT_VERSION = 73` that byte is `0x49`.
 /// Replacing it with another single-byte value keeps the envelope
 /// length stable and lands us inside the explicit version-mismatch
 /// branch instead of the postcard-parse-error branch above.
@@ -4537,8 +4574,8 @@ fn restore_rejects_mismatched_snapshot_version() -> Result<(), Box<dyn Error>> {
     )?;
     let mut bytes = runtime.snapshot()?;
     assert_eq!(
-        bytes[0], 72,
-        "postcard varint for SNAPSHOT_VERSION = 72 should be 0x48"
+        bytes[0], 73,
+        "postcard varint for SNAPSHOT_VERSION = 73 should be 0x49"
     );
     bytes[0] = 65;
 
@@ -4553,7 +4590,7 @@ fn restore_rejects_mismatched_snapshot_version() -> Result<(), Box<dyn Error>> {
         matches!(
             err,
             MachineError::InvalidSnapshot { ref reason }
-                if reason == "unsupported snapshot version 65; expected 66 to 72"
+                if reason == "unsupported snapshot version 65; expected 66 to 73"
         ),
         "expected version-mismatch reason, got {err:?}"
     );
@@ -4977,7 +5014,7 @@ fn a1200_prefetch_transfer_and_holding_register_survive_runtime_restore()
         }
         assert!(reached, "prefetch boundary not reached: holding={held}");
         let bytes = original.snapshot()?;
-        assert_eq!(bytes[0], 72);
+        assert_eq!(bytes[0], 73);
         let mut restored = AmigaA1200PalRuntime::new(Model::A1200AgaPal, rom.clone())?;
         restored.restore(&bytes)?;
         assert_eq!(bytes, restored.snapshot()?);
@@ -5150,7 +5187,7 @@ fn area_channel_fill_holding_and_drain_stages_survive_runtime_restore() -> Resul
             });
             if state.execution.startup_ccks_remaining == 0 && visited.insert(key) {
                 let bytes = original.snapshot()?;
-                assert_eq!(bytes[0], 72);
+                assert_eq!(bytes[0], 73);
                 let mut restored = runtime_commodore_amiga::AmigaA500Rev5PalRuntime::new(
                     Model::A500OcsPal,
                     blank_kickstart(),
