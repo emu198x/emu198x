@@ -546,6 +546,10 @@ impl<C: DeniseChip> Denise<C> {
         let in_visible_line = vertical_diw_active;
         let bpl_dma_on = dmacon & 0x0300 == 0x0300;
         let bpu = agnus.num_bitplanes();
+        let retain_lores_tail = C::RETAIN_LORES_PLAYFIELD_TAIL
+            && bpl_dma_on
+            && agnus.fmode & 3 == 0
+            && agnus.bplcon0 & 0x8040 == 0;
         const HBLANK_START_CCK: u16 = 0x12;
         // An ordinary DDFSTOP completes the active fetch unit containing
         // it and one additional unit; Agnus derives that unit from the
@@ -588,7 +592,13 @@ impl<C: DeniseChip> Denise<C> {
                 if in_visible_line && self.last_begin_line != Some(vpos) {
                     self.ocs.begin_beam_line();
                     self.last_begin_line = Some(vpos);
-                } else if !in_visible_line {
+                } else if !in_visible_line
+                    && !(retain_lores_tail
+                        && self.last_begin_line == Some(vpos)
+                        && ddf_start.is_some())
+                {
+                    // Lisa can still serialize the tail of a line it began
+                    // before the vertical DMA stop.
                     self.last_begin_line = None;
                 }
             }
@@ -833,7 +843,17 @@ impl<C: DeniseChip> Denise<C> {
                 Some(start) => pipeline_x + u32::from(start) * 2,
                 None => beam_x_lores,
             };
-            let dbg = self.ocs.output_pixel_with_window_levels(
+            let output = if !raster_vertical_diw_active
+                && retain_lores_tail
+                && self.last_begin_line == Some(raster_vpos)
+                && raster_ddf_start.is_some()
+            {
+                C::output_pixel_with_retained_playfield
+            } else {
+                C::output_pixel_with_window_levels
+            };
+            let dbg = output(
+                &mut self.ocs,
                 pipeline_x,
                 raster_pipeline_y,
                 shift_load_x,
