@@ -9,7 +9,7 @@ repository.workspace = true
 [lib]
 crate-type = ["cdylib", "rlib"]
 [dependencies]
-emu198x-web = { path = "../emu198x-web", version = "0.53.0" }
+emu198x-web = { path = "../emu198x-web", version = "0.54.0" }
 emu198x-shell = { workspace = true }
 emu198x-runtime-nintendo-game-boy = "0.53.3"
 [target.'cfg(target_arch = "wasm32")'.dependencies]
