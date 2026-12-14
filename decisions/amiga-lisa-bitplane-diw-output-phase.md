@@ -172,3 +172,29 @@ are unchanged. Independent sprite and COLOR controls also confirmed an extra
 lores tick; their separate decisions record those corrections. All 72 final
 diagnostic fields and both strict Test Kit lanes now agree.
 Native coordinates and framebuffer geometry remain unchanged.
+
+## Low-resolution output after a vertical DMA stop
+
+The A1200 photograph of Dirk W. Hoffmann's vAmigaTS `onoff1` shows the
+earlier blue close at about 60 colour clocks from its Copper ruler and the
+later purple close at about 68. Registering the native capture against the
+same ruler put the previous edges at about 52 and 54. In the directed
+comparison, keeping Lisa's playfield output enabled through the existing
+shifter tail moved both edges to about 60. Allowing Alice to also complete
+the later low-resolution fetch moved the purple edge to about 68. The
+earlier case still delivered seven words and the later one delivered eight.
+
+For low resolution with FMODE's bitplane fetch width set to 16 bits, Alice
+retires a vertical-only DMA stop at the four-CCK sequencer boundary. Lisa
+continues serializing the bitplane data on a display line that began while
+the vertical window was open and reached DDF start. The horizontal playfield
+window still qualifies those samples. The sprite window and border blanking
+continue to use the actual vertical window. The existing saved display-line
+marker carries the tail's eligibility. The tests hold the CPU stopped and
+check the two Copper closes independently on A1000, both A500 fittings,
+A500+, and A1200.
+
+The photograph constrains the visible tail. The split between memory
+service and serialization comes from emulator traces with each transition
+varied independently. Other fetch modes and writes while the line starts
+vertically closed keep their existing rules.
