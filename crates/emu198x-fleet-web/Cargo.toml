@@ -51,8 +51,8 @@ spectravideo-svi-328 = ["dep:emu198x-runtime-spectravideo-svi-328"]
 tandy-coco = ["dep:emu198x-runtime-tandy-coco"]
 tatung-einstein = ["dep:emu198x-runtime-tatung-einstein"]
 [dependencies]
-emu198x-spectrum-web = { path = "../emu198x-spectrum-web", version = "0.53.0", optional = true }
-emu198x-web = { path = "../emu198x-web", version = "0.53.0" }
+emu198x-spectrum-web = { path = "../emu198x-spectrum-web", version = "0.54.0", optional = true }
+emu198x-web = { path = "../emu198x-web", version = "0.54.0" }
 emu198x-shell = { workspace = true }
 emu198x-pointer = { path = "../emu198x-pointer", version = "0.46.0" }
 serde_json.workspace = true
@@ -64,9 +64,9 @@ emu198x-runtime-atari-2600 = { version = "0.53.3", optional = true }
 emu198x-runtime-atari-5200 = { version = "0.53.3", optional = true }
 emu198x-runtime-atari-7800 = { version = "0.46.2", optional = true }
 emu198x-runtime-atari-800xl = { version = "0.53.3", optional = true }
-runtime-atari-st = { path = "../runtime-atari-st", version = "0.53.0", optional = true }
+runtime-atari-st = { path = "../runtime-atari-st", version = "0.54.0", optional = true }
 emu198x-runtime-coleco-colecovision = { version = "0.46.2", optional = true }
-runtime-commodore-amiga = { path = "../runtime-commodore-amiga", version = "0.53.0", optional = true }
+runtime-commodore-amiga = { path = "../runtime-commodore-amiga", version = "0.54.0", optional = true }
 emu198x-runtime-commodore-c64 = { version = "0.54.0", optional = true }
 emu198x-runtime-commodore-pet = { version = "0.53.3", optional = true }
 emu198x-runtime-commodore-vic-20 = { version = "0.53.3", optional = true }
@@ -80,13 +80,13 @@ emu198x-runtime-nintendo-nes = { version = "0.53.3", optional = true }
 emu198x-runtime-nintendo-snes = { version = "0.53.3", optional = true }
 emu198x-runtime-oric-atmos = { version = "0.48.9", optional = true }
 emu198x-runtime-sega-game-gear = { version = "0.53.3", optional = true }
-runtime-sega-mega-drive = { path = "../runtime-sega-mega-drive", version = "0.53.0", optional = true }
+runtime-sega-mega-drive = { path = "../runtime-sega-mega-drive", version = "0.54.0", optional = true }
 emu198x-runtime-sega-master-system = { version = "0.53.3", optional = true }
 emu198x-runtime-sega-sg-1000 = { version = "0.53.3", optional = true }
 emu198x-runtime-sinclair-zx-spectrum = { version = "0.53.3", optional = true }
 emu198x-runtime-sinclair-zx80 = { version = "0.53.3", optional = true }
 emu198x-runtime-sinclair-zx81 = { version = "0.53.3", optional = true }
-runtime-snk-neo-geo = { path = "../runtime-snk-neo-geo", version = "0.53.0", optional = true }
+runtime-snk-neo-geo = { path = "../runtime-snk-neo-geo", version = "0.54.0", optional = true }
 emu198x-runtime-sord-m5 = { version = "0.48.8", optional = true }
 emu198x-runtime-spectravideo-svi-328 = { version = "0.48.8", optional = true }
 emu198x-runtime-tandy-coco = { version = "0.54.0", optional = true }
