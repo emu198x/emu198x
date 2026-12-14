@@ -810,7 +810,7 @@ impl<C: DeniseChip> Denise<C> {
                 C::OUTPUT_SAMPLES_PER_LORES == 4,
                 self.ocs.horizontal_diw_comparator_phase(),
             );
-            let playfield_gates = horizontal_gates.map(|gate| raster_vertical_diw_active && gate);
+            let border_gates = horizontal_gates.map(|gate| raster_vertical_diw_active && gate);
 
             // The Denise pipeline runs across the complete projected raster,
             // including positions outside the host framebuffer. Early DDF
@@ -831,16 +831,17 @@ impl<C: DeniseChip> Denise<C> {
             // as the DDF-relative count.
             let shift_load_x = match raster_ddf_start {
                 Some(start) => pipeline_x + u32::from(start) * 2,
-                None => pipeline_x,
+                None => beam_x_lores,
             };
-            let dbg = self.ocs.output_pixel_with_sample_gates(
+            let dbg = self.ocs.output_pixel_with_window_levels(
                 pipeline_x,
                 raster_pipeline_y,
                 shift_load_x,
                 raster_pipeline_y,
                 beam_x_lores,
                 u32::from(raster_vpos),
-                playfield_gates,
+                horizontal_gates,
+                raster_vertical_diw_active,
             );
             // Resolve all retained samples, including the odd 35 ns samples
             // that the hires transport used to discard. A slower source is
@@ -869,7 +870,7 @@ impl<C: DeniseChip> Denise<C> {
             }
             output_samples_advanced = true;
             let border_blanking =
-                playfield_gates.map(|gate| self.ocs.border_blanking_for_output(gate));
+                border_gates.map(|gate| self.ocs.border_blanking_for_output(gate));
 
             if in_viewport_h && in_viewport_v {
                 let local_y = u32::from(raster_vpos - VIEWPORT_V_START_LINE) * 2;
@@ -1913,6 +1914,43 @@ mod tests {
     }
 
     #[test]
+    fn manual_bpl1dat_displays_outside_vertical_dma_window_without_showing_sprites() {
+        use emu198x_commodore_agnus_ocs::Agnus;
+        use emu198x_commodore_denise_ocs::DeniseOcs;
+
+        for (vertical_diw_active, expected) in [(false, 0xFF00_FF00), (true, 0xFFFF_0000)] {
+            let mut agnus = Agnus::new();
+            agnus.vpos = 50;
+            agnus.hpos = 96;
+            agnus.diwstrt = 0x4000;
+            agnus.diwstop = 0xF4FF;
+            agnus.bplcon0 = 0x1000;
+
+            let mut denise = Denise::<DeniseOcs>::new();
+            settle_window(&mut denise, agnus.diwstrt, agnus.diwstop);
+            denise.horizontal_diw_active = true;
+            denise.ocs.set_palette(1, 0x0F0);
+            denise.ocs.set_palette(17, 0xF00);
+            denise.ocs.bplcon2 = 0x0008; // Sprite 0 wins against PF1 if enabled.
+            denise.ocs.write_sprite_pos(0, 0x3260); // HSTART=192.
+            denise.ocs.write_sprite_ctl(0, 0x3C00);
+            denise.ocs.write_sprite_data(0, 0xFFFF);
+            let memory = Memory::new(vec![0; 2]);
+            let line_ccks = agnus.current_line_ccks();
+            denise.tick(0, None, vertical_diw_active, &mut agnus, &memory, line_ccks);
+            denise.ocs.write_word(0x110, 0xFFFF); // BPL1DAT.
+            denise.tick(1, None, vertical_diw_active, &mut agnus, &memory, line_ccks);
+
+            let row = u32::from(agnus.vpos - 0x19) * 2;
+            let x = u32::from(agnus.hpos - 0x2C) * 4 + 2;
+            assert_eq!(
+                denise.framebuffer()[(row * FB_WIDTH + x) as usize],
+                expected
+            );
+        }
+    }
+
+    #[test]
     fn sprite_index_bypasses_ham_while_the_playfield_stream_advances() {
         use emu198x_commodore_agnus_ocs::Agnus;
         use emu198x_commodore_denise_ocs::DeniseOcs;
@@ -1948,7 +1986,7 @@ mod tests {
                 .ocs
                 .load_bitplane(plane, if 0x2f & (1 << plane) != 0 { 0x8000 } else { 0 });
         }
-        denise.ocs.bplcon2 = 0x0001;
+        denise.ocs.bplcon2 = 0x0008;
         denise.ocs.queue_shift_load_from_bpl1dat();
         denise.ocs.trigger_shift_load();
         let hold_before = denise.ocs.diagnostic_snapshot().ham_previous_rgb12;
