@@ -3117,7 +3117,7 @@ checksum = "09baff7955e5bc4da46cf6fd5dde205a9cbd775bb34c34a7bcc811fedc9a5fdb"
 
 [[package]]
 name = "emu198x-native-video"
-version = "0.46.2"
+version = "0.47.0"
 dependencies = [
  "bytemuck",
  "emu198x-runtime-commodore-c64",

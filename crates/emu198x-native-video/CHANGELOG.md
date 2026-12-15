@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.47.0]
+
+### Changed
+
+- **Breaking:** moved to wgpu 31. The crate re-exports `wgpu`, so code that
+  reaches wgpu through `emu198x_native_video::wgpu` now gets wgpu 31 and must
+  follow its changes, such as the new `TextureDescriptor`
+  field `texture_binding_view_dimension`.
+
 ## [0.2.0](https://github.com/emu198x/emu198x/releases/tag/emu198x-native-video-v0.2.0) - 2026-06-04
 
 ### Other
