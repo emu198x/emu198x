@@ -4,6 +4,23 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.55.0] - 2026-12-15
+
+
+### Added
+
+- *(apple)* Show the picture at whole-number scales on Mac and Apple TV
+- *(web-player)* Show the picture at whole-number scales in the browser
+
+
+### Fixed
+
+- *(amiga)* Reboot cleanly when a program executes RESET
+- *(amiga)* Match Copper self-jump restart timing
+- *(amiga)* Let a line-start Copper restart skip its second read
+- *(amiga)* Complete the A1200's last fetch at a mid-line vertical close
+- *(amiga)* Preserve the A1200 playfield tail after a mid-line close
+
 ## [0.54.0] - 2026-12-14
 
 
