@@ -40,6 +40,7 @@ async fn run() -> Result<(), Box<dyn Error>> {
             format,
             usage,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         })
     };
     let source = make_texture(

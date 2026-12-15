@@ -40,7 +40,7 @@ fn decode(
         decoder.encode(queue, &mut encoder, frame)?;
         let submission = queue.submit([encoder.finish()]);
         device.poll(wgpu::PollType::Wait {
-            submission_index: Some(submission),
+            submission_index: submission,
             timeout: None,
         })?;
         if i >= 8 {

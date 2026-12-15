@@ -60,6 +60,7 @@ fn source(device: &wgpu::Device, width: u32, height: u32) -> wgpu::Texture {
         format: wgpu::TextureFormat::Rgba8Unorm,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     })
 }
 fn update(
@@ -95,7 +96,7 @@ fn update(
     );
     let submission = queue.submit([commands.finish()]);
     device.poll(wgpu::PollType::Wait {
-        submission_index: Some(submission),
+        submission_index: submission,
         timeout: None,
     })?;
     Ok(changed)

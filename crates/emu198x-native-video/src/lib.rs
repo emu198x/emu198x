@@ -974,6 +974,7 @@ impl Offscreen {
             format: OFFSCREEN_FORMAT,
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
         let padded_row = padded_row_bytes(width);
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
@@ -1063,7 +1064,7 @@ fn choose_surface_format(caps: &wgpu::SurfaceCapabilities) -> Option<wgpu::Textu
     caps.formats
         .iter()
         .copied()
-        .find(|format| !format.is_srgb())
+        .find(|format| !format.has_srgb_suffix())
         .or_else(|| caps.formats.first().copied())
 }
 
@@ -1088,6 +1089,7 @@ fn create_frame_texture(
         format: wgpu::TextureFormat::Rgba8Unorm,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
     let bind_group =
