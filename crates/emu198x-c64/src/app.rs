@@ -316,11 +316,6 @@ impl MachineApp for C64 {
     /// and drives the media workflow itself so its frames are observable.
     fn build_runtime(&self) -> Result<C64RuntimeKind, LaunchError> {
         self.check_media_flags()?;
-        if self.autoload_run && !self.autoload_disk {
-            return Err(LaunchError::Run(
-                "--autoload-run requires --autoload-disk".to_owned(),
-            ));
-        }
         if (self.autoload_tape || self.start_tape) && self.tape.is_none() {
             return Err(LaunchError::Run(
                 "--autoload-tape and --start-tape require --tape PATH".to_owned(),
@@ -421,6 +416,11 @@ impl C64 {
         if self.autoload_disk && self.autoload_tape {
             return Err(LaunchError::Run(
                 "--autoload-disk conflicts with --autoload-tape".to_owned(),
+            ));
+        }
+        if self.autoload_run && !self.autoload_disk {
+            return Err(LaunchError::Run(
+                "--autoload-run requires --autoload-disk".to_owned(),
             ));
         }
         if self.autoload_tape && self.start_tape {
