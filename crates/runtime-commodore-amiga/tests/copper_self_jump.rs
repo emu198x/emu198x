@@ -158,3 +158,81 @@ fn five_bitplanes_displace_the_first_restart_read_and_stall_the_second() {
     check_bitplane_collision(0x44, 0x48, true);
     check_bitplane_collision(0x40, 0x46, false);
 }
+
+fn check_line_start_restart(mut board: impl AmigaDriver) {
+    // vAmigaTS jump1: the three-MOVE loop gains one slot whenever its
+    // restart's first read takes the line's first Copper cell. Dirk W.
+    // Hoffmann's photo repeats the stripes every seven lines, not eight.
+    const BASE: u32 = 0x2000;
+    board.cpu_base_mut().state = State::Stopped;
+    board.memory_mut().set_overlay(false);
+    for (index, word) in [0x0180, 0x0ff0, 0x0180, 0x0f00, 0x08a, 0]
+        .into_iter()
+        .enumerate()
+    {
+        board.memory_mut().write_word(BASE + index as u32 * 2, word);
+    }
+    board.dispatch_custom_write(0x086, BASE as u16);
+    board.dispatch_custom_write(0x096, 0x8280);
+    let mut strobed = false;
+    let mut services = Vec::new();
+    for _ in 0..2_000_000 {
+        board.tick();
+        let agnus = board.agnus();
+        let (v, h) = (agnus.vpos, agnus.hpos);
+        if board.cck_phase() != 1 {
+            continue;
+        }
+        if !strobed && v == 0x62 && h == 0x40 {
+            board.dispatch_custom_write(0x08a, 0);
+            strobed = true;
+        }
+        if v > 0x72 {
+            break;
+        }
+        let pipeline = board.agnus().dma_pipeline();
+        if strobed
+            && v >= 0x63
+            && let Some(transfer) = pipeline.service()
+            && pipeline.service_was_claimed()
+            && matches!(transfer.target, DmaTransferTarget::Copper { .. })
+        {
+            services.push((v, h, transfer.address));
+        }
+    }
+    assert!(matches!(board.cpu_base().state, State::Stopped));
+
+    let mut line_start = 0;
+    let mut line_end = 0;
+    for (index, &(v, h, address)) in services.iter().enumerate() {
+        if address != BASE + 10 || index + 3 >= services.len() {
+            continue;
+        }
+        let next = &services[index + 1..index + 4];
+        if h == 0xe2 {
+            // The single restart read at $02 loads COP2LC.
+            assert_eq!(next[..2], [(v + 1, 0x02, BASE + 12), (v + 1, 0x04, BASE)]);
+            line_start += 1;
+        } else if h == 0xde {
+            // A restart that finishes on the old line keeps both reads.
+            assert_eq!(
+                next,
+                [
+                    (v, 0xe0, BASE + 12),
+                    (v, 0xe2, BASE + 14),
+                    (v + 1, 0x02, BASE)
+                ]
+            );
+            line_end += 1;
+        }
+    }
+    assert!(line_start >= 2 && line_end >= 2, "{line_start} {line_end}");
+}
+
+#[test]
+fn a_restart_read_at_line_start_completes_the_jump_on_all_pal_chipsets() {
+    check_line_start_restart(AmigaA500Rev5::new(vec![0; 0x40000]));
+    check_line_start_restart(AmigaA500Rev6A::new(vec![0; 0x40000]));
+    check_line_start_restart(AmigaA500Plus::new(vec![0; 0x40000]));
+    check_line_start_restart(AmigaA1200::new(vec![0; 0x80000]));
+}
