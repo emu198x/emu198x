@@ -22,10 +22,11 @@ for(const name of (process.env.PLAYER_BROWSERS || 'chrome,webkit').split(',')) {
   await go('nintendo-game-boy');
   await page.getByText('Preferences',{exact:true}).click();
   await control('volume').fill('25');await control('volume').dispatchEvent('input');await control('display').selectOption('smooth');
+  assert.equal(await control('scale').inputValue(),'integer');await control('scale').selectOption('fill');
   const binding=page.locator('[data-action="a"]');await binding.click();await binding.press('KeyC');
   assert((await control('controls-summary').textContent()).includes('C'));
   await page.reload();await control('begin').waitFor();
-  assert.equal(await control('volume').inputValue(),'25');assert.equal(await control('display').inputValue(),'smooth');
+  assert.equal(await control('volume').inputValue(),'25');assert.equal(await control('display').inputValue(),'smooth');assert.equal(await control('scale').inputValue(),'fill');
   assert((await control('controls-summary').textContent()).includes('C'));
   await control('run-example').click();await running();
   // Observe the real worker input call to verify remapping affects input.

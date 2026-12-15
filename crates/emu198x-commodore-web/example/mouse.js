@@ -39,7 +39,7 @@ export function toFramebuffer(box, size, contain, clientX, clientY, pixelAspectR
 //   pointer there each frame. Clicks go to the guest.
 // - Capture (pointer lock), the fallback: relative counts, and the only
 //   choice while the machine cannot find its pointer, as in a game.
-export function amigaMouse({canvas, button, hint, send, releaseKeys, framebufferSize = () => [canvas.width, canvas.height], pixelAspectRatio = () => 1}) {
+export function amigaMouse({canvas, button, hint, send, releaseKeys, framebufferSize = () => [canvas.width, canvas.height], pixelAspectRatio = () => 1, pictureBox = null}) {
   let enabled = false, wasLocked = false, guestPointer = false, hovering = false;
   let queuedTarget = null;
   const motion = relativeCounts();
@@ -91,8 +91,10 @@ export function amigaMouse({canvas, button, hint, send, releaseKeys, framebuffer
   }
   // One target a display frame is enough: the machine corrects once a frame.
   function target(event) {
-    const box = canvas.getBoundingClientRect();
-    const contain = getComputedStyle(canvas).objectFit === 'contain';
+    // A host that draws the picture smaller than its canvas, as an integer
+    // scale does, says where the picture is.
+    const box = pictureBox?.() ?? canvas.getBoundingClientRect();
+    const contain = !pictureBox && getComputedStyle(canvas).objectFit === 'contain';
     const first = !queuedTarget;
     queuedTarget = toFramebuffer(box, framebufferSize(), contain, event.clientX, event.clientY, pixelAspectRatio());
     if (first) requestAnimationFrame(() => {

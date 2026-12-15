@@ -2,7 +2,7 @@ import {readPreferences,writePreferences} from './preferences.js';
 // Pads with face buttons beyond A and B, and their default keys. They are
 // remappable like the others.
 export const extraButtons={'sega-mega-drive':{c:'KeyC'},'snk-neo-geo':{c:'KeyC',d:'KeyV'}};
-export function playerExtras({root,system,model,asset,pause,release,setDisplay,setVolume,loadExample}) {
+export function playerExtras({root,system,model,asset,pause,release,setDisplay,setScale,setVolume,loadExample}) {
  const $=id=>root.getElementById(id), prefs=readPreferences(system.id);
  let disposed=false, revision='unavailable', mapping={};
  const save=changes=>{if(!writePreferences(system.id,changes))$('preferences-status').textContent='Preferences could not be remembered in this browser. Your current choices still work.';};
@@ -12,6 +12,9 @@ export function playerExtras({root,system,model,asset,pause,release,setDisplay,s
  $('display').value=prefs.display==='smooth'?'smooth':'pixel';
  const display=()=>setDisplay($('display').value);
  display();$('display').onchange=()=>{display();save({display:$('display').value});};
+ $('scale').value=prefs.scale==='fill'?'fill':'integer';
+ const scale=()=>setScale($('scale').value);
+ scale();$('scale').onchange=()=>{scale();save({scale:$('scale').value});};
  $('sound').checked=prefs.sound===true;
  $('sound').addEventListener('change',()=>save({sound:$('sound').checked}));
  const roles=system.family?.startsWith('nintendo-')?['Start','Select']:system.family==='sega-mega-drive'?['Start','Mode']:system.family==='snk-neo-geo'?['Start','Select']:system.family==='sega-game-gear'?['Start','Pause']:system.family?.startsWith('sega-')?['Pause','Pause']:system.family==='coleco-colecovision'?['Keypad 1','Keypad 2']:system.family==='atari-5200'?['Start','Pause']:['Reset','Select'];
