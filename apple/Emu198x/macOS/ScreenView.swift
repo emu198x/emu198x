@@ -8,14 +8,15 @@ import SwiftUI
 struct ScreenView: NSViewRepresentable {
     let loop: EmulatorLoop
     let pixelAspect: Float
+    let integerScale: Bool
     let session: MachineSession
 
     func makeNSView(context: Context) -> ScreenNSView {
-        ScreenNSView(loop: loop, pixelAspect: pixelAspect, session: session)
+        ScreenNSView(loop: loop, pixelAspect: pixelAspect, integerScale: integerScale, session: session)
     }
 
     func updateNSView(_ view: ScreenNSView, context: Context) {
-        view.show(loop, pixelAspect: pixelAspect)
+        view.show(loop, pixelAspect: pixelAspect, integerScale: integerScale)
     }
 }
 
@@ -24,19 +25,20 @@ final class ScreenNSView: MTKView {
     private var renderer: SharpRenderer?
     private var heldModifiers: Set<String> = []
 
-    init(loop: EmulatorLoop, pixelAspect: Float, session: MachineSession) {
+    init(loop: EmulatorLoop, pixelAspect: Float, integerScale: Bool, session: MachineSession) {
         self.session = session
         super.init(frame: .zero, device: MTLCreateSystemDefaultDevice())
         (layer as? CAMetalLayer)?.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
-        renderer = SharpRenderer(view: self, frames: loop.frames, pixelAspect: pixelAspect)
+        renderer = SharpRenderer(
+            view: self, frames: loop.frames, pixelAspect: pixelAspect, integerScale: integerScale)
         delegate = renderer
     }
 
     @available(*, unavailable)
     required init(coder: NSCoder) { fatalError("not used from a nib") }
 
-    func show(_ loop: EmulatorLoop, pixelAspect: Float) {
-        renderer?.show(loop.frames, pixelAspect: pixelAspect)
+    func show(_ loop: EmulatorLoop, pixelAspect: Float, integerScale: Bool) {
+        renderer?.show(loop.frames, pixelAspect: pixelAspect, integerScale: integerScale)
     }
 
     override var acceptsFirstResponder: Bool { true }

@@ -2,7 +2,8 @@ import Emu198xKit
 import MetalKit
 
 /// Draws the machine's newest frame at its true pixel aspect with every
-/// pixel the same width.
+/// pixel the same width, at a whole-number scale when one fits unless the
+/// player turns that off (``PictureFit``).
 ///
 /// Nearest-neighbour sampling at a fractional scale makes some columns one
 /// screen pixel wider than others, which shows as characters that look
@@ -14,13 +15,14 @@ import MetalKit
 final class SharpRenderer: NSObject, MTKViewDelegate {
     private var frames: FrameSlot
     private var pixelAspect: Float
+    private var integerScale: Bool
     private let queue: MTLCommandQueue
     private let pipeline: MTLRenderPipelineState
     private let sampler: MTLSamplerState
     private var texture: MTLTexture?
     private var sequence = 0
 
-    init?(view: MTKView, frames: FrameSlot, pixelAspect: Float) {
+    init?(view: MTKView, frames: FrameSlot, pixelAspect: Float, integerScale: Bool) {
         guard let device = view.device,
               let queue = device.makeCommandQueue(),
               let library = try? device.makeLibrary(source: Self.shader, options: nil)
@@ -39,6 +41,7 @@ final class SharpRenderer: NSObject, MTKViewDelegate {
         else { return nil }
         self.frames = frames
         self.pixelAspect = pixelAspect
+        self.integerScale = integerScale
         self.queue = queue
         self.pipeline = pipeline
         self.sampler = sampler
@@ -46,8 +49,9 @@ final class SharpRenderer: NSObject, MTKViewDelegate {
         view.clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
     }
 
-    /// Switches to another machine's output.
-    func show(_ frames: FrameSlot, pixelAspect: Float) {
+    /// Switches to another machine's output, or to another scale rule.
+    func show(_ frames: FrameSlot, pixelAspect: Float, integerScale: Bool) {
+        self.integerScale = integerScale
         guard frames !== self.frames || pixelAspect != self.pixelAspect else { return }
         self.frames = frames
         self.pixelAspect = pixelAspect
@@ -88,17 +92,14 @@ final class SharpRenderer: NSObject, MTKViewDelegate {
         commands.commit()
     }
 
-    /// The largest whole-pixel rectangle with the frame's displayed shape,
-    /// centred in the drawable.
+    /// The picture's rectangle, centred in the drawable: see ``PictureFit``.
     private func fit(_ source: SIMD2<Float>, in drawable: CGSize) -> MTLViewport {
-        let shown = SIMD2(Double(source.x * pixelAspect), Double(source.y))
-        let scale = min(drawable.width / shown.x, drawable.height / shown.y)
-        let width = (shown.x * scale).rounded(.down)
-        let height = (shown.y * scale).rounded(.down)
+        let area = PictureFit.area(
+            source: CGSize(width: Double(source.x), height: Double(source.y)),
+            pixelAspect: Double(pixelAspect), in: drawable, integerScale: integerScale)
         return MTLViewport(
-            originX: ((drawable.width - width) / 2).rounded(.down),
-            originY: ((drawable.height - height) / 2).rounded(.down),
-            width: width, height: height, znear: 0, zfar: 1)
+            originX: area.minX, originY: area.minY,
+            width: area.width, height: area.height, znear: 0, zfar: 1)
     }
 
     private func upload(_ frame: Frame, device: MTLDevice?) {
