@@ -1,0 +1,81 @@
+# release-plz versions and publishes the independently versioned crates this
+# suite still holds: the platform crates the family repositories take from
+# crates.io, and emu198x-test-skip, which the extracted cores take. On each
+# push to main it opens or updates a "chore: release" PR (version bump and
+# CHANGELOG from conventional-commit prefixes, with cargo-semver-checks
+# choosing the bump). Merging it publishes each changed crate to crates.io
+# over OIDC (Trusted Publishing) from publish-crates.yml.
+#
+# The suite itself is not a package release. It keeps one version and one
+# changelog, set by maintain-release.yml from git-cliff
+# (decisions/releases-are-cut-from-commits-not-packages.md, § Amendment
+# 2026-12-15). So everything is off by default and only the crates listed
+# below release.
+[workspace]
+release = false
+publish = true
+changelog_update = true
+# No tags: release.yml starts the suite's cargo-dist build on any tag with a
+# version in it, so `emu198x-ui-v0.47.0` would build and qualify the suite.
+# release-plz doesn't need them; it finds a crate's last release by comparing
+# the crate with its published copy on crates.io.
+git_tag_enable = false
+# No GitHub releases: the suite's Releases page is where people download
+# Emu198x, and a crate release would become its "latest".
+git_release_enable = false
+# Only reader-facing changes earn a release. Release-process work uses `ci:` or
+# `chore(release):`; changelog filtering alone does not prevent a version bump.
+release_commits = '^(feat|fix|perf|revert)(\([^)]*\))?!?:'
+
+[changelog]
+protect_breaking_commits = true
+commit_parsers = [
+  { message = '^chore(\([^)]*\))?: release\b', skip = true },
+  { message = '^(feat|fix|perf|revert)\((ci|release)\)', skip = true },
+  { message = "^feat", group = "Added" },
+  { message = "^fix", group = "Fixed" },
+  { message = "^perf", group = "Performance" },
+  { message = "^revert", group = "Reverted" },
+  { message = '^(chore|build)\(deps\)', group = "Dependencies" },
+  # release-plz's own note for a crate bumped only because a crate it depends
+  # on was released. Without this the `chore` rule below drops it, and the
+  # crate gets a new version with no changelog entry.
+  { message = '^chore: updated the following local packages', group = "Dependencies" },
+  { message = "^(docs|test|chore|ci|build|refactor|style)", skip = true },
+  { message = "^Merge", skip = true },
+  { message = ".*", group = "Other" },
+]
+
+# The platform crates every family repository builds on
+# (decisions/workspace-shape.md, § Amendment 2026-11-02).
+[[package]]
+name = "emu198x-shell"
+release = true
+
+[[package]]
+name = "emu198x-ui"
+release = true
+
+[[package]]
+name = "emu198x-native-video"
+release = true
+
+[[package]]
+name = "emu198x-pointer"
+release = true
+
+[[package]]
+name = "emu198x-win-menu"
+release = true
+
+[[package]]
+name = "emu198x-app-icon"
+release = true
+
+# A dev-dependency of the extracted cores.
+[[package]]
+name = "emu198x-test-skip"
+release = true
+
+# emu198x-esp-at-modem is publishable but stays on the suite version and is
+# not released from here; it waits to leave for its own repository.

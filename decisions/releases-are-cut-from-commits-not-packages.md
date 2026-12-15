@@ -1,7 +1,7 @@
 # Decision: releases are cut from commits, not from packages
 
 **Date:** 2026-08-18
-**Status:** ACTIVE
+**Status:** ACTIVE (amended 2026-12-15)
 **Applies to:** how a version is decided and a release PR is opened
 **Supersedes:** the release-plz configuration removed in this change
 
@@ -122,14 +122,60 @@ dependency on release-plz only looked real — see
 
 - "Just add the new crate to `release-plz.toml`" — there is no such file, and
   the hand-maintained list is one of the reasons why.
-- "Bring back release-plz for per-package versions" — there are none; every
-  crate is `version.workspace = true`. If that ever stops being true, this
-  decision needs revisiting rather than working around.
+- "Bring back release-plz for per-package versions" — it is back, but only for
+  the independently versioned crates; see the amendment below. The suite
+  version stays with git-cliff.
+- "Let release-plz tag or make GitHub releases here" — see the amendment:
+  either would set off the suite's cargo-dist build or bury its downloads.
 - "Name the release branch after the version" — see *a fixed release branch*.
 - "Let git-cliff pick the bump with its defaults" — that declares 1.0 on the
   next `fix!:`.
 - Adding `if: always()` to `release-pr` — it would compute the version from the
   wrong tag.
+
+## Amendment 2026-12-15: release-plz for the independently versioned crates
+
+The drift trigger above said to revisit this decision if crates stopped all
+sharing the workspace version. That happened on 2026-11-02, when the six
+platform crates (`emu198x-shell`, `-ui`, `-native-video`, `-pointer`,
+`-win-menu`, `-app-icon`) took their own versions so the family repositories
+could take them from crates.io. `emu198x-test-skip` had done the same on
+2026-10-24.
+
+Those seven were versioned by hand and published by a manually dispatched
+`publish-crates.yml`. A CI check failed any change to one of them that kept
+its version, but it left the bump, the changelog entry and the dependants'
+requirements to whoever made the change. It also ignored manifests, so a
+dependency-only change passed and was never published.
+
+**The decision.** `publish-crates.yml` now runs release-plz through the
+family's shared workflow, as every extracted repository does. `release-plz.toml`
+turns releases off for the workspace and on for those seven crates only.
+release-plz picks each bump with cargo-semver-checks, writes each crate's
+changelog, updates the requirements of the crates that depend on it, and
+publishes on merge of its release PR. The suite's version, changelog and tag
+are unchanged: git-cliff and `maintain-release.yml` still own them.
+
+**Why the 2026-08 failure doesn't recur.** That failure came from one suite
+tag shared by every package. Here release-plz makes no tags at all, and finds
+a crate's last release by comparing it with its published copy on crates.io.
+A crate added after a suite tag is not in the list, so it is never considered.
+
+**No tags, no GitHub releases.** `release.yml` starts the cargo-dist build on
+any tag with a version in it, so a per-crate tag would build and qualify the
+whole suite. The suite's Releases page is where people download Emu198x, and a
+crate release would become its "latest".
+
+**The workflow keeps its name.** crates.io Trusted Publishing matches
+`publish-crates.yml`, so the release-plz caller lives in that file rather than
+a new `release-plz.yml`.
+
+`scripts/check-published-crates.py`, `scripts/publishable-crates.py` and
+`scripts/check-crates-io-user-agent.py` are removed; release-plz does their
+work, and the workflow they checked no longer calls crates.io itself.
+
+This is transitional: the remaining crates are moving to their own
+repositories, and the platform crates are expected to follow.
 
 ## What this does not solve
 
