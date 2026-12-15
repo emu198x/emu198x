@@ -8,6 +8,20 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 const exec=promisify(execFile), root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+// The integer-scale arithmetic, with the desktop host's cases from
+// emu198x-native-video's viewport_for tests.
+const {frameViewport}=await import('./src/presentation.js');
+assert.deepEqual(frameViewport(800,600,160,144,1,true),{x:80,y:12,width:640,height:576},'Integer scale centres a whole step');
+assert.deepEqual(frameViewport(800,600,160,192,1.6,true),{x:16,y:12,width:768,height:576},'Integer scale follows the pixel aspect');
+assert.deepEqual(frameViewport(80,80,160,144,1,true),{x:0,y:4,width:80,height:72},'Below 1x, integer scale falls back to a fractional fit');
+for(const [sourceWidth,sourceHeight,par,scale,width] of [[352,296,1.0549451,4,1485],[416,312,0.93689805,3,1169],[256,240,1.1428604,4,1170]]) {
+ const height=sourceHeight*scale;
+ assert.deepEqual(frameViewport(width,height,sourceWidth,sourceHeight,par,true),{x:0,y:0,width,height},`A rounded ${width}-pixel width keeps ${scale}x`);
+ assert.equal(frameViewport(width-2,height,sourceWidth,sourceHeight,par,true).height,sourceHeight*(scale-1),`A narrower ${width-2}-pixel width drops to ${scale-1}x`);
+}
+// A Spectrum at about 2.6x: integer scale drops to 2x, fractional fills.
+assert.deepEqual(frameViewport(977,770,352,296,1.0549451,true),{x:117,y:89,width:743,height:592},'2.6x Spectrum integer');
+assert.deepEqual(frameViewport(977,770,352,296,1.0549451,false),{x:5,y:0,width:966,height:770},'2.6x Spectrum fractional');
 const chrome=process.env.CHROME_BIN || (process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':'google-chrome');
 const server=createServer(async(request,response)=>{
  try {

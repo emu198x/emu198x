@@ -41,7 +41,7 @@ function release() {
   send([...held.values()].flat().map(([type,name])=>[type,name,false])); held.clear();
   root.querySelectorAll('#pad button').forEach(button=>button.setAttribute('aria-pressed','false'));
 }
-const mouse = amigaMouse({canvas,button:$('capture-mouse'),hint:$('mouse-hint'),send,releaseKeys:release,framebufferSize:presenter.size,pixelAspectRatio:presenter.aspect});
+const mouse = amigaMouse({canvas,button:$('capture-mouse'),hint:$('mouse-hint'),send,releaseKeys:release,framebufferSize:presenter.size,pixelAspectRatio:presenter.aspect,pictureBox:presenter.pictureBox});
 function clearAudio() { audioNode?.port.postMessage('clear'); }
 function stop() {
   mouse.setEnabled(false); release(); generation++; running = false; busy = false;
@@ -374,7 +374,7 @@ async function loadMedia({name,bytes}) {
  exampleMedia={name,format,slot:target?(target.id==='snapshot'?format:target.id):undefined,bytes:bytes.slice(),autorun:format==='prg' && system.family==='commodore-c64' && bytes[0]===1 && bytes[1]===8?'run':undefined};
  return Boolean(await startMachine(true));
 }
-extras=playerExtras({root,system,model:variant?.id || system.model,asset,pause,release,setDisplay:value=>presenter.setSharp(value!=='smooth'),setVolume:value=>{volume=value;if(gainNode)gainNode.gain.value=value;},loadExample});
+extras=playerExtras({root,system,model:variant?.id || system.model,asset,pause,release,setDisplay:value=>presenter.setSharp(value!=='smooth'),setScale:value=>presenter.setIntegerScale(value!=='fill'),setVolume:value=>{volume=value;if(gainNode)gainNode.gain.value=value;},loadExample});
 
 const destroy = () => {
   disposed=true; extras.destroy(); persistence.destroy(); stop(); mouse.destroy(); presenter.destroy(); listeners.abort(); cancelAnimationFrame(animation);

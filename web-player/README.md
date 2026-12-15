@@ -222,8 +222,8 @@ an output have no launch button. The lesson artefact build stages TAPs as well
 as PRGs, snapshots, NES cartridges and ADFs. The older interactive Spectrum
 lesson component uses its own custom-element name so both players can coexist.
 
-Each site remembers model, sound, volume, display filtering and console key
-bindings in local storage. These preferences contain no firmware or media;
+Each site remembers model, sound, volume, display filtering, scale and console
+key bindings in local storage. These preferences contain no firmware or media;
 firmware remains a separate explicit opt-in. Blocked storage leaves the current
 controls usable. Computer keyboards retain their machine mappings. Console
 bindings affect physical keys; the touch controller retains its labelled actions.
@@ -287,8 +287,20 @@ sampling. The visible canvas remains 2-D, with a nearest/smooth compatibility
 fallback when WebGL is unavailable or lost. Presentation does not resize or
 filter the native frames used by captures and golden comparisons.
 
-`node web-player/check-presentation.mjs` reads pixels from real Chrome canvases
-at DPR 1 and 2. It checks fractional stroke widths, aspect, Sharp/Smooth,
-downscale, frame upload and resize, paused resize, context loss/restoration,
-fallback, source immutability, mouse coordinates and disposal. Its deliberate
-source-mutation control must fail. Set `CHROME_BIN` to override Chrome's path.
+Scale, under Preferences, defaults to **Whole steps**, the rendering default
+every host shares (`decisions/host-ui-model.md`, section 4). The picture's
+height is the largest whole-number multiple of the machine's that fits, its
+width follows the pixel aspect, and black bars fill the rest of the screen.
+The rule is the desktop host's, including its half-pixel allowance for widths
+rounded to whole device pixels. A screen too small for 1× falls back to a
+fractional fit. **Fill** always fills the screen at the pixel aspect, at a
+fractional scale. The Amiga mouse maps the pointer onto the picture, not the
+bars.
+
+`node web-player/check-presentation.mjs` checks the scale arithmetic against
+the desktop host's cases, then reads pixels from real Chrome canvases at DPR 1
+and 2. It checks fractional stroke widths, aspect, Sharp/Smooth, whole-step
+and fill scales, downscale, frame upload and resize, paused resize, context
+loss/restoration, fallback, source immutability, mouse coordinates and
+disposal. Its deliberate source-mutation control must fail. Set `CHROME_BIN`
+to override Chrome's path.

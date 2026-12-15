@@ -43,8 +43,9 @@ function expected(x,y,c,sx,sy,sharp){
  let value=0;for(const [iy,wy] of axis(y,sy,height))for(const [ix,wx] of axis(x,sx,width))value+=sample(ix,iy,c)*wx*wy;
  return value;
 }
+let integer=false;
 function verify(canvas,presenter,sharp,label){
- const viewport=frameViewport(canvas.width,canvas.height,width,height,presenter.aspect());
+ const viewport=frameViewport(canvas.width,canvas.height,width,height,presenter.aspect(),integer);
  const rgba=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
  let worst=0;
  for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++)for(let c=0;c<3;c++){
@@ -53,7 +54,14 @@ function verify(canvas,presenter,sharp,label){
   worst=Math.max(worst,Math.abs(rgba[(y*canvas.width+x)*4+c]-wanted));
  }
  assert(worst<=2,`${label}: pixel error ${worst}`);
- const fit=Math.min(canvas.width/(width*presenter.aspect()),canvas.height/height);
+ // An integer scale is a whole step on height; width follows the aspect.
+ const fitsOnce=Math.floor((canvas.width+.5)/(width*presenter.aspect()))>=1 && canvas.height>=height;
+ if(integer && fitsOnce){
+  const step=viewport.height/height;
+  assert(Number.isInteger(step) && step>=1,`${label}: ${step} is not a whole-number scale`);
+  assert(viewport.width<canvas.width || viewport.height<canvas.height,`${label}: integer scale left no bars`);
+ }
+ const fit=integer && fitsOnce?viewport.height/height:Math.min(canvas.width/(width*presenter.aspect()),canvas.height/height);
  const aspectError=Math.max(Math.abs(viewport.width-width*presenter.aspect()*fit),Math.abs(viewport.height-height*fit));
  assert(aspectError<=1,`${label}: aspect error ${aspectError}`);
  assert(bytes.every((v,i)=>v===original[i]),`${label}: source frame changed`);
@@ -69,19 +77,23 @@ function verify(canvas,presenter,sharp,label){
   strokeRange=Math.max(...weights)-Math.min(...weights);
   assert(strokeRange<=2/255,`Uneven single-pixel strokes: ${strokeRange}`);
  }
- receipts.push({label,backend:presenter.backend,backing:[canvas.width,canvas.height],viewport,worst,aspectError,strokeRange});
+ receipts.push({label,integer,backend:presenter.backend,backing:[canvas.width,canvas.height],viewport,worst,aspectError,strokeRange});
 }
 try {
  const canvas=create('canvas');document.body.insertBefore(canvas,result);const presenter=framePresenter(canvas);
- for(const [label,cssWidth,par,sharp] of [
-  ['integer',192,1,true],['fractional',190.72,1,true],['aspect',223,1.0549,true],
-  ['smooth',190.72,1.0549,false],['downscale',43,1,true],
+ const setInteger=value=>{integer=value;presenter.setIntegerScale(value);};
+ for(const [label,cssWidth,par,sharp,whole] of [
+  ['integer',192,1,true,false],['fractional',190.72,1,true,false],['aspect',223,1.0549,true,false],
+  ['smooth',190.72,1.0549,false,false],['downscale',43,1,true,false],
+  // The same fractional widths with integer scale: whole steps and black bars.
+  ['integer scale',190.72,1,true,true],['integer scale aspect',223,1.0549,true,true],
+  ['integer scale smooth',190.72,1.0549,false,true],['integer scale below 1x',43,1,true,true],
  ]){
-  canvas.style.width=`${cssWidth}px`;presenter.setSharp(sharp);presenter.draw({...frame,pixelAspectRatio:par});await wait();
+  canvas.style.width=`${cssWidth}px`;presenter.setSharp(sharp);setInteger(whole);presenter.draw({...frame,pixelAspectRatio:par});await wait();
   assert(presenter.backend==='webgl',`${label}: WebGL did not render`);verify(canvas,presenter,sharp,label);
  }
  // A new same-size frame must upload new pixels, rather than reuse old texture.
- canvas.style.width='192px';presenter.setSharp(true);presenter.draw(frame);await wait();
+ canvas.style.width='192px';presenter.setSharp(true);setInteger(false);presenter.draw(frame);await wait();
  const prior=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
  const inverted=pixels.map((v,i)=>i%4===3?v:255-v);
  presenter.draw({...frame,pixels:inverted});
@@ -98,6 +110,12 @@ try {
  assert(Math.abs(point[0]-width/2)<1e-8 && Math.abs(point[1]-height/2)<1e-8,'Mouse coordinates use output dimensions');
  // Resize with no new frame (paused presentation).
  canvas.style.width='301px';await wait();verify(canvas,presenter,true,'paused resize');
+ setInteger(true);verify(canvas,presenter,true,'paused integer scale');
+ const picture=presenter.pictureBox(),inner=toFramebuffer(picture,presenter.size(),false,picture.left+picture.width/2,picture.top+picture.height/2,presenter.aspect());
+ assert(Math.abs(inner[0]-width/2)<1e-8 && Math.abs(inner[1]-height/2)<1e-8,'Integer-scale mouse coordinates use the picture');
+ const corner=toFramebuffer(picture,presenter.size(),false,picture.left,picture.top,presenter.aspect());
+ assert(Math.abs(corner[0])<1e-8 && Math.abs(corner[1])<1e-8,'Integer-scale picture corner is the framebuffer origin');
+ setInteger(false);
  const gpu=surfaces.find(surface=>surface.getContext('webgl'));
  assert(gpu,'No internal GPU surface');const lose=gpu.getContext('webgl').getExtension('WEBGL_lose_context');assert(lose,'Cannot exercise context loss');
  lose.loseContext();await wait();assert(presenter.backend==='2d','Lost context did not fall back');

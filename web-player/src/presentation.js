@@ -95,17 +95,28 @@ function gpuPresenter(surface) {
   }
 }
 
-export function frameViewport(width, height, sourceWidth, sourceHeight, pixelAspectRatio) {
-  const scale = Math.min(width / (sourceWidth * pixelAspectRatio), height / sourceHeight);
-  const w = Math.max(1, Math.round(sourceWidth * pixelAspectRatio * scale));
-  const h = Math.max(1, Math.round(sourceHeight * scale));
+// Where the picture goes on a `width` × `height` surface, in device pixels.
+// With `integer`, the picture's height is the largest whole multiple of the
+// source that fits and its width follows the pixel aspect, centred with black
+// bars, as in the desktop host's `viewport_for`. The half-pixel allowance on
+// the width matches that rule: it keeps a surface whose aspect-corrected width
+// was rounded to whole pixels from losing a step. When even 1× does not fit,
+// or without `integer`, the picture fills the surface at its aspect.
+export function frameViewport(width, height, sourceWidth, sourceHeight, pixelAspectRatio, integer = false) {
+  const shown = sourceWidth * pixelAspectRatio;
+  const fit = Math.min(width / shown, height / sourceHeight);
+  const whole = integer ? Math.min(Math.floor((width + 0.5) / shown), Math.floor(height / sourceHeight)) : 0;
+  const scale = whole >= 1 ? whole : fit;
+  const w = Math.max(1, Math.min(width, Math.round(shown * scale)));
+  const h = Math.max(1, Math.min(height, Math.round(sourceHeight * scale)));
   return {x:Math.floor((width-w)/2), y:Math.floor((height-h)/2), width:w, height:h};
 }
 
 export function framePresenter(canvas) {
   const context = canvas.getContext('2d');
   const listeners = new AbortController();
-  let frame, gpu, surface, source, sourceContext, sharp = true, disposed = false, backend = '2d';
+  let frame, gpu, surface, source, sourceContext, sharp = true, integer = true, disposed = false, backend = '2d';
+  let viewport;
   const size = () => frame ? [frame.width, frame.height] : [canvas.width, canvas.height];
   const aspect = () => frame?.pixelAspectRatio || 1;
   function render() {
@@ -116,7 +127,7 @@ export function framePresenter(canvas) {
     const width = Math.max(1, Math.round(rect.width*dpr)), height = Math.max(1, Math.round(rect.height*dpr));
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
-    const viewport = frameViewport(width, height, frame.width, frame.height, aspect());
+    viewport = frameViewport(width, height, frame.width, frame.height, aspect(), integer);
     if (!surface) {
       surface = document.createElement('canvas');
       surface.addEventListener('webglcontextlost', event => {
@@ -169,13 +180,22 @@ export function framePresenter(canvas) {
       render();
     },
     setSharp(value) { sharp = Boolean(value); render(); },
+    setIntegerScale(value) { integer = Boolean(value); render(); },
+    // The picture's client rectangle, which is smaller than the canvas when
+    // an integer scale leaves black bars.
+    pictureBox() {
+      const rect = canvas.getBoundingClientRect();
+      if (!viewport || !canvas.width || !canvas.height) return rect;
+      const sx = rect.width / canvas.width, sy = rect.height / canvas.height;
+      return {left:rect.left + viewport.x*sx, top:rect.top + viewport.y*sy, width:viewport.width*sx, height:viewport.height*sy};
+    },
     size, aspect,
     get backend() { return backend; },
     destroy() {
       disposed = true; observer?.disconnect(); listeners.abort();
       resolution?.removeEventListener('change', resolutionChanged);
       gpu?.destroy(); surface?.getContext('webgl')?.getExtension('WEBGL_lose_context')?.loseContext();
-      frame = gpu = surface = source = sourceContext = null;
+      frame = gpu = surface = source = sourceContext = viewport = null;
     },
   };
 }
