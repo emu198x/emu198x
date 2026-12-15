@@ -58,6 +58,8 @@ struct SpectrumCommands: Commands {
             Toggle("Show Statistics", isOn: Binding(
                 get: { session.showsStatistics }, set: { session.showsStatistics = $0 }))
                 .keyboardShortcut("i")
+            Toggle("Integer Scale", isOn: Binding(
+                get: { session.integerScale }, set: { session.integerScale = $0 }))
         }
     }
 

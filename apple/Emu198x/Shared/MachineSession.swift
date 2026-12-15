@@ -28,6 +28,12 @@ final class MachineSession {
     private(set) var pixelAspect: Float = 1
     var alert: SessionAlert?
     var showsStatistics = false
+    /// Whether the picture keeps to whole-number scales when one fits, the
+    /// rendering default every host shares. Remembered between launches.
+    var integerScale = UserDefaults.standard.object(forKey: integerScaleKey) as? Bool ?? true {
+        didSet { UserDefaults.standard.set(integerScale, forKey: Self.integerScaleKey) }
+    }
+    nonisolated private static let integerScaleKey = "integerScale"
     private(set) var statistics = ""
     /// The game started with ``play(_:game:controls:)``, by the name its
     /// controls are remembered under.

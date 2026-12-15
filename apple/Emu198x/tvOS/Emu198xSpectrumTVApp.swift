@@ -24,7 +24,8 @@ struct TVRootView: View {
     var body: some View {
         Group {
             if let loop = session.loop {
-                TVScreenView(loop: loop, pixelAspect: session.pixelAspect)
+                TVScreenView(loop: loop, pixelAspect: session.pixelAspect,
+                             integerScale: session.integerScale)
                     .ignoresSafeArea()
                     .focusable()
                     .focused($screenFocused)
@@ -121,7 +122,8 @@ struct LibraryView: View {
     }
 }
 
-/// Paused: carry on, type keys the remote cannot, restart, or leave.
+/// Paused: carry on, type keys the remote cannot, change the scale,
+/// restart, or leave.
 struct PauseMenu: View {
     let session: MachineSession
     @Binding var showsMenu: Bool
@@ -135,6 +137,8 @@ struct PauseMenu: View {
                     NavigationLink("Keyboard") { KeyPadView(session: session) }
                     NavigationLink("Controls") { ControlsView(session: session) }
                 }
+                Toggle("Integer Scale", isOn: Binding(
+                    get: { session.integerScale }, set: { session.integerScale = $0 }))
                 Button("Restart") {
                     session.restart()
                     showsMenu = false

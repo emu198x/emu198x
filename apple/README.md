@@ -39,6 +39,15 @@ shared code (`apple/Emu198x/Shared`):
 
 Both read the ROM you supply. Neither build is signed for distribution.
 
+Both draw the picture at the machine's pixel aspect with sharp bilinear
+filtering, at the largest whole-number scale that fits, with black bars
+around it: the rendering default every host shares
+(`decisions/host-ui-model.md`, section 4). The rule is the desktop host's,
+in `PictureFit`. Turning off **Integer Scale** (the View menu on the Mac,
+the pause menu on Apple TV) fills the screen at a fractional scale instead.
+The choice is remembered between launches. A screen too small for 1× uses
+the fractional fit either way.
+
 ## Test
 
 ```sh
