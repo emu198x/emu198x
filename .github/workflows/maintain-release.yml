@@ -17,9 +17,9 @@ name: Maintain release
 #
 # So the package model is gone rather than patched. What remains here is what
 # the suite needs: tag the suite version, then work out the next one from the
-# commits and put it in a PR. Independently versioned crates publish through
-# the separate, positively discovered `publish-crates.yml`; it does not infer
-# releases or alter this suite workflow. See decisions/ for why.
+# commits and put it in a PR. The independently versioned crates release
+# separately, through release-plz in `publish-crates.yml`, which makes no tags
+# and never touches the suite version. See decisions/ for why.
 
 on:
   push:
