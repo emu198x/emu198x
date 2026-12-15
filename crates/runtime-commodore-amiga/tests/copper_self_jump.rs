@@ -52,7 +52,7 @@ fn check_self_jump(mut board: impl AmigaDriver) {
             services[0],
             (cpu_strobe.expect("CPU write service") + 2, BASE)
         );
-        for cycle in services[..16].chunks_exact(8) {
+        for cycle in services[..16].as_chunks::<8>().0 {
             let start = cycle[0].0;
             assert_eq!(
                 cycle,
