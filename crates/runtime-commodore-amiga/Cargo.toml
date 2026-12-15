@@ -16,9 +16,9 @@ machine-commodore-amiga-a500-rev6a-pal = { path = "../machine-commodore-amiga-a5
 machine-commodore-amiga-a500-rev6a-ntsc = { path = "../machine-commodore-amiga-a500-rev6a-ntsc", version = "0.54.0" }
 machine-commodore-amiga-a2000cr-rev6-pal = { path = "../machine-commodore-amiga-a2000cr-rev6-pal", version = "0.54.0" }
 machine-commodore-amiga-a2000cr-rev6-ntsc = { path = "../machine-commodore-amiga-a2000cr-rev6-ntsc", version = "0.54.0" }
-emu198x-commodore-agnus-ocs = "0.1.11"
-emu198x-commodore-denise-aga = "0.1.8"
-emu198x-commodore-denise-ocs = "0.1.7"
+emu198x-commodore-agnus-ocs = "0.1.12"
+emu198x-commodore-denise-aga = "0.1.9"
+emu198x-commodore-denise-ocs = "0.1.8"
 emu198x-commodore-gary = "0.1.1"
 emu198x-commodore-gayle = "0.1.1"
 common-commodore-amiga = { path = "../common-commodore-amiga", version = "0.54.0" }
