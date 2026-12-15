@@ -729,7 +729,7 @@ pub trait AmigaDriver {
                 // moving the Copper restart with the CIA event.
                 let copper_dma = self.agnus().dma_enabled(bits::DMACON_COPEN);
                 if self.agnus().fixed_sync_copper_restart_event() {
-                    self.copper_mut().strobe_jump(1, copper_dma);
+                    self.copper_mut().vertical_blank_restart(copper_dma);
                 } else {
                     self.copper_mut().complete_pending_jump(copper_dma);
                 }
