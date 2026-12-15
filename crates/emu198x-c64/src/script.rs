@@ -16,7 +16,8 @@ use emu198x_runtime_commodore_c64::{
     AsC64Runtime, C64RuntimeKind, C64SessionQueryProvider, DEFAULT_DISK_AUTOLOAD_SLOT,
     DEFAULT_DISK_AUTOLOAD_WAIT_FRAMES, DEFAULT_TAPE_AUTOLOAD_BOOT_FRAMES,
     DEFAULT_TAPE_AUTOLOAD_SLOT, DEFAULT_TAPE_AUTOLOAD_WAIT_FRAMES, autoload_basic_disk,
-    autoload_basic_disk_with_trace_sink, autoload_basic_tape, autoload_basic_tape_with_trace_sink,
+    autoload_basic_disk_and_run, autoload_basic_disk_with_trace_sink, autoload_basic_tape,
+    autoload_basic_tape_with_trace_sink,
 };
 use emu198x_shell::launch::{CommonCli, LaunchError, MachineApp};
 use emu198x_shell::{
@@ -151,6 +152,14 @@ fn run_cli(cli: &C64, common: &CommonCli) -> Result<RunnerReport, LaunchError> {
         ));
     }
 
+    // The runtime's load-and-RUN takes no trace sink, so a trace would miss it.
+    if cli.autoload_run && (cli.trace_vic_colours || cli.trace_drive_rom_window.is_some()) {
+        return Err(LaunchError::Usage(
+            "--autoload-run cannot be combined with --trace-vic-colours or --trace-drive-rom"
+                .to_owned(),
+        ));
+    }
+
     if (common.screenshot.is_some() || common.audio_capture.is_some())
         && common.frames == 0
         && common.script.is_none()
@@ -255,7 +264,12 @@ fn run_cli(cli: &C64, common: &CommonCli) -> Result<RunnerReport, LaunchError> {
             )
             .map_err(|err| format!("disk autoload failed: {err}"))?;
         } else {
-            autoload_basic_disk(
+            let autoload = if cli.autoload_run {
+                autoload_basic_disk_and_run
+            } else {
+                autoload_basic_disk
+            };
+            autoload(
                 &mut session,
                 DEFAULT_DISK_AUTOLOAD_SLOT,
                 DEFAULT_TAPE_AUTOLOAD_BOOT_FRAMES,
