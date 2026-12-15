@@ -1,0 +1,27 @@
+name: Retry runner shortages
+
+# When GitHub runs short of hosted runners, macOS arm64 most often, a job is
+# cancelled after about 15 minutes without ever starting, and the run fails
+# for no fault of its own. The shared workflow re-runs such a run, up to three
+# attempts in all; Release re-runs in full, because its package receipts
+# record the attempt that built them. Its README explains the rules.
+on:
+  workflow_run:
+    workflows: [Release, Platform tests]
+    types: [completed]
+
+permissions: {}
+jobs:
+  retry:
+    concurrency:
+      group: capacity-retry-${{ github.event.workflow_run.id }}
+      cancel-in-progress: false
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+    # Pilot: points at the branch of stevehill1981/198x-workflows#29 until it
+    # is released, then @v1 with no workflows-ref.
+    uses: stevehill1981/198x-workflows/.github/workflows/capacity-retry.yml@feat/capacity-retry
+    with:
+      workflows-ref: feat/capacity-retry
