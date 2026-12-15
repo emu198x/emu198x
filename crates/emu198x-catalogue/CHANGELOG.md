@@ -15,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Advance C64 audio routing to version 8 for the SID envelope fixes in
+  `emu198x-mos-sid-6581` 0.10.0, and re-capture the eight music entries'
+  audio hashes. Every frame hash, the five silent entries' audio hashes and
+  all thirteen snapshot replays are unchanged.
+
 - Qualify the last four +3 catalogue frame/audio pairs from their original
   guest animations and complete sound inputs. Dragon Ninja's attribute-write
   timing reproduces all 104,192 pixels, including the 45 changed pixels;
