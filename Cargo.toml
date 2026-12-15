@@ -262,6 +262,14 @@ libgtk-4-dev = { version = "*", stage = ["build"] }
 libudev-dev = { version = "*", stage = ["build"] }
 pkg-config = { version = "*", stage = ["build"] }
 
+# GitHub's Apple Silicon Macs are scarce enough to hold up a release: v0.55.0
+# found none on six of its eight attempts. Apple's toolchain builds both
+# architectures, so an Intel Mac builds this target too.
+# See decisions/producer-source-locks.md.
+[workspace.metadata.dist.github-custom-runners.aarch64-apple-darwin]
+runner = "macos-15-intel"
+host = "x86_64-apple-darwin"
+
 [workspace.metadata.dist.github-custom-runners.aarch64-unknown-linux-gnu]
 runner = "ubuntu-22.04-arm"
 host = "aarch64-unknown-linux-gnu"
