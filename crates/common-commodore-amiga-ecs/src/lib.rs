@@ -2393,7 +2393,27 @@ impl<C: Configuration> AmigaDriver for EcsCore<C> {
         &mut self.c1_bus_sync
     }
 
+    /// Apply the reset the CPU's `RESET` instruction drives onto `/RST`.
+    ///
+    /// The 1989 *Amiga Hardware Reference Manual*'s pin tables give Agnus,
+    /// Fat Agnus and Paula a reset input, and the 8520 CIAs have one; Denise
+    /// has none. The same manual says `RESET` "works much like external
+    /// reset or power on": memory disappears and the ROM appears at 0
+    /// again. That comes from CIA-A: its reset makes port A an input, `OVL`
+    /// floats high and the overlay returns. Agnus's reset stops all DMA
+    /// (`DMACON` clear), and Paula's clears its interrupt enables and
+    /// requests and `ADKCON`. Only Paula's registers are cleared, not the
+    /// whole chip model, so the host's audio settings and the controller
+    /// pins survive.
     fn reset_external_devices_from_cpu(&mut self) {
+        self.cia_a.reset();
+        self.cia_b.reset();
+        self.memory.set_overlay(self.cia_a.ovl());
+        self.apply_drive_control_from_cia_b();
+        self.agnus.write_dmacon(0x7FFF);
+        self.paula.write_intena(0x7FFF);
+        self.paula.write_intreq(0x7FFF);
+        self.paula.write_adkcon(0x7FFF);
         if let Some(board) = self.autoconfig.as_mut() {
             board.reset();
         }
@@ -3119,6 +3139,37 @@ mod bus_plan_dispatch_tests {
                 "HTOTAL=229 must project physical hpos 0 onto x 744..747",
             );
         }
+    }
+
+    #[test]
+    fn cpu_reset_output_brings_back_the_rom_overlay_and_stops_dma_and_interrupts() {
+        // A program that has taken over the machine: overlay off, DMA and
+        // the vertical-blank interrupt on, a timer running (emu198x#2760).
+        let mut amiga = AmigaEcs::with_ram_config(vec![0; 512 * 1024], RamConfig::bare());
+        amiga.cia_a.write(0x02, 0x03); // DDRA: OVL and LED are outputs
+        amiga.cia_a.write(0x00, 0x00); // OVL low
+        amiga.memory.set_overlay(amiga.cia_a.ovl());
+        amiga.cia_b.write(0x0E, 0x01); // CRA: CIA-B timer A running
+        amiga.agnus.write_dmacon(0x8380); // DMAEN, BPLEN, COPEN
+        amiga.paula.write_intena(0xC020); // INTEN, VERTB
+        amiga.paula.write_intreq(0x8020);
+        amiga.paula.write_adkcon(0x9100);
+        assert!(!amiga.memory.overlay());
+
+        amiga.cpu.reset_out = true;
+        amiga.tick();
+
+        assert!(!amiga.cpu.reset_out, "machine must consume RESET output");
+        assert!(
+            amiga.memory.overlay(),
+            "the vec![0; 512 * 1024] must appear at 0 again"
+        );
+        assert_eq!(amiga.cia_a.ddr_a(), 0);
+        assert_eq!(amiga.cia_b.read(0x0E) & 0x01, 0, "CIA-B timer A stops");
+        assert_eq!(amiga.agnus.dmacon, 0);
+        assert_eq!(amiga.paula.intena(), 0);
+        assert_eq!(amiga.paula.intreq(), 0);
+        assert_eq!(amiga.paula.adkcon(), 0);
     }
 
     #[test]
