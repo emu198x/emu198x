@@ -218,9 +218,10 @@ impl Copper {
         blitter_busy: bool,
     ) -> Option<(u16, u16)> {
         if self.cck_phase >= RESTART_FIRST {
-            // The direct path observes the even service cells.
+            // The direct path observes the even service cells, so the line's
+            // first Copper cell is the one serviced at $02.
             if comparator_hp & 1 == 0
-                && let Some(word) = self.restart_word(copper_slot_granted)
+                && let Some(word) = self.restart_word(copper_slot_granted, comparator_hp == 2)
             {
                 self.retire_restart_word(word, self.pc);
                 self.bus_used_this_cck = true;
@@ -255,7 +256,7 @@ impl Copper {
             self.wait_blitter_blocked = false;
         }
         let instruction_word = if self.cck_phase >= RESTART_FIRST {
-            self.restart_word(free_cell)?
+            self.restart_word(free_cell, comparator_hp == 1)?
         } else {
             if !self.advance_decisions(beam_vp, comparator_hp, free_cell, blitter_busy) {
                 return None;
@@ -294,7 +295,7 @@ impl Copper {
         self.accept_fetch_word(address, value)
     }
 
-    fn restart_word(&mut self, free_cell: bool) -> Option<u8> {
+    fn restart_word(&mut self, free_cell: bool, line_start: bool) -> Option<u8> {
         // WinUAE 6.1.0 DMA traces for the five-plane jump1 loop show
         // bitplane DMA can displace the first read without delaying the
         // second. The second read retries until it can own a cell.
@@ -305,7 +306,10 @@ impl Copper {
             }
             return None;
         }
-        Some(if first { 1 } else { 2 })
+        // A first read that owns the line's first Copper cell completes the
+        // jump: WinUAE skips the second read once the restart has crossed
+        // into a new line, and vAmiga's jump1 loop gains the same slot.
+        Some(if first && !line_start { 1 } else { 2 })
     }
 
     fn retire_restart_word(&mut self, word: u8, address: u32) {
