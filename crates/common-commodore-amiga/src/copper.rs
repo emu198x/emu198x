@@ -34,6 +34,11 @@
 use crate::memory::Memory;
 use serde::{Deserialize, Serialize};
 
+// Keep the restart in the saved sequencer byte. Existing saves use 0 and
+// 1 for IR1 and IR2. Each restart phase uses its low bit to select COP2LC.
+const RESTART_FIRST: u8 = 2;
+const RESTART_SECOND: u8 = 4;
+
 /// Copper internal state.
 #[derive(Default, Clone, Serialize, Deserialize)]
 pub struct Copper {
@@ -60,7 +65,7 @@ pub struct Copper {
     /// Persistent WAIT reached its beam target while BFD was still busy.
     /// Completion must return through a free comparison cell before fetching.
     pub wait_blitter_blocked: bool,
-    /// CCKs accumulated while fetching the current instruction pair.
+    /// Instruction-word or self-jump restart phase.
     /// MOVE dispatches after 2 eligible CCKs. WAIT and SKIP then enter
     /// the shared post-decode comparison phase described by
     /// `pending_wait_delay`.
@@ -68,7 +73,8 @@ pub struct Copper {
     /// IR1 is read in its own chip-bus cell and retained until IR2 service.
     /// A later RAM write must not replace an instruction word already fetched.
     pub instruction_word1: u16,
-    /// Immutable identity of a fetch admitted to Agnus but not yet serviced.
+    /// Immutable identity of a Copper bus read admitted to Agnus but not yet
+    /// serviced. The sequencer phase distinguishes instruction and restart reads.
     pub pending_dma_fetch: Option<(u8, u32)>,
     /// Post-decode comparison phase shared by WAIT and SKIP.
     ///
@@ -101,7 +107,7 @@ pub struct Copper {
     /// space). Power-on default is 0, which matches the KS 1.3 boot
     /// path. Set via the $DFF02E write at the custom-register bus.
     pub cdang: bool,
-    /// `true` when the copper actually drove a chip-RAM fetch on the
+    /// `true` when the copper actually drove a chip-RAM read on the
     /// most recent `tick_cck`. Agnus grants the copper every even free
     /// cell when COPEN is set, but a parked (WAIT) or throttled copper
     /// does not consume the bus — those cells fall through to the CPU.
@@ -196,8 +202,8 @@ impl Copper {
     /// those writes and leaves the copper unable to re-load
     /// bitplane pointers each frame.
     ///
-    /// COPJMP1 / COPJMP2 strobes stay internal — the copper reloads
-    /// its own PC and returns `None` for those.
+    /// Self-written COPJMP1 / COPJMP2 strobes start an internal restart and
+    /// return `None`.
     ///
     /// `comparator_hp` is Agnus's comparator-visible horizontal position,
     /// including its two-CCK lead and end-of-line counter projection. Keeping
@@ -211,6 +217,16 @@ impl Copper {
         copper_slot_granted: bool,
         blitter_busy: bool,
     ) -> Option<(u16, u16)> {
+        if self.cck_phase >= RESTART_FIRST {
+            // The direct path observes the even service cells.
+            if comparator_hp & 1 == 0
+                && let Some(word) = self.restart_word(copper_slot_granted)
+            {
+                self.retire_restart_word(word, self.pc);
+                self.bus_used_this_cck = true;
+            }
+            return None;
+        }
         if !self.advance_decisions(beam_vp, comparator_hp, copper_slot_granted, blitter_busy) {
             return None;
         }
@@ -238,14 +254,18 @@ impl Copper {
         if self.waiting && self.wait_blitter_blocked && !blitter_busy {
             self.wait_blitter_blocked = false;
         }
-        if !self.advance_decisions(beam_vp, comparator_hp, free_cell, blitter_busy) {
-            return None;
-        }
+        let instruction_word = if self.cck_phase >= RESTART_FIRST {
+            self.restart_word(free_cell)?
+        } else {
+            if !self.advance_decisions(beam_vp, comparator_hp, free_cell, blitter_busy) {
+                return None;
+            }
+            self.cck_phase + 1
+        };
         assert!(
             self.pending_dma_fetch.is_none(),
             "Copper fetch admitted twice"
         );
-        let instruction_word = if self.cck_phase == 0 { 1 } else { 2 };
         self.pending_dma_fetch = Some((instruction_word, self.pc));
         Some(emu198x_commodore_agnus_ocs::DmaTransfer {
             target: emu198x_commodore_agnus_ocs::DmaTransferTarget::Copper { instruction_word },
@@ -267,7 +287,36 @@ impl Copper {
             return None;
         }
         self.pending_dma_fetch = None;
+        if self.cck_phase >= RESTART_FIRST {
+            self.retire_restart_word(instruction_word, address);
+            return None;
+        }
         self.accept_fetch_word(address, value)
+    }
+
+    fn restart_word(&mut self, free_cell: bool) -> Option<u8> {
+        // WinUAE 6.1.0 DMA traces for the five-plane jump1 loop show
+        // bitplane DMA can displace the first read without delaying the
+        // second. The second read retries until it can own a cell.
+        let first = self.cck_phase < RESTART_SECOND;
+        if !free_cell {
+            if first {
+                self.cck_phase += RESTART_SECOND - RESTART_FIRST;
+            }
+            return None;
+        }
+        Some(if first { 1 } else { 2 })
+    }
+
+    fn retire_restart_word(&mut self, word: u8, address: u32) {
+        // Restart reads use the old list's addresses and feed neither
+        // instruction word. A displaced first read leaves the old PC alone.
+        if word == 1 {
+            self.pc = address.wrapping_add(2);
+            self.cck_phase += RESTART_SECOND - RESTART_FIRST;
+        } else {
+            self.strobe_jump(1 + (self.cck_phase & 1), true);
+        }
     }
 
     fn advance_decisions(
@@ -407,27 +456,11 @@ impl Copper {
                 self.stopped = true;
                 return None;
             }
-            // COPJMP1 / COPJMP2 strobes ($088 / $08A) are copper-
-            // internal — writing to them reloads the copper PC from
-            // COP1LC / COP2LC. These aren't real chipset registers,
-            // so Chipset::write_word doesn't handle them; we must
-            // handle them here because a running copper list can do
-            // its own jumps (tail-chained from one list to another
-            // at the start of each VBL).
-            //
-            // Every other MOVE bubbles up to the caller, which is
-            // responsible for driving it through the full machine
-            // dispatch (`dispatch_custom_write`). Bitplane pointers,
-            // DMACON, INTENA, sprite pointers, DDF/DIW etc. all land
-            // there — writing them directly through Denise would
-            // silently drop all non-Denise registers.
+            // A Copper MOVE to COPJMP starts the two restart reads. The
+            // current list remains the bus address source until reload.
             match reg {
-                0x088 => {
-                    self.jump1();
-                    None
-                }
-                0x08A => {
-                    self.jump2();
+                0x088 | 0x08A => {
+                    self.cck_phase = RESTART_FIRST + u8::from(reg == 0x08A);
                     None
                 }
                 _ => Some((reg, word2)),

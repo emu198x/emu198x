@@ -88,3 +88,58 @@ fn jump_after_admission_keeps_the_owned_read_but_discards_its_decode() {
     assert_eq!(chip.pc, 0x3000);
     assert_eq!(chip.cck_phase, 0);
 }
+
+#[test]
+fn self_jump_restarts_through_two_bus_slots_and_only_waits_for_the_second() {
+    for (register, destination) in [(0x088, 0x3000), (0x08a, 0x4000)] {
+        for (first_free, second_free) in [(true, true), (false, true), (true, false)] {
+            let mut copper = Copper::new();
+            copper.pc = 0x2000;
+            copper.cop1lc = 0x3000;
+            copper.cop2lc = 0x4000;
+            let mut clock = 61;
+            for (word, value) in [(1, register), (2, 0)] {
+                let read = copper
+                    .request_dma_cck(60, clock, true, false)
+                    .expect("COPJMP instruction read");
+                assert_eq!(copper.service_dma_fetch(word, read.address, value), None);
+                clock += 2;
+            }
+            assert_eq!(copper.pc, 0x2004);
+
+            copper = restore(copper);
+            assert!(
+                copper
+                    .request_dma_cck(60, clock - 1, false, false)
+                    .is_none()
+            );
+            let first = copper.request_dma_cck(60, clock, first_free, false);
+            assert_eq!(first.is_some(), first_free);
+            if let Some(read) = first {
+                assert_eq!(read.address, 0x2004);
+                copper = restore(copper);
+                assert_eq!(copper.service_dma_fetch(1, read.address, 0x0182), None);
+            }
+
+            clock += 2;
+            if !second_free {
+                assert!(copper.request_dma_cck(60, clock, false, false).is_none());
+                clock += 2;
+            }
+            let second = copper
+                .request_dma_cck(60, clock, true, false)
+                .expect("second restart read");
+            assert_eq!(second.address, if first_free { 0x2006 } else { 0x2004 });
+            assert_eq!(copper.pc, second.address);
+            copper = restore(copper);
+            assert_eq!(copper.service_dma_fetch(2, second.address, 0x0fff), None);
+            assert_eq!(copper.pc, destination);
+            assert!(copper.bus_used_this_cck);
+
+            let target = copper
+                .request_dma_cck(60, clock + 2, true, false)
+                .expect("first target instruction word");
+            assert_eq!(target.address, destination);
+        }
+    }
+}
