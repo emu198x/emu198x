@@ -38,6 +38,9 @@ use serde::{Deserialize, Serialize};
 // 1 for IR1 and IR2. Each restart phase uses its low bit to select COP2LC.
 const RESTART_FIRST: u8 = 2;
 const RESTART_SECOND: u8 = 4;
+// The vertical-blank restart's first cell. It leaves the bus free, and the
+// second cell always loads COP1LC.
+const VERTICAL_BLANK_RESTART: u8 = 6;
 
 /// Copper internal state.
 #[derive(Default, Clone, Serialize, Deserialize)]
@@ -151,6 +154,29 @@ impl Copper {
         } else {
             self.jump1();
         }
+    }
+
+    /// The automatic COP1LC restart at the start of each frame. With Copper
+    /// DMA on, the Copper takes two cells before it fetches from COP1LC, as
+    /// WinUAE's vertical-blank strobe states do. vAmigaTS jump1c, whose loop
+    /// runs from the top of the frame with no WAIT, and its hardware photo
+    /// place the first fetch two Copper cells after the immediate load.
+    ///
+    /// The first cell only passes time and stays free for the CPU and
+    /// blitter. The second owns the bus and reads from the old list, loading
+    /// no instruction word. vAmiga also claims one cell before the first
+    /// fetch; WinUAE claims the first as well. Claiming both moves the CPU's
+    /// beam-sync loop in vAmigaTS EXT1w away from its A500 photo. With DMA
+    /// off, the jump waits as a strobe does.
+    pub fn vertical_blank_restart(&mut self, copper_dma_enabled: bool) {
+        if !copper_dma_enabled {
+            self.pending_jump = Some(1);
+            return;
+        }
+        let pc = self.pc;
+        self.jump1();
+        self.pc = pc;
+        self.cck_phase = VERTICAL_BLANK_RESTART;
     }
 
     /// Load the program counter for a jump strobed while Copper DMA was off,
@@ -296,6 +322,10 @@ impl Copper {
     }
 
     fn restart_word(&mut self, free_cell: bool, line_start: bool) -> Option<u8> {
+        if self.cck_phase == VERTICAL_BLANK_RESTART {
+            self.cck_phase = RESTART_SECOND;
+            return None;
+        }
         // WinUAE 6.1.0 DMA traces for the five-plane jump1 loop show
         // bitplane DMA can displace the first read without delaying the
         // second. The second read retries until it can own a cell.
