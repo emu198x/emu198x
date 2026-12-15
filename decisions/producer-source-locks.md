@@ -8,7 +8,7 @@ packaging. Each archive receives an unsigned JSON receipt binding the source
 commit, lock hash, target, producer job/run/attempt and archive/executable hashes.
 The source manifests define the complete suite; an omitted package fails.
 
-Each producer verifies its own archives on its native host after notarization,
+Each producer verifies its own archives on the machine that built them after notarization,
 which submits copies and does not modify the archives, and before upload. Linux
 retains generated Homebrew checksum rejection, installation and emulator smoke
 checks. (Amended 2026-11-02; see "Producers verify themselves" below.)
@@ -60,6 +60,24 @@ assets, inspect that publication before choosing recovery, as before.
 
 `scripts/test_source_lock.py` (in `stevehill1981/198x-workflows`) fails if a
 verifier returns to the `custom-qualify-packages` job of `binary-release.yml`.
+
+## Apple Silicon packages are built on an Intel Mac
+
+Amended 2026-12-15. Every other target is still packaged on its own kind of
+machine. GitHub had no Apple Silicon runner for six of v0.55.0's eight attempts,
+while its Intel Macs stayed available.
+
+`source_lock.py` accepts `aarch64-apple-darwin` on an Intel Mac and no other
+cross-build. It still reads each packaged binary's architecture from the file, so
+an Intel binary in an Apple Silicon package fails the build.
+
+What this gives up: no release job runs on an Apple Silicon Mac. None ran the
+packaged apps there before either. The trial's 36 packages were run on one by
+hand; in the Spectrum, C64 and NES apps, picture and sound were byte-identical to
+the v0.55.0 packages built on Apple Silicon.
+
+This is a stopgap. GitHub is retiring its Intel Macs. To go back, delete the
+`aarch64-apple-darwin` runner entry in `Cargo.toml`.
 
 ## Release retries (until 2026-11-02)
 
