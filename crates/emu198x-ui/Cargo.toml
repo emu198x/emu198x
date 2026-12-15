@@ -11,7 +11,7 @@ repository.workspace = true
 
 [dependencies]
 emu198x-shell = { workspace = true }
-emu198x-native-video = { path = "../emu198x-native-video", version = "0.46.0" }
+emu198x-native-video = { path = "../emu198x-native-video", version = "0.47.0" }
 emu198x-pointer = { path = "../emu198x-pointer", version = "0.46.0" }
 # `serde` for the window protocol, which carries winit's key types to the
 # GTK window process (src/window_protocol.rs).
