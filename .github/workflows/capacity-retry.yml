@@ -20,8 +20,4 @@ jobs:
       actions: write
       checks: read
       contents: read
-    # Pilot: points at the branch of stevehill1981/198x-workflows#29 until it
-    # is released, then @v1 with no workflows-ref.
-    uses: stevehill1981/198x-workflows/.github/workflows/capacity-retry.yml@feat/capacity-retry
-    with:
-      workflows-ref: feat/capacity-retry
+    uses: stevehill1981/198x-workflows/.github/workflows/capacity-retry.yml@v1
