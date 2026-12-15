@@ -2,9 +2,9 @@ name: Retry runner shortages
 
 # When GitHub runs short of hosted runners, macOS arm64 most often, a job is
 # cancelled after about 15 minutes without ever starting, and the run fails
-# for no fault of its own. The shared workflow re-runs such a run, up to three
-# attempts in all; Release re-runs in full, because its package receipts
-# record the attempt that built them. Its README explains the rules.
+# for no fault of its own. The shared workflow re-runs such a run's failed
+# jobs, up to five attempts in all, and keeps the finished ones. Its README
+# explains the rules.
 on:
   workflow_run:
     workflows: [Release, Platform tests]
