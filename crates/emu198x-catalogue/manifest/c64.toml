@@ -38,7 +38,11 @@ id = "c64"
 # capture`: all eight music entries' audio hashes changed; every frame hash,
 # the five silent entries' audio hashes and all thirteen snapshot replays
 # stayed the same.
-audio_routing_version = 8
+# Version 9 is emu198x-mos-sid-6581 0.11.0: the envelope steps on the same
+# cycles as reSID 1.0's, and sustain compares for equality. Re-captured with
+# `catalogue capture`: all eight music entries' audio hashes changed; every
+# frame hash and the five silent entries' audio hashes stayed the same.
+audio_routing_version = 9
 # Version 8 is stage 3a of the C64 accuracy closure campaign: the CPU sees
 # the raster edge and raster IRQ on cycle 1, VIC-II write rules, sprite DMA
 # and the light pen follow VICE's cycles, and a two-tick colour stage
@@ -184,7 +188,7 @@ frame_hash = "xxh64:330260df30fd7669"
 # Captures the in-game SID music.
 from_frame = 60
 secs = 2.0
-hash = "xxh64:01f1d8ab2b005b29"
+hash = "xxh64:87a467948e3275af"
 
 [[entry]]
 id = "aztec-challenge"
@@ -296,7 +300,7 @@ secs = 2.0
 # hundred times on the way to its title. It used to get the retained DMA
 # byte ($20); unused registers now return $FF, as VICE does on every chip
 # model. Same tune in the same window; the boot frame is unchanged.
-hash = "xxh64:1e65644b2d0f3ef4"
+hash = "xxh64:4390dc811e17de8d"
 
 [[entry]]
 id = "thing-on-a-spring"
@@ -326,7 +330,7 @@ frame_hash = "xxh64:2fbd1db2965ae043"
 # music plays here — this window is no longer silent.
 from_frame = 60
 secs = 2.0
-hash = "xxh64:4e38f3b630cc6036"
+hash = "xxh64:db4ce9e44ab1e4ac"
 
 [[entry]]
 id = "wizball"
@@ -384,7 +388,7 @@ frame_hash = "xxh64:60df277e0e3b5fdd"
 # audio assertion of any disk-loaded C64 entry.
 from_frame = 60
 secs = 2.0
-hash = "xxh64:a3e0227b30a5db41"
+hash = "xxh64:839a6507a63fd90f"
 
 [[entry]]
 id = "monty-on-the-run"
@@ -427,7 +431,7 @@ frame_hash = "xxh64:72144c497bd25d98"
 # over the 2s window at the 2026-07-03 re-bless).
 from_frame = 60
 secs = 2.0
-hash = "xxh64:33caef5590261095"
+hash = "xxh64:f85ccb465cc0f3ff"
 
 [[entry]]
 id = "prince-of-persia"
@@ -497,7 +501,7 @@ frame_hash = "xxh64:b562e1cd4a4a3a34"
 # music plays before the boot waypoint).
 from_frame = 60
 secs = 2.0
-hash = "xxh64:b04f1eb7acde5e92"
+hash = "xxh64:12349f75e85c6d69"
 
 [[entry]]
 id = "final-cartridge-iii"
@@ -640,7 +644,7 @@ frame_hash = "xxh64:41bdf490f9df6341"
 # music, as the 1541 entry does at its own point in the tune.
 from_frame = 60
 secs = 2.0
-hash = "xxh64:8fafc4aee49c89c2"
+hash = "xxh64:21f57b1cb29b78fc"
 
 [[entry]]
 id = "bomb-jack-2-g64"
@@ -682,4 +686,4 @@ frame_hash = "xxh64:bc17af9785ca0638"
 # Samples the title screen, where Mark Cooksey's SID tune is playing.
 from_frame = 60
 secs = 2.0
-hash = "xxh64:efa1977410dcd1dd"
+hash = "xxh64:392ff9cf48c33b1b"
