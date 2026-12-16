@@ -652,8 +652,7 @@ mod tests {
     /// The committed C64 fixture, written by a real `asm198x --debug` run.
     /// Hand-authoring a sidecar would test this reader against my idea of the
     /// format rather than against what the writer emits.
-    const FIXTURE: &str =
-        include_str!("../../../test-data/commodore/c64/debug198x/border-walk.debug198x");
+    const FIXTURE: &str = include_str!("../tests/debug198x/border-walk.debug198x");
 
     fn fixture() -> DebugSymbols {
         DebugSymbols::from_ndjson(FIXTURE, "border-walk.debug198x").expect("fixture loads")
@@ -851,9 +850,7 @@ mod tests {
     /// The Spectrum 128 banked fixture, copied from the Asm198x test corpus.
     /// Two labels sixteen bytes into two different banks, both mapped through
     /// slot 3 (`$C000`) — distinguished in the file *only* by `space.page`.
-    const BANKED: &str = include_str!(
-        "../../../test-data/sinclair/zx-spectrum-128/debug198x/spectrum128-banked.debug198x"
-    );
+    const BANKED: &str = include_str!("../tests/debug198x/spectrum128-banked.debug198x");
 
     #[test]
     fn a_banked_section_resolves_nothing_until_its_slot_address_is_supplied() {
@@ -938,8 +935,7 @@ mod tests {
 
     /// The Amiga fixture: two hunks, neither carrying a base, which is the
     /// genuinely relocatable case a loader places at run time.
-    const AMIGA: &str =
-        include_str!("../../../test-data/commodore/amiga/debug198x/68000-amiga.debug198x");
+    const AMIGA: &str = include_str!("../tests/debug198x/68000-amiga.debug198x");
 
     fn amiga() -> DebugSymbols {
         DebugSymbols::from_ndjson(AMIGA, "68000-amiga.debug198x").expect("fixture loads")
