@@ -4,6 +4,20 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.60.0] - 2026-12-16
+
+
+### Added
+
+- *(web)* Let a page take a program saved on a BBC Micro
+- *(web-player)* Ask for a disk drive's ROM only when a disk needs it
+
+
+### Fixed
+
+- *(amiga)* Draw the right picture after bitplane DMA is cut mid-line
+- *(bbc-micro)* Stop SAVE spoiling a tape's first block
+
 ## [0.59.0] - 2026-12-16
 
 
