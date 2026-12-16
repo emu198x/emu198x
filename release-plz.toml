@@ -1,7 +1,7 @@
 # release-plz versions and publishes the independently versioned crates this
 # suite still holds: the platform crates the family repositories take from
 # crates.io, and emu198x-test-skip, which the extracted cores take. On each
-# push to main it opens or updates a "chore: release" PR (version bump and
+# push to main it opens or updates the PR named below (version bump and
 # CHANGELOG from conventional-commit prefixes, with cargo-semver-checks
 # choosing the bump). Merging it publishes each changed crate to crates.io
 # over OIDC (Trusted Publishing) from publish-crates.yml.
@@ -13,6 +13,10 @@
 # below release.
 [workspace]
 release = false
+# The suite's own release PR is "chore: release vX.Y.Z". Without a name of its
+# own this one is "chore: release", which reads as a stray duplicate of it. It
+# has to start with "chore": the shared workflow finds the PR by that.
+pr_name = "chore: release platform crates"
 publish = true
 changelog_update = true
 # No tags: release.yml starts the suite's cargo-dist build on any tag with a
