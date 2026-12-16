@@ -4,7 +4,7 @@ name: Publish crates
 # release-plz (release-plz.toml), using the workflow every 198x Rust repo
 # shares (stevehill1981/198x-workflows). On each push to main it publishes any
 # listed crate whose version crates.io doesn't have yet, then opens or updates
-# the "chore: release" PR for the next versions.
+# the "chore: release platform crates" PR for the next versions.
 #
 # This is separate from the suite's own release. Emu198x versions as one suite
 # through maintain-release.yml; these crates version one at a time
