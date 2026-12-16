@@ -4,6 +4,21 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.56.0] - 2026-12-16
+
+
+### Added
+
+- *(web-player)* Play C64 and Amiga joystick games from the keyboard
+
+
+### Fixed
+
+- *(amiga)* Start the Copper two cells later at the top of each frame
+- *(c64)* Start the program when --autoload-run is used headlessly
+- *(amiga)* Put 68000 bus accesses in their own colour clock
+- *(amiga)* Raise the vertical-blank interrupt from the line strobe
+
 ## [0.55.0] - 2026-12-15
 
 
