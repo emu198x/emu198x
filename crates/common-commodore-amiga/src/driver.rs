@@ -381,6 +381,21 @@ pub trait AmigaDriver {
     /// `Denise<C>` never appears in the shared trait surface.
     fn service_sprite_dma(&mut self, channel: u8, second_word: bool);
 
+    /// Show Paula the strobe Agnus put on the register bus for this line.
+    ///
+    /// Paula has no vertical-blank input. The register summary in the *Amiga
+    /// Hardware Reference Manual* (Addison-Wesley, revised 1989) lists STRHOR
+    /// for Denise and Paula, but STREQU and STRVBL, which replace it during
+    /// vertical blank, for Denise alone. So Paula raises VERTB on the first
+    /// line whose strobe is not STRHOR, in that strobe's own cell.
+    fn service_paula_timing_strobe(&mut self, strobe: DmaStrobe) {
+        let blank = strobe != DmaStrobe::Horizontal;
+        if blank && !self.prev_vertb_level() {
+            self.paula_mut().raise(IntSource::Vertb);
+        }
+        self.set_prev_vertb_level(blank);
+    }
+
     /// Deliver an Agnus-serviced timing register over the existing RGA path.
     fn service_denise_timing_strobe(&mut self, strobe: DmaStrobe);
 
@@ -620,6 +635,7 @@ pub trait AmigaDriver {
                     match transfer.target {
                         DmaTransferTarget::Strobe(strobe) => {
                             self.agnus_mut().service_refresh_dma();
+                            self.service_paula_timing_strobe(strobe);
                             self.service_denise_timing_strobe(strobe)
                         }
                         DmaTransferTarget::DisplayRefresh {
@@ -730,21 +746,10 @@ pub trait AmigaDriver {
                     self.cia_a_mut().tod_pulse();
                 }
 
-                // Raster-line-zero VERTB event. The request is generated
-                // once when the beam enters the vertical-blank interval;
-                // the interval itself is not a level-sensitive interrupt
-                // input.
-                let vertb_level = self.agnus().vertb_level();
-                let rising_edge = vertb_level && !self.prev_vertb_level();
-                if rising_edge {
-                    self.paula_mut().raise(IntSource::Vertb);
-                }
-                self.set_prev_vertb_level(vertb_level);
-
-                // The automatic COP1LC strobe is a separate Agnus event,
-                // even though fixed-sync Amiga hardware places it at the
-                // same line-zero boundary as VERTB. Keeping the predicates
-                // separate prevents later VSYNC/TOD timing work from
+                // The automatic COP1LC strobe is a separate Agnus event.
+                // It comes when the beam enters line zero, before that
+                // line's timing strobe tells Paula to raise VERTB. A
+                // separate predicate keeps later VSYNC/TOD timing work from
                 // moving the Copper restart with the CIA event.
                 let copper_dma = self.agnus().dma_enabled(bits::DMACON_COPEN);
                 if self.agnus().fixed_sync_copper_restart_event() {
