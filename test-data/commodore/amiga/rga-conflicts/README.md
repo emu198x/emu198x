@@ -17,6 +17,19 @@ service result. Reads/payloads count stubbed transfer helpers, not physical CAS
 edges. These are isolated source-fragment observations, not emitted-slot,
 full-raster or silicon validation.
 
+Two Alice details in these rows disagree with hardware, and the tests follow
+the hardware. Dirk Hoffmann's photographs of an A1200 running vAmigaTS
+`diwv12`, `diwv13`, `diwv14` and `doublematch1` show that:
+
+- the refresh pointer does not start at all ones. A bitplane's pointer ORs with
+  it, as a sprite's does, and comes out unchanged;
+- a bitplane whose data strobe is suppressed does not step. 96 of the 120 Alice
+  bitplane rows step it.
+
+The tests load all ones before replaying the Alice rows, and expect those 96
+pointers to stay where they were. I have no A1200 photograph of a sprite in a
+refresh slot, so the sprite rows stand as compiled.
+
 The 800 sprite rows cover all eight channels, both control/data identities,
 both words, the same fixed signals and all supported widths. A suppressed
 sprite strobe increments the live sprite pointer after refresh has advanced
