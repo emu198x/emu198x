@@ -23,10 +23,12 @@ const server = createServer(async (request, response) => {
       response.end(JSON.stringify(models));
       return;
     }
-    const filename = path.resolve(root, '.' + decodeURIComponent(pathname));
+    // The builder copies these two helpers in beside the player's own files.
+    const shared = {'/web-player/src/mouse.js': 'mouse.js', '/web-player/src/audio.js': 'audio.js'}[pathname];
+    const filename = path.resolve(root, shared ? `crates/emu198x-commodore-web/example/${shared}` : '.' + decodeURIComponent(pathname));
     if (!filename.startsWith(root + path.sep)) throw new Error('Outside fixture root');
     const content = await readFile(filename);
-    response.setHeader('Content-Type', ({'.html': 'text/html', '.css': 'text/css'})[path.extname(filename)] || 'application/octet-stream');
+    response.setHeader('Content-Type', ({'.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript'})[path.extname(filename)] || 'application/octet-stream');
     response.end(content);
   } catch { response.writeHead(404); response.end(); }
 });
@@ -127,6 +129,74 @@ try {
       await writeFile(path.join(process.env.PLAYER_LAYOUT_SCREENSHOTS, `${width}-${theme}.png`), Buffer.from(data, 'base64'));
     }
     receipts.push({width, theme, document: bounds.document, controls: bounds.controls, keyboard: 'passed'});
+  }
+  // A program waiting for ROM files: the choosers must be what the visitor sees.
+  for (const [width, model] of [[390, 'a500'], [1280, 'a500'], [1280, 'a1200']]) {
+    await call('Emulation.setDeviceMetricsOverride', {width, height: 800, deviceScaleFactor: 1, mobile: false});
+    const url = `http://127.0.0.1:${server.address().port}/web-player/check-rom-files.html?width=${width}&model=${model}`;
+    await call('Page.navigate', {url});
+    let ready = false;
+    for (let attempt = 0; attempt < 100 && !ready; attempt++) {
+      ready = await evaluate(`location.href === ${JSON.stringify(url)} && document.readyState === "complete" && Boolean(window.ready)`);
+      if (!ready) await delay(20);
+    }
+    assert(ready, 'ROM file fixture did not load');
+    await evaluate('window.ready');
+    const state = () => evaluate(`(() => {
+      const root = document.querySelector('emu198x-player').shadowRoot;
+      const shown = id => root.getElementById(id).checkVisibility();
+      return {focus: root.activeElement?.id, boots: window.boots, status: root.getElementById('status').textContent,
+        intro: root.getElementById('firmware-intro').textContent,
+        shown: ['screen', 'kickstart', 'boot', 'choose-media', 'fullscreen', 'sound', 'variant', 'save-settings', 'report', 'error-help'].filter(shown),
+        start: root.getElementById('boot').getBoundingClientRect().bottom, said: root.getElementById('status').getBoundingClientRect().top,
+        document: document.documentElement.scrollWidth};
+    })()`);
+    const until = async (test, message) => {
+      for (let attempt = 0; attempt < 100; attempt++) { const now = await state(); if (test(now)) return now; await delay(20); }
+      assert.fail(`${width}: ${message}: ${JSON.stringify(await state())}`);
+    };
+    const press = id => evaluate(`document.querySelector('emu198x-player').shadowRoot.getElementById('${id}').click()`);
+    const hand = () => evaluate("window.player.loadMedia({name: 'game.adf', bytes: new Uint8Array(8)}).catch(error => String(error))");
+    assert.match((await state()).intro, /^This computer needs ROM files to start\./, `${model}: say that the ROM files are needed`);
+
+    assert.equal(await hand(), false, 'A program waits while ROM files are missing');
+    let now = await state();
+    assert.deepEqual(now.shown, ['kickstart', 'boot', 'report'], 'Only the ROM choosers, Start and problem reports while a program waits');
+    assert.equal(now.focus, 'kickstart'); assert.equal(now.status, '', 'Asking for a ROM is not an error');
+    assert(now.start <= 800, `${width}: Start must be on screen, not at ${now.start}px`);
+    assert(now.document <= width, `${width}: ROM files overflow to ${now.document}px`);
+    if (process.env.PLAYER_LAYOUT_SCREENSHOTS) {
+      const {data} = await call('Page.captureScreenshot');
+      await writeFile(path.join(process.env.PLAYER_LAYOUT_SCREENSHOTS, `roms-${width}.png`), Buffer.from(data, 'base64'));
+    }
+    await hand();
+    assert.equal((await state()).status, '', 'Opening the program again is not a mistake');
+    await press('boot');
+    now = await until(value => value.status, 'Start without a ROM must say what is missing');
+    assert.match(now.status, /^Still needed: Kickstart/); assert(!now.shown.includes('error-help')); assert.equal(now.boots, 0);
+
+    // Closing the section goes back to the screen and its own button.
+    await evaluate("document.querySelector('emu198x-player').shadowRoot.querySelector('#firmware-settings summary').click()");
+    now = await until(value => value.shown.includes('screen'), 'Closing ROM files must bring the screen back');
+    for (const id of ['choose-media', 'variant', 'save-settings']) assert(now.shown.includes(id), `${id} must return`);
+    await press('begin');
+    await until(value => value.shown.includes('kickstart'), 'The button on the screen must ask again');
+
+    // A refused ROM is an error, beside Start, with the choosers still there.
+    await evaluate(`(() => {
+      const files = new DataTransfer(); files.items.add(new File([new Uint8Array(8)], 'kick.rom'));
+      document.querySelector('emu198x-player').shadowRoot.getElementById('kickstart').files = files.files; window.refuse = true;
+    })()`);
+    await press('boot');
+    now = await until(value => value.status.includes('Not a Kickstart ROM.'), 'A refused ROM must be reported');
+    assert(now.shown.includes('kickstart') && now.shown.includes('error-help') && !now.shown.includes('screen'));
+    assert(now.said >= now.start, 'The error belongs after Start');
+    await evaluate('window.refuse = false');
+    await press('boot');
+    now = await until(value => value.status === 'Running', 'The right ROM must start the program');
+    for (const id of ['screen', 'choose-media', 'fullscreen', 'sound', 'variant', 'save-settings']) assert(now.shown.includes(id), `${id} must return once running`);
+    assert(!now.shown.includes('kickstart')); assert.equal(now.focus, 'screen');
+    receipts.push({width, model, romFiles: 'passed'});
   }
   console.log(JSON.stringify({status: 'PASS', receipts}, null, 2));
 } finally {

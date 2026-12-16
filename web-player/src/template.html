@@ -21,17 +21,17 @@
   <p id="example-description"></p><a id="example-source" hidden>Demo source &amp; licence</a>
   <p id="joystick-hint" hidden></p>
   <p id="controls-summary"></p>
-  <p id="error-help" hidden>Check the model, firmware and supported file formats. <a href="https://emu198x.github.io/downloads/">Download Emu198x for desktop</a>, or use Report a problem below.</p>
+  <p id="error-help" hidden>Check the model, ROM files and supported file formats. <a href="https://emu198x.github.io/downloads/">Download Emu198x for desktop</a>, or use Report a problem below.</p>
   <div class="caption"><span id="model"></span><span id="status" role="status" aria-live="polite"></span></div>
   <details id="firmware-settings" hidden>
-    <summary>Firmware</summary>
-    <p>Select the ROM files for this computer. They stay on your device.</p>
+    <summary>ROM files</summary>
+    <p id="firmware-intro"></p>
     <div id="firmware"></div>
     <p id="firmware-note"></p>
-    <label><input id="remember-firmware" type="checkbox"> Remember firmware on this device</label>
+    <label class="toggle"><input id="remember-firmware" type="checkbox"> Remember these ROM files on this device</label>
     <p id="firmware-storage-status" role="status"></p>
-    <button id="forget-firmware" type="button" hidden>Forget remembered firmware</button>
-    <button id="boot" type="submit">Start computer</button>
+    <button id="forget-firmware" type="button" hidden>Forget remembered ROM files</button>
+    <button id="boot" type="submit" class="confirm">Start</button>
   </details>
 </form>
 <div id="pad" hidden aria-label="Controller">
@@ -41,7 +41,7 @@
 </div>
 <p id="mouse-hint" hidden></p>
 <details class="help" id="save-settings"><summary>Save &amp; resume</summary>
-  <p>Save your progress and supported disk changes before restarting or leaving. Saves include the loaded firmware and software. Device saves belong to this site and may be removed when browser data is cleared; export a file to keep a separate copy.</p>
+  <p>Save your progress and supported disk changes before restarting or leaving. Saves include the loaded ROM files and software. Device saves belong to this site and may be removed when browser data is cleared; export a file to keep a separate copy.</p>
   <div class="toolbar">
     <button id="save-device" type="button" disabled>Save on this device</button>
     <button id="resume-device" type="button" disabled>Resume saved progress</button>
@@ -69,8 +69,8 @@
  <div id="input-settings" hidden><p>Select a control, then press its new key. Escape cancels. Changing a key pauses the machine; press Resume to continue.</p><div id="key-bindings"></div></div>
  <p>Preferences are remembered on this device for this site.</p><p id="preferences-status" role="status"></p>
 </details>
-<details class="help"><summary>Report a problem</summary>
- <p>Copy the machine, model, player build and browser details, then describe what happened. Firmware, software and save files are not included.</p>
+<details class="help" id="report"><summary>Report a problem</summary>
+ <p>Copy the machine, model, player build and browser details, then describe what happened. ROM files, software and save files are not included.</p>
  <button id="copy-report" type="button">Copy diagnostic details</button> <a id="report-link" target="_blank" rel="noopener">Open a bug report</a>
  <p id="report-status" role="status"></p><textarea id="report-text" rows="12" aria-label="Diagnostic details" readonly hidden></textarea>
 </details>

@@ -25,6 +25,18 @@ let audioContext, audioNode, gainNode, volume=0.7, persistence, sessionSeed, ext
 let mounted={};
 const pending = new Map(), held = new Map();
 function status(message, error = false) { $('status').textContent = message; $('status').classList.toggle('error',error); $('error-help').hidden=!error; }
+// While a machine waits for its ROM files, the choosers stand in for the blank
+// screen, and controls that do nothing yet are hidden (see player.css).
+function askForRoms(asking) {
+  $('setup').classList.toggle('asking',asking);
+  root.querySelectorAll('.help:not(#report)').forEach(section=>{section.hidden=asking;});
+  // A program handed to the player is already chosen, for this model.
+  $('choose-media').classList.toggle('settled',asking && Boolean(exampleMedia));
+  root.querySelector('.model-controls').hidden=asking && Boolean(exampleMedia);
+  $('firmware-settings').open=asking;
+}
+const asking=()=>$('setup').classList.contains('asking');
+const missingRom=()=>[...root.querySelectorAll('#firmware input[required]')].find(input=>!persistence.hasFirmware(input));
 function rpc(command,...args) {
   if (!worker) return Promise.reject(new Error('Start a machine first.'));
   const id = ++serial;
@@ -87,10 +99,15 @@ async function startMachine(propagateErrors = false) {
   if(typeof WebAssembly==='undefined' || typeof Worker==='undefined'){status('This browser cannot run the emulator. WebAssembly and web workers are required.',true);return;}
   await persistence.ready();
   if(disposed || $('start').disabled)return;
-  if(system.family==='atari-800xl' && ![...root.querySelectorAll('#firmware input')].some(input=>persistence.hasFirmware(input)) && !$('media').files.length && !exampleMedia) { $('firmware-settings').open=true; status('Choose an OS ROM or a cartridge to start.'); return; }
+  if(system.family==='atari-800xl' && ![...root.querySelectorAll('#firmware input')].some(input=>persistence.hasFirmware(input)) && !$('media').files.length && !exampleMedia) { askForRoms(true); status('Choose an OS ROM or a cartridge to start.'); return; }
   if(cartridge && !$('media').files.length && !exampleMedia) { $('media').click(); return; }
-  const missing=[...root.querySelectorAll('#firmware input[required]')].find(input=>!persistence.hasFirmware(input));
-  if(missing) { $('firmware-settings').open=true; missing.focus(); status(`Choose ${missing.dataset.label} to start this model. Firmware is not included.`,true); return; }
+  const missing=missingRom();
+  if(missing) {
+    // Asking is the next step, not a fault. Only pressing Start too soon gets a
+    // nudge, not a page handing over its program again.
+    status(asking() && !propagateErrors ? `Still needed: ${missing.dataset.label}.` : '');
+    askForRoms(true); missing.focus(); return;
+  }
   stop(); const current = generation;
   $('start').disabled = $('begin').disabled = $('choose-media').disabled = $('boot').disabled = true; status('Starting…');
   try {
@@ -116,7 +133,7 @@ async function startMachine(propagateErrors = false) {
     keymap=boot?.keymap || {};
     if (current !== generation) return;
     $('pause').disabled = false; $('pause').hidden = $('start').hidden = false; $('standby').hidden = true; $('choose-media').hidden = fleet && !slots.length;
-    $('firmware-settings').open = false; $('start').textContent = 'Restart'; resume(); persistence.started(); status('Running'+audioWarning); return true;
+    askForRoms(false); $('start').textContent = 'Restart'; resume(); persistence.started(); status('Running'+audioWarning); return true;
   } catch(error) { if(current === generation) { stop(); $('standby').hidden=false; status(String(error),true); } if(propagateErrors)throw error; }
   finally { if(!disposed)$('start').disabled = $('begin').disabled = $('choose-media').disabled = $('boot').disabled = false; }
 }
@@ -154,7 +171,7 @@ $('media').onchange=async()=>{
   if(!$('media').files.length)return;
   exampleMedia=undefined;
   if(cartridge || (fleet && slot()?.kind==='Cartridge')) { await startMachine(); return; }
-  if(!worker) { status('Media ready. Start when firmware is selected.'); return; }
+  if(!worker) { status(missingRom() ? 'Media ready. Choose your ROM files, then press Start.' : 'Media ready. Press Start.'); return; }
   const current=generation;
   try { const media=await mediaFile(); if(media && current===generation) { await rpc('load',media.slot || media.format,media.bytes); if(current===generation){rememberMedia(media);persistence.mediaChanged();status('Media loaded.');} } }
   catch(error) { if(current===generation)status(String(error),true); }
@@ -243,23 +260,27 @@ const sizes = {'game-boy':[160,144],nes:[256,240],spectrum:[352,296],c64:[416,31
 $('media').accept=fleet ? slot()?.accept || '' : system.media; $('media').required=cartridge;
 $('pad').hidden=!cartridge; $('firmware-settings').hidden=fleet ? !variant.firmware.length : cartridge || bundledFirmware;
 $('choose-media').hidden=cartridge || (fleet && !slots.length);
-$('begin').textContent=cartridge ? 'Choose a cartridge' : (fleet && !variant.firmware.length) || bundledFirmware ? 'Start' : 'Choose firmware';
+$('begin').textContent=cartridge ? 'Choose a cartridge' : (fleet && !variant.firmware.length) || bundledFirmware ? 'Start' : 'Choose ROM files';
 $('choose-media').textContent=cartridge ? 'Change cartridge' : system.kind==='amiga' ? 'Choose disk' : 'Choose program or disk';
-$('file-hint').textContent=cartridge ? `${system.media} · stays on your device` : bundledFirmware ? 'The 48K ROM is included with this player.' : 'Select your ROM files to start this computer.';
+$('file-hint').textContent=cartridge ? `${system.media} · stays on your device` : bundledFirmware ? 'The 48K ROM is included with this player.' : 'This computer needs your own ROM files to start.';
 // Amstrad's permission asks for this acknowledgement wherever the ROM is used.
 if(bundledFirmware) { $('firmware-credit').textContent='This player includes the ZX Spectrum 48K ROM. Amstrad have kindly given their permission for the redistribution of their copyrighted material but retain that copyright.'; $('firmware-credit').hidden=false; }
 if(system.externalSource){$('begin').hidden=true;$('file-hint').textContent='Use Assemble & run in the source editor to start or update your program.';}
 $('licence').href=asset('LICENSE.txt');
-  if(!fleet && system.kind==='spectrum' && !bundledFirmware)firmwareInput('rom','48K firmware ROM (16 KiB)');
+  if(!fleet && system.kind==='spectrum' && !bundledFirmware)firmwareInput('rom','48K ROM (16 KiB)');
   if(!fleet && system.kind==='c64') {
-    firmwareInput('kernal','KERNAL ROM'); firmwareInput('basic','BASIC ROM'); firmwareInput('chargen','Character ROM'); firmwareInput('drive','1541 drive ROM (optional)',true);
-    $('firmware-note').append('Original firmware or matching ');
-    const link=document.createElement('a'); link.href='https://github.com/MEGA65/open-roms'; link.target='_blank'; link.rel='noopener'; link.textContent='MEGA65 Open ROMs'; $('firmware-note').append(link,'. Open ROMs is incomplete and may not run software that relies on the original ROMs.');
+    firmwareInput('kernal','KERNAL ROM'); firmwareInput('basic','BASIC ROM'); firmwareInput('chargen','Character ROM'); firmwareInput('drive','1541 drive ROM (optional, for disks)',true);
+    $('firmware-note').append('No C64 ROMs? ');
+    const link=document.createElement('a'); link.href='https://github.com/MEGA65/open-roms'; link.target='_blank'; link.rel='noopener'; link.textContent='MEGA65 Open ROMs'; $('firmware-note').append(link,' are a free replacement, written from scratch. They are unfinished: many machine-code programs run, but most BASIC programs need the original ROMs.');
   }
   if(!fleet && system.kind==='amiga') {
-    firmwareInput('kickstart','Kickstart ROM, or AROS main ROM'); firmwareInput('extended','AROS extended ROM (required with AROS)',true); $('capture-mouse').hidden=false; $('mouse-hint').hidden=false;
-    $('firmware-note').textContent='For AROS, select both matching 512 KiB m68k ROM images. For Kickstart, leave the extended-ROM field empty.';
+    firmwareInput('kickstart','Kickstart ROM, or AROS main ROM'); firmwareInput('extended','AROS extended ROM (only with AROS)',true); $('capture-mouse').hidden=false; $('mouse-hint').hidden=false;
+    $('firmware-note').append('No Kickstart? ');
+    const link=document.createElement('a'); link.href='https://aros.sourceforge.io/nightly1.html'; link.target='_blank'; link.rel='noopener'; link.textContent='AROS'; $('firmware-note').append(link,' is a free replacement, written from scratch. Choose its main and extended ROM files, both from the same download. Some software needs the original Kickstart.');
   }
+
+// Closing the section goes back to the screen, with its own button to return.
+listen($('firmware-settings'),'toggle',()=>{if(asking() && !$('firmware-settings').open){askForRoms(false);status('');}});
 
 if(system.variants?.length>1) {
   $('variant-label').hidden=false;
@@ -275,7 +296,7 @@ if(fleet) {
     $('tape-controls').hidden=false;
     for(const [id,playing] of [['tape-play',true],['tape-stop',false]])$(id).onclick=async()=>{try {await rpc('transport',tape.id,playing);status(playing?'Tape playing.':'Tape stopped.');}catch(error){status(String(error),true);}};
   }
-  for(const firmware of variant.firmware){const input=firmwareInput(firmware.id,firmware.display_name+(firmware.optional?' (optional)':''),firmware.optional);if(firmware.accept)input.accept=firmware.accept;}
+  for(const firmware of variant.firmware){const input=firmwareInput(firmware.id,firmware.display_name+(firmware.optional && !firmware.display_name.includes('optional')?' (optional)':''),firmware.optional);if(firmware.accept)input.accept=firmware.accept;}
   for(const entry of slots) { const option=document.createElement('option'); option.value=entry.id; option.textContent=entry.display_name; $('slot').append(option); }
   $('slot-label').hidden=slots.length<2;
   $('slot').onchange=()=>{ exampleMedia=undefined; $('media').value=''; $('media').accept=slot()?.accept || ''; persistence?.mediaChanged(); status('Choose media for this slot.'); };
@@ -292,6 +313,12 @@ if(fleet) {
     for(const button of root.querySelectorAll('#pad .system-buttons button'))button.textContent=button.dataset.button==='start'?(system.family.startsWith('sega-')?'Start / Pause':'Start / Reset'):'Select / Pause';
   }
 }
+
+// Every machine's ROM choosers exist by now.
+const machineWord=cartridge ? 'console' : 'computer';
+$('firmware-intro').textContent=root.querySelector('#firmware input[required]')
+  ? `This ${machineWord} needs ROM files to start. We don’t supply them, so choose your own. They stay on your device.`
+  : `This ${machineWord} can use your own ROM files. They stay on your device.`;
 
 // The 48K types LOAD "" itself. Stopping the tape is for changing a loader
 // before the rest arrives: MERGE "", stop at 0 OK, add a POKE, RUN, play.
@@ -351,7 +378,7 @@ async function restore(save) {
   worker.onerror=event=>{if(restoredGeneration===generation){stop();status(event.message || 'Emulator failed.',true);}};
   sessionSeed=bootArgs;mounted=save.mounted || {};keymap=boot.keymap || {};
   $('pause').hidden=$('start').hidden=false;$('pause').disabled=false;$('standby').hidden=true;$('start').textContent='Restart';
-  $('choose-media').hidden=fleet && !slots.length;$('firmware-settings').open=false;
+  $('choose-media').hidden=fleet && !slots.length;askForRoms(false);
   draw(frame);resume();persistence.started();status('Saved progress restored.');
  }finally{clearTimeout(timer);if(!installed)candidate.terminate();}
 }
