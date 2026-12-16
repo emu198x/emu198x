@@ -8,7 +8,9 @@ The small default feature is Game Boy; native catalogue/probe tools enable
 
 `Fleet` accepts named firmware images before `boot()`, then exposes frame/audio
 stepping, named keys/controllers, media slots and tape transport. The runtime
-validates firmware and media. Browser-specific exceptions remain explicit:
+validates firmware and media. `readMemory` and `writeMemory` reach a running
+machine's memory, so a page can place a program and check what it did; a
+machine with no ROM or cartridge has none to reach. Browser-specific exceptions remain explicit:
 BBC sideways BASIC installation, C64 PRG import, and Spectrum snapshot parsing.
 
 `fleet-catalogue` emits runtime-owned models, firmware and slots for the shared

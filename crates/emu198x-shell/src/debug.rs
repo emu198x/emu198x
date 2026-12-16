@@ -63,6 +63,16 @@ pub trait DebugTarget {
     /// Write one byte to writable memory (ignored for ROM / I/O).
     fn poke(&mut self, addr: u32, value: u8);
 
+    /// Write `bytes` from `addr` up, as [`poke`](Self::poke) would one at a
+    /// time. Each `poke` redraws the picture, so a machine that can redraw
+    /// once at the end overrides this: a program of a few kilobytes written
+    /// by `poke` takes seconds.
+    fn poke_bytes(&mut self, addr: u32, bytes: &[u8]) {
+        for (address, value) in (addr..).zip(bytes) {
+            self.poke(address, *value);
+        }
+    }
+
     /// CPU register snapshot as JSON. The layout is CPU-specific (Z80 vs
     /// 6502 vs …), so each machine returns its own object.
     fn cpu_state(&self) -> Value;
@@ -167,6 +177,12 @@ pub trait DebugPrimitives {
     fn dbg_peek(&self, addr: u32) -> u8;
     /// See [`DebugTarget::poke`].
     fn dbg_poke(&mut self, addr: u32, value: u8);
+    /// See [`DebugTarget::poke_bytes`].
+    fn dbg_poke_bytes(&mut self, addr: u32, bytes: &[u8]) {
+        for (address, value) in (addr..).zip(bytes) {
+            self.dbg_poke(address, *value);
+        }
+    }
     /// See [`DebugTarget::cpu_state`].
     fn dbg_cpu_state(&self) -> Value;
     /// See [`DebugTarget::instruction_boundary_count`].
@@ -204,6 +220,9 @@ impl<T: DebugPrimitives> DebugTarget for T {
     }
     fn poke(&mut self, addr: u32, value: u8) {
         self.dbg_poke(addr, value);
+    }
+    fn poke_bytes(&mut self, addr: u32, bytes: &[u8]) {
+        self.dbg_poke_bytes(addr, bytes);
     }
     fn cpu_state(&self) -> Value {
         self.dbg_cpu_state()
@@ -350,6 +369,14 @@ macro_rules! impl_z80_debug_primitives {
                 }
                 self.update_rgba_framebuffer();
             }
+            fn dbg_poke_bytes(&mut self, addr: u32, bytes: &[u8]) {
+                if let ::core::option::Option::Some(m) = $get_mut(&mut self.machine) {
+                    for (address, value) in (addr..).zip(bytes) {
+                        m.poke(address as u16, *value);
+                    }
+                }
+                self.update_rgba_framebuffer();
+            }
             fn dbg_cpu_state(&self) -> ::serde_json::Value {
                 let ::core::option::Option::Some(m) = $get(&self.machine) else {
                     return ::serde_json::json!({});
@@ -457,6 +484,14 @@ macro_rules! impl_6502_debug_primitives {
                 }
                 self.update_rgba_framebuffer();
             }
+            fn dbg_poke_bytes(&mut self, addr: u32, bytes: &[u8]) {
+                if let ::core::option::Option::Some(m) = $get_mut(&mut self.machine) {
+                    for (address, value) in (addr..).zip(bytes) {
+                        m.poke(address as u16, *value);
+                    }
+                }
+                self.update_rgba_framebuffer();
+            }
             fn dbg_cpu_state(&self) -> ::serde_json::Value {
                 let ::core::option::Option::Some(m) = $get(&self.machine) else {
                     return ::serde_json::json!({});
@@ -523,6 +558,14 @@ macro_rules! impl_6809_debug_primitives {
             fn dbg_poke(&mut self, addr: u32, value: u8) {
                 if let ::core::option::Option::Some(m) = $get_mut(&mut self.machine) {
                     m.poke(addr as u16, value);
+                }
+                self.update_rgba_framebuffer();
+            }
+            fn dbg_poke_bytes(&mut self, addr: u32, bytes: &[u8]) {
+                if let ::core::option::Option::Some(m) = $get_mut(&mut self.machine) {
+                    for (address, value) in (addr..).zip(bytes) {
+                        m.poke(address as u16, *value);
+                    }
                 }
                 self.update_rgba_framebuffer();
             }
@@ -603,6 +646,14 @@ macro_rules! impl_sm83_debug_primitives {
             fn dbg_poke(&mut self, addr: u32, value: u8) {
                 if let ::core::option::Option::Some(m) = $get_mut(&mut self.machine) {
                     m.poke(addr as u16, value);
+                }
+                self.update_rgba_framebuffer();
+            }
+            fn dbg_poke_bytes(&mut self, addr: u32, bytes: &[u8]) {
+                if let ::core::option::Option::Some(m) = $get_mut(&mut self.machine) {
+                    for (address, value) in (addr..).zip(bytes) {
+                        m.poke(address as u16, *value);
+                    }
                 }
                 self.update_rgba_framebuffer();
             }
