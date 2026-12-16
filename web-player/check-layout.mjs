@@ -198,6 +198,43 @@ try {
     assert(!now.shown.includes('kickstart')); assert.equal(now.focus, 'screen');
     receipts.push({width, model, romFiles: 'passed'});
   }
+  // A program asks only for the ROM of a drive that can read it. Each model has
+  // its own names for them, and a visitor choosing their own files sees them all.
+  for (const [model, kernal, drives, files] of [
+    ['c64', 'kernal', ['drive'], {'game.prg': [], 'game.d64': ['drive'], 'game.g64': ['drive']}],
+    ['c64-ntsc', 'commodore-c64-kernal-rom', ['commodore-1541-dos-rom', 'commodore-1581-dos-rom'],
+      {'game.prg': [], 'game.d64': ['commodore-1541-dos-rom'], 'game.d81': ['commodore-1581-dos-rom']}],
+  ]) {
+    const url = `http://127.0.0.1:${server.address().port}/web-player/check-rom-files.html?model=${model}`;
+    await call('Page.navigate', {url});
+    let ready = false;
+    for (let attempt = 0; attempt < 100 && !ready; attempt++) {
+      ready = await evaluate(`location.href === ${JSON.stringify(url)} && document.readyState === "complete" && Boolean(window.ready)`);
+      if (!ready) await delay(20);
+    }
+    assert(ready, 'C64 ROM file fixture did not load');
+    await evaluate('window.ready');
+    const shown = () => evaluate(`(() => {
+      const root = document.querySelector('emu198x-player').shadowRoot;
+      return ${JSON.stringify([kernal, ...drives])}.filter(id => root.getElementById(id).checkVisibility());
+    })()`);
+    const click = selector => evaluate(`document.querySelector('emu198x-player').shadowRoot.querySelector('${selector}').click()`);
+    await click('#begin');
+    for (let attempt = 0; attempt < 100 && !(await shown()).length; attempt++) await delay(20);
+    assert.deepEqual(await shown(), [kernal, ...drives], `${model}: with no program chosen, offer every ROM`);
+    for (const [name, wanted] of Object.entries(files)) {
+      assert.equal(await evaluate(`window.player.loadMedia({name: '${name}', bytes: new Uint8Array(8)}).catch(error => String(error))`), false);
+      assert.deepEqual(await shown(), [kernal, ...wanted], `${model}: ROMs asked for with ${name}`);
+    }
+    // Closing and reopening the section is for changing ROMs: offer them all.
+    await evaluate("window.player.loadMedia({name: 'game.prg', bytes: new Uint8Array(8)})");
+    await click('#firmware-settings summary');
+    for (let attempt = 0; attempt < 100 && (await shown()).length; attempt++) await delay(20);
+    await delay(50);
+    await click('#firmware-settings summary');
+    assert.deepEqual(await shown(), [kernal, ...drives], `${model}: the ROM files section offers every ROM`);
+    receipts.push({model, driveRoms: 'passed'});
+  }
   console.log(JSON.stringify({status: 'PASS', receipts}, null, 2));
 } finally {
   socket?.close();

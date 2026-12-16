@@ -103,6 +103,8 @@ that every title or peripheral works.
 - When a machine needs ROM files, the file choosers take the place of the blank
   screen, and controls that do nothing yet are hidden until it starts. Closing
   the section brings the screen back. Readers see "ROM files", not "firmware".
+  A disk drive's ROM is asked for only with a disk that drive reads, or when the
+  visitor is choosing their own program.
 - `--player-gutter` insets the text and controls, not the picture, for a page
   that runs the player to the edge of a phone.
 - Firmware/media come from file inputs and stay local. Open ROMs and AROS are

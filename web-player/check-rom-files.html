@@ -26,10 +26,21 @@ window.ready = (async () => {
   const style = document.createElement('style');
   style.textContent = css;
   root.prepend(style);
+  const model = new URL(location.href).searchParams.get('model') || undefined;
+  if (model?.startsWith('c64')) {
+    const roms = [['commodore-c64-kernal-rom', false], ['commodore-1541-dos-rom', true], ['commodore-1581-dos-rom', true]];
+    const c64 = {id: 'c64', name: 'C64 PAL', firmware: roms.map(([id, optional]) => ({id, display_name: id, optional})),
+      slots: [['prg', '.prg'], ['drive-8', '.d64,.g64'], ['drive-9', '.d81']].map(([id, accept]) => ({id, kind: 'Disk', display_name: id, accept}))};
+    window.player = mountPlayer(root, {
+      selectedVariant: model, id: 'commodore-c64', family: 'commodore-c64', kind: 'c64', name: 'Commodore 64', model: 'PAL', media: '.prg,.d64,.g64', help: '',
+      defaultVariant: 'c64', variants: [c64, {...c64, id: 'c64-ntsc', name: 'C64 NTSC'}],
+    }, name => new URL(`./src/${name}`, location.href));
+    return;
+  }
   const variant = {id: 'a500', name: 'Amiga 500', firmware: [{id: 'kickstart', display_name: 'Kickstart ROM'}], slots: [{id: 'df0', kind: 'FloppyDrive', display_name: 'Floppy drive 0', accept: '.adf'}]};
   // Any model but the default takes the path shared by the other machines.
   window.player = mountPlayer(root, {
-    selectedVariant: new URL(location.href).searchParams.get('model') || undefined,
+    selectedVariant: model,
     id: 'commodore-amiga', family: 'commodore-amiga', kind: 'amiga', name: 'Commodore Amiga', model: 'A500', media: '.adf', help: '',
     defaultVariant: 'a500', variants: [variant, {...variant, id: 'a1200', name: 'Amiga 1200'}],
   }, name => new URL(`./src/${name}`, location.href));

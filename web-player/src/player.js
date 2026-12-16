@@ -25,6 +25,9 @@ let audioContext, audioNode, gainNode, volume=0.7, persistence, sessionSeed, ext
 let mounted={};
 const pending = new Map(), held = new Map();
 function status(message, error = false) { $('status').textContent = message; $('status').classList.toggle('error',error); $('error-help').hidden=!error; }
+// Disk drive ROMs, by the disks each drive reads. The C64's default model names
+// its 1541 ROM `drive`; the other models use the catalogue's names.
+const driveRoms={drive:['d64','g64'],'commodore-1541-dos-rom':['d64','g64'],'commodore-1581-dos-rom':['d81']};
 // While a machine waits for its ROM files, the choosers stand in for the blank
 // screen, and controls that do nothing yet are hidden (see player.css).
 function askForRoms(asking) {
@@ -33,6 +36,11 @@ function askForRoms(asking) {
   // A program handed to the player is already chosen, for this model.
   $('choose-media').classList.toggle('settled',asking && Boolean(exampleMedia));
   root.querySelector('.model-controls').hidden=asking && Boolean(exampleMedia);
+  // Nor does it need the ROM of a drive that can't read it.
+  for(const [id,disks] of Object.entries(driveRoms)) {
+    const input=$(id);
+    if(input)input.closest('label').hidden=asking && Boolean(exampleMedia) && !disks.includes(exampleMedia.format);
+  }
   $('firmware-settings').open=asking;
 }
 const asking=()=>$('setup').classList.contains('asking');
