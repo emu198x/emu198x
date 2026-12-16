@@ -272,6 +272,15 @@ impl<R: FamilyRuntime + 'static, Q: SessionQueryProvider<R> + 'static> Host for 
                 .flush_tape_image()
                 .ok_or_else(|| "Nothing has been saved to tape".into());
         }
+        #[cfg(feature = "acorn-bbc-micro")]
+        if let Some(r) = runtime.downcast_ref::<emu198x_runtime_acorn_bbc_micro::BbcMicroRuntime>()
+            && slot == "tape-1"
+        {
+            use emu198x_shell::MachineCore as _;
+            // A BBC records a SAVE whatever tape is in the deck. One still
+            // being written isn't there to export yet.
+            return r.export_media(slot, "uef").map_err(|e| e.to_string());
+        }
         #[cfg(feature = "commodore-amiga")]
         if let Some(r) = runtime.downcast_ref::<runtime_commodore_amiga::AmigaRuntimeKind>() {
             use runtime_commodore_amiga::{AmigaMachine, AmigaRuntimeKind};
