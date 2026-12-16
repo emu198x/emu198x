@@ -10,10 +10,14 @@ name: Publish crates
 # through maintain-release.yml; these crates version one at a time
 # (decisions/releases-are-cut-from-commits-not-packages.md, § Amendment
 # 2026-12-15).
+#
+# Off since 2026-12-16, except by hand: these crates are moving to
+# emu198x/platform, which releases them from now on
+# (docs/plans/2026-12-16-platform-crates.md). The copies here stay as they
+# were last published until the suite takes them from crates.io and this file
+# goes. Change a platform crate there, not here.
 on:
-  push:
-    branches:
-      - main
+  workflow_dispatch:
 
 permissions:
   contents: write
