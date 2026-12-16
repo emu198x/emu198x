@@ -31,6 +31,8 @@ trait Host {
     fn pixel_aspect_ratio(&self) -> f32;
     fn autoload_tape(&mut self, max_boot_frames: u32) -> Result<u32, String>;
     fn query(&self, path: &str) -> Result<Value, String>;
+    fn read_memory(&self, address: u32, length: u32) -> Result<Vec<u8>, String>;
+    fn write_memory(&mut self, address: u32, bytes: &[u8]) -> Result<(), String>;
     /// Where the guest's own mouse pointer is, in framebuffer pixels, with
     /// the mouse counts that move it one pixel, or `None` when the machine
     /// cannot say.
@@ -57,6 +59,24 @@ fn pointer_correction(sync: &mut PointerSync, guest: Option<GuestPointer>) -> Op
         dy,
     })
 }
+/// The most one memory call moves. A whole 8-bit address space fits; a page
+/// asking for more has made a mistake.
+const MAX_MEMORY_LENGTH: u32 = 0x1_0000;
+const MEMORY_LIMIT: &str = "one call reads or writes at most 65536 bytes";
+const NO_MEMORY_VIEW: &str =
+    "this machine has no memory to read; it may need firmware or a cartridge";
+
+/// The addresses `length` bytes from `address`, checked.
+fn memory_range(address: u32, length: u32) -> Result<std::ops::Range<u32>, String> {
+    if length > MAX_MEMORY_LENGTH {
+        return Err(MEMORY_LIMIT.into());
+    }
+    let end = address
+        .checked_add(length)
+        .ok_or("the memory range runs past the last address")?;
+    Ok(address..end)
+}
+
 /// `Q` answers the family's own query paths. Most families need none; the
 /// Spectrum's tape autoload waits on `boot.detected` and `tape.loaded`.
 struct RuntimeHost<R: FamilyRuntime, Q = NoAdditionalQueries> {
@@ -114,6 +134,21 @@ impl<R: FamilyRuntime + 'static, Q: SessionQueryProvider<R> + 'static> Host for 
             .query(path)
             .map(|result| result.value)
             .map_err(|e| e.to_string())
+    }
+    fn read_memory(&self, address: u32, length: u32) -> Result<Vec<u8>, String> {
+        let addresses = memory_range(address, length)?;
+        let target = self.web.runtime().debug_target().ok_or(NO_MEMORY_VIEW)?;
+        Ok(addresses.map(|address| target.peek(address)).collect())
+    }
+    fn write_memory(&mut self, address: u32, bytes: &[u8]) -> Result<(), String> {
+        let length = u32::try_from(bytes.len()).map_err(|_| MEMORY_LIMIT)?;
+        memory_range(address, length)?;
+        self.web
+            .runtime_mut()
+            .debug_target_mut()
+            .ok_or(NO_MEMORY_VIEW)?
+            .poke_bytes(address, bytes);
+        Ok(())
     }
     fn guest_pointer(&self) -> Option<GuestPointer> {
         let runtime = self.web.runtime() as &dyn std::any::Any;
@@ -711,6 +746,27 @@ impl Fleet {
     pub fn query(&self, path: &str) -> Result<String, String> {
         Ok(self.host_ref()?.query(path)?.to_string())
     }
+    /// Reads `length` bytes of memory from `address`, as the processor would
+    /// see them with the ROMs and banks now paged in, and without disturbing
+    /// the machine. A lesson's check reads a program's results this way.
+    /// A 16-bit machine's addresses wrap round after 65535.
+    ///
+    /// # Errors
+    /// requires a booted machine with a memory view and at most 65536 bytes.
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen(js_name = readMemory))]
+    pub fn read_memory(&self, address: u32, length: u32) -> Result<Vec<u8>, String> {
+        self.host_ref()?.read_memory(address, length)
+    }
+    /// Writes `bytes` to memory from `address`, so a page can place a program
+    /// without playing its tape. ROM keeps its contents. A machine may pass
+    /// a write to a hardware address on to the hardware, so keep to RAM.
+    ///
+    /// # Errors
+    /// requires a booted machine with a memory view and at most 65536 bytes.
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen(js_name = writeMemory))]
+    pub fn write_memory(&mut self, address: u32, bytes: &[u8]) -> Result<(), String> {
+        self.host_mut()?.write_memory(address, bytes)
+    }
 }
 impl Fleet {
     fn host_mut(&mut self) -> Result<&mut (dyn Host + '_), String> {
@@ -745,7 +801,7 @@ mod tests {
 mod media_before_boot_tests {
     use super::*;
 
-    const CARTRIDGE: &[u8] = include_bytes!(concat!(
+    pub(super) const CARTRIDGE: &[u8] = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../test-data/synthetic-cartridges/nintendo-game-boy-logo.gb"
     ));
@@ -793,6 +849,58 @@ mod media_before_boot_tests {
             .expect("held until boot");
         assert!(machine.boot().is_err());
         assert!(machine.step().is_err(), "a failed boot leaves no machine");
+    }
+}
+
+#[cfg(all(test, feature = "nintendo-game-boy"))]
+mod memory_tests {
+    use super::*;
+
+    const WORK_RAM: u32 = 0xC000;
+
+    /// The Game Boy has no memory to read until a cartridge is in.
+    fn booted() -> Fleet {
+        let mut machine = Fleet::new("nintendo-game-boy", "dmg").expect("compiled variant");
+        machine.boot().expect("needs no firmware");
+        assert_eq!(
+            machine.read_memory(WORK_RAM, 1),
+            Err(NO_MEMORY_VIEW.to_owned())
+        );
+        machine
+            .load("cartridge", super::media_before_boot_tests::CARTRIDGE)
+            .expect("cartridge");
+        machine
+    }
+
+    #[test]
+    fn bytes_written_to_ram_read_back_from_their_own_addresses() {
+        let mut machine = booted();
+        machine.write_memory(WORK_RAM, &[0; 6]).expect("RAM");
+        machine
+            .write_memory(WORK_RAM + 1, &[1, 2, 3, 4])
+            .expect("RAM");
+        assert_eq!(
+            machine.read_memory(WORK_RAM, 6).expect("RAM"),
+            [0, 1, 2, 3, 4, 0]
+        );
+        assert!(machine.read_memory(WORK_RAM, 0).expect("none").is_empty());
+    }
+
+    #[test]
+    fn a_memory_range_is_checked_before_anything_is_touched() {
+        let mut machine = booted();
+        assert_eq!(machine.read_memory(0, 0x1_0000).expect("all").len(), 65536);
+        assert!(machine.read_memory(0, 0x1_0001).is_err());
+        assert!(machine.read_memory(u32::MAX, 2).is_err());
+        assert!(machine.write_memory(0, &[0; 0x1_0001]).is_err());
+        assert!(machine.write_memory(u32::MAX, &[0; 2]).is_err());
+    }
+
+    #[test]
+    fn memory_needs_a_booted_machine() {
+        let mut machine = Fleet::new("nintendo-game-boy", "dmg").expect("compiled variant");
+        assert!(machine.read_memory(WORK_RAM, 1).is_err());
+        assert!(machine.write_memory(WORK_RAM, &[1]).is_err());
     }
 }
 
