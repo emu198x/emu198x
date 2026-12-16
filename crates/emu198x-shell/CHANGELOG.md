@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.44.9](https://github.com/emu198x/emu198x/compare/emu198x-shell-v0.44.8...emu198x-shell-v0.44.9) - 2026-12-16
+
+### Added
+
+- *(web)* let a page read and write a machine's memory
+
 ### Fixed
 
 - Find conventional firmware through USERPROFILE when HOME is absent, preserving
