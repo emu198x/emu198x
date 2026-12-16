@@ -389,7 +389,7 @@ fn verify_original_continuations(debug_cut: bool) {
             if refrozen.is_refrozen(&name) {
                 // A re-freeze that moves the guest's progress has its own
                 // final save, compared whole.
-                assert_eq!(current_final.first(), Some(&76), "{name}: v76 final save");
+                assert_eq!(current_final.first(), Some(&77), "{name}: v77 final save");
                 assert!(
                     refrozen::matches_final_save(&current_final, expected_hash),
                     "{name}: re-frozen final save"

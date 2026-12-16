@@ -252,6 +252,13 @@ and `INTREQ` does not show yet
 Versions 66 to 75 still load, with none in flight: they were saved with
 `INTREQ` already set.
 
+Version 77 (2026-12-16) appends one byte: the BPLEN and vertical-window levels
+on their way to the enhanced bitplane run logic, and its run latch one clock
+ago ([amiga-enhanced-ddf-hard-limits.md](amiga-enhanced-ddf-hard-limits.md)).
+Versions 66 to 76 still load and take the current settings for both levels.
+A start or stop that an older save held pending for a clock happens on the
+next clock instead.
+
 ## MC68000 interrupt sample-point amendment
 
 An instruction takes an interrupt on the level synchronized when its final

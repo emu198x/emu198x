@@ -75,8 +75,8 @@ comparator can therefore establish a fresh run when DMA, the vertical
 display window and the carried hard-start permission allow it.
 
 Enhanced Agnus and Alice serialize the shared inner field but do not consume
-it. Their DMA soft-enable, hard-window and multi-region behaviour remains a
-separate sequencer problem.
+it. What a DMA change does to their runs is recorded in
+[Enhanced Agnus horizontal DDF hard limits](amiga-enhanced-ddf-hard-limits.md#run-logic-amendment).
 
 The machine loop fixes the Copper's grant before dispatching that Copper
 MOVE, so a DMACON write cannot retroactively take that cell from the Copper.
@@ -125,8 +125,7 @@ This decision does not define:
   a terminal unit;
 - exact DMACON write latency or the final in-flight bitplane slot;
 - already-fetched Denise shifter output after the sequencer stops;
-- multiple DDF regions;
-- enhanced-chipset DMA-enable transitions; or
+- multiple DDF regions; or
 - exact modulo timing.
 
 ## Verification

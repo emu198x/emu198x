@@ -77,7 +77,11 @@ use motorola_68000::bus::BusStatus;
 // CCKs ended. Older saves take the current setting for both.
 // Version 76 appends the blitter interrupts between Agnus and INTREQ. Older
 // saves restore with none in flight: their INTREQ already shows them.
-const SNAPSHOT_VERSION: u32 = 76;
+// Version 77 appends what the 8372A and Alice bitplane run logic remembers
+// from the last three CCKs. Older saves take the current settings.
+const SNAPSHOT_VERSION: u32 = 77;
+/// The version that first appended the blitter interrupts in flight.
+const BLITTER_INTERRUPT_TAIL: u32 = 76;
 /// The version that first appended the sprite-enable history.
 const SPRITE_ENABLE_TAIL: u32 = 75;
 /// The version that gave a C1-synchronised access its own CCK's cell.
@@ -235,6 +239,7 @@ pub(crate) fn encode<M: AmigaMachine>(runtime: &AmigaRuntime<M>) -> Result<Vec<u
             b_shift,
             sprite_enable,
             M::snapshot_blitter_interrupt_stage(&envelope.machine),
+            M::snapshot_display_gate_delay(&envelope.machine),
         ))
     })
     .map_err(|reason| MachineError::InvalidSnapshot {
@@ -294,9 +299,28 @@ pub(crate) fn decode<M: AmigaMachine>(
     };
     let mut sprite_enable = None;
     let mut blitter_interrupt = BlitterInterruptStage::default();
+    let mut display_gate_delay = None;
     let (mut envelope, tail, ersy_beam_readback, copper_pending_jump, b_shift) =
         in_body_layout(|| match version {
             SNAPSHOT_VERSION => postcard::from_bytes::<(
+                SnapshotEnvelopeV68<M>,
+                EnvelopeTail,
+                Option<[u16; 2]>,
+                Option<u8>,
+                BShiftTail,
+                [bool; 2],
+                BlitterInterruptStage,
+                u8,
+            )>(bytes)
+            .map(
+                |(envelope, tail, readback, jump, b_shift, history, interrupt, delay)| {
+                    sprite_enable = Some(history);
+                    blitter_interrupt = interrupt;
+                    display_gate_delay = Some(delay);
+                    (envelope, tail, readback, jump, b_shift)
+                },
+            ),
+            BLITTER_INTERRUPT_TAIL => postcard::from_bytes::<(
                 SnapshotEnvelopeV68<M>,
                 EnvelopeTail,
                 Option<[u16; 2]>,
@@ -445,6 +469,8 @@ pub(crate) fn decode<M: AmigaMachine>(
         .map_err(|reason| MachineError::InvalidSnapshot { reason })?;
     M::restore_snapshot_blitter_b_shift_latch(&mut envelope.machine, b_shift.latch());
     M::restore_snapshot_sprite_enable_history(&mut envelope.machine, sprite_enable);
+    M::restore_snapshot_display_gate_delay(&mut envelope.machine, display_gate_delay)
+        .map_err(|reason| MachineError::InvalidSnapshot { reason })?;
     M::set_snapshot_blitter_interrupt_stage(&mut envelope.machine, blitter_interrupt);
     let mut candidate_machine = M::build(runtime.firmware_rom(), envelope.config);
     candidate_machine
@@ -557,6 +583,7 @@ mod tests {
                 BShiftTail::default(),
                 [false; 2],
                 BlitterInterruptStage::default(),
+                0_u8,
             ))
         })
         .expect("encode internal envelope")
@@ -884,6 +911,52 @@ mod tests {
             restored.machine().snapshot_state().sprite_enable_history(),
             [true, false]
         );
+    }
+
+    #[test]
+    fn the_display_gate_delay_survives_and_v76_takes_the_current_settings() {
+        use machine_commodore_amiga_a500_plus_pal::AmigaA500Plus;
+
+        let blank = AmigaA500PlusPalRuntime::blank;
+        let delay = |runtime: &AmigaA500PlusPalRuntime| {
+            runtime.machine().snapshot_state().display_gate_delay()
+        };
+        // BPLEN occupies the two lowest bits, newest first.
+        let bplen = |runtime: &AmigaA500PlusPalRuntime| delay(runtime) & 0b11;
+        let mut source = blank();
+        source.machine_mut().poke_word(0x00df_f096, 0x8300);
+        let in_flight = (0..8).any(|_| {
+            source.tick_traced();
+            bplen(&source) == 0b01
+        });
+        assert!(in_flight, "the write is on its way to the gate");
+
+        let saved = encode(&source).expect("encode source");
+        let mut restored = blank();
+        decode(&mut restored, &saved).expect("restore the current version");
+        assert_eq!(delay(&restored), delay(&source));
+
+        let (mut envelope, tail): (SnapshotEnvelopeV68<AmigaA500Plus>, EnvelopeTail) =
+            in_body_layout(|| postcard::from_bytes(&saved)).expect("decode internal envelope");
+        envelope.version = BLITTER_INTERRUPT_TAIL;
+        let v76 = in_body_layout(|| {
+            postcard::to_allocvec(&(
+                &envelope,
+                tail,
+                Option::<[u16; 2]>::None,
+                Option::<u8>::None,
+                BShiftTail::default(),
+                [false; 2],
+                BlitterInterruptStage::default(),
+            ))
+        })
+        .expect("encode v76");
+        decode(&mut restored, &v76).expect("restore v76");
+        assert_eq!(bplen(&restored), 0b11, "the current setting");
+
+        let mut invalid = saved;
+        *invalid.last_mut().expect("the delay is the last byte") = 0x40;
+        assert!(decode(&mut restored, &invalid).is_err());
     }
 
     #[test]

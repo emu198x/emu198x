@@ -39,13 +39,13 @@ pub type Packet = (u64, u32, u8, Vec<u32>);
 pub type Field = (u64, [u8; 32], Vec<Packet>);
 
 /// Compare a final save with a frozen hash of it, whole. Version 75 appends
-/// two bytes of sprite-enable history and version 76 one of blitter
-/// interrupts in flight, so a hash frozen at version 74 is checked against
+/// two bytes of sprite-enable history, version 76 one of blitter interrupts
+/// in flight and version 77 one of bitplane gate delay, so a hash frozen at version 74 is checked against
 /// the same save without them.
 pub fn matches_final_save(current: &[u8], expected: [u8; 32]) -> bool {
     let Some((body, _since_v74)) = current
-        .strip_prefix(&[76])
-        .and_then(|rest| rest.split_last_chunk::<3>())
+        .strip_prefix(&[77])
+        .and_then(|rest| rest.split_last_chunk::<4>())
     else {
         return false;
     };
