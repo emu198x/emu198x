@@ -4,6 +4,19 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.61.0] - 2026-12-16
+
+
+### Added
+
+- *(web)* Let a page take a program saved on a Spectrum
+
+
+### Fixed
+
+- *(spectrum)* Bring back the composite and television displays
+- *(amiga)* Keep bitplanes in place when an A1200 fetch meets refresh
+
 ## [0.60.0] - 2026-12-16
 
 
