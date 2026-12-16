@@ -9,9 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.48.0](https://github.com/emu198x/emu198x/compare/emu198x-native-video-v0.47.0...emu198x-native-video-v0.48.0) - 2026-12-16
 
-### Fixed
+### Changed
 
-- *(c64)* [**breaking**] let some SID voices survive a quick retrigger at sustain 15
+- No code changes. The crate no longer has development dependencies on the
+  Spectrum, C64, NES and Amiga runtimes, whose validation programs have moved
+  to a crate of their own. One of those dependencies took a breaking version,
+  which gave this release its number.
 
 ## [0.47.0]
 
