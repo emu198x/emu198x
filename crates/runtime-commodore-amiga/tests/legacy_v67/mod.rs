@@ -72,7 +72,7 @@ impl Originals {
 /// Only the new envelope version and, where fitted, the A2000 clock flag change.
 pub fn assert_migrated_save(old: &[u8], current: &[u8], rtc_added: bool) {
     assert_eq!(old.first(), Some(&67), "immutable original v67 envelope");
-    assert_eq!(current.first(), Some(&76), "new writer emits v76");
+    assert_eq!(current.first(), Some(&77), "new writer emits v77");
     // Versions 69–72 append C1 bus-cycle state, the CPU's prefetch interrupt
     // latch, Paula's IPL stage, the ERSY latch and a pending Copper jump after
     // the envelope body.

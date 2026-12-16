@@ -74,6 +74,51 @@ captured after `$D8` on an enhanced chip can contain an active fetch origin
 without the terminal endpoint now required by the default hard limit.
 Restoring it would otherwise continue the run past the fixed boundary.
 
+## Run logic amendment
+
+**Date:** 2026-12-16
+
+Enhanced Agnus and Alice open and close a bitplane run with the circuit on
+Commodore's "Alice Logic, copper/bitplane logic" sheet (8374 R1, 1991, sheet 9
+of 10). One gate combines the DDF latch, the hard window, BPLEN with DMAEN, and
+the vertical window.
+
+- **Opening the gate starts a run.** Any of the four inputs can do it, so
+  turning BPLEN back on inside the DDF window starts a new run. Original Agnus
+  still waits for another DDFSTRT.
+- **Closing the gate asks for a stop.** The run ends one fetch unit later.
+- **Clearing BPLEN or the vertical window also ends the run at once.** The
+  stop stays behind, because only the end of a fetch unit clears it. The next
+  run then ends after one unit.
+
+The sheet gives the gates but not every clock. These come from Dirk Hoffmann's
+photographs of an A500 with an 8372A running vAmigaTS:
+
+| Timing | Photographs |
+|---|---|
+| A DMACON write reaches the gate after two clocks | `bplon1h` to `bplon4h` |
+| A DIWSTRT or DIWSTOP write reaches it after three | `diwv9`, `diwv12` to `diwv15`, `onoff1` |
+| The beam's own line step reaches it after one | the extra register on the sheet, and the existing close tests |
+| The fetch-unit counter clears one clock after the run ends | `bplen1`, `bplen2`, `bplen5` |
+
+The last row matters when BPLEN is cleared one clock before a fetch unit ends:
+the stop still moves on, and the next run is shorter by a unit. The sheet names
+the counter's reset but does not draw its cell.
+
+vAmiga's reference images differ from the photographs in `bplen1`, `bplen2`,
+`bplen5`, `reenable2`, `reenable3`, `bpoffbug1` and all five `diwv` tests, so
+matching the photographs moves some of those scores further from vAmiga.
+
+The FS-UAE reference corpus agrees with this logic on every request in the
+scenarios that leave a run alone. It disagrees where a scenario clears BPLEN or
+the vertical window mid-line, and the photographs decide those.
+
+On an A1200, `diwv9`, `diwv15`, `onoff1` and `reenable1` match their
+photographs. `diwv12` to `diwv14` do not yet: a late fetch there lands on a
+refresh slot, and Alice treats its pointer differently from an 8372A
+(emu198x/emu198x#2799). There is no A1200 photograph of the DMACON tests, so
+for Alice that delay is carried over from the 8372A.
+
 ## Deferred behaviour
 
 This decision implements only the right-hand `$D8` event.

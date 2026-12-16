@@ -136,6 +136,17 @@ pub trait AmigaMachine {
         history: Option<[bool; 2]>,
     );
 
+    /// What the 8372A and Alice bitplane run logic remembers from earlier
+    /// CCKs, packed, stored in the runtime envelope.
+    fn snapshot_display_gate_delay(state: &Self::Snapshot) -> u8;
+
+    /// Restore that state. `None`, for a save before version 77, takes the
+    /// current settings.
+    fn restore_snapshot_display_gate_delay(
+        state: &mut Self::Snapshot,
+        delay: Option<u8>,
+    ) -> Result<(), String>;
+
     /// Blitter interrupts between Agnus and INTREQ, stored in the runtime
     /// envelope.
     fn snapshot_blitter_interrupt_stage(
@@ -1496,6 +1507,17 @@ impl<C: OcsConfiguration> AmigaMachine for OcsCore<C> {
         state.restore_sprite_enable_history(history);
     }
 
+    fn snapshot_display_gate_delay(state: &Self::Snapshot) -> u8 {
+        state.display_gate_delay()
+    }
+
+    fn restore_snapshot_display_gate_delay(
+        state: &mut Self::Snapshot,
+        delay: Option<u8>,
+    ) -> Result<(), String> {
+        state.restore_display_gate_delay(delay)
+    }
+
     fn snapshot_blitter_interrupt_stage(
         state: &Self::Snapshot,
     ) -> common_commodore_amiga::BlitterInterruptStage {
@@ -1831,6 +1853,17 @@ impl<C: EcsConfiguration> AmigaMachine for EcsCore<C> {
         history: Option<[bool; 2]>,
     ) {
         state.restore_sprite_enable_history(history);
+    }
+
+    fn snapshot_display_gate_delay(state: &Self::Snapshot) -> u8 {
+        state.display_gate_delay()
+    }
+
+    fn restore_snapshot_display_gate_delay(
+        state: &mut Self::Snapshot,
+        delay: Option<u8>,
+    ) -> Result<(), String> {
+        state.restore_display_gate_delay(delay)
     }
 
     fn snapshot_blitter_interrupt_stage(
@@ -2183,6 +2216,17 @@ impl<C: A1200Configuration> AmigaMachine for A1200Core<C> {
         history: Option<[bool; 2]>,
     ) {
         state.restore_sprite_enable_history(history);
+    }
+
+    fn snapshot_display_gate_delay(state: &Self::Snapshot) -> u8 {
+        state.display_gate_delay()
+    }
+
+    fn restore_snapshot_display_gate_delay(
+        state: &mut Self::Snapshot,
+        delay: Option<u8>,
+    ) -> Result<(), String> {
+        state.restore_display_gate_delay(delay)
     }
 
     fn snapshot_blitter_interrupt_stage(

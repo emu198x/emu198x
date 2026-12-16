@@ -12,6 +12,11 @@ It requires `custom.cpp` SHA-256
 `verification.json` records each extracted fragment's hash and the resulting
 fixture hashes. Vendored source is not edited.
 
+The test compares every step for original Agnus. For enhanced chips it compares
+requests only, and leaves out scenarios 5, 6 and 8, which cut a run mid-line.
+Photographs of an 8372A contradict this reference there; see
+`decisions/amiga-enhanced-ddf-hard-limits.md`.
+
 ## Reproduction
 
 Use Python 3.13+ and Clang, with no additional Python dependencies. Generate

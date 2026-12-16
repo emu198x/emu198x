@@ -436,6 +436,23 @@ impl AmigaEcsSnapshot {
         self.agnus.restore_sprite_enable_history(history);
     }
 
+    /// What the 8372A and Alice bitplane run logic remembers from earlier
+    /// CCKs, packed for the runtime envelope.
+    #[must_use]
+    pub fn display_gate_delay(&self) -> u8 {
+        self.agnus.display_gate_delay()
+    }
+
+    /// Restore that state, or take the current settings if a save lacks it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the value sets bits that are never saved.
+    pub fn restore_display_gate_delay(&mut self, delay: Option<u8>) -> Result<(), String> {
+        let vertical = self.agnus.vertical_diw_active();
+        self.agnus.restore_display_gate_delay(delay, vertical)
+    }
+
     /// The beam readback held by ERSY, stored in the runtime envelope.
     #[must_use]
     pub fn ersy_beam_readback(&self) -> Option<[u16; 2]> {
