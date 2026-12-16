@@ -6,7 +6,10 @@ then by system family; **amended again 2026-10-25**: every CPU and chip gets a
 repository of its own, however many families use it, and later that day so
 does every bus, board protocol and peripheral; **amended 2026-11-02**:
 families move now, with no shell gate; **amended 2026-12-01**: an extracted
-repository publishes one crate, and format adapters become features. Read
+repository publishes one crate, and format adapters become features;
+**amended 2026-12-16**: the platform crates leave too, sharing one repository
+for now. Read
+[§ Amendment 2026-12-16](#amendment-2026-12-16--the-platform-crates-leave-too),
 [§ Amendment 2026-12-01](#amendment-2026-12-01--one-crate-per-extracted-repository),
 [§ Amendment 2026-11-02](#amendment-2026-11-02--families-move-now),
 [§ Amendment 2026-10-25 (later)](#amendment-2026-10-25-later--buses-board-protocols-and-peripherals-too),
@@ -21,6 +24,25 @@ through Waves 2 / 3 (per the
 Companion to [`versioning-strategy.md`](versioning-strategy.md) —
 that record covers crate version management; this one covers
 workspace organisation.
+
+## Amendment 2026-12-16 — the platform crates leave too
+
+**The platform crates move out, to one repository for now and one each in the
+longer term:** `emu198x-shell`, `emu198x-ui`, `emu198x-native-video`,
+`emu198x-pointer`, `emu198x-win-menu`, `emu198x-app-icon` and
+`emu198x-test-skip`. This replaces layer 5's "This repository keeps the
+platform and the hosts" from § Amendment 2026-10-22: the hosts stay, the
+platform doesn't.
+
+- **Sharing is a temporary exception to § Amendment 2026-12-01.** One
+  repository publishes all seven while they still change together. The goal is
+  the rule: one crate per repository.
+- **It comes before the 68k families.** Those still move last, the Amiga at
+  the end, and only once their accuracy work is done.
+- **Every move:** no machine's test suite or accuracy corpus result changes.
+
+The steps and costs are in
+[`docs/plans/2026-12-16-platform-crates.md`](../docs/plans/2026-12-16-platform-crates.md).
 
 ## Amendment 2026-12-01 — one crate per extracted repository
 
@@ -481,3 +503,11 @@ to Format198x, the answer was that their layouts already had; what is left
 binds a layout to emulator types, which Format198x's dependency-free rule
 keeps out. So each adapter becomes a feature of the crate it feeds. See
 § Amendment 2026-12-01.
+
+### 2026-12-16 — Amended: the platform crates leave too
+
+Layer 5 had kept the platform here. With most families gone, the suite was
+left running two release systems, and its own commits gave the platform crates
+versions they hadn't earned. Steve agreed to move all seven to one repository
+for now and to split that later, and confirmed that the Amiga leaves once its
+accuracy work is done. See § Amendment 2026-12-16.
