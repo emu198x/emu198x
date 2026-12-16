@@ -268,6 +268,9 @@ jobs:
       - name: Damaged TAP reaches the ROM tape error
         run: cargo test --release -p emu198x-spectrum-web --test tape_transport damaged_tap_data_reaches_the_rom_tape_error_path -- --ignored --nocapture
 
+      - name: A program saved to tape loads into a Spectrum just switched on
+        run: cargo test --release -p emu198x-spectrum-web --test saved_tape -- --ignored --nocapture
+
   # The Amstrad CPC binary's fixture tests. The library crates' own (firmware
   # boot, keyboard and tape load, interrupt and microsecond-grid timing, and
   # SHAKER) run in emu198x/amstrad-cpc's nightly workflow. They are all

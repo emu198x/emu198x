@@ -143,6 +143,41 @@ pub fn tape_seek_block(
     Ok(machine.runtime_mut().tape_seek_block(direction))
 }
 
+/// What `SAVE` has written since power-on or the last clear, as a `.tap`
+/// image. Empty if nothing has been saved.
+///
+/// The Spectrum records a `SAVE` whatever tape is in the deck, and a reset
+/// does not wipe it, as it does not wipe a real cassette. The recording is
+/// decoded from the MIC line as it stands, so a block the ROM is still
+/// writing is incomplete: its checksum has not been written. Such a block is
+/// left out, and a page asking too early gets the header alone or nothing.
+/// Ask once the ROM has reported `0 OK` (#2608).
+///
+/// # Errors
+///
+/// Returns a message if the recording does not decode as `.tap` blocks.
+pub fn saved_tape(machine: &SpectrumWebMachine) -> Result<Vec<u8>, String> {
+    machine
+        .runtime()
+        .flush_tape_image()
+        .map_or_else(|| Ok(Vec::new()), |recorded| whole_blocks(&recorded))
+}
+
+/// A `.tap` image without a last block that stops short of its checksum.
+fn whole_blocks(recorded: &[u8]) -> Result<Vec<u8>, String> {
+    use format198x_sinclair_zx_spectrum_tap::{decode, encode};
+    let mut blocks = decode(recorded).map_err(|error| error.to_string())?;
+    if blocks.last().is_some_and(|block| !block.parity_ok()) {
+        blocks.pop();
+    }
+    Ok(encode(&blocks))
+}
+
+/// Forgets what `SAVE` has written, as putting a blank tape in would.
+pub fn clear_saved_tape(machine: &mut SpectrumWebMachine) {
+    machine.runtime_mut().clear_tape_recording();
+}
+
 /// The 48K ROM's tape loader: LD-BYTES (`0556`) to the end of LD-EDGE-1, which
 /// stops just short of SAVE-ETC at `0605` (Logan and O'Hara, *The Complete
 /// Spectrum ROM Disassembly*). The loader runs with interrupts off, so while
@@ -263,6 +298,23 @@ mod tests {
         sna[23] = 0x00;
         sna[24] = 0x40;
         assert!(parse_snapshot(&sna, "sna").is_ok());
+    }
+
+    #[test]
+    fn a_block_still_being_saved_is_left_off_the_tape() {
+        use format198x_sinclair_zx_spectrum_tap::{Header, HeaderKind, Parity, TapBlock, encode};
+        let header = Header::new(HeaderKind::Program, "card", 4, 10, 4).block();
+        let data = TapBlock::data(vec![0, 10, 0, 1]);
+        let finished = encode(&[header.clone(), data.clone()]);
+        assert_eq!(whole_blocks(&finished).expect("valid tape"), finished);
+
+        // Cut short, the last byte recorded is data where the checksum goes.
+        let short = TapBlock::data(vec![0, 10, 0]).with_parity(Parity::Stored(1));
+        let unfinished = encode(&[header.clone(), short]);
+        assert_eq!(
+            whole_blocks(&unfinished).expect("valid tape"),
+            encode(&[header])
+        );
     }
 
     #[test]
