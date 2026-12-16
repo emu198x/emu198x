@@ -23,7 +23,7 @@ try {
   const player=lesson.locator('emu198x-player');
   if(inline)await lesson.getByRole('button',{name:'Assemble & run',exact:true}).click();
   else await player.locator('#run-example').click();
-  if(Object.keys(firmware).length)await player.locator('#status').filter({hasText:'Choose'}).waitFor();
+  if(Object.keys(firmware).length)await player.locator('#'+Object.keys(firmware)[0]).waitFor();
   for(const [id,file] of Object.entries(firmware))await player.locator('#'+id).setInputFiles(path.join(romRoot,file));
   if(Object.keys(firmware).length)await player.locator('#boot').click();
   await player.locator('#status').filter({hasText:'Running'}).waitFor({timeout:60000});

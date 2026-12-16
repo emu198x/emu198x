@@ -66,7 +66,9 @@ the clean CI checkout then supplies the corresponding public source revision.
 `node web-player/check-layout.mjs` checks the production model/media controls
 in Chrome at 320, 390 and 1280 pixels in light and dark themes, including
 document overflow, control bounds and native keyboard selection. It needs no
-WASM build or firmware. `--negative` restores the old sizing constraints and
+WASM build or firmware. It also mounts the player with a stub worker at 390 and
+1280 pixels to check the ROM file screen: what shows while a program waits,
+closing and reopening it, a refused ROM, and starting. `--negative` restores the old sizing constraints and
 must fail with document overflow. Set `CHROME_BIN` to select another Chrome
 executable; `PLAYER_LAYOUT_SCREENSHOTS` saves captures to an existing folder.
 
@@ -98,6 +100,11 @@ that every title or peripheral works.
 
 ## Behaviour and limits
 
+- When a machine needs ROM files, the file choosers take the place of the blank
+  screen, and controls that do nothing yet are hidden until it starts. Closing
+  the section brings the screen back. Readers see "ROM files", not "firmware".
+- `--player-gutter` insets the text and controls, not the picture, for a page
+  that runs the player to the edge of a phone.
 - Firmware/media come from file inputs and stay local. Open ROMs and AROS are
   accepted as user-selected inputs, with distinct compatibility expectations.
 - Computer input uses a physical keyboard. Console families also have touch buttons.

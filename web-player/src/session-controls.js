@@ -11,8 +11,8 @@ export function sessionControls({root,system,model,capture,restore,rpc,pause,med
   $('forget-firmware').hidden=!names.length;
   // No inputs means the model needs no firmware or carries its own; leave its prompt alone.
   if(!firmwareInputs().length)return;
-  if(!system.console && names.length && firmwareInputs().filter(input=>input.required).every(input=>input.files.length || remembered[input.id]?.bytes?.length)) { $('begin').textContent='Start'; $('file-hint').textContent='Using firmware remembered on this device.'; }
-  else if(!system.console && !names.length){$('begin').textContent='Choose firmware';$('file-hint').textContent='Select your ROM files to start this computer.';}
+  if(!system.console && names.length && firmwareInputs().filter(input=>input.required).every(input=>input.files.length || remembered[input.id]?.bytes?.length)) { $('begin').textContent='Start'; $('file-hint').textContent='Using the ROM files remembered on this device.'; }
+  else if(!system.console && !names.length){$('begin').textContent='Choose ROM files';$('file-hint').textContent='This computer needs your own ROM files to start.';}
  }
  storageReady=deviceStore.get('firmware',key).then(value=>{
   if(disposed)return;remembered=value || {};$('remember-firmware').checked=Object.keys(remembered).length>0;firmwareMessage();
@@ -24,7 +24,7 @@ export function sessionControls({root,system,model,capture,restore,rpc,pause,med
   }catch(error){say(error.message);}
  }
  refreshSave();
- $('forget-firmware').onclick=async()=>{try{await storageReady;await deviceStore.delete('firmware',key);if(disposed)return;remembered={};$('remember-firmware').checked=false;firmwareMessage();$('firmware-storage-status').textContent='Remembered firmware removed.';}catch(error){$('firmware-storage-status').textContent=error.message;}};
+ $('forget-firmware').onclick=async()=>{try{await storageReady;await deviceStore.delete('firmware',key);if(disposed)return;remembered={};$('remember-firmware').checked=false;firmwareMessage();$('firmware-storage-status').textContent='Remembered ROM files removed.';}catch(error){$('firmware-storage-status').textContent=error.message;}};
  $('remember-firmware').onchange=async()=>{if(!$('remember-firmware').checked)await $('forget-firmware').onclick();};
  const download=(blob,name)=>{const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=name;root.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);};
  async function action(run) {if(working)return;working=true;try{await run();}catch(error){say(error.message || String(error));}finally{working=false;}}
