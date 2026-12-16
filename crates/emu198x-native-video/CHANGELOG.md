@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.48.0](https://github.com/emu198x/emu198x/compare/emu198x-native-video-v0.47.0...emu198x-native-video-v0.48.0) - 2026-12-16
+
+### Fixed
+
+- *(c64)* [**breaking**] let some SID voices survive a quick retrigger at sustain 15
+
 ## [0.47.0]
 
 ### Changed

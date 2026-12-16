@@ -5,7 +5,7 @@ edition.workspace = true
 # Versioned on its own since 2026-11-02, when the platform crates were
 # first published for the family repositories
 # (decisions/workspace-shape.md, § Amendment 2026-11-02).
-version = "0.47.0"
+version = "0.48.0"
 license.workspace = true
 repository.workspace = true
 
