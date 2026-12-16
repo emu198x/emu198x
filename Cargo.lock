@@ -1213,9 +1213,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-acorn-bbc-micro"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c90acb474032002664ad308e269759c09f9a11006275ace3bfc58d586638d014"
+checksum = "81374d5be2ed0f7403388a046b34df6741bd969d7a81677ebe3d87e929d3c4fb"
 dependencies = [
  "emu198x-common-acorn-cassette",
  "emu198x-mos-6502",
@@ -1299,9 +1299,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-atari-800xl"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0603c5edcfad6639f0b98a2871b039e6bfece0b8499e1e1163588ef39a6821b9"
+checksum = "b68d6a8b12d50c798437840631c5aabd9b0869d85ff58c0ee25d91bee28a63cc"
 dependencies = [
  "emu198x-atari-antic",
  "emu198x-atari-gtia",
@@ -1453,9 +1453,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-msx"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a3a044929ee99d29870de958084b5975778c8bbd509f0df525af318936412080"
+checksum = "a52da9d9e0609cbb6781adcb77e4b0908bffcf02c34b95048b595c5baa8985c7"
 dependencies = [
  "emu198x-gi-ay-3-8912",
  "emu198x-intel-8255",
@@ -1544,9 +1544,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-sinclair-zx-spectrum"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2948da826a8c82c4a0ed802c2574cbe01d8397c386d5b4de815f34f13f82577d"
+checksum = "1893c02b449ce7be66cd9ff60479f4743e0c84b487c822d00277c7740f661f11"
 dependencies = [
  "emu198x-bus-sinclair-zx-spectrum",
  "emu198x-gi-ay-3-8912",
@@ -1563,9 +1563,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-sinclair-zx-spectrum-128k-class"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7a99f36d50b78a4f1af375e1a91d3217ec850fe2579ac48db4bc5c527feca224"
+checksum = "c6febeade9c46f0eb9f43cbd0fe25dc38ae02b6906f9687f5d4f1c522589878e"
 dependencies = [
  "emu198x-common-sinclair-zx-spectrum",
  "emu198x-gi-ay-3-8912",
@@ -1581,9 +1581,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-sinclair-zx-spectrum-48k-class"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d110fa052030b3e327fb7923bd7267d36f46a387f4173c41c6122cabe843c5ff"
+checksum = "914d1f9adfa66acd6992f0cd59b0e60a2970401f1583ebc8186c5503bf4a827d"
 dependencies = [
  "emu198x-common-sinclair-zx-spectrum",
  "emu198x-ferranti-ula-6c001e",
@@ -1599,9 +1599,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-sinclair-zx-spectrum-amstrad-class"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "44906ec4f276251f26c30a247ae05408c515e19cb4809c54ba1e408177321201"
+checksum = "176e1fc3ac2cff25ced3e9657ed39b5351e3c594426954f949c268ee0e086817"
 dependencies = [
  "emu198x-amstrad-ula-40077",
  "emu198x-common-sinclair-zx-spectrum",
@@ -1684,9 +1684,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-timex-2068"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bccc4e5e1a496351fecb25ddb5c61c59d3c5edeb8dfc3ac97e402cb01b99b822"
+checksum = "89273aafc796641cb35dff774221c4744c46a593705bcdb6a3b2f12f7446712d"
 dependencies = [
  "emu198x-common-sinclair-zx-spectrum",
  "emu198x-gi-ay-3-8912",
@@ -1897,27 +1897,27 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-acorn-bbc-master-128"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "96defb3041e174bef90ad7fba01bf158c6ff2c9890b4e8219d3eae223227283f"
+checksum = "1dfeb5c7098b536eaef283e4590ae9c7ed0fe25817954477027dd774ef96f4f8"
 dependencies = [
  "emu198x-common-acorn-bbc-micro",
 ]
 
 [[package]]
 name = "emu198x-machine-acorn-bbc-micro"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9496b29f90fe828ed80d1cd4ee7f50d2cd6149b7131024512572647e6605d593"
+checksum = "3bc5afa322447774baea87e34655dd05bd80fa6c7cba5b016227a85e92422737"
 dependencies = [
  "emu198x-common-acorn-bbc-micro",
 ]
 
 [[package]]
 name = "emu198x-machine-acorn-bbc-micro-b-plus"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dc846b650b8cb6fff92b97ee0e065cb73572e3935cdb02b0a58bdfb850b0d665"
+checksum = "efd5255e5fa7263bc069e4e16d79d6db3d1cd30410402576d4ffb84d34e6b0db"
 dependencies = [
  "emu198x-common-acorn-bbc-micro",
 ]
@@ -1976,18 +1976,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-atari-130xe-ntsc"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4ed01bb3d6483c8bf0658bfe0e0a9cea70d260a94b0971d5bcf8422f35a1ffaf"
+checksum = "1258623032a56e46c13a012d5765d35e432bfaf9bff706f0eee735f83a4ea465"
 dependencies = [
  "emu198x-common-atari-800xl",
 ]
 
 [[package]]
 name = "emu198x-machine-atari-130xe-pal"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "da98ee407abed0b67499fd2205f22290c5348cc40b8b53e9b8c4a9717dc5bc35"
+checksum = "a342364b2b1e6524e66c77c6fa3a08110b8585c0a6bdde6a31685785a34e88b6"
 dependencies = [
  "emu198x-common-atari-800xl",
 ]
@@ -2057,18 +2057,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-atari-800xl"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "80f44aac1228c5cac5de1088db18aca9b2f9936d50939efe183c1caef153ab4c"
+checksum = "fd26e47cf3089a67aac2e455bee6d6787b45927d5a4e10a586b3f72e94eb529c"
 dependencies = [
  "emu198x-common-atari-800xl",
 ]
 
 [[package]]
 name = "emu198x-machine-atari-800xl-pal"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7a2a8a22e55c25d5636eadb22364c761fb1eff1054b07e512e7dfd238bf35b6b"
+checksum = "5ef8e5e8e15d1d88fffc37cca849318fa817edafb4b5950aef2032a1f46c494b"
 dependencies = [
  "emu198x-common-atari-800xl",
 ]
@@ -2314,18 +2314,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-mitsubishi-ml-f80"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e1f925efaf27ba7c342c26d58ec34883de8bc7f3bc242b0751d93d9dd2bb40c8"
+checksum = "a7e839e91a4baced834358dec1cd8387acf1cbf1da199c37fa0248c6d6ddcefa"
 dependencies = [
  "emu198x-common-msx",
 ]
 
 [[package]]
 name = "emu198x-machine-mitsubishi-ml-fx1"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4bea97b0a26582413f76671d375f4c21418951915b3467a77be60b3fb5e1afb9"
+checksum = "8cbebb2999a35dd93504e871d16fbcb6655a6353c7af891261409eb369525d66"
 dependencies = [
  "emu198x-common-msx",
 ]
@@ -2436,18 +2436,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-panasonic-fs-a1"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0c8d8ae0d79088a37536cd86197c362181e2362431aef28a4b2bf1a7d8c70e04"
+checksum = "972969c75d9914959e813cf835d577af58d13ee84ebbd22b1c7822a235e136b5"
 dependencies = [
  "emu198x-common-msx",
 ]
 
 [[package]]
 name = "emu198x-machine-pentagon-128"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "47dc2a1a45ca13686bc94d16cb40545663fb215f60fbd84363f5e1a20783f83c"
+checksum = "70e734c304a14904e5a85c6e555d2f61f274e4ea697739ad4d06b45192bf5ac6"
 dependencies = [
  "emu198x-common-sinclair-zx-spectrum",
  "emu198x-gi-ay-3-8912",
@@ -2460,18 +2460,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-philips-vg-8235-00"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "542cad17b7ec12a63d4a7d675289a60be833e193185c741dfb53bbd9e33be321"
+checksum = "8a91069c88f59ba239cd289567cadc7a7c865a327f38d3a3d854aa761b07e722"
 dependencies = [
  "emu198x-common-msx",
 ]
 
 [[package]]
 name = "emu198x-machine-scorpion-zs256"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "86140fe10cbaba37b1a4060f10c43894e37fb2a370c49de0c104c6a835f5b840"
+checksum = "d40fa675b2a2645473da7f4ea6fe09c862cc47aa43a97949f2d9ed5fdf1834d7"
 dependencies = [
  "emu198x-common-sinclair-zx-spectrum",
  "emu198x-gi-ay-3-8912",
@@ -2592,9 +2592,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-sinclair-zx-spectrum-128k"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "103ec87549abad91de91d15ef5f898b8aaff27605ca4febc2ec4dcc985014e94"
+checksum = "85b35a8039ff181a843fa17cb30ad97828c8753ecf638f45214237d253ed2d05"
 dependencies = [
  "emu198x-common-sinclair-zx-spectrum",
  "emu198x-common-sinclair-zx-spectrum-128k-class",
@@ -2602,9 +2602,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-sinclair-zx-spectrum-issue1"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6f8dfc081aada916e17c57f744eff4be9e266f712ff967a187c26e5c5f7538e1"
+checksum = "0418e737610b3f6dbea6d875ae0484106642e242767400dd3593d3d9e6544274"
 dependencies = [
  "emu198x-common-sinclair-zx-spectrum",
  "emu198x-common-sinclair-zx-spectrum-48k-class",
@@ -2612,9 +2612,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-sinclair-zx-spectrum-issue2"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d831cc9a24d1596c3c9f6604a4a1bd8886a9e015223d9e2cb758ca1561e96487"
+checksum = "4fc579ece429d2e79ca993d9c8a19f6372a852c1f567efe11d1d07e98fb4c83e"
 dependencies = [
  "emu198x-common-sinclair-zx-spectrum",
  "emu198x-common-sinclair-zx-spectrum-48k-class",
@@ -2622,9 +2622,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-sinclair-zx-spectrum-issue3"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dad46b99d2c0d72cbb36f2861bbc2d6092af22d71b74cb0bea6517e9bc346aa3"
+checksum = "dff3f68146005a18ecde0614701d1daa28cffde11a2e983d020e8c411ed1b2fc"
 dependencies = [
  "emu198x-common-sinclair-zx-spectrum",
  "emu198x-common-sinclair-zx-spectrum-48k-class",
@@ -2632,9 +2632,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-sinclair-zx-spectrum-issue3b"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a044abfe5f990f454bb6bbb19ba733e6dcd9e9cc82269d0b0e9dea2488231aed"
+checksum = "5cfd8ebafc9020c9496c93a606b2781cc0f21fca8b38bfbc2fb3a3fdd36910b3"
 dependencies = [
  "emu198x-common-sinclair-zx-spectrum",
  "emu198x-common-sinclair-zx-spectrum-48k-class",
@@ -2642,9 +2642,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-sinclair-zx-spectrum-issue4a"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "140227e01e93383c223f5d2252cd4d994e06ef8bdbc5eb8a5fc2e661118f33df"
+checksum = "e482ae4f07a8ebd694e5195598249bef9ff81e924388a75e9a21abe2c336c550"
 dependencies = [
  "emu198x-common-sinclair-zx-spectrum",
  "emu198x-common-sinclair-zx-spectrum-48k-class",
@@ -2652,9 +2652,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-sinclair-zx-spectrum-issue4b"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e569e46126ae9a92fecc937a7f902dd306cb464ff19c6c5dc3509bd0dfa3cf8f"
+checksum = "8ea0339bc22db45f81507aea00d747b5c5b00e768480493cd4d5f99a3ff9ac9e"
 dependencies = [
  "emu198x-common-sinclair-zx-spectrum",
  "emu198x-common-sinclair-zx-spectrum-48k-class",
@@ -2662,9 +2662,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-sinclair-zx-spectrum-issue5-6c001e6"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1f6ebae164dc6a12b0e3fa59ac678a3ef5aeebe71de5d8e939366e66094310c9"
+checksum = "1beb3d993e00c70495aba6d69eb939c42cc3d3f5c70faab15483b042d899da75"
 dependencies = [
  "emu198x-common-sinclair-zx-spectrum",
  "emu198x-common-sinclair-zx-spectrum-48k-class",
@@ -2672,9 +2672,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-sinclair-zx-spectrum-issue5-6c001e7"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "55eb0fc6d5a52dd98630eea5ecd85984e42d9f2cbdca64210bf4a47953939d00"
+checksum = "8002b7f9fcbff1bb9c02ce8de2db700c5dc54c5e0f0ca352e424fc3bd4041a54"
 dependencies = [
  "emu198x-common-sinclair-zx-spectrum",
  "emu198x-common-sinclair-zx-spectrum-48k-class",
@@ -2682,9 +2682,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-sinclair-zx-spectrum-issue6a"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "96bd2a6c3643c27f4a564a0b5603f6b52a55d074ee443bdd53080c9da9afc83f"
+checksum = "7c23a6a2adc320e735db0788f417080b4f4699c16e8aa58101825dd8b1495d8d"
 dependencies = [
  "emu198x-common-sinclair-zx-spectrum",
  "emu198x-common-sinclair-zx-spectrum-48k-class",
@@ -2692,9 +2692,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-sinclair-zx-spectrum-plus2"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "273f12cb7b96f9f8e07c238f85b1b0b9d5f34b7d4e3a15120cfd13059efdc1cf"
+checksum = "60a33e5cb5da1f0fcfaa452c07794c87cd1516ca6df225cd62adb08173205812"
 dependencies = [
  "emu198x-common-sinclair-zx-spectrum",
  "emu198x-common-sinclair-zx-spectrum-128k-class",
@@ -2702,9 +2702,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-sinclair-zx-spectrum-plus2a"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "161926b6070a18fe461d4a8ec02ea4eb2ed73b3c9409e72a956c62f1a7184a4d"
+checksum = "4afe81b0d7d1fc136458d0146d7e9dadbb4e1e24213dbf902b89d6f19d2cdc2a"
 dependencies = [
  "emu198x-common-sinclair-zx-spectrum",
  "emu198x-common-sinclair-zx-spectrum-amstrad-class",
@@ -2712,9 +2712,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-sinclair-zx-spectrum-plus2b"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c61c49d96ef45d3197ea0f711dde8ad675a75d5703d5343cfc442129db5380c9"
+checksum = "36cff959a1740db7d00ea9260dc4197350963009fe9e7162f7ba28686295c027"
 dependencies = [
  "emu198x-common-sinclair-zx-spectrum",
  "emu198x-common-sinclair-zx-spectrum-amstrad-class",
@@ -2722,9 +2722,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-sinclair-zx-spectrum-plus3"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5f3792146db7c3e63a330d14496ee7b622bf2ea4601ea6bb0cd1411669f669ad"
+checksum = "05ac55992aff9e437844252e69efbe4b80c90eb33b0d606edc30c811dfe1499a"
 dependencies = [
  "emu198x-common-sinclair-zx-spectrum",
  "emu198x-common-sinclair-zx-spectrum-amstrad-class",
@@ -2760,27 +2760,27 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-sony-hb-10"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bb768439e32f4d6ed721094dd76b6fc3ab2aee6095ccd21f01157678f99ddaf0"
+checksum = "60332a60846c3a5ef0564bbecd078c695dcd068985d278ec4f03c4b35014d4c8"
 dependencies = [
  "emu198x-common-msx",
 ]
 
 [[package]]
 name = "emu198x-machine-sony-hb-10p"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5c44423decfcbe4f22c9f84171c367662ffbda4a8ea59638bd06ab3cc57ba866"
+checksum = "8f2f5b5230652d1daa9e2eb7168ceae932004ac73cd401f8f87051f43c27cd9a"
 dependencies = [
  "emu198x-common-msx",
 ]
 
 [[package]]
 name = "emu198x-machine-sony-hb-f1"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8b0d738780a09c491d46d32cd0f4034510d2dde8b7f7a0695bba5f783cb027b8"
+checksum = "484cdcf5880780690999b13efdd53a0c2ab3414f45c6bce08f45a61742207519"
 dependencies = [
  "emu198x-common-msx",
 ]
@@ -2857,9 +2857,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-timex-tc2048"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "132bb570715c2a4e89099ce9d21ef20f264d0d7440a19e307cc8e0a4317926ff"
+checksum = "e6b15ccf9e590b00a788c1a72231c94cfe190b7b6a514d601a82f84507074550"
 dependencies = [
  "emu198x-common-sinclair-zx-spectrum",
  "emu198x-peripheral-kempston-sinclair-zx-spectrum-joystick",
@@ -2871,9 +2871,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-timex-tc2068"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "991761bdafdfec0de01480fc07a5402fc813bf4536974deea04c1b798923997e"
+checksum = "2e5652ccb6978c492756f663f48f3eed80c5ab5e0d9d7b2811a469e682bf8210"
 dependencies = [
  "emu198x-common-timex-2068",
 ]
@@ -2889,27 +2889,27 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-timex-ts2068"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c99119467d1d419eeea9584adc2f46d8783d2127999dc6a3084d70bce62ace4b"
+checksum = "5e9d7b8b051b1a1960c1c060bf073a047414c87a8c23a74b5474675a0683edf0"
 dependencies = [
  "emu198x-common-timex-2068",
 ]
 
 [[package]]
 name = "emu198x-machine-toshiba-hx-10"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "24d5b84383ad1a46f130aca1cb794fbf978a5a7f7fce1e6464a41a62ab9dff47"
+checksum = "42d42ff251295b6bb1c7e7781b9be5c57243f16e76c64d2e9ad2be122b06bb90"
 dependencies = [
  "emu198x-common-msx",
 ]
 
 [[package]]
 name = "emu198x-machine-yamaha-cx5m"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7ff7daed4de505daa5d8cb1cd10a846f5d1f9c7e9d3aeb7ccb1895cd1111cdf5"
+checksum = "5349b4bf6e86d455bd3ec2caa10bdadec20238a0810f293f25a07944cc23a47b"
 dependencies = [
  "emu198x-common-msx",
 ]
@@ -3392,9 +3392,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-acorn-bbc-micro"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "729ef1b4772394e659e2c27919e8165161fa81d0f16e5bedf8275b9deb5831cb"
+checksum = "7f5f5e458f25af311e99f4b92e8b6c70b9055ea587a30e27b8e5dbbf7e175099"
 dependencies = [
  "emu198x-common-acorn-bbc-micro",
  "emu198x-common-acorn-cassette",
@@ -3505,9 +3505,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-atari-800xl"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "691de335538ae1db5ade1c2b7dc45a9875e2602cb0dce4c8a0487b5d536db486"
+checksum = "ae4ffbec5ea4300a49506df6bd057d0cc42614e282bc4bd1981608330073994b"
 dependencies = [
  "emu198x-atari-gtia",
  "emu198x-common-atari-800xl",
@@ -3677,9 +3677,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-msx"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9781cc0701c0a3c09e18a7270cc39bdbf59ba08b9360f0eb62ff296362522a27"
+checksum = "34c8208e42b1be5633ceb2e994f40dc4e5ba1277f1bc39df5163e94c6d47a530"
 dependencies = [
  "emu198x-common-msx",
  "emu198x-machine-mitsubishi-ml-f80",
@@ -3833,9 +3833,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-sinclair-zx-spectrum"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "99d6a666c05f74d14261416d77ec4a6e750eaa47c401eb50647478a01658cc08"
+checksum = "7fd2899ba5b39e3f7f0be1c209a86e9811ba9568d39b57c2575abbb6a4e2ff8b"
 dependencies = [
  "emu198x-common-sinclair-zx-spectrum",
  "emu198x-common-sinclair-zx-spectrum-48k-class",
