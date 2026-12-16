@@ -13,11 +13,13 @@
     <button id="run-example" type="button" hidden>Try the demo</button>
     <button id="pause" type="button" hidden>Pause</button>
     <button id="fullscreen" type="button" hidden>Fullscreen</button>
-    <label class="sound"><input id="sound" type="checkbox"> Sound</label>
+    <label id="joystick-label" class="toggle" hidden><input id="joystick" type="checkbox" aria-describedby="joystick-hint"> Joystick</label>
+    <label class="toggle sound"><input id="sound" type="checkbox"> Sound</label>
     <button id="capture-mouse" type="button" hidden disabled aria-pressed="false" aria-describedby="mouse-hint">Capture mouse</button>
   </div>
   <div class="model-controls"><label id="variant-label" hidden>Model <select id="variant"></select></label><label id="slot-label" hidden>Media <select id="slot"></select></label></div>
   <p id="example-description"></p><a id="example-source" hidden>Demo source &amp; licence</a>
+  <p id="joystick-hint" hidden></p>
   <p id="controls-summary"></p>
   <p id="error-help" hidden>Check the model, firmware and supported file formats. <a href="https://emu198x.github.io/downloads/">Download Emu198x for desktop</a>, or use Report a problem below.</p>
   <div class="caption"><span id="model"></span><span id="status" role="status" aria-live="polite"></span></div>

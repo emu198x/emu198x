@@ -34,7 +34,7 @@ class EmulatorPlayer extends HTMLElement {
         const src=this.getAttribute('src');
         const example=src?{url:src,title:this.getAttribute('example-title') || 'Lesson example'}:null;
         const externalSource=this.hasAttribute('external-source');
-        this.cleanup=mountPlayer(root,{...system,selectedVariant,example,externalSource,demo:externalSource?undefined:system.demo},asset,render);
+        this.cleanup=mountPlayer(root,{...system,selectedVariant,example,externalSource,joystick:this.hasAttribute('joystick'),demo:externalSource?undefined:system.demo},asset,render);
       };
       const preferred=readPreferences(system.id).variant;
       render(this.getAttribute('variant') || system.variantAliases?.[id] || (system.variants.some(v=>v.id===preferred)?preferred:undefined));

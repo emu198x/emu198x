@@ -101,6 +101,11 @@ that every title or peripheral works.
 - Firmware/media come from file inputs and stay local. Open ROMs and AROS are
   accepted as user-selected inputs, with distinct compatibility expectations.
 - Computer input uses a physical keyboard. Console families also have touch buttons.
+- The Joystick switch on the C64 and Amiga makes the arrow keys steer and Space
+  fire in control port 2. On the Amiga it starts on and the keys still type. On
+  the C64 it starts off and takes those keys over, because port 2 shares the
+  keyboard's wiring. A page embedding a joystick game starts it on with
+  `<emu198x-player joystick>`.
   Tab leaves the screen. Over an Amiga screen whose pointer the machine can
   find, the pointer follows the cursor; otherwise Amiga mouse capture takes
   relative input and releases with Escape.

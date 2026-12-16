@@ -22,8 +22,9 @@ button:disabled { opacity: .5; cursor: default; }
 :focus-visible { outline: 3px solid var(--player-focus, #3988e8); outline-offset: 3px; }
 canvas:focus-visible { outline-offset: -3px; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .75rem; }
-.sound { display: flex; align-items: center; gap: .5rem; min-height: 44px; padding-inline: .4rem; cursor: pointer; margin-left: auto; }
-.sound input { accent-color: var(--player-focus, #3988e8); width: 1rem; height: 1rem; }
+.toggle { display: flex; align-items: center; gap: .5rem; min-height: 44px; padding-inline: .4rem; cursor: pointer; }
+.sound { margin-left: auto; }
+.toggle input { accent-color: var(--player-focus, #3988e8); width: 1rem; height: 1rem; }
 .caption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; margin-top: .65rem; min-height: 1.5em; font-size: .875rem; line-height: 1.5; color: var(--muted); }
 #status.error { color: var(--player-ink, inherit); font-weight: 600; }
 #firmware-settings { margin-top: 1rem; padding-top: .5rem; border-top: 1px solid var(--line); }
@@ -54,7 +55,7 @@ select { font: inherit; max-width: 100%; min-height: 44px; border: 1px solid var
 :host(:fullscreen) .screen-wrap { max-width: 1200px; margin-inline: auto; }
 #save-status, #firmware-storage-status { margin-top: .5rem; }
 
-#controls-summary { font-size: .875rem; margin-top: .75rem; }
+#controls-summary, #joystick-hint { font-size: .875rem; margin-top: .75rem; }
 #example-description:empty { display: none; }
 #key-bindings { display: grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); gap: .75rem; }
 #key-bindings label { display: flex; flex-direction: column; gap: .25rem; }

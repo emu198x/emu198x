@@ -74,6 +74,7 @@ async function handle({id, command, args = []}) {
         if (type === 'code') (values[1] ? machine.keyDown(values[0]) : machine.keyUp(values[0]));
         else if (type === 'key') machine.key(...values);
         else if (type === 'button') machine.button(...values);
+        else if (type === 'joystick') kind === 'fleet' ? machine.button_on_port(2,...values) : machine.joystick(...values);
         else if (type === 'move') machine.mouse_move(...values);
         else if (type === 'mouse') machine.mouse_button(...values);
         // Steering a guest pointer the machine can find; others ignore it.

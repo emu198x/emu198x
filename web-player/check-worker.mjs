@@ -72,6 +72,7 @@ async function check(kind,roms,media) {
    assert.deepEqual(await rpc('seek','tape-1','previous'),{moved:true,block:0,blocks:2});
    await assert.rejects(rpc('seek','drive-1','next'),/drive-1/);
   }
+  if(kind==='amiga' || kind==='c64') { await rpc('input',[['joystick','up',true],['joystick','fire',true]]);await rpc('step');await rpc('input',[['joystick','up',false],['joystick','fire',false]]);await assert.rejects(rpc('input',[['joystick','sideways',true]]),/joystick/); }
   if(kind==='amiga') { await rpc('input',[['move',13,-7],['mouse','left',true],['mouse','left',false]]); await assert.rejects(rpc('load','adf',new Uint8Array(5))); }
   console.log(`${kind}: boot, frames, stereo audio, input and error handling passed (${frame.width}×${frame.height})`);
  } finally {for(const task of pending.values())clearTimeout(task.timer);await worker.terminate();}
