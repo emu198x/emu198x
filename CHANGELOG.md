@@ -4,6 +4,13 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.59.0] - 2026-12-16
+
+
+### Added
+
+- *(web-player)* Ask for ROM files where the visitor is looking
+
 ## [0.58.0] - 2026-12-16
 
 
