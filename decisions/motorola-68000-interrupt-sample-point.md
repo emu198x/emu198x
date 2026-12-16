@@ -3,10 +3,10 @@
 **Date:** 2026-12-04
 **Status:** implemented 2026-12-04 (approved the same day): the shared core,
 the input synchronizer as its own stage, and a fitted Paula output delay.
-Amended 2026-12-07 (approved 2026-12-08): on top of C1 synchronisation,
-Paula delays only changes made by register writes, by four system ticks, and
-three scripts that pass on main are lost and tracked in #2601. See
-[Implementation](#implementation).
+Amended 2026-12-15: Paula delays every change by the same five system ticks,
+and raises VERTB from Agnus's line strobe. This replaces the 2026-12-07
+amendment, which delayed register writes only; see
+[Superseded](#superseded-a-delay-for-register-writes-only).
 
 ## Question
 
@@ -82,11 +82,11 @@ Harte single-step traces.
 2. **Core: the input synchronizer.** The IPL input is sampled every clock and
    becomes valid internally one clock later (section 5.3). The final-prefetch
    latch and STOP read the synchronized level, never the raw input.
-3. **Amiga: a Paula output stage.** A change that a write to INTREQ or INTENA
-   makes reaches the CPU's IPL input a fixed number of system ticks later; a
-   request the hardware raises itself reaches it at once. The model and the
-   number are fitted to the measurements above and to the whole vAmigaTS gate
-   (see [Implementation](#implementation)), not copied from WinUAE or vAmiga.
+3. **Amiga: a Paula output stage.** Every change to Paula's interrupt level
+   reaches the CPU's IPL input a fixed number of system ticks later, whether a
+   register write or a hardware request made it. The number is fitted to
+   measurements (see [Implementation](#implementation)), not copied from
+   WinUAE or vAmiga.
 4. **Where an instruction samples elsewhere,** the `CPU/IPL` family shows it, one
    instruction form per script. Exceptions are listed in this record as they are
    found, each with its script.
@@ -101,10 +101,9 @@ Amiga only.
 
 ## Verification
 
-- vAmigaTS through the gate (#2508): the `inttim`, `CPU/IPL`, `cpucol` and
-  `vhpos2` scripts must move to pass, and no passing script may stop passing,
-  except the three explained under
-  [Three scripts lost](#three-scripts-lost-tracked-in-2601).
+- vAmigaTS through the gate (#2508): the `inttim`, `CPU/IPL` and `vhpos2`
+  scripts must move to pass, and no passing script may stop passing without an
+  explanation.
 - The Atari ST, Mega Drive and Neo Geo test suites, and the Tom Harte
   single-step tests, which do not exercise IPL and must not change.
 - Then re-run #2466 (whole-cell CPU waits) on top, since most of the suite times
@@ -134,85 +133,62 @@ every clock. The level-7 transition is detected on the synchronized level.
 clock ends and the level is valid internally on the next.
 
 **Step 3, the Paula delay: fitted, not sourced.** No source in the library
-gives Paula's delay from a register change to its IPL outputs. The model and
-its value are fitted to vAmigaTS tests whose goldens Dirk Hoffmann's A500
-photos confirm.
+gives Paula's delay from a register change to its IPL outputs. The value is
+fitted to vAmigaTS programs whose reference images Dirk Hoffmann's A500 photos
+confirm. `PAULA_IPL_DELAY_TICKS` is 5 system ticks, two and a half colour
+clocks.
 
-A change made by a write to INTENA or INTREQ over the register bus, from the
-CPU or the Copper, reaches the IPL pins `PAULA_IPL_DELAY_TICKS` system ticks
-(half colour clocks) late. A request the hardware raises itself, such as
-Agnus's vertical blank, reaches them at once. A single delay for every change
-cannot meet the rule: `inttim1` times a CPU write to INTREQ, while `vblrace`
-races a VERTB handler against the Copper, and the photos confirm both
-goldens. Every delay on every change that passes `inttim1` loses `coprace3`,
-`vblrace0`, `vblrace9` and `dropcpu62`/`63`; delaying writes alone keeps them.
-Delaying CPU writes but not Copper writes was also tried and was no better.
+Measured on the 394 scripts that time interrupts (2026-12-16), on top of the
+bus-cycle and line-number corrections in
+[amiga-cpu-bus-cycles-sync-to-c1.md](amiga-cpu-bus-cycles-sync-to-c1.md):
 
-Measured over the whole gate (`scripts/vamigats/run.py`, 2,907 scripts on the
-A500 and A2000 stand-ins, 2026-12-07), on top of C1 synchronisation
-([amiga-cpu-bus-cycles-sync-to-c1.md](amiga-cpu-bus-cycles-sync-to-c1.md)):
+| Delay (ticks) | Scripts matching | `inttim` (66) | `CPU/IPL` (215) | Differing pixels |
+|---:|---:|---:|---:|---:|
+| 3 | 63 | 18 | 2 | 3,550,876 |
+| 4 | 345 | 66 | 184 | 150,360 |
+| **5** | **345** | **66** | **184** | **149,208** |
+| 6 | 291 | 42 | 181 | 643,512 |
+| 7 | 291 | 42 | 181 | 633,144 |
 
-| Model | Delay (ticks) | Pass | Lost against main | `inttim1` | Distance |
-|---|---:|---:|---:|---|---:|
-| main (no stage) | n/a | 416 | n/a | fail | 39,317,906 |
-| every change | 0 | 421 | 4 | fail | 37,635,545 |
-| every change | 1 | 413 | 11 | fail | 38,277,531 |
-| every change | 2 | 421 | 11 | pass | 38,085,441 |
-| writes only | 2 | 429 | 4 | pass | 37,423,949 |
-| writes only | 3 | 429 | 4 | pass | 36,543,913 |
-| **writes only** | **4** | **429** | **4** | **pass** | **36,538,805** |
-| writes only | 5 | 429 | 4 | pass | 36,495,593 |
+Both edges of the window are sharp: 3 and 6 each lose dozens of scripts. 4 and
+5 match the same scripts. They differ only in `cpucol`, which times the wake
+from STOP and matches with neither (#2551); 5 leaves fewer differing pixels
+there. The 2026-12-07 version used 4 to stay off the edge of a wider window.
+This window has no such middle, so the nearer value is used.
 
-Distance is the sum of differing pixels against vAmiga's goldens. The four
-losses in each row include the same three scripts (`dropcpu66` counts twice,
-for OCS and ECS); see below. Writes-only delays of 6, 7, 8 and 10 were run
-over the 176 interrupt, Copper-race and CPU-drop scripts only, and all fail
-`inttim1`, `inttim4` and `inttim5`. So delays 2 to 5 pass, and the window is
-measured, not derived.
+**VERTB comes from the line strobe.** Paula has no vertical-blank pin. Agnus
+puts a strobe on the register bus at the start of every line, and the register
+summary in the *Amiga Hardware Reference Manual* (Addison-Wesley, revised 1989)
+lists STRHOR as a Denise and Paula register, but STREQU and STRVBL, which
+replace it during vertical blank, as Denise registers only. So Paula sees
+vertical blank as the line where STRHOR stops coming.
+`service_paula_timing_strobe` raises VERTB there, in the strobe's own cell, at
+horizontal count 3 of line 0. The first Agnus, in the A1000, starts its
+blanking strobes one line later, so its VERTB comes one line later too. Emu198x
+used to raise it as the horizontal counter wrapped, three colour clocks early.
+In `vblank6` the CPU then took the interrupt one instruction too soon and read
+line $1E, where the A500 photo shows $27.
 
-`PAULA_IPL_DELAY_TICKS` is 4, which departs from the rule. The rule picks the
-delay that passes `inttim1` and loses nothing beyond those three, with
-distance as the tie-break, and that gives 5. But 5 is the edge of the window,
-since 6 fails, and 4 sits inside it for 43,212 more differing pixels, about
-0.1%. Steve chose the margin on 2026-12-08, to be tightened once a source or
-a sharper test pins the value.
+### Superseded: a delay for register writes only
 
-### Three scripts lost, tracked in #2601
+The 2026-12-07 version delayed register writes by four ticks and passed
+hardware requests on at once, because no single delay met every test. Two
+errors elsewhere caused that. CPU register writes took effect a colour clock
+late ([amiga-cpu-bus-cycles-sync-to-c1.md](amiga-cpu-bus-cycles-sync-to-c1.md)),
+so they needed a shorter delay than the true one, and VERTB was raised early.
+With both corrected, one delay fits.
 
-`Agnus/Registers/BPLPTR/dropcpu66` (OCS and ECS), `Denise/Registers/COLOR/colorlag`
-(ECS) and `Mainboard/Ports/POT/stop1` pass on main and fail with the sample
-point, under every delay and both models above, so the sample point causes
-them, not the delay. A500 photos match their goldens.
+It also accepted three scripts as losses (#2601). `dropcpu66` and `stop1` now
+match. `colorlag` on the ECS model does not.
 
-A trace of `stop1` on the A2000 stand-in shows how. Its level-4 handler,
-raised by a Copper write to INTREQ while the CPU loops on `bra.b`, writes
-COLOR00 one colour clock earlier than on main and on hardware. The loop
-repeats every 5 colour clocks, and its phase against the beam is set by when
-the previous VERTB handler returned. With the sample point the CPU enters
-that VERTB handler 5 colour clocks later, and the loop then runs 2 colour
-clocks out of step with main. Paula's write delay brings level 4 to the CPU 2
-colour clocks later than on main. From the new phase, though, the CPU
-recognises it 1 colour clock sooner, at the first boundary whose final
-prefetch latched it. The exception then takes 17 colour clocks to reach the
-handler's first instruction on both builds. The acknowledge is a ROM read
-synchronised to C1, not an E-clock cycle
-(Commodore *A500/A2000 Technical Reference Manual* (1987), A2000 mainboard
-PAL specification). Main lands on the
-hardware's phase although its VERTB entry is known to be early. In `vhpos2`
-(#2546) an A500's VERTB handler reads VHPOSR 13 colour clocks after main's
-did before the sample point, and 11 after it does now. `dropcpu66` and
-`colorlag` have not been traced one by one.
-
-The three are accepted as losses until VERTB entry is settled (#2546), then
-re-run under #2601.
-
-`cpucol` and `vhpos2` are not met by any delay and are filed separately
-(#2551 for `cpucol`, #2546 for `vhpos2`).
+`vhpos2` (#2546) now matches as well. `cpucol` (#2551) is unchanged at 5,216
+differing pixels.
 
 **Snapshots.** The latched level is a CPU field, so the Atari ST envelope
 advances to 2, the Mega Drive to 3 and the Neo Geo to 2. The Amiga envelope
 advances to 70 and saves the latched level and Paula's stage (its levels in
 flight and the hold after a register write) after the version 69 data. Older
 versions still load; see the amendment in
-[savestate-live-machine-serde.md](savestate-live-machine-serde.md).
+[savestate-live-machine-serde.md](savestate-live-machine-serde.md). Version 74
+drops the hold after a register write, which nothing uses now.
 

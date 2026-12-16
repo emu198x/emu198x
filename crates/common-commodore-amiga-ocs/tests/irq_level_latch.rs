@@ -71,6 +71,11 @@ fn run_to_next_frame_start(
     let target = amiga.agnus().vbl_count + 1;
     for _ in 0..=PAL_FRAME_TICKS {
         if amiga.agnus().vbl_count == target {
+            // Paula raises VERTB when line zero's strobe reaches it, in cell
+            // 3 of the line.
+            for _ in 0..8 {
+                amiga.tick();
+            }
             return;
         }
         amiga.tick();
