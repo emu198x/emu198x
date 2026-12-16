@@ -18,6 +18,13 @@
 //!   system ticks late. Approved
 //!   2026-12-07; see
 //!   `decisions/motorola-68000-interrupt-sample-point.md`.
+//! - `own-bus-cell/`: a stock 68000 bus cycle uses the cell of the CCK it is
+//!   made in, the line number steps two CCKs after the horizontal counter
+//!   wraps, Paula delays every interrupt change alike and takes VERTB from
+//!   the line strobe, and save version 74 holds the state they need.
+//!   Approved 2026-12-16; see
+//!   `decisions/amiga-cpu-bus-cycles-sync-to-c1.md` and
+//!   `decisions/motorola-68000-interrupt-sample-point.md`.
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
@@ -34,53 +41,6 @@ pub fn decode(output: &[u8]) -> (Vec<Field>, [u8; 32]) {
     postcard::from_bytes(output).expect("observation stream")
 }
 
-/// Compare the full final save with a frozen hash. Version 71 appends a
-/// single zero byte when ERSY holds no latch, and version 72 another when no
-/// Copper jump is pending. Version 73 adds a five-byte B shifter tail.
-/// Recreate the version-72, version-71 and version-70 bytes for
-/// older hashes so the original expectations still check every field.
-///
-/// Before version 72, a Copper jump strobed with Copper DMA off loaded the
-/// program counter at once. A save made while such a jump is pending is also
-/// compared as `jump_taken`, the same save with the jump taken, which is what
-/// those versions stored.
-pub fn matches_final_save(
-    current: &[u8],
-    jump_taken: &[u8],
-    actual: [u8; 32],
-    expected: [u8; 32],
-) -> bool {
-    use sha2::{Digest, Sha256};
-
-    if actual == expected {
-        return true;
-    }
-    [current, jump_taken].into_iter().any(|save| {
-        if save.first() != Some(&73) {
-            return false;
-        }
-        let Some(len) = save.len().checked_sub(5) else {
-            return false;
-        };
-        let mut body = &save[..len];
-        for version in [72_u8, 71, 70] {
-            let hash: [u8; 32] = Sha256::new()
-                .chain_update([version])
-                .chain_update(&body[1..])
-                .finalize()
-                .into();
-            if hash == expected {
-                return true;
-            }
-            let Some((&0, older)) = body.split_last() else {
-                return false;
-            };
-            body = older;
-        }
-        false
-    })
-}
-
 /// One approved re-freeze: its directory and the only differences it may
 /// make to the continuation beneath it.
 struct Layer {
@@ -89,7 +49,7 @@ struct Layer {
 }
 
 /// Oldest first. A new correction appends its layer.
-const LAYERS: [Layer; 3] = [
+const LAYERS: [Layer; 4] = [
     Layer {
         directory: "long-fields",
         shape: assert_long_field_shape,
@@ -100,6 +60,10 @@ const LAYERS: [Layer; 3] = [
     },
     Layer {
         directory: "ipl-sample-point",
+        shape: assert_guest_progress_shape,
+    },
+    Layer {
+        directory: "own-bus-cell",
         shape: assert_guest_progress_shape,
     },
 ];
@@ -271,7 +235,8 @@ pub fn assert_long_field_shape(suite: &str, key: &str, original: &[u8], current:
 }
 
 /// The only differences a change to the guest CPU's progress may make to a
-/// continuation: C1 synchronisation, and the interrupt sample point.
+/// continuation: C1 synchronisation, the interrupt sample point, and the cell
+/// a bus cycle uses.
 ///
 /// The guest's 68000 makes different progress per field, and nothing in the
 /// probe's picture, audio or field timing depends on that progress. On the
