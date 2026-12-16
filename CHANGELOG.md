@@ -4,6 +4,14 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.57.0] - 2026-12-16
+
+
+### Fixed
+
+- *(amiga)* Keep a sprite on when its DMA starts between its two fetches
+- **Breaking** — *(c64)* Let some SID voices survive a quick retrigger at sustain 15. A C64 or C128 state saved by an earlier build no longer restores. Snapshots are now version 24; v0.55.0 and v0.56.0 write version 23.
+
 ## [0.56.0] - 2026-12-16
 
 
