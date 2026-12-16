@@ -1213,9 +1213,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-acorn-bbc-micro"
-version = "0.53.3"
+version = "0.53.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c90acb474032002664ad308e269759c09f9a11006275ace3bfc58d586638d014"
+checksum = "8056e49663dfd90c654caa5c7a70faabcb94966c7a9674e5f7f3ae3e75137ce9"
 dependencies = [
  "emu198x-common-acorn-cassette",
  "emu198x-mos-6502",
@@ -1897,27 +1897,27 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-acorn-bbc-master-128"
-version = "0.53.3"
+version = "0.53.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "96defb3041e174bef90ad7fba01bf158c6ff2c9890b4e8219d3eae223227283f"
+checksum = "c2d603e544f83df7f87c7ad7964db09a919e3f0b5af1d42051443dc1baf896c3"
 dependencies = [
  "emu198x-common-acorn-bbc-micro",
 ]
 
 [[package]]
 name = "emu198x-machine-acorn-bbc-micro"
-version = "0.53.3"
+version = "0.53.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9496b29f90fe828ed80d1cd4ee7f50d2cd6149b7131024512572647e6605d593"
+checksum = "1f93745d5ce643e32958b873e7f720b6931a23c1d701515ec92b969bd861be63"
 dependencies = [
  "emu198x-common-acorn-bbc-micro",
 ]
 
 [[package]]
 name = "emu198x-machine-acorn-bbc-micro-b-plus"
-version = "0.53.3"
+version = "0.53.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dc846b650b8cb6fff92b97ee0e065cb73572e3935cdb02b0a58bdfb850b0d665"
+checksum = "6140ac8bc2449686378c17680c2ddfa15c757579c2041f7000511c41dcf5124c"
 dependencies = [
  "emu198x-common-acorn-bbc-micro",
 ]
@@ -3392,9 +3392,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-acorn-bbc-micro"
-version = "0.53.3"
+version = "0.53.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "729ef1b4772394e659e2c27919e8165161fa81d0f16e5bedf8275b9deb5831cb"
+checksum = "f49770394e91264cbd580dfe2da377eb758387399b1e91fdb39895c7190d314b"
 dependencies = [
  "emu198x-common-acorn-bbc-micro",
  "emu198x-common-acorn-cassette",
@@ -4492,7 +4492,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -5091,7 +5091,7 @@ dependencies = [
  "gobject-sys",
  "libc",
  "system-deps",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -6929,7 +6929,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -7880,7 +7880,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
