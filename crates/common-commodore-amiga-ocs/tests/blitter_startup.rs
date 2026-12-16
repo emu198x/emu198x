@@ -132,6 +132,11 @@ fn a1000_machine_hides_busy_until_first_grant_without_completing_or_interrupting
         assert!(guard < 2_000, "A1000 DMACONR completion hold never cleared");
     }
     assert_eq!(a1000.read_word(DMACONR) & BBUSY, 0);
+    // The blit finished one CCK ago, and INTREQ shows it two CCKs after that.
+    for _ in 0..2 {
+        assert_eq!(a1000.read_word(INTREQR) & INT_BLIT, 0);
+        a1000.tick();
+    }
     assert_ne!(a1000.read_word(INTREQR) & INT_BLIT, 0);
 }
 

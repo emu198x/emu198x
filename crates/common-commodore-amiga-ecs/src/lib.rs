@@ -15,7 +15,7 @@ use common_commodore_amiga::driver::{AmigaDriver, CpuBoundary};
 pub use common_commodore_amiga::{
     AMIGA_CPU_BOUNDARY_QUEUE_CAPACITY, AmigaInputDiagnosticSnapshot, AmigaMemoryWriteRecord,
     AmigaMemoryWriteSource, AmigaSchedulerDiagnosticSnapshot, AmigaTrackStreamDiagnosticSnapshot,
-    PaulaIplStage,
+    BlitterInterruptStage, PaulaIplStage,
 };
 use common_commodore_amiga::{ActiveCpu, CpuClock, CpuDomainPhase, cia, copper, memory, rtc};
 
@@ -261,6 +261,8 @@ pub struct EcsCore<C: Configuration> {
     prev_cia_b_irq: bool,
     /// Paula's IPL output stage: the levels on their way to the CPU.
     paula_ipl: PaulaIplStage,
+    /// Blitter interrupts between Agnus and INTREQ.
+    blitter_interrupt: BlitterInterruptStage,
     e_clock_phase: u64,
     /// Bounded instruction-boundary observations. This diagnostic queue is
     /// intentionally excluded from machine snapshots.
@@ -409,6 +411,9 @@ pub struct AmigaEcsSnapshot {
     e_clock_phase: u64,
     #[serde(with = "common_commodore_amiga::paula_ipl::stage_field")]
     paula_ipl: PaulaIplStage,
+    /// Blitter interrupts between Agnus and INTREQ.
+    #[serde(with = "common_commodore_amiga::blitter_interrupt::stage_field")]
+    blitter_interrupt: BlitterInterruptStage,
 }
 
 impl AmigaEcsSnapshot {
@@ -512,6 +517,17 @@ impl AmigaEcsSnapshot {
     /// Install Paula's IPL output stage read from the runtime envelope.
     pub fn set_paula_ipl_stage(&mut self, stage: PaulaIplStage) {
         self.paula_ipl = stage;
+    }
+
+    /// Blitter interrupts between Agnus and INTREQ.
+    #[must_use]
+    pub fn blitter_interrupt_stage(&self) -> BlitterInterruptStage {
+        self.blitter_interrupt
+    }
+
+    /// Replace the blitter interrupts between Agnus and INTREQ.
+    pub fn set_blitter_interrupt_stage(&mut self, stage: BlitterInterruptStage) {
+        self.blitter_interrupt = stage;
     }
 }
 
@@ -688,6 +704,7 @@ impl<C: Configuration> EcsCore<C> {
             prev_cia_a_irq: false,
             prev_cia_b_irq: false,
             paula_ipl: PaulaIplStage::settled(0),
+            blitter_interrupt: BlitterInterruptStage::default(),
             e_clock_phase: 0,
             cpu_boundaries: VecDeque::new(),
             debug_reg_read_counts: std::collections::HashMap::new(),
@@ -2232,6 +2249,7 @@ impl<C: Configuration> EcsCore<C> {
             prev_cia_b_irq: self.prev_cia_b_irq,
             e_clock_phase: self.e_clock_phase,
             paula_ipl: self.paula_ipl,
+            blitter_interrupt: self.blitter_interrupt,
         }
     }
 
@@ -2284,6 +2302,7 @@ impl<C: Configuration> EcsCore<C> {
         self.prev_cia_b_irq = snap.prev_cia_b_irq;
         self.e_clock_phase = snap.e_clock_phase;
         self.paula_ipl = snap.paula_ipl;
+        self.blitter_interrupt = snap.blitter_interrupt;
 
         self.debug_reg_read_counts.clear();
         self.debug_peak_intena = 0;
@@ -2686,6 +2705,10 @@ impl<C: Configuration> AmigaDriver for EcsCore<C> {
     fn end_paula_ipl_tick(&mut self) {
         let level = self.paula.compute_ipl();
         self.paula_ipl.end_system_tick(level);
+    }
+
+    fn blitter_interrupt_stage_mut(&mut self) -> &mut BlitterInterruptStage {
+        &mut self.blitter_interrupt
     }
 
     fn dispatch_bus(&mut self, tx: &BusTransaction) -> BusResponse {

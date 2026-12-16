@@ -87,10 +87,20 @@ fn blit_drains_over_ccks_sets_bbusy_then_completes() {
         0,
         "final D must still be pending when DMACONR first reports idle",
     );
+    // DMACONR goes idle the CCK after the last main cycle's admission.
+    // INTREQ shows the interrupt two CCKs after that.
+    for _ in 0..2 * 2 {
+        assert_eq!(
+            amiga.read_word(INTREQR) & INT_BLIT,
+            0,
+            "INTREQ shows the interrupt after its delay, not before",
+        );
+        amiga.tick();
+    }
     assert_ne!(
         amiga.read_word(INTREQR) & INT_BLIT,
         0,
-        "INT_BLIT source fires at pre-AGA main completion",
+        "INT_BLIT follows pre-AGA main completion",
     );
 
     while amiga.agnus().blitter_busy {

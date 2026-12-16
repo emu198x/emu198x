@@ -14,6 +14,7 @@
 //! pattern. See Seam 1 of
 //! `decisions/amiga-full-family-architecture-review.md`.
 
+pub mod blitter_interrupt;
 pub mod board;
 pub mod c1_sync;
 pub mod cia;
@@ -44,5 +45,6 @@ pub use driver::{
     AmigaTrackStreamDiagnosticSnapshot, CpuBoundary,
 };
 
+pub use blitter_interrupt::{BLITTER_INTERRUPT_DELAY_CCKS, BlitterInterruptStage};
 pub use paula_ipl::{PAULA_IPL_DELAY_TICKS, PaulaIplStage};
 pub use ram_config::RamConfig;

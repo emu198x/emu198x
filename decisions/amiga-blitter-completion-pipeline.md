@@ -117,12 +117,16 @@ without first draining that pipeline, as defined by
 [Register writes during an active blit](amiga-mid-blit-register-writes.md).
 
 Blitter-nasty ownership is stage-aware rather than a synonym for the
-longer internal drain. The internal result stage does not own a
-chip-bus cell. This releases pre-AGA nasty ownership at main finish and
-also leaves Alice's internal `F`/`F+1` stages unallocated while its
-source remains delayed. A later final D transfer records actual same-CCK
-chip-bus use, so a CPU chip-RAM access cannot reuse that transfer's
-cell.
+longer internal drain. The result stage uses no chip-bus cell, so it owns
+none. The final D write that follows it is an ordinary blitter transfer:
+with `BLTPRI` set it takes the first cell that DMA leaves free, ahead of a
+waiting CPU. Until 2026-12-16 Emu198x dropped the priority at main finish, so
+the CPU could take that cell and push the write one cell later.
+
+The blit on line $6C of vAmigaTS `irqtim15` shows the difference. On the A500
+photo, the mark the CPU paints after the interrupt sits where it would if the
+CPU had waited for the write. Without the priority, no interrupt delay from
+one to seven CCKs puts it there.
 
 The source interrupt is emitted once:
 
@@ -130,9 +134,49 @@ The source interrupt is emitted once:
 - at elapsed `F+2` for AGA area blits with D, independently of D admission; and
 - at `F` for line blits and area blits without D on every revision.
 
-This is the Agnus/Alice source event. It is not a claim that
-`INTREQR.INTF_BLIT`, the interrupt encoder or the CPU interrupt-priority
-input changes on the same CCK.
+This is the Agnus/Alice source event. `INTREQ` shows it later.
+
+### From Agnus to INTREQ
+
+`INTREQ` shows the blitter's request three CCKs after the blit's last main
+cycle is admitted to the bus. That holds for copies with any mix of channels,
+for fills and for lines. It does not depend on the final D write: when that write waits for
+the bus, the interrupt does not.
+
+*Agnus MOS Logic* (Amiga Corporation, 1983) shows why. On sheet 6, "Blitter
+status", the signal that ends a blit, `BRF`, does two things. It clears the
+busy flag, and it sets the latch that drives the `INT3*` pin into Paula.
+Nothing from the final D write reaches either. The sheet describes a
+pre-production design and gives no clock counts, and it does not show Paula's
+input.
+
+The figure of three is measured, from Dirk W. Hoffmann's A500 ECS photos of
+vAmigaTS `Agnus/Blitter/irqtim`. The Copper starts 105 blits of different
+shapes and phases per test, and the CPU paints a mark when it takes the
+interrupt. In the 22 tests that use ordinary blits, all 105 marks match the
+photo once the delay and the priority rule above are both in place.
+
+Against vAmiga's reference images, the two changes contribute as follows:
+
+| Interrupt | Final D write | Differing pixels, 29 tests | Tests that match |
+|---|---|---:|---:|
+| At Agnus's source event | No priority | 42,976 | 0 |
+| Three CCKs after the last admission | No priority | 7,616 | 21 |
+| **Three CCKs after the last admission** | **Priority** | **0** | **29** |
+
+Seven of the 29 match vAmiga but not the photo: `irqtim1l`, `irqtim11l1`,
+`irqtim11l3`, `irqtim11l4`, `irqtim15l1`, `irqtim15l3` and `irqtim15l4`. They
+draw lines with a blit width other than two words. The suite's own notes say
+vAmiga gets those widths wrong, and the photos show that Emu198x does too
+([#2791](https://github.com/emu198x/emu198x/issues/2791)).
+
+Alice raises its source later for a D-enabled area blit (the table above).
+Emu198x counts the same three CCKs from that source, so `INTREQ` changes two
+CCKs after `DMACONR` goes idle. No photo checks that
+([#2794](https://github.com/emu198x/emu198x/issues/2794)).
+
+`BlitterInterruptStage` holds the requests on their way. It is Amiga-only and
+lives with the machine, not in the Agnus crate, because it spans two chips.
 
 BZERO follows result generation, not destination writeback. A
 D-disabled area blit therefore produces its final BZERO value at `F`
@@ -241,8 +285,6 @@ or performs a `MOVE`.
 
 This decision does not define:
 
-- propagation from the blitter source event through Paula's
-  `INTREQ` latch, the interrupt encoder and CPU IPL;
 - exact physical memory-service offsets in the shared DMA request pipeline;
 - exact channel-pipeline effects of changing pointer, mask, modulo, control or
   data registers during an active blit;
@@ -285,8 +327,10 @@ Reject these patterns:
 - clearing internal busy while a result or final D stage remains;
 - using one completion flag for internal drain, `DMACONR` and Copper
   BFD;
-- treating an internal completion stage as a nasty-owned chip-bus
-  transfer;
+- treating the internal result stage as a nasty-owned chip-bus transfer;
+- letting the CPU take a free cell from a pending final D write while
+  `BLTPRI` is set;
+- tying `INTREQ`'s BLIT bit to the final D write;
 - delaying the pre-AGA source interrupt until the final D write;
 - emitting the AGA D-channel source interrupt at the earlier main
   finish;

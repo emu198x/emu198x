@@ -108,8 +108,12 @@ fn bltsize_write_raises_blit_ipl_3_when_enabled() {
     amiga.poke_word(0x00DF_F058, (1 << 6) | 1);
 
     run_blit_to_completion(&mut amiga);
-    // One more tick settles the IPL from the now-pending INT_BLIT.
-    amiga.tick();
+    // The request still has to reach INTREQ, then the IPL pins.
+    for _ in 0..2 * u32::from(common_commodore_amiga::BLITTER_INTERRUPT_DELAY_CCKS)
+        + common_commodore_amiga::PAULA_IPL_DELAY_TICKS
+    {
+        amiga.tick();
+    }
     assert_eq!(amiga.cpu().ipl, 3, "INT_BLIT → IPL 3 per HRM");
 }
 

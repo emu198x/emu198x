@@ -58,6 +58,15 @@ fn aga_blit_drains_over_ccks_sets_bbusy_then_completes() {
 
     assert!(ticks > 0, "blit must take real chip cycles");
     assert_eq!(chip_word(&amiga, dst), 0xCAFE, "A→D copy must land");
+    // Alice clears BBUSY the CCK after its finish. INTREQ follows two later.
+    for _ in 0..2 * 2 {
+        assert_eq!(
+            amiga.read_word(INTREQR) & INT_BLIT,
+            0,
+            "INTREQ shows the interrupt after its delay, not before"
+        );
+        amiga.tick();
+    }
     assert_ne!(
         amiga.read_word(INTREQR) & INT_BLIT,
         0,

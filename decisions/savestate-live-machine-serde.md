@@ -246,6 +246,12 @@ each of the last two CCKs ended
 ([amiga-sprite-dma-lifecycle.md](amiga-sprite-dma-lifecycle.md)). Versions 66
 to 74 still load, and take the current setting for both.
 
+Version 76 (2026-12-16) appends the blitter interrupts that Agnus has raised
+and `INTREQ` does not show yet
+([amiga-blitter-completion-pipeline.md](amiga-blitter-completion-pipeline.md)).
+Versions 66 to 75 still load, with none in flight: they were saved with
+`INTREQ` already set.
+
 ## MC68000 interrupt sample-point amendment
 
 An instruction takes an interrupt on the level synchronized when its final
