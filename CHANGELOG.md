@@ -4,6 +4,18 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.58.0] - 2026-12-16
+
+
+### Added
+
+- *(web)* Let a page read and write a machine's memory
+
+
+### Fixed
+
+- *(amiga)* Raise the blitter interrupt when an A500 does
+
 ## [0.57.0] - 2026-12-16
 
 
