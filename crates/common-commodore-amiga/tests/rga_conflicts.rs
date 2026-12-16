@@ -16,6 +16,13 @@ fn edge(chip: &mut Agnus) {
         chip.sample_bitplane_dma_address(request);
     }
 }
+/// The reference starts Alice's refresh pointer at all ones. A1200 photographs
+/// rule that out as a starting value, so load it here to compare the rest.
+fn start_refresh_where_reference_does(chip: &mut Agnus) {
+    if chip.agnus_id >= 0x2300 {
+        chip.write_refptr(0xffff);
+    }
+}
 fn replay(chip: &Agnus) -> Agnus {
     chip.dma_pipeline()
         .validate()
@@ -54,6 +61,7 @@ fn combined_bitplane_refresh_service_matches_all_compiled_reference_rows() {
             1 => 1,
             _ => 3,
         };
+        start_refresh_where_reference_does(&mut chip);
         edge(&mut chip);
         assert!(chip.admit_refresh_dma(DmaTransfer {
             target: DmaTransferTarget::Refresh,
@@ -132,9 +140,18 @@ fn combined_bitplane_refresh_service_matches_all_compiled_reference_rows() {
             assert_eq!(r[9], 0);
         }
         assert_eq!(chip.refresh_dma_pointer(), r[6]);
+        // The reference steps an Alice bitplane whose data strobe was
+        // suppressed. A1200 photographs of vAmigaTS `doublematch1` show that
+        // Alice does not.
+        let bitplane_after = if r[0] == 2 && !data_selected {
+            assert_eq!(r[7], r[5] + (2 << r[1]), "reference step");
+            r[5]
+        } else {
+            r[7]
+        };
         assert_eq!(
-            chip.bpl_pt[r[2] as usize], r[7],
-            "reference combined pointer effect"
+            chip.bpl_pt[r[2] as usize], bitplane_after,
+            "combined pointer effect"
         );
         assert_eq!(chip.claim_dma_service(), None);
         chip = replay(&chip);
@@ -174,6 +191,7 @@ fn combined_sprite_refresh_service_matches_all_compiled_reference_rows() {
             1 => 1 << 2,
             _ => 3 << 2,
         };
+        start_refresh_where_reference_does(&mut chip);
         edge(&mut chip);
         assert!(chip.admit_refresh_dma(DmaTransfer {
             target: DmaTransferTarget::Refresh,

@@ -113,11 +113,33 @@ The FS-UAE reference corpus agrees with this logic on every request in the
 scenarios that leave a run alone. It disagrees where a scenario clears BPLEN or
 the vertical window mid-line, and the photographs decide those.
 
-On an A1200, `diwv9`, `diwv15`, `onoff1` and `reenable1` match their
-photographs. `diwv12` to `diwv14` do not yet: a late fetch there lands on a
-refresh slot, and Alice treats its pointer differently from an 8372A
-(emu198x/emu198x#2799). There is no A1200 photograph of the DMACON tests, so
-for Alice that delay is carried over from the 8372A.
+On an A1200, `diwv9`, `diwv12` to `diwv15`, `onoff1` and `reenable1` match
+their photographs. There is no A1200 photograph of the DMACON tests, so for
+Alice that delay is carried over from the 8372A.
+
+### A late fetch on a refresh slot
+
+A run that starts late can still be fetching when the next line's refresh slots
+begin. What the shared slot does depends on the chip:
+
+| Chip | Address | The plane's pointer afterwards |
+|---|---|---|
+| Original Agnus, 8372A | the refresh pointer | the refresh pointer, stepped |
+| Alice | the plane's pointer OR the refresh pointer | the same address, not stepped |
+
+Alice writes that address back to the refresh pointer too, so a second clash on
+the line can hand one plane's address to another. Photographs of an A1200 fix
+each part:
+
+- in `diwv12` and `diwv13` plane 1 loses a fetch and its column stays put, so
+  the refresh pointer adds no bits of its own and does not start at all ones;
+- in `diwv14` both planes clash, and plane 1 comes out at plane 2's address;
+- in `doublematch1` three lines in a row show the same words, so the shared
+  slot does not step the pointer.
+
+FS-UAE starts Alice's refresh pointer at all ones and steps the plane. The
+photographs rule both out. No A1200 photograph shows a sprite in a refresh
+slot, so a sprite there still steps as FS-UAE has it.
 
 ## Deferred behaviour
 
