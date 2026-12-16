@@ -117,6 +117,26 @@ On an A1200, `diwv9`, `diwv12` to `diwv15`, `onoff1` and `reenable1` match
 their photographs. There is no A1200 photograph of the DMACON tests, so for
 Alice that delay is carried over from the 8372A.
 
+### A run that misses DDFSTOP
+
+When DDFSTOP never matches, the hard window closes the gate at `$D7` and the run
+ends one fetch unit later. The DDF latch stays set, so the gate opens again at
+`$18` on the next line and the picture starts at the left edge. A DDFSTRT match
+during that run changes nothing. When DDFSTOP comes before DDFSTRT, one line
+holds two runs: `$18` to DDFSTOP, then DDFSTRT to the right limit.
+
+The A500 8372A photographs of vAmigaTS `hwstop1` to `hwstop8`, `oldhwstop1` to
+`oldhwstop4` and `single1` to `single5` show all of this, and Emu198x draws the
+same picture down to the last line. That line is a separate Denise question
+(emu198x/emu198x#2815). The `hwstop2` and `hwstop4` photographs also have red
+lines below it that the current programs cannot draw, so they were probably
+taken with an earlier version. The A1200 photographs of `hwstop1`, `single1` and
+`single5` match as well.
+
+These pictures first looked like an 8372A with no fixed right limit
+(emu198x/emu198x#2490). The limit is there. What Emu198x lacked was the restart
+at `$18`, and then a Denise whose shifter loads ignore DDFSTRT.
+
 ### A late fetch on a refresh slot
 
 A run that starts late can still be fetching when the next line's refresh slots
@@ -145,19 +165,12 @@ slot, so a sprite there still steps as FS-UAE has it.
 
 This decision implements only the right-hand `$D8` event.
 
-The enhanced `$18` opening edge cannot be represented faithfully by the
-current `ddf_start_match` field because that field records both a comparator
-event and the effective fetch-phase origin. A complete enhanced sequencer
-needs separate soft-enable, hard-window, run-origin and terminal state. That
-state is also required for multiple data-fetch regions in one line.
+The run logic amendment above has since added the `$18` opening edge, several
+runs on one line, and DDFSTOP before or equal to DDFSTRT.
 
 The following remain deferred:
 
-- the enhanced `$18` hard-window opening event;
-- multiple enhanced DDF regions;
 - live same-edge hard-limit control-write latency;
-- register-equal comparators with a pre-existing run, and
-  stop-before-start comparators;
 - AGA wide-fetch terminal states;
 - exact modulo timing.
 

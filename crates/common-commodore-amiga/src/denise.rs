@@ -832,17 +832,13 @@ impl<C: DeniseChip> Denise<C> {
             //
             // Denise copies a BPL1DAT word into its shifters when its own
             // horizontal counter matches BPLCON1, so the copy keeps to a
-            // 16-pixel grid fixed to the raster, not to DDFSTRT. The A500
+            // 16-pixel grid fixed to that counter, not to DDFSTRT. The A500
             // photos of vAmigaTS Agnus/DDF/DDF ddf1, ddf3 and ddf5 show a lores
             // picture fetched from $3C starting where one fetched from $40
-            // does (#2489). The comparator therefore counts from the start of
-            // the line: the distance from the DDF start plus the DDF start
-            // itself. For a DDFSTRT on the fetch grid this is the same phase
-            // as the DDF-relative count.
-            let shift_load_x = match raster_ddf_start {
-                Some(start) => pipeline_x + u32::from(start) * 2,
-                None => beam_x_lores,
-            };
+            // does (#2489). In hwstop1 and single1 DDFSTRT matches while a
+            // fetch is already running, and the picture carries on unbroken
+            // (#2490).
+            let shift_load_x = beam_x_lores;
             let output = if !raster_vertical_diw_active
                 && retain_lores_tail
                 && self.last_begin_line == Some(raster_vpos)

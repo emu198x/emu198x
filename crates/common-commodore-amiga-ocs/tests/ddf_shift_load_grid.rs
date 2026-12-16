@@ -4,6 +4,10 @@
 //! ddf1, ddf3 and ddf5 show a lores picture fetched from $3C starting where
 //! one fetched from $40 does, 16 pixels right of one fetched from $38.
 //! In hires the grid is 16 hires pixels, so $3C sits half-way. (#2489)
+//!
+//! A fetch that misses DDFSTOP stops at the fixed right limit, and an 8372A
+//! starts it again at $18 on the next line. DDFSTRT then matches in mid-run.
+//! The A500 ECS photos of hwstop1 and single1 show no break there. (#2490)
 
 #[allow(dead_code)]
 mod support;
@@ -23,9 +27,13 @@ fn parked_cpu_rom() -> Vec<u8> {
     rom
 }
 
-/// First framebuffer column on `ROW` showing playfield colour 1.
-fn first_playfield_column(ddfstrt: u16, hires: bool) -> u32 {
-    let mut amiga = AmigaOcs::with_ram_config(parked_cpu_rom(), RamConfig::bare());
+/// The framebuffer columns on `ROW`, true where they show playfield colour 1.
+fn playfield_row<C: common_commodore_amiga_ocs::Configuration>(
+    mut amiga: common_commodore_amiga_ocs::OcsCore<C>,
+    ddfstrt: u16,
+    ddfstop: u16,
+    hires: bool,
+) -> Vec<bool> {
     amiga.poke_byte(0x00BF_E201, 0x03); // drop the ROM overlay
     amiga.poke_byte(0x00BF_E001, 0x02);
     for offset in (0..0x2_0000).step_by(2) {
@@ -39,7 +47,7 @@ fn first_playfield_column(ddfstrt: u16, hires: bool) -> u32 {
     amiga.poke_word(0x00DF_F0E2, BITPLANE_BASE as u16);
     amiga.poke_word(0x00DF_F108, 0);
     amiga.poke_word(0x00DF_F092, ddfstrt);
-    amiga.poke_word(0x00DF_F094, 0x00C0);
+    amiga.poke_word(0x00DF_F094, ddfstop);
     amiga.poke_word(0x00DF_F08E, 0x2C41);
     amiga.poke_word(0x00DF_F090, 0xF4C1);
     amiga.poke_word(0x00DF_F096, 0x8300);
@@ -48,9 +56,18 @@ fn first_playfield_column(ddfstrt: u16, hires: bool) -> u32 {
     }
 
     let (width, _) = amiga.denise().framebuffer_size();
-    let row = &amiga.denise().framebuffer()[(ROW * width) as usize..((ROW + 1) * width) as usize];
-    row.iter()
-        .position(|&pixel| pixel & 0x00FF_FFFF == 0x00FF_FFFF)
+    amiga.denise().framebuffer()[(ROW * width) as usize..((ROW + 1) * width) as usize]
+        .iter()
+        .map(|&pixel| pixel & 0x00FF_FFFF == 0x00FF_FFFF)
+        .collect()
+}
+
+/// First framebuffer column on `ROW` showing playfield colour 1.
+fn first_playfield_column(ddfstrt: u16, hires: bool) -> u32 {
+    let amiga = AmigaOcs::with_ram_config(parked_cpu_rom(), RamConfig::bare());
+    playfield_row(amiga, ddfstrt, 0x00C0, hires)
+        .iter()
+        .position(|&lit| lit)
         .expect("the playfield should reach the framebuffer") as u32
 }
 
@@ -73,4 +90,25 @@ fn a_hires_picture_fetched_from_3c_starts_half_way() {
 
     assert_eq!(at_3c - at_38, 16);
     assert_eq!(at_40 - at_3c, 16);
+}
+
+#[test]
+fn ddfstrt_matching_during_a_run_leaves_no_hole() {
+    for hires in [false, true] {
+        for ddfstrt in [0x40, 0x60, 0x80, 0xB0] {
+            let amiga = AmigaOcs::with_fat_agnus_ram_config(parked_cpu_rom(), RamConfig::bare());
+            let row = playfield_row(amiga, ddfstrt, 0x00FE, hires);
+            let first = row.iter().position(|&lit| lit).expect("a picture");
+            let last = row.iter().rposition(|&lit| lit).expect("a picture");
+
+            assert!(
+                last - first > 600,
+                "${ddfstrt:X}: the fetch should restart at $18, not at DDFSTRT"
+            );
+            assert!(
+                row[first..=last].iter().all(|&lit| lit),
+                "${ddfstrt:X}, hires {hires}: the picture has a hole"
+            );
+        }
+    }
 }
