@@ -524,6 +524,17 @@ impl<C: Configuration> OcsSnapshot<C> {
         self.agnus.restore_blitter_b_shift_latch(latch);
     }
 
+    /// Whether sprite DMA was enabled as each of the last two CCKs ended.
+    #[must_use]
+    pub fn sprite_enable_history(&self) -> [bool; 2] {
+        self.agnus.sprite_enable_history()
+    }
+
+    /// Restore that history, or take the current setting if a save lacks it.
+    pub fn restore_sprite_enable_history(&mut self, history: Option<[bool; 2]>) {
+        self.agnus.restore_sprite_enable_history(history);
+    }
+
     /// The beam readback held by ERSY, stored in the runtime envelope.
     #[must_use]
     pub fn ersy_beam_readback(&self) -> Option<[u16; 2]> {

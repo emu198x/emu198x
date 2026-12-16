@@ -420,6 +420,17 @@ impl AmigaA1200Snapshot {
         self.agnus.restore_blitter_b_shift_latch(latch);
     }
 
+    /// Whether sprite DMA was enabled as each of the last two CCKs ended.
+    #[must_use]
+    pub fn sprite_enable_history(&self) -> [bool; 2] {
+        self.agnus.sprite_enable_history()
+    }
+
+    /// Restore that history, or take the current setting if a save lacks it.
+    pub fn restore_sprite_enable_history(&mut self, history: Option<[bool; 2]>) {
+        self.agnus.restore_sprite_enable_history(history);
+    }
+
     /// The beam readback held by ERSY, stored in the runtime envelope.
     #[must_use]
     pub fn ersy_beam_readback(&self) -> Option<[u16; 2]> {
@@ -3378,6 +3389,8 @@ mod bus_plan_dispatch_tests {
         amiga.agnus.tick_cck();
         assert!(amiga.agnus.programmed_vblank_stop_event());
         amiga.agnus.hpos = 0x16; // reserve SPR0 at h23, address h24, service h25
+        // Sprites were already on before the beam got here.
+        amiga.agnus.restore_sprite_enable_history(None);
         amiga.agnus.spr_pt[0] = 0x0000_2000;
         amiga.poke_word(0x0000_2000, 0x4100);
         amiga.cck_phase = 0;
@@ -3454,6 +3467,8 @@ mod bus_plan_dispatch_tests {
         amiga.poke_word(0x00DF_F096, 0x8220); // SETCLR | DMAEN | SPREN
         amiga.agnus.vpos = 30;
         amiga.agnus.hpos = 0x1A; // SPR1 first reservation h27
+        // Sprites were already on before the beam got here.
+        amiga.agnus.restore_sprite_enable_history(None);
         amiga.cck_phase = 0;
         for _ in 0..5 {
             amiga.tick();
@@ -3504,6 +3519,8 @@ mod bus_plan_dispatch_tests {
         amiga.poke_word(0x0000_2000, 0x4100);
         amiga.agnus.vpos = 25;
         amiga.agnus.hpos = 0x16; // registered SPR0 reservation starts at h23
+        // Sprites were already on before the beam got here.
+        amiga.agnus.restore_sprite_enable_history(None);
         amiga.cck_phase = 0;
 
         for _ in 0..5 {

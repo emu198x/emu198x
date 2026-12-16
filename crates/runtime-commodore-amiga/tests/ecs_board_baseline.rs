@@ -373,7 +373,7 @@ fn verify_original_continuations(debug_cut: bool) {
                 postcard::to_allocvec(&actual_fields).expect("current packets")
                     == postcard::to_allocvec(&expected_fields).expect("expected packets")
                     && if refrozen {
-                        actual_hash == expected_hash
+                        refrozen::matches_final_save(&current_final, expected_hash)
                     } else {
                         refrozen::passes(|| {
                             legacy_v66::assert_migrated_save(
@@ -389,8 +389,11 @@ fn verify_original_continuations(debug_cut: bool) {
             if refrozen.is_refrozen(&name) {
                 // A re-freeze that moves the guest's progress has its own
                 // final save, compared whole.
-                assert_eq!(current_final.first(), Some(&74), "{name}: v74 final save");
-                assert!(actual_hash == expected_hash, "{name}: re-frozen final save");
+                assert_eq!(current_final.first(), Some(&75), "{name}: v75 final save");
+                assert!(
+                    refrozen::matches_final_save(&current_final, expected_hash),
+                    "{name}: re-frozen final save"
+                );
             } else {
                 legacy_v66::assert_migrated_save(&original_final, &current_final, rtc_added);
             }

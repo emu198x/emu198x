@@ -72,7 +72,11 @@ use motorola_68000::bus::BusStatus;
 // own CCK's cell, and every change to Paula's level takes the same delay
 // (amiga-cpu-bus-cycles-sync-to-c1.md, motorola-68000-interrupt-sample-point.md).
 // Older saves keep a pending answer and settle the stage at Paula's level.
-const SNAPSHOT_VERSION: u32 = 74;
+// Version 75 appends whether sprite DMA was enabled as each of the last two
+// CCKs ended. Older saves take the current setting for both.
+const SNAPSHOT_VERSION: u32 = 75;
+/// The version that gave a C1-synchronised access its own CCK's cell.
+const OWN_CELL_TAIL: u32 = 74;
 /// The version that first appended the B shifter latch.
 const B_SHIFT_TAIL: u32 = 73;
 const COPPER_JUMP_TAIL: u32 = 72;
@@ -216,6 +220,7 @@ pub(crate) fn encode<M: AmigaMachine>(runtime: &AmigaRuntime<M>) -> Result<Vec<u
     let ersy_beam_readback = M::snapshot_ersy_beam_readback(&envelope.machine);
     let copper_pending_jump = M::snapshot_copper_pending_jump(&envelope.machine);
     let b_shift = BShiftTail::from_latch(M::snapshot_blitter_b_shift_latch(&envelope.machine));
+    let sprite_enable = M::snapshot_sprite_enable_history(&envelope.machine);
     in_body_layout(|| {
         postcard::to_allocvec(&(
             &envelope,
@@ -223,6 +228,7 @@ pub(crate) fn encode<M: AmigaMachine>(runtime: &AmigaRuntime<M>) -> Result<Vec<u
             ersy_beam_readback,
             copper_pending_jump,
             b_shift,
+            sprite_enable,
         ))
     })
     .map_err(|reason| MachineError::InvalidSnapshot {
@@ -280,9 +286,22 @@ pub(crate) fn decode<M: AmigaMachine>(
     let invalid = |reason: postcard::Error| MachineError::InvalidSnapshot {
         reason: reason.to_string(),
     };
+    let mut sprite_enable = None;
     let (mut envelope, tail, ersy_beam_readback, copper_pending_jump, b_shift) =
         in_body_layout(|| match version {
             SNAPSHOT_VERSION => postcard::from_bytes::<(
+                SnapshotEnvelopeV68<M>,
+                EnvelopeTail,
+                Option<[u16; 2]>,
+                Option<u8>,
+                BShiftTail,
+                [bool; 2],
+            )>(bytes)
+            .map(|(envelope, tail, readback, jump, b_shift, history)| {
+                sprite_enable = Some(history);
+                (envelope, tail, readback, jump, b_shift)
+            }),
+            OWN_CELL_TAIL => postcard::from_bytes::<(
                 SnapshotEnvelopeV68<M>,
                 EnvelopeTail,
                 Option<[u16; 2]>,
@@ -402,6 +421,7 @@ pub(crate) fn decode<M: AmigaMachine>(
     M::restore_snapshot_copper_pending_jump(&mut envelope.machine, copper_pending_jump)
         .map_err(|reason| MachineError::InvalidSnapshot { reason })?;
     M::restore_snapshot_blitter_b_shift_latch(&mut envelope.machine, b_shift.latch());
+    M::restore_snapshot_sprite_enable_history(&mut envelope.machine, sprite_enable);
     let mut candidate_machine = M::build(runtime.firmware_rom(), envelope.config);
     candidate_machine
         .restore_snapshot_state(envelope.machine)
@@ -511,6 +531,7 @@ mod tests {
                 Option::<[u16; 2]>::None,
                 Option::<u8>::None,
                 BShiftTail::default(),
+                [false; 2],
             ))
         })
         .expect("encode internal envelope")
@@ -752,6 +773,46 @@ mod tests {
     }
 
     #[test]
+    fn the_sprite_enable_history_survives_and_seeds_from_dmacon_in_v74() {
+        let config = Model::A500OcsPal.config();
+        let blank = || {
+            crate::AmigaA500Rev5PalRuntime::blank_with_config(config).expect("matching fixed owner")
+        };
+        let history = |runtime: &crate::AmigaA500Rev5PalRuntime| {
+            runtime.machine().snapshot_state().sprite_enable_history()
+        };
+        // Stop in the CCK after DMACON switches sprites on, where the two
+        // remembered settings differ.
+        let mut source = blank();
+        source.machine_mut().poke_word(0x00df_f096, 0x8220);
+        let split = (0..8).any(|_| {
+            source.tick_traced();
+            history(&source) == [false, true]
+        });
+        assert!(split, "one remembered CCK is before the write, one after");
+
+        let saved = encode(&source).expect("encode source");
+        let mut restored = blank();
+        decode(&mut restored, &saved).expect("restore v75");
+        assert_eq!(history(&restored), [false, true]);
+
+        let (mut envelope, tail) = open_envelope(&saved);
+        envelope.version = OWN_CELL_TAIL;
+        let v74 = in_body_layout(|| {
+            postcard::to_allocvec(&(
+                &envelope,
+                tail,
+                Option::<[u16; 2]>::None,
+                Option::<u8>::None,
+                BShiftTail::default(),
+            ))
+        })
+        .expect("encode v74");
+        decode(&mut restored, &v74).expect("restore v74");
+        assert_eq!(history(&restored), [true, true], "the current setting");
+    }
+
+    #[test]
     fn ersy_readback_survives_v71_and_seeds_from_the_saved_beam_in_v70() {
         let config = Model::A500OcsPal.config();
         let blank = || {
@@ -825,7 +886,14 @@ mod tests {
 
         let (envelope, tail) = open_envelope(&saved);
         let forged = in_body_layout(|| {
-            postcard::to_allocvec(&(&envelope, tail, ersy, Some(3_u8), BShiftTail::default()))
+            postcard::to_allocvec(&(
+                &envelope,
+                tail,
+                ersy,
+                Some(3_u8),
+                BShiftTail::default(),
+                [false; 2],
+            ))
         })
         .expect("encode a jump to a third list");
         assert!(

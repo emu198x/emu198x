@@ -668,6 +668,17 @@ pub trait AmigaDriver {
                                 },
                             ..
                         } => serviced_bitplane = Some(transfer),
+                        DmaTransferTarget::Display {
+                            reservation:
+                                emu198x_commodore_agnus_ocs::DisplayDmaReservation {
+                                    channel:
+                                        emu198x_commodore_agnus_ocs::DisplayDmaChannel::HeldSprite {
+                                            ..
+                                        },
+                                    ..
+                                },
+                            ..
+                        } => self.agnus_mut().service_held_sprite_dma(),
                         DmaTransferTarget::Display { .. } => {
                             self.service_addressed_sprite_dma(transfer)
                         }
