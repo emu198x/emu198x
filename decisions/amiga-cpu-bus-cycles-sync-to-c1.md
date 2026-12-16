@@ -116,9 +116,6 @@ so does `vblank6`, once VERTB comes from the line strobe
 - **STOP.** The `CPU/Timing/STOP` scripts test how STOP handles trace and
   privilege, which is separate from the bus (#2505). `cpucol` measures the
   wake from STOP and is unchanged at 5,216 differing pixels (#2551).
-- **Sprite DMA switched on late in a line.** In `sprenacop1` the A500 photo
-  shows a sprite that stays on down the screen. Emu198x has never drawn it
-  (#2781).
 - **Programs that sync to the beam at startup.** In `timing7`, `timing11`,
   `timing13`, `bltint2`, `bploncop1`, `bploncop2` and `bploncop4` the test
   area matches, apart from a few pixels in some. The strips the CPU paints

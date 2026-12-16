@@ -54,6 +54,29 @@ opportunities. Enabling sprite DMA after VSTART and before VSTOP can
 therefore expose an already-active data request. Leaving it disabled
 through VSTOP removes that latent request.
 
+### When a change to the enable takes effect
+
+Agnus requests a sprite word in one CCK and fetches it two CCKs later. The
+enable (`DMAEN` and `SPREN`) reaches the two halves of that fetch at
+different times. For a request in CCK R:
+
+- the bus cell and the destination register follow the enable as it stood at
+  the end of R − 2;
+- the pointer follows the enable as it stood at the end of R − 1.
+
+So a write in R − 1 splits the fetch:
+
+| Write in R − 1 | Bus cell | Register | Pointer |
+|---|---|---|---|
+| Sprite DMA on | Free | Not written | Steps past the word |
+| Sprite DMA off | Taken | Not written | Stays |
+
+A write in R itself is too late to affect that fetch.
+
+If the word lost this way is a control word, `SPRxCTL` is not written, so
+Denise keeps the sprite armed and repeats its last data on every line until
+the next control word. That is the long sprite in `sprenacop1`.
+
 Both direct `SPRxPOS`/`SPRxCTL` writes and DMA-fetched control words
 re-evaluate the comparator state for the current line. This keeps the
 CPU, Copper and sprite-DMA paths on the same state machine.
@@ -118,6 +141,30 @@ Programmable blanking for sync outputs, VERTB, CIA timing and Copper
 restart is separate from this sprite-DMA decision.
 
 ## Evidence boundary
+
+The timing of a change to the enable comes from photos of an A500 with an OCS
+chipset and one with an ECS chipset, published with Dirk W. Hoffmann's
+vAmigaTS: `Agnus/Registers/DMACON`, tests `sprenacop1` to `3`, `sprdiscop1` to
+`3`, `sprenacpu1` to `3` and `sprdiscpu1` to `3`. The stripes that the CPU
+paints show which cells were free. The sprites show which words were loaded.
+The rule matches every stripe I could read in the 18 photos I compared, and
+the sprites in them. The other six, the OCS photos of the CPU-driven tests,
+start from a different CPU position and I could not compare them line by line.
+
+`bltspr1` and `bltspr2`, from the same folder, were not used to find the rule
+and agree with it. They time a blit while the Copper switches sprite DMA off
+and on. The cells still taken after the switch delay the blitter, and the blit
+now ends where both A500 photos show it.
+
+vAmiga's reference images agree with the photos on the stripes but not on the
+sprites in the enable tests: they end sprites that the photos show continuing.
+The `sprena*` scripts therefore still differ from those references, and the
+difference is expected.
+
+*Agnus MOS Logic* (Amiga Corporation, 1983), sheet 7, "Sprite DMA Control",
+shows one gate driving both the pointer select and the destination register
+from the sprite enable. It does not show when each is sampled. I have no photo
+of these tests on an A1200, so using the same rule for AGA is an assumption.
 
 The *Amiga Hardware Reference Manual*, third edition (Commodore-Amiga, Addison-Wesley, 1991), documents:
 
@@ -214,6 +261,10 @@ not asserted as manufacturer-documented power-on behaviour.
 Reject these patterns:
 
 - gating VSTART/VSTOP state updates on `SPREN`;
+- applying a change to the sprite enable to the pointer and the bus cell in
+  the same CCK;
+- changing the enable timing to match a vAmiga reference image that the A500
+  photos contradict;
 - treating every sprite opportunity as owned because `SPREN` is set;
 - forcing every stored VSTOP to 25 to trigger a new-frame control fetch;
 - using the PAL reset boundary for an NTSC Agnus;

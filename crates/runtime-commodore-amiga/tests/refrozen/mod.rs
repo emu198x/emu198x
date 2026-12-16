@@ -25,6 +25,7 @@
 //!   Approved 2026-12-16; see
 //!   `decisions/amiga-cpu-bus-cycles-sync-to-c1.md` and
 //!   `decisions/motorola-68000-interrupt-sample-point.md`.
+use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
@@ -36,6 +37,24 @@ pub const CAPTURE_VARIABLE: &str = "EMU198X_AMIGA_REFREEZE_CAPTURE";
 pub type Packet = (u64, u32, u8, Vec<u32>);
 /// One field: elapsed ticks, complete-frame SHA-256 and audio packets.
 pub type Field = (u64, [u8; 32], Vec<Packet>);
+
+/// Compare a final save with a frozen hash of it, whole. Version 75 appends
+/// two bytes of sprite-enable history, so a hash frozen at version 74 is
+/// checked against the same save without them.
+pub fn matches_final_save(current: &[u8], expected: [u8; 32]) -> bool {
+    let Some((body, _history)) = current
+        .strip_prefix(&[75])
+        .and_then(|rest| rest.split_last_chunk::<2>())
+    else {
+        return false;
+    };
+    let v74: [u8; 32] = Sha256::new()
+        .chain_update([74])
+        .chain_update(body)
+        .finalize()
+        .into();
+    v74 == expected
+}
 
 pub fn decode(output: &[u8]) -> (Vec<Field>, [u8; 32]) {
     postcard::from_bytes(output).expect("observation stream")

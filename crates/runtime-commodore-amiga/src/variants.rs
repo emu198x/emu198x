@@ -125,6 +125,17 @@ pub trait AmigaMachine {
         latch: Option<(u16, u16)>,
     );
 
+    /// Whether sprite DMA was enabled as each of the last two CCKs ended,
+    /// stored in the runtime envelope.
+    fn snapshot_sprite_enable_history(state: &Self::Snapshot) -> [bool; 2];
+
+    /// Restore that history. `None`, for a save before version 75, takes the
+    /// current setting.
+    fn restore_snapshot_sprite_enable_history(
+        state: &mut Self::Snapshot,
+        history: Option<[bool; 2]>,
+    );
+
     /// envelope.
     fn snapshot_copper_pending_jump(state: &Self::Snapshot) -> Option<u8>;
 
@@ -1462,6 +1473,17 @@ impl<C: OcsConfiguration> AmigaMachine for OcsCore<C> {
         state.restore_blitter_b_shift_latch(latch);
     }
 
+    fn snapshot_sprite_enable_history(state: &Self::Snapshot) -> [bool; 2] {
+        state.sprite_enable_history()
+    }
+
+    fn restore_snapshot_sprite_enable_history(
+        state: &mut Self::Snapshot,
+        history: Option<[bool; 2]>,
+    ) {
+        state.restore_sprite_enable_history(history);
+    }
+
     fn snapshot_copper_pending_jump(state: &Self::Snapshot) -> Option<u8> {
         state.copper_pending_jump()
     }
@@ -1773,6 +1795,17 @@ impl<C: EcsConfiguration> AmigaMachine for EcsCore<C> {
         latch: Option<(u16, u16)>,
     ) {
         state.restore_blitter_b_shift_latch(latch);
+    }
+
+    fn snapshot_sprite_enable_history(state: &Self::Snapshot) -> [bool; 2] {
+        state.sprite_enable_history()
+    }
+
+    fn restore_snapshot_sprite_enable_history(
+        state: &mut Self::Snapshot,
+        history: Option<[bool; 2]>,
+    ) {
+        state.restore_sprite_enable_history(history);
     }
 
     fn snapshot_copper_pending_jump(state: &Self::Snapshot) -> Option<u8> {
@@ -2101,6 +2134,17 @@ impl<C: A1200Configuration> AmigaMachine for A1200Core<C> {
         latch: Option<(u16, u16)>,
     ) {
         state.restore_blitter_b_shift_latch(latch);
+    }
+
+    fn snapshot_sprite_enable_history(state: &Self::Snapshot) -> [bool; 2] {
+        state.sprite_enable_history()
+    }
+
+    fn restore_snapshot_sprite_enable_history(
+        state: &mut Self::Snapshot,
+        history: Option<[bool; 2]>,
+    ) {
+        state.restore_sprite_enable_history(history);
     }
 
     fn snapshot_copper_pending_jump(state: &Self::Snapshot) -> Option<u8> {

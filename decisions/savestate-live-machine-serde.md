@@ -241,6 +241,11 @@ level, as it does for saves older than version 70. A level change that was in
 flight when an older save was made therefore reaches the CPU up to two colour
 clocks sooner after loading.
 
+Version 75 (2026-12-16) appends two flags: whether sprite DMA was enabled as
+each of the last two CCKs ended
+([amiga-sprite-dma-lifecycle.md](amiga-sprite-dma-lifecycle.md)). Versions 66
+to 74 still load, and take the current setting for both.
+
 ## MC68000 interrupt sample-point amendment
 
 An instruction takes an interrupt on the level synchronized when its final
