@@ -3,6 +3,7 @@ import {writePreferences} from './preferences.js';
 import {sessionControls} from './session-controls.js';
 import {amigaMouse} from './mouse.js';
 import {framePresenter} from './presentation.js';
+import {joystickFor,withJoystick} from './joystick.js';
 export function mountPlayer(root, system, asset, selectVariant) {
 const $ = id => root.getElementById(id);
 const listeners = new AbortController();
@@ -158,7 +159,10 @@ $('media').onchange=async()=>{
   try { const media=await mediaFile(); if(media && current===generation) { await rpc('load',media.slot || media.format,media.bytes); if(current===generation){rememberMedia(media);persistence.mediaChanged();status('Media loaded.');} } }
   catch(error) { if(current===generation)status(String(error),true); }
 };
-function controls(code) {
+// A key's input events, once the joystick has had first refusal.
+const joystick=joystickFor(system.family);
+const controls=code=>withJoystick(code,joystick,$('joystick').checked,machineKeys(code));
+function machineKeys(code) {
   if(fleet && cartridge) {
     const family=system.family;
     if(family.startsWith('nintendo-')) {
@@ -209,6 +213,12 @@ canvas.addEventListener('keydown',event=>{
 });
 listen(window,'keyup',event=>{ if(held.has(event.code)) { event.preventDefault(); up(event.code); } });
 canvas.addEventListener('blur',release);
+if(joystick) {
+  const show=()=>{ $('joystick-hint').hidden=!$('joystick').checked; };
+  $('joystick').checked=joystick.startsOn || Boolean(system.joystick); $('joystick-label').hidden=false; $('joystick-hint').textContent=joystick.hint; show();
+  // Let go first, so a key held across the change can't stick down.
+  $('joystick').onchange=()=>{ release(); show(); };
+}
 canvas.addEventListener('contextmenu',event=>event.preventDefault());
 listen(window,'blur',()=>{ if(running) { pause(); status('Paused while the player is unfocused.'); } });
 listen(document,'visibilitychange',()=>{ if(document.hidden && running)pause(); });

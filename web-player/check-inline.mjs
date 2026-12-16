@@ -21,11 +21,11 @@ const dist=path.resolve(process.argv[2]);
 const asset=name=>pathToFileURL(path.join(dist,name));
 const {mountPlayer}=await import(asset('player.js'));
 const catalog=JSON.parse(readFileSync(asset('catalog.json'),'utf8'));
-function mount(kind,selectedVariant){
+function mount(kind,selectedVariant,joystick=false){
  const host=document.createElement('div');document.body.append(host);const root=host.attachShadow({mode:'open'});
  root.innerHTML=readFileSync(asset('template.html'),'utf8');
  const canvas=root.getElementById('screen');canvas.getContext=()=>({putImageData(){}});
- const cleanup=mountPlayer(root,{...catalog.find(x=>x.kind===kind || x.family===kind),selectedVariant},asset);
+ const cleanup=mountPlayer(root,{...catalog.find(x=>x.kind===kind || x.family===kind),selectedVariant,joystick},asset);
  return {host,root,canvas,cleanup,$:id=>root.getElementById(id)};
 }
 function file(input,name){Object.defineProperty(input,'files',{configurable:true,value:[new window.File([new Uint8Array(64)],name)]});}
@@ -98,6 +98,39 @@ for(const [code,button] of [['KeyV','d'],['Enter','start'],['ShiftRight','select
  assert.deepEqual(neoWorker.calls.at(-1).args[0],[['button',button,true]]);
 }
 neo.cleanup();
+// The arrow keys and Space work a joystick in port 2. The Amiga keeps typing
+// with them; the C64 hands them over, and only when the switch is on.
+const stick=async(id,variant,joystick)=>{
+ const player=mount(id,variant,joystick);const $=player.$;const before=workers.length;
+ for(const input of player.root.querySelectorAll('#firmware input'))if(input.required)file(input,'system.rom');
+ await $('setup').onsubmit({preventDefault(){}});for(let i=0;i<20 && workers.length===before;i++)await new Promise(resolve=>setTimeout(resolve,0));
+ for(let i=0;i<20 && !$('standby').hidden;i++)await new Promise(resolve=>setTimeout(resolve,0));
+ const worker=workers.at(-1);
+ const press=code=>{const calls=worker.calls.length;player.canvas.dispatchEvent(new window.KeyboardEvent('keydown',{code}));const sent=worker.calls.slice(calls).flatMap(call=>call.command==='input'?call.args[0]:[]);window.dispatchEvent(new window.KeyboardEvent('keyup',{code}));return sent;};
+ return {player,$,press,worker};
+};
+for(const variant of [undefined,'a1200']) {
+ const amiga=await stick('commodore-amiga',variant);
+ assert(amiga.$('joystick').checked && !amiga.$('joystick-label').hidden && !amiga.$('joystick-hint').hidden);
+ assert.deepEqual(amiga.press('Space').filter(([type])=>type==='joystick'),[['joystick','fire',true]]);
+ if(!variant)assert.deepEqual(amiga.press('ArrowUp'),[['joystick','up',true],['key','up',true]]);
+ amiga.$('joystick').checked=false;amiga.$('joystick').onchange();
+ assert(amiga.press('Space').every(([type])=>type==='key'));assert(amiga.$('joystick-hint').hidden);
+ amiga.player.cleanup();
+}
+const c64=await stick('commodore-c64');
+assert(!c64.$('joystick').checked && !c64.$('joystick-label').hidden);
+assert.deepEqual(c64.press('Space'),[['key','space',true]]);
+c64.$('joystick').checked=true;c64.$('joystick').onchange();
+assert.deepEqual(c64.press('Space'),[['joystick','fire',true]]);assert.deepEqual(c64.press('KeyA'),[['key','A',true]]);
+// A key held across the switch is let go as what it was pressed as.
+c64.player.canvas.dispatchEvent(new window.KeyboardEvent('keydown',{code:'ArrowLeft'}));
+c64.$('joystick').checked=false;c64.$('joystick').onchange();
+assert.deepEqual(c64.worker.calls.at(-1).args[0],[['joystick','left',false]]);
+c64.player.cleanup();
+const game=await stick('commodore-c64',undefined,true);
+assert(game.$('joystick').checked);assert.deepEqual(game.press('ArrowLeft'),[['joystick','left',true]]);game.player.cleanup();
+const spectrum=mount('sinclair-zx-spectrum');assert(spectrum.$('joystick-label').hidden);spectrum.cleanup();
 const coleco=mount('coleco-colecovision');
 file(coleco.$('media'),'game.col');await coleco.$('media').onchange();
 assert(coleco.$('firmware-settings').open,'BIOS consoles must request firmware after cartridge selection');coleco.cleanup();
