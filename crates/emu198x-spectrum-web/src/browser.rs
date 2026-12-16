@@ -243,6 +243,27 @@ impl Spectrum {
             .map_err(|error| JsError::new(&format!("tape transport on {slot:?}: {error}")))
     }
 
+    /// What `SAVE` has written since power-on or the last clear, as a `.tap`
+    /// image to download or to `load` again. Empty if nothing has been saved.
+    ///
+    /// Take it once the ROM has reported `0 OK`: a block still being written
+    /// is left out (#2608).
+    ///
+    /// # Errors
+    ///
+    /// Returns a JavaScript error if the recording does not decode.
+    #[wasm_bindgen(js_name = savedTape)]
+    pub fn saved_tape(&self) -> Result<Vec<u8>, JsError> {
+        crate::saved_tape(&self.machine).map_err(|error| JsError::new(&error))
+    }
+
+    /// Forgets what `SAVE` has written, as putting a blank tape in would. The
+    /// tape in the deck stays.
+    #[wasm_bindgen(js_name = clearSavedTape)]
+    pub fn clear_saved_tape(&mut self) {
+        crate::clear_saved_tape(&mut self.machine);
+    }
+
     /// Presses the tape deck's REWIND: back to the start of the tape, stopped.
     ///
     /// Press PLAY afterwards with `transport`. `query('tape.progress')`

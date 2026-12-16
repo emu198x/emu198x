@@ -51,6 +51,8 @@ the browser will blur the pixels.
 | `transport(slot, playing)` | Press the tape deck's PLAY (`true`) or STOP (`false`). STOP keeps the tape's place; PLAY carries on from it. `query('tape.playing')` and `query('tape.progress')` report the state. |
 | `rewind(slot)` | Press the tape deck's REWIND: back to the start of the tape, stopped. Then `transport(slot, true)` plays it again. |
 | `previousBlock(slot)` / `nextBlock(slot)` | Search the tape for the previous or next block, by the gaps between blocks. Previous goes to the start of the block playing first. Returns whether it moved; `query('tape.block')` and `query('tape.blocks')` give the position. |
+| `savedTape()` | What the machine has written with `SAVE`, as a `.tap` image to download or `load` again. Empty if nothing has been saved. Take it once the ROM reports `0 OK`: a block still being written is left out. A reset keeps it. |
+| `clearSavedTape()` | Forget what `SAVE` has written, as a blank tape would. |
 | `keyDown(code)` / `keyUp(code)` | Feed a DOM `KeyboardEvent.code`. |
 | `setAudioEnabled(on)` | Start or stop audio. |
 | `configureAudio(rate, channels, capacity)` | Match the page's `AudioContext`. |
