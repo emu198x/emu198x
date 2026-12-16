@@ -233,6 +233,14 @@ byte for byte, and they start with no cycle in flight, which is what the
 older model they were saved from always had. A machine snapshot encoded on
 its own still carries the field.
 
+Version 74 (2026-12-15) drops the previous CCK's DMA occupancy, because an
+access now uses its own CCK's cell. It also drops the Paula IPL stage's write
+hold and widens the stage from four levels to five. Versions 69 to 73 still
+load. Each keeps its pending answer, and the stage settles at Paula's current
+level, as it does for saves older than version 70. A level change that was in
+flight when an older save was made therefore reaches the CPU up to two colour
+clocks sooner after loading.
+
 ## MC68000 interrupt sample-point amendment
 
 An instruction takes an interrupt on the level synchronized when its final

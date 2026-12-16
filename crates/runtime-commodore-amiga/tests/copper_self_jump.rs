@@ -205,13 +205,21 @@ fn check_line_start_restart(mut board: impl AmigaDriver) {
     let mut line_start = 0;
     let mut line_end = 0;
     for (index, &(v, h, address)) in services.iter().enumerate() {
-        if address != BASE + 10 || index + 3 >= services.len() {
+        if address != BASE + 10 || index + 4 >= services.len() {
             continue;
         }
-        let next = &services[index + 1..index + 4];
+        let next = &services[index + 1..index + 5];
         if h == 0xe2 {
-            // The single restart read at $02 loads COP2LC.
-            assert_eq!(next[..2], [(v + 1, 0x02, BASE + 12), (v + 1, 0x04, BASE)]);
+            // The Copper claims the wrap cell at $01 without using it. The
+            // single restart read at $02 loads COP2LC.
+            assert_eq!(
+                next[..3],
+                [
+                    (v + 1, 0x01, 0),
+                    (v + 1, 0x02, BASE + 12),
+                    (v + 1, 0x04, BASE)
+                ]
+            );
             line_start += 1;
         } else if h == 0xde {
             // A restart that finishes on the old line keeps both reads.
@@ -220,6 +228,7 @@ fn check_line_start_restart(mut board: impl AmigaDriver) {
                 [
                     (v, 0xe0, BASE + 12),
                     (v, 0xe2, BASE + 14),
+                    (v + 1, 0x01, 0),
                     (v + 1, 0x02, BASE)
                 ]
             );

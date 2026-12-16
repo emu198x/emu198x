@@ -71,12 +71,16 @@ fn check_cpu_delivery<M: AmigaMachine + AmigaLiveAccess + AmigaDriver>(
         cycle_count: 2,
     };
     cpu.bus_status = BusStatus::Wait;
-    original.machine_mut().service_cpu_bus();
-    if original.machine().cpu_base().bus_status == BusStatus::Wait {
-        // A stock 68000 cycle synchronised to C1 is answered on the next poll
-        // (amiga-cpu-bus-cycles-sync-to-c1.md); the write has already landed.
-        original.machine_mut().service_cpu_bus();
+    if original.machine_mut().cpu_is_stock_c1_processor() {
+        // A stock 68000 cycle synchronised to C1 writes in the first half of
+        // its cell and is answered in the second
+        // (amiga-cpu-bus-cycles-sync-to-c1.md).
+        assert_eq!(next_phase, 1);
+        original.machine_mut().set_cck_phase(0);
+        original.machine_mut().service_c1_access();
+        original.machine_mut().set_cck_phase(1);
     }
+    original.machine_mut().service_cpu_bus();
     assert_eq!(
         original.machine().cpu_base().bus_status,
         BusStatus::Ready(0)

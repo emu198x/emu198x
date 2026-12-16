@@ -42,6 +42,9 @@ const RESTART_SECOND: u8 = 4;
 // second cell always loads COP1LC.
 const VERTICAL_BLANK_RESTART: u8 = 6;
 
+// A wrap-cell read feeds neither instruction word nor the restart.
+const WRAP_CELL_READ: u8 = 0;
+
 /// Copper internal state.
 #[derive(Default, Clone, Serialize, Deserialize)]
 pub struct Copper {
@@ -297,6 +300,27 @@ impl Copper {
         Some(emu198x_commodore_agnus_ocs::DmaTransfer {
             target: emu198x_commodore_agnus_ocs::DmaTransferTarget::Copper { instruction_word },
             address: self.pc,
+        })
+    }
+
+    /// Claim the cell where the horizontal count wraps between two even
+    /// counts.
+    ///
+    /// The Copper advances only when bit 0 of the count toggles. A Copper
+    /// that wants the bus here still takes the cell from the CPU and the
+    /// blitter, then asks again at the next count. WinUAE reads address zero
+    /// in this cell, and vAmiga marks it as blocked.
+    #[must_use]
+    pub fn request_wrap_cell(&self) -> Option<emu198x_commodore_agnus_ocs::DmaTransfer> {
+        let wants_bus = !self.stopped
+            && !self.waiting
+            && (!self.pending_wait_delay || self.pending_wait_is_skip)
+            && self.cck_phase < RESTART_SECOND;
+        wants_bus.then_some(emu198x_commodore_agnus_ocs::DmaTransfer {
+            target: emu198x_commodore_agnus_ocs::DmaTransferTarget::Copper {
+                instruction_word: WRAP_CELL_READ,
+            },
+            address: 0,
         })
     }
 

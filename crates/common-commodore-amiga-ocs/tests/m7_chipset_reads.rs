@@ -34,16 +34,18 @@ fn vhposr_reflects_beam_position() {
     let Some(rom) = load_kickstart() else { return };
     let mut amiga = AmigaOcs::new(rom);
 
-    // Just past reset — beam should be at (0, 0).
+    // Two CCKs past reset. Counts 0 and 1 still hold the last line.
+    for _ in 0..4 {
+        amiga.tick();
+    }
     let vposr = amiga.read_word(0x00DFF004);
     let vhposr = amiga.read_word(0x00DFF006);
-    // Both should be zero at reset.
     assert_eq!(vposr & 0xFF, 0, "VPOSR low byte (vpos[8]) should be 0");
-    assert_eq!(vhposr, 0, "VHPOSR should be 0 at reset");
+    assert_eq!(vhposr, 2, "VHPOSR should be on line 0, count 2");
 
     // Tick part of a line. Agnus hpos advances 1 per CCK = 1 per
     // 2 master/4 ticks, so 100 ticks → hpos = 50.
-    for _ in 0..100 {
+    for _ in 4..100 {
         amiga.tick();
     }
     let vhposr = amiga.read_word(0x00DFF006);
@@ -54,13 +56,13 @@ fn vhposr_reflects_beam_position() {
         "VHPOSR high byte (vpos low) should still be 0"
     );
 
-    // Tick into the next line — one full line = PAL_LINE_TICKS ticks.
-    let to_next_line_start = u64::from(PAL_LINE_TICKS) - 100;
+    // Tick into the next line, to count 2, where the line number steps.
+    let to_next_line_start = u64::from(PAL_LINE_TICKS) - 100 + 4;
     for _ in 0..to_next_line_start {
         amiga.tick();
     }
     let vhposr = amiga.read_word(0x00DFF006);
-    assert_eq!(vhposr & 0xFF, 0, "after wrap, hpos should be 0");
+    assert_eq!(vhposr & 0xFF, 2, "two CCKs after the wrap");
     assert_eq!((vhposr >> 8) & 0xFF, 1, "vpos should be 1");
 
     // Tick to the middle of the frame — vpos should be at line N.

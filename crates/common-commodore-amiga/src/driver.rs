@@ -111,6 +111,20 @@ const CIA_ACCESS_END_PHASE: u64 = 6;
 /// the same three.
 const BLITTER_SLOWDOWN_REFUSED_CCKS: u64 = 3;
 
+/// The autovector response to an interrupt acknowledge cycle at `addr`.
+///
+/// The shared compatibility path collapses the board's VPA/AVEC response and
+/// the CPU's internal vector generation into `Ready(24 + level)`. The address
+/// carries the accepted level on A3-A1; live IPL may have changed since.
+fn interrupt_acknowledge_status(addr: u32) -> BusStatus {
+    let level = interrupt_acknowledge_level(addr);
+    assert_ne!(
+        level, 0,
+        "interrupt acknowledge cannot encode request level 0"
+    );
+    BusStatus::Ready(24 + u16::from(level))
+}
+
 /// One instruction boundary crossed during a machine tick.
 ///
 /// Faster processors can cross more than one boundary between two runtime
@@ -285,6 +299,11 @@ pub trait AmigaDriver {
 
     // ---------- targeted multi-borrow operations ----------
 
+    /// The line Agnus's vertical counter holds. It steps two CCKs after the
+    /// horizontal counter wraps.
+    fn vertical_count(&self) -> u16;
+    /// Whether this CCK is a free cell the Copper can claim but not use.
+    fn copper_wrap_cell_available(&self) -> bool;
     /// Run the copper for one CCK, feeding it chip RAM. Returns the
     /// `(reg, val)` of any MOVE it produced this cycle. Encapsulates the
     /// `&mut copper` + `&memory` split borrow. `copper_slot_granted` is
@@ -741,6 +760,11 @@ pub trait AmigaDriver {
                 let bus_plan = self.agnus_bus_plan();
                 self.agnus_mut().record_dma_service_plan(bus_plan);
 
+                // A stock 68000's access shares this cell with whatever DMA
+                // left free, and takes effect with it: before the next
+                // requests are formed and before Denise draws the cell.
+                self.service_c1_access();
+
                 // Admission uses the retained future address cell, independently
                 // of the outgoing service owner held for both CPU phases.
                 self.generate_display_dma();
@@ -784,7 +808,7 @@ pub trait AmigaDriver {
                         assert!(admitted, "fixed DMA collided with a display address");
                     }
                 }
-                let vpos = self.agnus().vpos;
+                let vpos = self.vertical_count();
                 let hpos = self.agnus().hpos;
                 let copper_free = self.agnus().copper_dma_admission_available();
                 let busy = self.agnus().blitter_busy_copper();
@@ -792,6 +816,11 @@ pub trait AmigaDriver {
                     && let Some(request) =
                         self.copper_mut()
                             .request_dma_cck(vpos, hpos, copper_free, busy)
+                {
+                    assert!(self.agnus_mut().admit_dma_transfer(request));
+                }
+                if self.copper_wrap_cell_available()
+                    && let Some(request) = self.copper().request_wrap_cell()
                 {
                     assert!(self.agnus_mut().admit_dma_transfer(request));
                 }
@@ -1009,15 +1038,10 @@ pub trait AmigaDriver {
     /// A pending bus cycle is one uninterrupted request, so its waiting time
     /// is the consecutive-refusal count: no separate counter is kept.
     ///
-    /// A stock 68000 cycle synchronised to C1 uses the cell one CCK behind
-    /// its access tick (`decisions/amiga-cpu-bus-cycles-sync-to-c1.md`),
-    /// so a request that reaches cycle 2 anywhere in CCK m first competes for
-    /// cell m - 1. This runs at the first tick of CCK c - 1, deciding cell c;
-    /// the refused cells are m - 1 to c - 1. Counted in ticks from cycle 2,
-    /// that is `(cycle_count - 2).div_ceil(2) + 2` cells.
-    ///
-    /// A request that will take the free previous cell on this CCK's access
-    /// tick is not unsatisfied, so it does not take a cell from the blitter.
+    /// A stock 68000 cycle synchronised to C1 competes for the cell of each
+    /// CCK that begins once it has reached cycle 2
+    /// (`decisions/amiga-cpu-bus-cycles-sync-to-c1.md`). Counted in ticks from
+    /// cycle 2, that is `(cycle_count - 2) / 2 + 1` cells, this one included.
     ///
     /// Any other processor polls once per CPU edge from its response point
     /// and competes for the current cell; behind an accelerator bridge the
@@ -1031,11 +1055,7 @@ pub trait AmigaDriver {
             return false;
         }
         let refused_cells = if self.cpu_is_stock_c1_processor() {
-            let hpos = self.agnus().hpos;
-            if self.c1_bus_sync().cell_before(hpos) == Some(false) {
-                return false;
-            }
-            u64::from(cycle_count - 2).div_ceil(2) + 2
+            u64::from(cycle_count - 2) / 2 + 1
         } else if let Some(bridge) = self.motherboard_bridge_mut() {
             u64::from(bridge.refused_access_slots()) / 2 + 1
         } else {
@@ -1114,18 +1134,55 @@ pub trait AmigaDriver {
     /// Whether the processor is a stock 68000 on the motherboard clock, with
     /// no accelerator bridge: the only one whose cycles synchronise to C1.
     fn cpu_is_stock_c1_processor(&mut self) -> bool {
-        if self.cpu_base().variant_min_bus_clocks != 4 || self.motherboard_bridge_mut().is_some() {
-            return false;
-        }
+        let bridged = self.motherboard_bridge_mut().is_some();
         let clock = *self.cpu_clock_mut();
-        clock.numerator() == clock.denominator()
+        crate::c1_sync::stock_c1_processor(self.cpu_base(), bridged, clock)
     }
 
-    /// Make a C1-synchronised access's answer wait for the next tick, so the
-    /// cycle ends two clocks after its access whether or not it waited.
-    fn answer_c1_access_on_next_tick(&mut self, status: BusStatus) {
+    /// Make a stock 68000's C1-synchronised access, if one is waiting and DMA
+    /// left this CCK's cell free. Runs once per CCK, before Denise's output.
+    fn service_c1_access(&mut self) {
+        debug_assert_eq!(self.cck_phase(), C1_ACCESS_CCK_PHASE);
+        let State::BusCycle {
+            addr,
+            fc,
+            is_read,
+            is_word,
+            data,
+            cycle_count: 2..,
+            ..
+        } = self.cpu_base().state
+        else {
+            return;
+        };
+        if !self.cpu_is_stock_c1_processor()
+            || !matches!(self.cpu_base().bus_status, BusStatus::Wait)
+            || self.c1_bus_sync().answer_pending()
+        {
+            return;
+        }
+        if fc == FunctionCode::InterruptAck {
+            self.c1_bus_sync_mut()
+                .defer_answer(interrupt_acknowledge_status(addr));
+            return;
+        }
+        let Some(addr24) = self.motherboard_address(addr) else {
+            return;
+        };
+        if !self.cpu_cycle_synchronises_to_c1(addr24, is_read, fc)
+            || (self.cpu_cycle_uses_chip_bus(addr24, is_read) && self.chip_bus_cell_held_by_dma())
+        {
+            return;
+        }
+        let tx = BusTransaction {
+            addr: addr24,
+            is_read,
+            is_word,
+            data: data.unwrap_or(0),
+        };
+        let response = self.dispatch_bus(&tx);
+        let status = self.motherboard_bus_response_status(&tx, response);
         self.c1_bus_sync_mut().defer_answer(status);
-        self.cpu_base_mut().bus_status = BusStatus::Wait;
     }
 
     /// Service one active-CPU edge.
@@ -1134,17 +1191,6 @@ pub trait AmigaDriver {
     /// ignore it; asynchronous accelerator bridges use it to admit at most one
     /// non-local completion on the slower motherboard clock.
     fn service_cpu_bus_with_motherboard_slot(&mut self, motherboard_slot: bool) {
-        // DMA cells are one CCK behind CPU ticks: record this access-phase
-        // CCK's occupancy and learn the previous one's, once per system tick.
-        let access_phase = self.cck_phase() == C1_ACCESS_CCK_PHASE;
-        let c1_cell_held_by_dma =
-            if access_phase && motherboard_slot && self.cpu_is_stock_c1_processor() {
-                let hpos = self.agnus().hpos;
-                let held = self.chip_bus_cell_held_by_dma();
-                self.c1_bus_sync_mut().record_cell(hpos, held)
-            } else {
-                false
-            };
         // Snapshot the bus-cycle parameters out of the CPU state so we
         // can mutate self.memory and other chips without borrowing the
         // CPU mutably across helper boundaries.
@@ -1189,8 +1235,17 @@ pub trait AmigaDriver {
         ) {
             return;
         }
-        if let Some(status) = self.c1_bus_sync_mut().take_answer() {
-            self.cpu_base_mut().bus_status = status;
+        if self.c1_bus_sync().answer_pending() {
+            // The access was made at the start of this CCK. Its answer comes
+            // one tick later, so the cycle ends two clocks after the access
+            // whether or not it waited.
+            if self.cck_phase() != C1_ACCESS_CCK_PHASE
+                && let Some(status) = self.c1_bus_sync_mut().take_answer()
+            {
+                self.cpu_base_mut().bus_status = status;
+            } else {
+                self.cpu_base_mut().bus_status = BusStatus::Wait;
+            }
             return;
         }
 
@@ -1250,20 +1305,11 @@ pub trait AmigaDriver {
         // address carries the accepted level on A3-A1; live IPL may have
         // changed by the time this bus cycle is serviced.
         if fc == FunctionCode::InterruptAck {
-            let acknowledged_level = interrupt_acknowledge_level(addr);
-            assert_ne!(
-                acknowledged_level, 0,
-                "interrupt acknowledge cannot encode request level 0"
-            );
-            let status = BusStatus::Ready(24 + u16::from(acknowledged_level));
-            if self.cpu_cycle_synchronises_to_c1(0x00FF_FFF0, true, fc) {
-                if access_phase {
-                    self.answer_c1_access_on_next_tick(status);
-                } else {
-                    self.cpu_base_mut().bus_status = BusStatus::Wait;
-                }
+            if self.cpu_is_stock_c1_processor() {
+                self.cpu_base_mut().bus_status = BusStatus::Wait;
                 return;
             }
+            let status = interrupt_acknowledge_status(addr);
             self.complete_motherboard_response(status);
             return;
         }
@@ -1277,17 +1323,9 @@ pub trait AmigaDriver {
             return;
         };
         let is_chip_bus_access = self.cpu_cycle_uses_chip_bus(addr24, is_read);
-        let synchronises_to_c1 = self.cpu_cycle_synchronises_to_c1(addr24, is_read, fc);
-        if synchronises_to_c1 && !access_phase {
-            self.cpu_base_mut().bus_status = BusStatus::Wait;
-            return;
-        }
-        let cell_held_by_dma = if synchronises_to_c1 {
-            c1_cell_held_by_dma
-        } else {
-            self.chip_bus_cell_held_by_dma()
-        };
-        if is_chip_bus_access && cell_held_by_dma {
+        if self.cpu_cycle_synchronises_to_c1(addr24, is_read, fc)
+            || (is_chip_bus_access && self.chip_bus_cell_held_by_dma())
+        {
             self.cpu_base_mut().bus_status = BusStatus::Wait;
             return;
         }
@@ -1322,11 +1360,7 @@ pub trait AmigaDriver {
 
         let response = self.dispatch_bus(&tx);
         let status = self.motherboard_bus_response_status(&tx, response);
-        if synchronises_to_c1 {
-            self.answer_c1_access_on_next_tick(status);
-        } else {
-            self.complete_motherboard_response(status);
-        }
+        self.complete_motherboard_response(status);
     }
 
     /// Whether a CIA access must wait longer for the E clock.

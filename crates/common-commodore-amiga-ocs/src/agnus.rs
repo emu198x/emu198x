@@ -145,6 +145,30 @@ impl InstalledAgnus {
         }
     }
 
+    #[must_use]
+    pub(crate) fn vertical_count(&self) -> (u16, bool) {
+        match self {
+            Self::EarlyOcs(agnus) => agnus.vertical_count(),
+            Self::Fat8372A(agnus) => agnus.vertical_count(),
+        }
+    }
+
+    #[must_use]
+    pub(crate) fn beam_readback(&self, ahead: u16) -> [u16; 2] {
+        match self {
+            Self::EarlyOcs(agnus) => agnus.beam_readback(ahead),
+            Self::Fat8372A(agnus) => agnus.beam_readback(ahead),
+        }
+    }
+
+    #[must_use]
+    pub(crate) fn copper_wrap_cell_available(&self) -> bool {
+        match self {
+            Self::EarlyOcs(agnus) => agnus.copper_wrap_cell_available(),
+            Self::Fat8372A(agnus) => agnus.copper_wrap_cell_available(),
+        }
+    }
+
     /// Length of the active scanline in CCKs.
     #[must_use]
     pub(crate) fn current_line_ccks(&self) -> u16 {

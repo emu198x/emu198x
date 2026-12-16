@@ -1,10 +1,9 @@
 //! Motherboard bus-cycle state for a stock 68000 synchronised to C1.
 //!
-//! See `decisions/amiga-cpu-bus-cycles-sync-to-c1.md`. A cycle that
-//! the board synchronises to C1 makes its access on one half of the CCK and is
-//! answered on the next system tick, so the response spans two ticks. DMA cells
-//! are numbered one CCK behind CPU ticks, so an access needs the DMA occupancy
-//! of the previous CCK. Both are deterministic machine state and serialized.
+//! See `decisions/amiga-cpu-bus-cycles-sync-to-c1.md`. A cycle that the board
+//! synchronises to C1 makes its access in its own bus cell, where DMA would
+//! make one, and is answered on the next system tick. The response therefore
+//! spans two ticks, and the pending answer is machine state.
 
 use motorola_68000::Cpu68000;
 use motorola_68000::bus::BusStatus;
@@ -12,14 +11,15 @@ use motorola_68000::cpu::State;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::cell::Cell;
 
-/// The CCK half (`cck_phase`) on which a C1-synchronised access happens.
-pub const C1_ACCESS_CCK_PHASE: u8 = 1;
+/// The CCK half (`cck_phase`) on which a C1-synchronised access happens: the
+/// half in which DMA and the Copper use the cell.
+pub const C1_ACCESS_CCK_PHASE: u8 = 0;
 
-/// DMA occupancy recorded for one CCK.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-struct RecordedCell {
-    hpos: u16,
-    held_by_dma: bool,
+/// Whether the processor is a stock 68000 on the motherboard clock with no
+/// accelerator bridge: the only one whose cycles synchronise to C1.
+#[must_use]
+pub fn stock_c1_processor(cpu: &Cpu68000, bridged: bool, clock: crate::clock::CpuClock) -> bool {
+    cpu.variant_min_bus_clocks == 4 && !bridged && clock.numerator() == clock.denominator()
 }
 
 /// C1 bus-cycle state carried between system ticks.
@@ -27,31 +27,14 @@ struct RecordedCell {
 pub struct C1BusSync {
     /// The answer to an access already made, delivered on the next tick.
     pending_answer: Option<BusStatus>,
-    /// DMA occupancy of the most recent access-phase CCK.
-    last_cell: Option<RecordedCell>,
 }
 
 impl C1BusSync {
-    /// Record this access-phase CCK's DMA occupancy and return whether DMA
-    /// held the cell before it: the cell a CPU access on this tick uses.
-    ///
-    /// Only an adjacent CCK counts. After a line wrap the previous cell is
-    /// the last one of the old line, so any recorded cell is accepted at
-    /// hpos 0.
-    pub fn record_cell(&mut self, hpos: u16, held_by_dma: bool) -> bool {
-        let previous = self.last_cell.replace(RecordedCell { hpos, held_by_dma });
-        previous.is_some_and(|cell| {
-            cell.held_by_dma && (cell.hpos.wrapping_add(1) == hpos || hpos == 0)
-        })
-    }
-
-    /// DMA occupancy of the cell before `hpos`, if it was recorded on the
-    /// previous access-phase CCK.
+    /// Rebuild the state an older save carried: the answer to an access made
+    /// on the tick before the save.
     #[must_use]
-    pub fn cell_before(&self, hpos: u16) -> Option<bool> {
-        self.last_cell
-            .filter(|cell| cell.hpos.wrapping_add(1) == hpos || (hpos == 0 && cell.hpos != 0))
-            .map(|cell| cell.held_by_dma)
+    pub const fn with_pending_answer(pending_answer: Option<BusStatus>) -> Self {
+        Self { pending_answer }
     }
 
     /// Retain the answer to an access made on this tick.
@@ -139,34 +122,6 @@ pub fn deserialize_in_machine<'de, D: Deserializer<'de>>(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn previous_cell_must_be_adjacent() {
-        let mut sync = C1BusSync::default();
-        assert!(!sync.record_cell(10, true), "no previous cell yet");
-        assert!(sync.record_cell(11, false), "cell 10 was held");
-        assert!(!sync.record_cell(12, true), "cell 11 was free");
-        assert!(
-            !sync.record_cell(14, false),
-            "cell 12 is not adjacent to 14"
-        );
-    }
-
-    #[test]
-    fn cell_before_reads_only_an_adjacent_record() {
-        let mut sync = C1BusSync::default();
-        assert_eq!(sync.cell_before(5), None);
-        sync.record_cell(4, false);
-        assert_eq!(sync.cell_before(5), Some(false));
-        assert_eq!(sync.cell_before(6), None);
-    }
-
-    #[test]
-    fn line_wrap_uses_the_last_cell_of_the_old_line() {
-        let mut sync = C1BusSync::default();
-        sync.record_cell(226, true);
-        assert!(sync.record_cell(0, false));
-    }
 
     #[derive(Serialize, Deserialize)]
     struct Machine {

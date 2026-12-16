@@ -90,10 +90,13 @@ programmable beam timing, `L` is `(HTOTAL & $01FF) + 1 + LOL`.
 
 Agnus owns this physical-to-comparator projection. The shared Copper receives
 the resulting horizontal value, clears HP bit 0, and applies the instruction
-mask. The vertical position remains the physical beam's low eight bits. On an
-even-length line, the final two projected positions zero and one retain the
-old vertical position; the new physical line begins at projected position
-two with the new vertical position.
+mask. The vertical position is the low eight bits of Agnus's vertical counter,
+which steps when the horizontal counter reaches 2, not when it wraps. So the
+last two counts of a line, and the first two of the next, all compare with the
+old line. This was corrected on 2026-12-15; the first version used the new line
+from physical count 0. The evidence, A500 photos of vAmigaTS `coprace1` and
+`dropcpu64`, is in
+[amiga-cpu-bus-cycles-sync-to-c1.md](amiga-cpu-bus-cycles-sync-to-c1.md).
 
 For `WAIT`:
 
