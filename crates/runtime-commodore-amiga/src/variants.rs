@@ -136,6 +136,18 @@ pub trait AmigaMachine {
         history: Option<[bool; 2]>,
     );
 
+    /// Blitter interrupts between Agnus and INTREQ, stored in the runtime
+    /// envelope.
+    fn snapshot_blitter_interrupt_stage(
+        state: &Self::Snapshot,
+    ) -> common_commodore_amiga::BlitterInterruptStage;
+
+    /// Restore the blitter interrupts between Agnus and INTREQ.
+    fn set_snapshot_blitter_interrupt_stage(
+        state: &mut Self::Snapshot,
+        stage: common_commodore_amiga::BlitterInterruptStage,
+    );
+
     /// envelope.
     fn snapshot_copper_pending_jump(state: &Self::Snapshot) -> Option<u8>;
 
@@ -1484,6 +1496,19 @@ impl<C: OcsConfiguration> AmigaMachine for OcsCore<C> {
         state.restore_sprite_enable_history(history);
     }
 
+    fn snapshot_blitter_interrupt_stage(
+        state: &Self::Snapshot,
+    ) -> common_commodore_amiga::BlitterInterruptStage {
+        state.blitter_interrupt_stage()
+    }
+
+    fn set_snapshot_blitter_interrupt_stage(
+        state: &mut Self::Snapshot,
+        stage: common_commodore_amiga::BlitterInterruptStage,
+    ) {
+        state.set_blitter_interrupt_stage(stage);
+    }
+
     fn snapshot_copper_pending_jump(state: &Self::Snapshot) -> Option<u8> {
         state.copper_pending_jump()
     }
@@ -1806,6 +1831,19 @@ impl<C: EcsConfiguration> AmigaMachine for EcsCore<C> {
         history: Option<[bool; 2]>,
     ) {
         state.restore_sprite_enable_history(history);
+    }
+
+    fn snapshot_blitter_interrupt_stage(
+        state: &Self::Snapshot,
+    ) -> common_commodore_amiga::BlitterInterruptStage {
+        state.blitter_interrupt_stage()
+    }
+
+    fn set_snapshot_blitter_interrupt_stage(
+        state: &mut Self::Snapshot,
+        stage: common_commodore_amiga::BlitterInterruptStage,
+    ) {
+        state.set_blitter_interrupt_stage(stage);
     }
 
     fn snapshot_copper_pending_jump(state: &Self::Snapshot) -> Option<u8> {
@@ -2145,6 +2183,19 @@ impl<C: A1200Configuration> AmigaMachine for A1200Core<C> {
         history: Option<[bool; 2]>,
     ) {
         state.restore_sprite_enable_history(history);
+    }
+
+    fn snapshot_blitter_interrupt_stage(
+        state: &Self::Snapshot,
+    ) -> common_commodore_amiga::BlitterInterruptStage {
+        state.blitter_interrupt_stage()
+    }
+
+    fn set_snapshot_blitter_interrupt_stage(
+        state: &mut Self::Snapshot,
+        stage: common_commodore_amiga::BlitterInterruptStage,
+    ) {
+        state.set_blitter_interrupt_stage(stage);
     }
 
     fn snapshot_copper_pending_jump(state: &Self::Snapshot) -> Option<u8> {

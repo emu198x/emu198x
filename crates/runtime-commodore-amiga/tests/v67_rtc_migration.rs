@@ -71,7 +71,7 @@ fn already_fitted_v67_states_restore_for_every_existing_profile() {
     for model in Model::VARIANTS {
         let source = AmigaRuntimeKind::blank(model);
         let current = source.snapshot().expect("v72 save");
-        assert_eq!(current[0], 75);
+        assert_eq!(current[0], 76);
         let mut legacy = source.snapshot_in_v68_layout().expect("v68 layout");
         legacy[0] = 67;
         let mut restored = AmigaRuntimeKind::blank(model);

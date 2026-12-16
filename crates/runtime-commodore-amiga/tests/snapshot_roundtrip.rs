@@ -1576,8 +1576,8 @@ fn bltbdat_hold_survives_restore_and_v72_retains_the_old_result() -> Result<(), 
     let current = runtime.snapshot()?;
     let v73_tail = [0x0f, 0x00, 0xf0, 0x0f, 1];
     let body = current
-        .strip_suffix(&[0; 2])
-        .expect("sprite DMA has been off, the last thing a save records");
+        .strip_suffix(&[0; 3])
+        .expect("sprite DMA has been off, and no blitter interrupt is in flight");
     let body = body
         .strip_suffix(&v73_tail)
         .expect("the B shifter tail comes before it");
@@ -2650,6 +2650,12 @@ fn a1000_blitter_startup_phase_survives_postcard_round_trip() -> Result<(), Box<
         "Copper BFD releases with DMACONR after a D-disabled pre-AGA blit",
     );
     assert!(!restored_after.machine().agnus().blitter_busy_copper());
+    // INTREQ shows the interrupt one CCK after DMACONR goes idle.
+    for _ in 0..2 {
+        assert_eq!(original.machine().intreq() & INT_BLIT, 0);
+        original.machine_mut().tick();
+        restored_after.machine_mut().tick();
+    }
     assert_ne!(original.machine().intreq() & INT_BLIT, 0);
     assert_eq!(
         original.snapshot()?,
@@ -2826,7 +2832,8 @@ fn pre_aga_blitter_completion_pipeline_survives_postcard_round_trip() -> Result<
     );
     assert!(original.machine().agnus().blitter_final_d_pending());
     assert!(original.machine().agnus().blitter_dzero);
-    assert_ne!(original.machine().intreq() & INT_BLIT, 0);
+    // The interrupt is on its way to INTREQ, so the save must carry it.
+    assert_eq!(original.machine().intreq() & INT_BLIT, 0);
     assert_eq!(original.machine().read_chip_ram_byte(DESTINATION), 0);
 
     let at_finish = original.snapshot()?;
@@ -2873,6 +2880,8 @@ fn pre_aga_blitter_completion_pipeline_survives_postcard_round_trip() -> Result<
         assert!(guard < 3_000, "pre-AGA final D never drained");
     }
     assert_eq!(original.machine().read_chip_ram_byte(DESTINATION), 0xFF);
+    // INTREQ shows the interrupt on the CCK that stores an undelayed final D.
+    assert_ne!(original.machine().intreq() & INT_BLIT, 0);
     assert_eq!(
         original.snapshot()?,
         restored.snapshot()?,
@@ -3097,6 +3106,13 @@ fn alice_blitter_completion_pipeline_survives_postcard_round_trip() -> Result<()
         assert!(guard < 2_000, "Alice final D never drained");
     }
     assert_eq!(original.machine().read_chip_ram_byte(DESTINATION), 0xFF);
+    // INTREQ shows the interrupt three CCKs after Alice's finish, two after
+    // final D is stored.
+    for _ in 0..2 * 2 {
+        assert_eq!(original.machine().intreq() & INT_BLIT, 0);
+        original.machine_mut().tick();
+        restored.machine_mut().tick();
+    }
     assert_ne!(original.machine().intreq() & INT_BLIT, 0);
     assert_eq!(
         original.snapshot()?,
@@ -3142,7 +3158,8 @@ fn alice_source_finish_with_pending_d_survives_postcard_round_trip() -> Result<(
         "final-write"
     );
     assert_eq!(original.machine().read_chip_ram_byte(DESTINATION), 0);
-    assert_ne!(original.machine().intreq() & INT_BLIT, 0);
+    // The interrupt is on its way to INTREQ, so the save must carry it.
+    assert_eq!(original.machine().intreq() & INT_BLIT, 0);
 
     let snapshot = original.snapshot()?;
     let mut restored = AmigaA1200PalRuntime::blank();
@@ -3154,6 +3171,8 @@ fn alice_source_finish_with_pending_d_survives_postcard_round_trip() -> Result<(
         assert_eq!(original.snapshot()?, restored.snapshot()?);
         assert_eq!(original.machine().read_chip_ram_byte(DESTINATION), 0);
     }
+    // It arrives although the final D write is still waiting.
+    assert_ne!(original.machine().intreq() & INT_BLIT, 0);
     assert!(original.machine().agnus().blitter_busy);
     assert!(!original.machine().agnus().blitter_busy_visible());
     assert!(!original.machine().agnus().blitter_busy_copper());
@@ -4563,7 +4582,7 @@ fn ecs_snapshot_restore_preserves_model_specific_gayle_composition() -> Result<(
 /// field back to 65, and confirm the version-mismatch arm fires with a
 /// human-readable reason naming the snapshot version. The first byte
 /// of the envelope is the postcard varint encoding of `version`; for
-/// `SNAPSHOT_VERSION = 75` that byte is `0x4B`.
+/// `SNAPSHOT_VERSION = 76` that byte is `0x4C`.
 /// Replacing it with another single-byte value keeps the envelope
 /// length stable and lands us inside the explicit version-mismatch
 /// branch instead of the postcard-parse-error branch above.
@@ -4575,8 +4594,8 @@ fn restore_rejects_mismatched_snapshot_version() -> Result<(), Box<dyn Error>> {
     )?;
     let mut bytes = runtime.snapshot()?;
     assert_eq!(
-        bytes[0], 75,
-        "postcard varint for SNAPSHOT_VERSION = 75 should be 0x4B"
+        bytes[0], 76,
+        "postcard varint for SNAPSHOT_VERSION = 76 should be 0x4C"
     );
     bytes[0] = 65;
 
@@ -4591,7 +4610,7 @@ fn restore_rejects_mismatched_snapshot_version() -> Result<(), Box<dyn Error>> {
         matches!(
             err,
             MachineError::InvalidSnapshot { ref reason }
-                if reason == "unsupported snapshot version 65; expected 66 to 75"
+                if reason == "unsupported snapshot version 65; expected 66 to 76"
         ),
         "expected version-mismatch reason, got {err:?}"
     );
@@ -5015,7 +5034,7 @@ fn a1200_prefetch_transfer_and_holding_register_survive_runtime_restore()
         }
         assert!(reached, "prefetch boundary not reached: holding={held}");
         let bytes = original.snapshot()?;
-        assert_eq!(bytes[0], 75);
+        assert_eq!(bytes[0], 76);
         let mut restored = AmigaA1200PalRuntime::new(Model::A1200AgaPal, rom.clone())?;
         restored.restore(&bytes)?;
         assert_eq!(bytes, restored.snapshot()?);
@@ -5188,7 +5207,7 @@ fn area_channel_fill_holding_and_drain_stages_survive_runtime_restore() -> Resul
             });
             if state.execution.startup_ccks_remaining == 0 && visited.insert(key) {
                 let bytes = original.snapshot()?;
-                assert_eq!(bytes[0], 75);
+                assert_eq!(bytes[0], 76);
                 let mut restored = runtime_commodore_amiga::AmigaA500Rev5PalRuntime::new(
                     Model::A500OcsPal,
                     blank_kickstart(),

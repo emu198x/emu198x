@@ -486,6 +486,8 @@ pub trait AmigaDriver {
     /// Record the level Paula encodes as a system tick ends, in the output
     /// stage that delays it on its way to the CPU's IPL pins.
     fn end_paula_ipl_tick(&mut self);
+    /// Blitter interrupts between Agnus and Paula's INTREQ.
+    fn blitter_interrupt_stage_mut(&mut self) -> &mut crate::BlitterInterruptStage;
     /// The CPU bus-cycle chip-select chain. Per-variant: the A1200 adds a
     /// Gayle arm. Returns the response the addressed chip drove.
     fn dispatch_bus(&mut self, tx: &BusTransaction) -> BusResponse;
@@ -610,6 +612,9 @@ pub trait AmigaDriver {
                 // Deliver only requests from the preceding CCK, before DMA
                 // retirement can schedule another audio interrupt.
                 self.paula_mut().begin_audio_cck();
+                if self.blitter_interrupt_stage_mut().begin_cck() {
+                    self.paula_mut().raise(IntSource::Blit);
+                }
                 // Per-CCK bus-use observations remain valid across both
                 // master/4 phases. Clear them only as a new CCK begins.
                 self.agnus_mut().reset_disk_bus_usage();
@@ -706,7 +711,8 @@ pub trait AmigaDriver {
                             self.agnus_mut()
                                 .record_blitter_cck_bus_state(false, outcome.bus_used);
                             if outcome.interrupt {
-                                self.paula_mut().raise(IntSource::Blit);
+                                // Service follows admission by one CCK.
+                                self.blitter_interrupt_stage_mut().finish(1);
                             }
                         }
                         DmaTransferTarget::Audio { channel, reload } => {
@@ -849,7 +855,7 @@ pub trait AmigaDriver {
                     .agnus_mut()
                     .admit_blitter_dma_cck(blitter_free && (!cpu_competes || may_preempt));
                 if outcome.interrupt {
-                    self.paula_mut().raise(IntSource::Blit);
+                    self.blitter_interrupt_stage_mut().finish(0);
                 }
                 let dmacon = self.agnus().dmacon;
                 self.audio_tick_cck(dmacon, None);

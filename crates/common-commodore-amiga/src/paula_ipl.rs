@@ -83,6 +83,11 @@ pub fn with_layout_before_paula_ipl_stage<R>(f: impl FnOnce() -> R) -> R {
     f()
 }
 
+/// Whether [`with_layout_before_paula_ipl_stage`] is in force.
+pub(crate) fn in_layout_before_paula_ipl_stage() -> bool {
+    BEFORE_PAULA_IPL_STAGE.with(Cell::get)
+}
+
 /// Serde for a machine snapshot's Paula IPL stage, which the older layout
 /// does not contain. Use with `#[serde(with = "...::paula_ipl::stage_field")]`.
 pub mod stage_field {

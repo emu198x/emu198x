@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 use crate::AmigaConfig;
 use crate::runtime::AmigaRuntime;
 use crate::variants::AmigaMachine;
+use common_commodore_amiga::BlitterInterruptStage;
 use common_commodore_amiga::c1_sync::{C1BusSync, EnvelopeCarriesC1Sync};
 use common_commodore_amiga::paula_ipl::PaulaIplStage;
 use emu198x_peripheral_commodore_amiga_floppy::MAX_DRIVES;
@@ -74,7 +75,11 @@ use motorola_68000::bus::BusStatus;
 // Older saves keep a pending answer and settle the stage at Paula's level.
 // Version 75 appends whether sprite DMA was enabled as each of the last two
 // CCKs ended. Older saves take the current setting for both.
-const SNAPSHOT_VERSION: u32 = 75;
+// Version 76 appends the blitter interrupts between Agnus and INTREQ. Older
+// saves restore with none in flight: their INTREQ already shows them.
+const SNAPSHOT_VERSION: u32 = 76;
+/// The version that first appended the sprite-enable history.
+const SPRITE_ENABLE_TAIL: u32 = 75;
 /// The version that gave a C1-synchronised access its own CCK's cell.
 const OWN_CELL_TAIL: u32 = 74;
 /// The version that first appended the B shifter latch.
@@ -229,6 +234,7 @@ pub(crate) fn encode<M: AmigaMachine>(runtime: &AmigaRuntime<M>) -> Result<Vec<u
             copper_pending_jump,
             b_shift,
             sprite_enable,
+            M::snapshot_blitter_interrupt_stage(&envelope.machine),
         ))
     })
     .map_err(|reason| MachineError::InvalidSnapshot {
@@ -287,9 +293,26 @@ pub(crate) fn decode<M: AmigaMachine>(
         reason: reason.to_string(),
     };
     let mut sprite_enable = None;
+    let mut blitter_interrupt = BlitterInterruptStage::default();
     let (mut envelope, tail, ersy_beam_readback, copper_pending_jump, b_shift) =
         in_body_layout(|| match version {
             SNAPSHOT_VERSION => postcard::from_bytes::<(
+                SnapshotEnvelopeV68<M>,
+                EnvelopeTail,
+                Option<[u16; 2]>,
+                Option<u8>,
+                BShiftTail,
+                [bool; 2],
+                BlitterInterruptStage,
+            )>(bytes)
+            .map(
+                |(envelope, tail, readback, jump, b_shift, history, interrupt)| {
+                    sprite_enable = Some(history);
+                    blitter_interrupt = interrupt;
+                    (envelope, tail, readback, jump, b_shift)
+                },
+            ),
+            SPRITE_ENABLE_TAIL => postcard::from_bytes::<(
                 SnapshotEnvelopeV68<M>,
                 EnvelopeTail,
                 Option<[u16; 2]>,
@@ -422,6 +445,7 @@ pub(crate) fn decode<M: AmigaMachine>(
         .map_err(|reason| MachineError::InvalidSnapshot { reason })?;
     M::restore_snapshot_blitter_b_shift_latch(&mut envelope.machine, b_shift.latch());
     M::restore_snapshot_sprite_enable_history(&mut envelope.machine, sprite_enable);
+    M::set_snapshot_blitter_interrupt_stage(&mut envelope.machine, blitter_interrupt);
     let mut candidate_machine = M::build(runtime.firmware_rom(), envelope.config);
     candidate_machine
         .restore_snapshot_state(envelope.machine)
@@ -532,6 +556,7 @@ mod tests {
                 Option::<u8>::None,
                 BShiftTail::default(),
                 [false; 2],
+                BlitterInterruptStage::default(),
             ))
         })
         .expect("encode internal envelope")
@@ -793,7 +818,7 @@ mod tests {
 
         let saved = encode(&source).expect("encode source");
         let mut restored = blank();
-        decode(&mut restored, &saved).expect("restore v75");
+        decode(&mut restored, &saved).expect("restore the current version");
         assert_eq!(history(&restored), [false, true]);
 
         let (mut envelope, tail) = open_envelope(&saved);
@@ -810,6 +835,55 @@ mod tests {
         .expect("encode v74");
         decode(&mut restored, &v74).expect("restore v74");
         assert_eq!(history(&restored), [true, true], "the current setting");
+    }
+
+    #[test]
+    fn a_blitter_interrupt_in_flight_survives_restore_and_v75_has_none() {
+        let config = Model::A500OcsPal.config();
+        let blank = || {
+            crate::AmigaA500Rev5PalRuntime::blank_with_config(config).expect("matching fixed owner")
+        };
+        let stage = |runtime: &crate::AmigaA500Rev5PalRuntime| {
+            runtime.machine().snapshot_state().blitter_interrupt_stage()
+        };
+        let none = BlitterInterruptStage::default();
+        // A one-word blit with no channels.
+        let mut source = blank();
+        for (register, value) in [(0x40, 0), (0x42, 0), (0x96, 0x8240), (0x58, 0x0041)] {
+            source
+                .machine_mut()
+                .poke_word(0x00df_f000 + register, value);
+        }
+        let in_flight = (0..64).any(|_| {
+            source.tick_traced();
+            stage(&source) != none
+        });
+        assert!(in_flight, "the blit finishes");
+
+        let saved = encode(&source).expect("encode source");
+        let mut restored = blank();
+        decode(&mut restored, &saved).expect("restore v76");
+        assert_eq!(stage(&restored), stage(&source));
+
+        let (mut envelope, tail) = open_envelope(&saved);
+        envelope.version = SPRITE_ENABLE_TAIL;
+        let v75 = in_body_layout(|| {
+            postcard::to_allocvec(&(
+                &envelope,
+                tail,
+                Option::<[u16; 2]>::None,
+                Option::<u8>::None,
+                BShiftTail::default(),
+                [true, false],
+            ))
+        })
+        .expect("encode v75");
+        decode(&mut restored, &v75).expect("restore v75");
+        assert_eq!(stage(&restored), none);
+        assert_eq!(
+            restored.machine().snapshot_state().sprite_enable_history(),
+            [true, false]
+        );
     }
 
     #[test]
@@ -893,6 +967,7 @@ mod tests {
                 Some(3_u8),
                 BShiftTail::default(),
                 [false; 2],
+                BlitterInterruptStage::default(),
             ))
         })
         .expect("encode a jump to a third list");

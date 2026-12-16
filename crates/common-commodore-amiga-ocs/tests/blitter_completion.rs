@@ -114,15 +114,16 @@ fn copper_bfd_and_final_d_follow_distinct_pre_aga_completion_edges() {
         assert!(guard < 2_000, "blitter never reached main finish");
     }
 
-    // F: pre-AGA main finish has emitted INT_BLIT, but both busy
-    // observers still report busy and the result/write tail is untouched.
-    assert_ne!(amiga.read_word(INTREQR) & INT_BLIT, 0);
+    // F: Agnus has raised the blitter interrupt, but INTREQ does not show
+    // it yet. Both busy observers still report busy, and the result/write
+    // tail is untouched.
+    assert_eq!(amiga.read_word(INTREQR) & INT_BLIT, 0);
     assert_ne!(amiga.read_word(DMACONR) & BBUSY, 0);
     assert_ne!(amiga.read_word(DMACONR) & BZERO, 0);
     assert!(amiga.agnus().blitter_busy);
     assert!(
         !amiga.agnus().blitter_nasty_active(),
-        "main finish releases nasty ownership before the serialized tail",
+        "the result stage needs no chip-bus cell",
     );
     assert!(amiga.agnus().blitter_busy_copper());
     assert!(amiga.copper().waiting);
@@ -130,6 +131,8 @@ fn copper_bfd_and_final_d_follow_distinct_pre_aga_completion_edges() {
     assert_eq!(chip_word(&amiga, DESTINATION), 0);
 
     tick_one_cck(&mut amiga);
+
+    assert_eq!(amiga.read_word(INTREQR) & INT_BLIT, 0);
 
     // F+1: result generation clears BZERO without a bus grant. DMACONR
     // may now report idle, while the Copper's longer completion hold keeps
@@ -153,6 +156,7 @@ fn copper_bfd_and_final_d_follow_distinct_pre_aga_completion_edges() {
     assert!(amiga.agnus().blitter_final_d_pending());
     assert!(amiga.agnus().blitter_busy);
     assert!(!amiga.agnus().blitter_busy_copper());
+    assert_eq!(amiga.read_word(INTREQR) & INT_BLIT, 0);
     assert_eq!(amiga.agnus().hpos, 14);
     assert!(
         amiga.copper().waiting,
@@ -166,6 +170,8 @@ fn copper_bfd_and_final_d_follow_distinct_pre_aga_completion_edges() {
     // The next odd/free input cell performs the returning WAIT1 comparison.
     // It releases WAIT without reading IR1 or granting the withheld final D.
     tick_one_cck(&mut amiga);
+    // F+3: INTREQ shows the interrupt, although final D is still waiting.
+    assert_ne!(amiga.read_word(INTREQR) & INT_BLIT, 0);
     assert_eq!(amiga.agnus().hpos, 15);
     assert!(!amiga.copper().waiting);
     assert!(amiga.copper().pending_dma_fetch.is_none());
@@ -220,7 +226,7 @@ fn copper_rechecks_wait_on_first_odd_cell_after_direct_finish() {
             tick_one_cck(&mut amiga);
         }
         assert!(!amiga.agnus().blitter_busy);
-        assert_ne!(amiga.read_word(INTREQR) & INT_BLIT, 0);
+        assert_eq!(amiga.read_word(INTREQR) & INT_BLIT, 0);
         assert!(amiga.agnus().blitter_busy_copper());
         assert!(amiga.copper().waiting);
         let finish = amiga.agnus().hpos;
@@ -228,12 +234,18 @@ fn copper_rechecks_wait_on_first_odd_cell_after_direct_finish() {
 
         tick_one_cck(&mut amiga);
         assert!(!amiga.agnus().blitter_busy_copper());
+        assert_eq!(amiga.read_word(INTREQR) & INT_BLIT, 0);
         if finish & 1 != 0 {
             assert!(amiga.copper().waiting, "WAIT only compares on odd CCKs");
             tick_one_cck(&mut amiga);
         }
         assert!(!amiga.copper().waiting);
         assert!(amiga.copper().pending_dma_fetch.is_none());
+        if finish & 1 == 0 {
+            tick_one_cck(&mut amiga);
+        }
+        // Two CCKs after the finish, INTREQ shows the interrupt.
+        assert_ne!(amiga.read_word(INTREQR) & INT_BLIT, 0);
     }
     assert_eq!(finish_parities, [true, true]);
 }
