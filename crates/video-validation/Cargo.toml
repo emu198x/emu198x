@@ -1,0 +1,42 @@
+[package]
+name = "video-validation"
+description = "Offscreen programs that check emu198x-native-video against real machine output"
+version.workspace = true
+publish = false
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# Run by hand, from the repository's root; never shipped.
+[package.metadata.dist]
+dist = false
+
+# Their sources sit beside the composite experiment they share code with. They
+# are not examples of emu198x-native-video, because that would make a published
+# crate depend on four machines' runtimes, and a change to one of those would
+# count as a change to it.
+[[bin]]
+name = "validate-signal"
+path = "../../tools/spectrum-composite/src/validate_live.rs"
+
+[[bin]]
+name = "validate-interlace"
+path = "../../tools/spectrum-composite/src/validate_interlace.rs"
+
+[[bin]]
+name = "validate-phosphor"
+path = "../../tools/spectrum-composite/src/validate_phosphor.rs"
+
+[dependencies]
+bytemuck = { workspace = true }
+emu198x-native-video = { path = "../emu198x-native-video", version = "0.47.0" }
+emu198x-runtime-commodore-c64 = "0.56.0"
+emu198x-runtime-nintendo-nes = "0.53.3"
+emu198x-runtime-sinclair-zx-spectrum = "0.53.3"
+emu198x-shell = { workspace = true }
+pollster = { workspace = true }
+runtime-commodore-amiga = { path = "../runtime-commodore-amiga" }
+wgpu = { workspace = true }
+
+[lints]
+workspace = true

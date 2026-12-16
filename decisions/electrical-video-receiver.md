@@ -167,7 +167,7 @@ and selectable live paths without claiming that later work is already done.
 
 ## Verification
 
-`cargo run --release -p emu198x-native-video --example validate-signal` drives the
+`cargo run --release -p video-validation --bin validate-signal` drives the
 production decoder offscreen, compares Spectrum fields against the independent
 f64 CPU experiment, and exercises all four runtime handoffs. It uses local ROMs
 and a project-owned synthetic NES cartridge; generated images stay in `target/`.

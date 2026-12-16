@@ -64,7 +64,7 @@ The following offscreen experiment probes explicit field rendering; native
 presentation does not select those field modes:
 
 ```sh
-cargo run --release -p emu198x-native-video --example validate-interlace -- \
+cargo run --release -p video-validation --bin validate-interlace -- \
   target/interlace-validation > target/interlace-validation.log
 python3 tools/spectrum-composite/interlace_report.py
 ```
@@ -77,7 +77,7 @@ The production GPU path can be validated without a window:
 
 ```sh
 mkdir -p target/signal-live-validation
-cargo run --release -p emu198x-native-video --example validate-signal -- \
+cargo run --release -p video-validation --bin validate-signal -- \
   target/signal-live-validation > target/signal-live-validation/validation.log
 python3 tools/spectrum-composite/live_report.py
 ```
@@ -256,7 +256,7 @@ and LCD displays bypass persistence. Repeated host redraws do not recharge it,
 and reset/restore/connection changes clear incompatible histories.
 
 ```sh
-cargo run --release -p emu198x-native-video --example validate-phosphor -- \
+cargo run --release -p video-validation --bin validate-phosphor -- \
   target/phosphor-validation > target/phosphor-validation.log
 python3 tools/spectrum-composite/phosphor_report.py
 ```
@@ -269,7 +269,7 @@ For a simultaneous moving comparison using a captured Amiga picture, supply a
 768×576 RGBA file as the second validator argument:
 
 ```sh
-cargo run --release --locked -p emu198x-native-video --example validate-phosphor -- \
+cargo run --release --locked -p video-validation --bin validate-phosphor -- \
   target/amiga-display-preview target/amiga-display-preview/workbench.rgba
 python3 tools/spectrum-composite/amiga_preview.py
 ```

@@ -49,19 +49,3 @@ web-sys = { version = "0.3", features = [
 
 [dev-dependencies]
 emu198x-test-skip = { path = "../emu198x-test-skip", version = "0.1.0" }
-emu198x-runtime-sinclair-zx-spectrum = "0.53.3"
-emu198x-runtime-commodore-c64 = "0.56.0"
-emu198x-runtime-nintendo-nes = "0.53.3"
-runtime-commodore-amiga = { path = "../runtime-commodore-amiga" }
-
-[[example]]
-name = "validate-signal"
-path = "../../tools/spectrum-composite/src/validate_live.rs"
-
-[[example]]
-name = "validate-interlace"
-path = "../../tools/spectrum-composite/src/validate_interlace.rs"
-
-[[example]]
-name = "validate-phosphor"
-path = "../../tools/spectrum-composite/src/validate_phosphor.rs"

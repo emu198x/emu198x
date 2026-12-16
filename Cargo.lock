@@ -3120,14 +3120,10 @@ name = "emu198x-native-video"
 version = "0.47.0"
 dependencies = [
  "bytemuck",
- "emu198x-runtime-commodore-c64",
- "emu198x-runtime-nintendo-nes",
- "emu198x-runtime-sinclair-zx-spectrum",
  "emu198x-shell",
  "emu198x-test-skip",
  "js-sys",
  "pollster",
- "runtime-commodore-amiga",
  "serde",
  "thiserror 2.0.21",
  "wasm-bindgen",
@@ -7405,6 +7401,21 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "video-validation"
+version = "0.60.0"
+dependencies = [
+ "bytemuck",
+ "emu198x-native-video",
+ "emu198x-runtime-commodore-c64",
+ "emu198x-runtime-nintendo-nes",
+ "emu198x-runtime-sinclair-zx-spectrum",
+ "emu198x-shell",
+ "pollster",
+ "runtime-commodore-amiga",
+ "wgpu",
+]
 
 [[package]]
 name = "vswhom"

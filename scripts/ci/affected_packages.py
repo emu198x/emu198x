@@ -14,9 +14,8 @@ The rule is deliberately cautious:
 - A dev-dependency reaches the crate that declares it and stops there. Only
   that crate's tests are built from it, so the crates depending on that one
   get the same library as before. Following it further made every family's
-  emulator wait on any change to the Spectrum, C64, NES or Amiga, because
-  `emu198x-native-video`'s tests use those four runtimes and every emulator
-  draws through it.
+  emulator wait on any change to the Spectrum, C64, NES or Amiga, when
+  `emu198x-native-video` had those four runtimes as dev-dependencies.
 - Prose that no test reads (`decisions/`, `processes/`, `plans/`, Markdown at the root,
   and `docs/` apart from the registry) changes nothing.
 - A `Cargo.lock` change reaches every workspace package that depends on an

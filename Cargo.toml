@@ -28,6 +28,7 @@ members = [
     "crates/emu198x-gtk-window",
     "crates/emu198x-pointer",
     "crates/emu198x-win-menu",
+    "crates/video-validation",
     "crates/format-snk-neo-geo-romset",
     "crates/gvp-a530",
     "crates/common-commodore-amiga-ocs",
