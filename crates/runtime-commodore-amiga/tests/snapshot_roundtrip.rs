@@ -1575,8 +1575,15 @@ fn bltbdat_hold_survives_restore_and_v72_retains_the_old_result() -> Result<(), 
     }
     let current = runtime.snapshot()?;
     let v73_tail = [0x0f, 0x00, 0xf0, 0x0f, 1];
-    assert!(current.ends_with(&v73_tail));
-    let mut legacy = current[..current.len() - v73_tail.len()].to_vec();
+    let body = current
+        .strip_suffix(&v73_tail)
+        .expect("the B shifter tail comes last");
+    // No C1 answer, latched level, Paula level, ERSY latch or pending jump.
+    let body = body
+        .strip_suffix(&[0; 5])
+        .expect("an idle machine's other tail fields are zero");
+    // Version 72 also held the previous cell and the IPL stage's write hold.
+    let mut legacy = [body, &[0; 7]].concat();
     legacy[0] = 72;
     for (bytes, expected) in [(&current, [0x0f, 0x00]), (&legacy, [0xf0, 0x0f])] {
         let mut restored = AmigaA500Rev5PalRuntime::new(Model::A500OcsPal, blank_kickstart())?;
@@ -4553,7 +4560,7 @@ fn ecs_snapshot_restore_preserves_model_specific_gayle_composition() -> Result<(
 /// field back to 65, and confirm the version-mismatch arm fires with a
 /// human-readable reason naming the snapshot version. The first byte
 /// of the envelope is the postcard varint encoding of `version`; for
-/// `SNAPSHOT_VERSION = 73` that byte is `0x49`.
+/// `SNAPSHOT_VERSION = 74` that byte is `0x4A`.
 /// Replacing it with another single-byte value keeps the envelope
 /// length stable and lands us inside the explicit version-mismatch
 /// branch instead of the postcard-parse-error branch above.
@@ -4565,8 +4572,8 @@ fn restore_rejects_mismatched_snapshot_version() -> Result<(), Box<dyn Error>> {
     )?;
     let mut bytes = runtime.snapshot()?;
     assert_eq!(
-        bytes[0], 73,
-        "postcard varint for SNAPSHOT_VERSION = 73 should be 0x49"
+        bytes[0], 74,
+        "postcard varint for SNAPSHOT_VERSION = 74 should be 0x4A"
     );
     bytes[0] = 65;
 
@@ -4581,7 +4588,7 @@ fn restore_rejects_mismatched_snapshot_version() -> Result<(), Box<dyn Error>> {
         matches!(
             err,
             MachineError::InvalidSnapshot { ref reason }
-                if reason == "unsupported snapshot version 65; expected 66 to 73"
+                if reason == "unsupported snapshot version 65; expected 66 to 74"
         ),
         "expected version-mismatch reason, got {err:?}"
     );
@@ -5005,7 +5012,7 @@ fn a1200_prefetch_transfer_and_holding_register_survive_runtime_restore()
         }
         assert!(reached, "prefetch boundary not reached: holding={held}");
         let bytes = original.snapshot()?;
-        assert_eq!(bytes[0], 73);
+        assert_eq!(bytes[0], 74);
         let mut restored = AmigaA1200PalRuntime::new(Model::A1200AgaPal, rom.clone())?;
         restored.restore(&bytes)?;
         assert_eq!(bytes, restored.snapshot()?);
@@ -5178,7 +5185,7 @@ fn area_channel_fill_holding_and_drain_stages_survive_runtime_restore() -> Resul
             });
             if state.execution.startup_ccks_remaining == 0 && visited.insert(key) {
                 let bytes = original.snapshot()?;
-                assert_eq!(bytes[0], 73);
+                assert_eq!(bytes[0], 74);
                 let mut restored = runtime_commodore_amiga::AmigaA500Rev5PalRuntime::new(
                     Model::A500OcsPal,
                     blank_kickstart(),

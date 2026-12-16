@@ -1,33 +1,31 @@
 //! Paula's interrupt-priority output stage.
 //!
 //! Paula encodes its enabled requests (INTENA & INTREQ) as an interrupt
-//! priority level on the 68000's IPL pins. A change made by a write to
-//! INTENA or INTREQ over the register bus, from the CPU or the Copper,
-//! reaches the pins a fixed number of system ticks late. A request raised by
-//! the hardware itself, such as Agnus's vertical blank, reaches them at once.
-//! No source in the reference library documents either behaviour; both are
-//! fitted to vAmigaTS tests that Dirk Hoffmann's A500 photographs confirm
-//! (see `decisions/motorola-68000-interrupt-sample-point.md`).
+//! priority level on the 68000's IPL pins. Every change reaches the pins a
+//! fixed number of system ticks late, whether a register write or the
+//! hardware itself made it. No published source I have found documents the
+//! delay. It is fitted to vAmigaTS tests that Dirk W. Hoffmann's A500
+//! photographs confirm (see
+//! `decisions/motorola-68000-interrupt-sample-point.md`).
 
 use std::cell::Cell;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-/// System ticks (half colour clocks) between an INTENA or INTREQ write
-/// changing the level Paula encodes and that level reaching the CPU's IPL
-/// pins. Fitted, not sourced.
-pub const PAULA_IPL_DELAY_TICKS: u32 = 4;
+/// System ticks (half colour clocks) between a change to the level Paula
+/// encodes and that level reaching the CPU's IPL pins. Fitted, not sourced.
+pub const PAULA_IPL_DELAY_TICKS: u32 = 5;
 
-const _: () = assert!(PAULA_IPL_DELAY_TICKS <= 21, "the stage holds 21 levels");
+const _: () = assert!(
+    PAULA_IPL_DELAY_TICKS >= 1 && PAULA_IPL_DELAY_TICKS <= 21,
+    "the stage holds 1 to 21 levels"
+);
 
 /// Paula's IPL output: the levels it encoded at the end of each of the last
-/// [`PAULA_IPL_DELAY_TICKS`] system ticks, newest in the low three bits, and
-/// how many more ticks the pins show that delayed history after an INTENA or
-/// INTREQ write.
+/// [`PAULA_IPL_DELAY_TICKS`] system ticks, newest in the low three bits.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PaulaIplStage {
     history: u64,
-    write_hold: u8,
 }
 
 impl PaulaIplStage {
@@ -41,25 +39,11 @@ impl PaulaIplStage {
         stage
     }
 
-    /// The level on the IPL pins, given the level Paula encodes now.
-    ///
-    /// Outside the hold that follows a register write the pins follow
-    /// `current` directly. Within it they show the delayed history, so the
-    /// written change arrives [`PAULA_IPL_DELAY_TICKS`] ticks late.
+    /// The level on the IPL pins: what Paula encoded
+    /// [`PAULA_IPL_DELAY_TICKS`] ticks ago.
     #[must_use]
-    pub fn output(&self, current: u8) -> u8 {
-        match PAULA_IPL_DELAY_TICKS {
-            _ if self.write_hold == 0 => current,
-            0 => current,
-            delay => ((self.history >> (3 * (delay - 1))) & 7) as u8,
-        }
-    }
-
-    /// Note a write to INTENA or INTREQ during the current system tick.
-    pub fn note_register_write(&mut self) {
-        // The hold covers this tick and the delay after it, so the pins show
-        // the history until the written level has passed through it.
-        self.write_hold = (PAULA_IPL_DELAY_TICKS + 1) as u8;
+    pub fn output(&self) -> u8 {
+        ((self.history >> (3 * (PAULA_IPL_DELAY_TICKS - 1))) & 7) as u8
     }
 
     /// Record the level Paula encodes as a system tick ends.
@@ -67,7 +51,6 @@ impl PaulaIplStage {
         debug_assert!(level <= 7, "IPL levels are three bits");
         let mask = (1u64 << (3 * PAULA_IPL_DELAY_TICKS)) - 1;
         self.history = ((self.history << 3) | u64::from(level & 7)) & mask;
-        self.write_hold = self.write_hold.saturating_sub(1);
     }
 }
 
@@ -137,27 +120,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_written_change_reaches_the_pins_after_the_delay() {
+    fn a_change_reaches_the_pins_after_the_delay() {
         let mut stage = PaulaIplStage::settled(0);
-        stage.note_register_write();
-        assert_eq!(
-            stage.output(3),
-            if PAULA_IPL_DELAY_TICKS == 0 { 3 } else { 0 }
-        );
         for tick in 1..=PAULA_IPL_DELAY_TICKS {
+            assert_eq!(stage.output(), 0, "before tick {tick} ends");
             stage.end_system_tick(3);
-            let expected = if tick == PAULA_IPL_DELAY_TICKS { 3 } else { 0 };
-            assert_eq!(stage.output(3), expected, "after {tick} ticks");
         }
-        stage.end_system_tick(3);
-        assert_eq!(stage.output(4), 4, "the hold has ended");
-    }
-
-    #[test]
-    fn a_hardware_raised_change_reaches_the_pins_at_once() {
-        let mut stage = PaulaIplStage::settled(0);
-        assert_eq!(stage.output(3), 3);
-        stage.end_system_tick(3);
-        assert_eq!(stage.output(0), 0);
+        assert_eq!(stage.output(), 3);
     }
 }

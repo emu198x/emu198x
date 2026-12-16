@@ -21,6 +21,7 @@ use crate::variants::AmigaMachine;
 use common_commodore_amiga::c1_sync::{C1BusSync, EnvelopeCarriesC1Sync};
 use common_commodore_amiga::paula_ipl::PaulaIplStage;
 use emu198x_peripheral_commodore_amiga_floppy::MAX_DRIVES;
+use motorola_68000::bus::BusStatus;
 
 // Version 50 retains Copper's historical BFD-blocked reason and the complete
 // Agnus service-stage owner, the Copper word read in the first fetch cell,
@@ -66,7 +67,14 @@ use emu198x_peripheral_commodore_amiga_floppy::MAX_DRIVES;
 // saves restore with no jump pending.
 // Version 73 appends the B shifter's held word and previous input.
 // Older saves retain the pre-latch interpretation of the saved B register.
-const SNAPSHOT_VERSION: u32 = 73;
+// Version 74 drops the previous CCK's DMA occupancy and the IPL stage's write
+// hold, and holds one more IPL level. A C1-synchronised access now uses its
+// own CCK's cell, and every change to Paula's level takes the same delay
+// (amiga-cpu-bus-cycles-sync-to-c1.md, motorola-68000-interrupt-sample-point.md).
+// Older saves keep a pending answer and settle the stage at Paula's level.
+const SNAPSHOT_VERSION: u32 = 74;
+/// The version that first appended the B shifter latch.
+const B_SHIFT_TAIL: u32 = 73;
 const COPPER_JUMP_TAIL: u32 = 72;
 /// The version that first appended the beam readback latch.
 const ERSY_TAIL: u32 = 71;
@@ -86,6 +94,30 @@ struct EnvelopeTail {
     prefetch_interrupt_level: Option<u8>,
     /// Version 70.
     paula_ipl_stage: PaulaIplStage,
+}
+
+/// The C1 state versions 69 to 73 wrote: a pending answer, then the previous
+/// CCK's number and whether DMA held it.
+type C1BusSyncV69 = (Option<BusStatus>, Option<(u16, bool)>);
+
+/// The tail versions 70 to 73 wrote.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+struct EnvelopeTailV70 {
+    c1_bus_sync: C1BusSyncV69,
+    prefetch_interrupt_level: Option<u8>,
+    /// Four levels and the write hold.
+    paula_ipl_stage: (u64, u8),
+}
+
+impl From<EnvelopeTailV70> for EnvelopeTail {
+    fn from(old: EnvelopeTailV70) -> Self {
+        Self {
+            c1_bus_sync: C1BusSync::with_pending_answer(old.c1_bus_sync.0),
+            prefetch_interrupt_level: old.prefetch_interrupt_level,
+            // The migration settles the stage.
+            paula_ipl_stage: PaulaIplStage::default(),
+        }
+    }
 }
 
 /// Fixed-size so frozen tests can compare the entire preceding v72 save.
@@ -220,42 +252,6 @@ pub(crate) fn encode_in_v68_layout<M: AmigaMachine>(
     Ok(body)
 }
 
-/// Encode a runtime as if a Copper jump strobed with Copper DMA off had
-/// loaded the program counter at once, as before version 72. Only tests use
-/// it, to compare with final saves frozen before then.
-pub(crate) fn encode_with_copper_jump_taken<M: AmigaMachine>(
-    runtime: &AmigaRuntime<M>,
-) -> Result<Vec<u8>, MachineError> {
-    let invalid = |reason: postcard::Error| MachineError::InvalidSnapshot {
-        reason: reason.to_string(),
-    };
-    let bytes = encode(runtime)?;
-    let (mut envelope, tail, ersy_beam_readback, copper_pending_jump, b_shift) =
-        in_body_layout(|| {
-            postcard::from_bytes::<(
-                SnapshotEnvelopeV68<M>,
-                EnvelopeTail,
-                Option<[u16; 2]>,
-                Option<u8>,
-                BShiftTail,
-            )>(&bytes)
-        })
-        .map_err(invalid)?;
-    if let Some(list) = copper_pending_jump {
-        M::take_snapshot_copper_jump(&mut envelope.machine, list);
-    }
-    in_body_layout(|| {
-        postcard::to_allocvec(&(
-            &envelope,
-            tail,
-            ersy_beam_readback,
-            Option::<u8>::None,
-            b_shift,
-        ))
-    })
-    .map_err(invalid)
-}
-
 /// Decode postcard bytes into a runtime. Validates the version and
 /// the model identifier; restores the machine state, the inserted
 /// disk image, and the time / counters atomically. Clears the per-
@@ -293,31 +289,41 @@ pub(crate) fn decode<M: AmigaMachine>(
                 Option<u8>,
                 BShiftTail,
             )>(bytes),
+            B_SHIFT_TAIL => postcard::from_bytes::<(
+                SnapshotEnvelopeV68<M>,
+                EnvelopeTailV70,
+                Option<[u16; 2]>,
+                Option<u8>,
+                BShiftTail,
+            )>(bytes)
+            .map(|(envelope, tail, readback, jump, b_shift)| {
+                (envelope, tail.into(), readback, jump, b_shift)
+            }),
             COPPER_JUMP_TAIL => postcard::from_bytes::<(
                 SnapshotEnvelopeV68<M>,
-                EnvelopeTail,
+                EnvelopeTailV70,
                 Option<[u16; 2]>,
                 Option<u8>,
             )>(bytes)
             .map(|(envelope, tail, readback, jump)| {
-                (envelope, tail, readback, jump, BShiftTail::default())
+                (envelope, tail.into(), readback, jump, BShiftTail::default())
             }),
             ERSY_TAIL => {
-                postcard::from_bytes::<(SnapshotEnvelopeV68<M>, EnvelopeTail, Option<[u16; 2]>)>(
+                postcard::from_bytes::<(SnapshotEnvelopeV68<M>, EnvelopeTailV70, Option<[u16; 2]>)>(
                     bytes,
                 )
                 .map(|(envelope, tail, readback)| {
-                    (envelope, tail, readback, None, BShiftTail::default())
+                    (envelope, tail.into(), readback, None, BShiftTail::default())
                 })
             }
-            IPL_TAIL => postcard::from_bytes::<(SnapshotEnvelopeV68<M>, EnvelopeTail)>(bytes)
-                .map(|(envelope, tail)| (envelope, tail, None, None, BShiftTail::default())),
-            C1_TAIL => postcard::from_bytes::<(SnapshotEnvelopeV68<M>, C1BusSync)>(bytes).map(
-                |(envelope, c1_bus_sync)| {
+            IPL_TAIL => postcard::from_bytes::<(SnapshotEnvelopeV68<M>, EnvelopeTailV70)>(bytes)
+                .map(|(envelope, tail)| (envelope, tail.into(), None, None, BShiftTail::default())),
+            C1_TAIL => postcard::from_bytes::<(SnapshotEnvelopeV68<M>, C1BusSyncV69)>(bytes).map(
+                |(envelope, (pending_answer, _))| {
                     (
                         envelope,
                         EnvelopeTail {
-                            c1_bus_sync,
+                            c1_bus_sync: C1BusSync::with_pending_answer(pending_answer),
                             ..EnvelopeTail::default()
                         },
                         None,
@@ -343,7 +349,7 @@ pub(crate) fn decode<M: AmigaMachine>(
         tail.prefetch_interrupt_level,
     )
     .map_err(|reason| MachineError::InvalidSnapshot { reason })?;
-    if version >= IPL_TAIL {
+    if version > B_SHIFT_TAIL {
         M::set_snapshot_paula_ipl_stage(&mut envelope.machine, tail.paula_ipl_stage);
     }
     debug_assert_eq!(envelope.version, version);
@@ -389,8 +395,8 @@ pub(crate) fn decode<M: AmigaMachine>(
     if version <= 67 {
         M::migrate_v67_snapshot(&mut envelope.machine, envelope.config);
     }
-    if version < IPL_TAIL {
-        M::migrate_v69_snapshot(&mut envelope.machine);
+    if version <= B_SHIFT_TAIL {
+        M::settle_snapshot_paula_ipl_stage(&mut envelope.machine);
     }
     M::restore_snapshot_ersy_beam_readback(&mut envelope.machine, ersy_beam_readback);
     M::restore_snapshot_copper_pending_jump(&mut envelope.machine, copper_pending_jump)
@@ -486,6 +492,14 @@ mod tests {
     /// Decode the body and version-70 prefix of an encoded runtime.
     fn open_envelope(bytes: &[u8]) -> (SnapshotEnvelopeV68<AmigaOcs>, EnvelopeTail) {
         in_body_layout(|| postcard::from_bytes(bytes)).expect("decode internal envelope")
+    }
+
+    /// The tail a version 70 to 73 save of the same machine carried.
+    fn v70_tail(tail: EnvelopeTail) -> EnvelopeTailV70 {
+        EnvelopeTailV70 {
+            prefetch_interrupt_level: tail.prefetch_interrupt_level,
+            ..EnvelopeTailV70::default()
+        }
     }
 
     /// Re-encode an envelope the way `encode` writes the current version.
@@ -628,9 +642,9 @@ mod tests {
 
     #[test]
     fn restore_between_a_c1_access_and_its_answer_matches_an_uninterrupted_run() {
-        // A C1-synchronised access is answered on the next tick, and the next
-        // access needs the previous cell's DMA occupancy
-        // (amiga-cpu-bus-cycles-sync-to-c1.md). Both travel in the envelope.
+        // A C1-synchronised access is answered on the next tick
+        // (amiga-cpu-bus-cycles-sync-to-c1.md). The answer travels in the
+        // envelope.
         let config = Model::A500OcsPal.config();
         let mut original = crate::AmigaA500Rev5PalRuntime::blank_with_config(config)
             .expect("matching fixed owner");
@@ -669,7 +683,6 @@ mod tests {
             .expect("matching fixed owner");
         let (envelope, mut tail) = open_envelope(&encode(&source).expect("encode source"));
         let mut in_flight = PaulaIplStage::settled(2);
-        in_flight.note_register_write();
         in_flight.end_system_tick(5);
         tail.prefetch_interrupt_level = Some(6);
         tail.paula_ipl_stage = in_flight;
@@ -692,6 +705,50 @@ mod tests {
             ),
             "a latched level must fit in three bits"
         );
+    }
+
+    #[test]
+    fn a_v73_save_keeps_its_pending_answer_and_settles_the_paula_stage() {
+        // Version 73 also held the previous cell's DMA occupancy and four
+        // Paula levels with a write hold.
+        let config = Model::A500OcsPal.config();
+        let blank = || {
+            crate::AmigaA500Rev5PalRuntime::blank_with_config(config).expect("matching fixed owner")
+        };
+        let mut source = blank();
+        let pending = (0..10_000).any(|_| {
+            source.tick_traced();
+            source.machine().c1_bus_sync().answer_pending()
+        });
+        assert!(pending, "the guest makes a C1-synchronised access");
+        let (mut envelope, tail) = open_envelope(&encode(&source).expect("encode source"));
+        envelope.version = B_SHIFT_TAIL;
+        let answer = BusStatus::Ready(0x1234);
+        let old_tail = EnvelopeTailV70 {
+            c1_bus_sync: (Some(answer), Some((7, true))),
+            prefetch_interrupt_level: tail.prefetch_interrupt_level,
+            paula_ipl_stage: (0o5555, 3),
+        };
+        let v73 = in_body_layout(|| {
+            postcard::to_allocvec(&(
+                &envelope,
+                old_tail,
+                Option::<[u16; 2]>::None,
+                Option::<u8>::None,
+                BShiftTail::default(),
+            ))
+        })
+        .expect("encode v73");
+
+        let mut restored = blank();
+        decode(&mut restored, &v73).expect("restore v73");
+        let (_, migrated) = open_envelope(&encode(&restored).expect("encode restored"));
+        assert_eq!(
+            migrated.c1_bus_sync,
+            C1BusSync::with_pending_answer(Some(answer))
+        );
+        let level = restored.machine().paula().compute_ipl();
+        assert_eq!(migrated.paula_ipl_stage, PaulaIplStage::settled(level));
     }
 
     #[test]
@@ -725,7 +782,8 @@ mod tests {
 
         let (mut envelope, tail) = open_envelope(&saved);
         envelope.version = IPL_TAIL;
-        let legacy = in_body_layout(|| postcard::to_allocvec(&(&envelope, tail)))
+        let old_tail = v70_tail(tail);
+        let legacy = in_body_layout(|| postcard::to_allocvec(&(&envelope, old_tail)))
             .expect("encode v70 without an ERSY latch");
         decode(&mut restored, &legacy).expect("restore v70");
         for _ in 0..200 {
@@ -759,7 +817,8 @@ mod tests {
         let mut v71 = envelope;
         v71.version = ERSY_TAIL;
         let ersy: Option<[u16; 2]> = None;
-        let legacy = in_body_layout(|| postcard::to_allocvec(&(&v71, tail, ersy)))
+        let old_tail = v70_tail(tail);
+        let legacy = in_body_layout(|| postcard::to_allocvec(&(&v71, old_tail, ersy)))
             .expect("encode v71 without a pending jump");
         decode(&mut restored, &legacy).expect("restore v71");
         assert_eq!(pending(&restored), None);

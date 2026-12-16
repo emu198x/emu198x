@@ -454,14 +454,6 @@ impl AmigaA1200Snapshot {
         Ok(())
     }
 
-    /// Load the Copper's program counter for `list` at once, as a jump
-    /// strobed with Copper DMA off did before snapshot version 72. Only tests
-    /// use it, to compare with final saves frozen before then.
-    #[doc(hidden)]
-    pub fn take_copper_jump(&mut self, list: u8) {
-        self.copper.strobe_jump(list, true);
-    }
-
     /// Fill the Paula IPL stage of a snapshot saved before the stage was:
     /// that save drove the CPU's pins with Paula's level directly, so the
     /// stage holds that level with no change in flight.
@@ -1436,14 +1428,8 @@ impl<C: Configuration> A1200Core<C> {
                     ));
                 }
             }
-            0x09A => {
-                self.paula.write_intena(val);
-                self.paula_ipl.note_register_write();
-            }
-            0x09C => {
-                self.paula.write_intreq(val);
-                self.paula_ipl.note_register_write();
-            }
+            0x09A => self.paula.write_intena(val),
+            0x09C => self.paula.write_intreq(val),
             0x09E => self.paula.write_adkcon(val),
             // Paula-owned audio channel storage ($0A0..=$0DA).
             0x0A0..=0x0DA => {
@@ -1659,6 +1645,19 @@ impl<C: Configuration> A1200Core<C> {
         self.cpu_clock
     }
 
+    /// VPOSR and VHPOSR as the installed processor's read sees them.
+    ///
+    /// A stock 68000 reads them in the DRAM half of its cell, when the
+    /// counters already hold the next count.
+    fn beam_readback(&self) -> [u16; 2] {
+        let stock = common_commodore_amiga::c1_sync::stock_c1_processor(
+            self.cpu_base(),
+            false,
+            self.cpu_clock,
+        );
+        self.agnus.beam_readback(u16::from(stock))
+    }
+
     /// Whether persisted partial CPU-domain progress is compatible with the
     /// configured CPU clock.
     #[must_use]
@@ -1826,8 +1825,8 @@ impl<C: Configuration> A1200Core<C> {
         if let Some(offset) = self.custom_offset_for_addr(addr24) {
             return match offset {
                 0x002 => self.agnus.dmaconr(),
-                0x004 => self.agnus.vposr(),
-                0x006 => self.agnus.vhposr(),
+                0x004 => self.agnus.beam_readback(0)[0],
+                0x006 => self.agnus.beam_readback(0)[1],
                 0x00A => joydat(self.joy0_x, self.joy0_y),
                 0x00C => joydat(self.joy1_x, self.joy1_y),
                 // CLXDAT — debug peek, non-clearing (the real CPU read
@@ -2079,8 +2078,8 @@ impl<C: Configuration> A1200Core<C> {
         Some(if tx.is_read {
             *self.debug_reg_read_counts.entry(offset).or_insert(0) += 1;
             let val = match offset {
-                0x004 => self.agnus.vposr(),
-                0x006 => self.agnus.vhposr(),
+                0x004 => self.beam_readback()[0],
+                0x006 => self.beam_readback()[1],
                 0x00A => joydat(self.joy0_x, self.joy0_y),
                 0x00C => joydat(self.joy1_x, self.joy1_y),
                 // CLXDAT — latched sprite/playfield collisions, cleared on read.
@@ -2480,6 +2479,14 @@ impl<C: Configuration> AmigaDriver for A1200Core<C> {
         }
     }
 
+    fn vertical_count(&self) -> u16 {
+        self.agnus.vertical_count().0
+    }
+
+    fn copper_wrap_cell_available(&self) -> bool {
+        self.agnus.copper_wrap_cell_available()
+    }
+
     fn copper_tick_cck(
         &mut self,
         vpos: u16,
@@ -2726,7 +2733,7 @@ impl<C: Configuration> AmigaDriver for A1200Core<C> {
     fn tick_cpu_with_ipl(&mut self) {
         // Dispatch through ActiveCpu so the selected processor wrapper owns
         // its variant behavior.
-        self.cpu.ipl = self.paula_ipl.output(self.paula.compute_ipl());
+        self.cpu.ipl = self.paula_ipl.output();
         self.cpu.tick();
     }
 

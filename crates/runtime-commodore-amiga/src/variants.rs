@@ -134,9 +134,6 @@ pub trait AmigaMachine {
         jump: Option<u8>,
     ) -> Result<(), String>;
 
-    /// Take a pending Copper jump at once, as before snapshot version 72.
-    fn take_snapshot_copper_jump(state: &mut Self::Snapshot, list: u8);
-
     /// Upgrade the one legacy v66 board flag while retaining all other fields.
     fn migrate_v66_snapshot(_state: &mut Self::Snapshot, _config: AmigaConfig) {}
 
@@ -144,9 +141,10 @@ pub trait AmigaMachine {
     /// Applied after the v66 step when reading either v66 or v67.
     fn migrate_v67_snapshot(_state: &mut Self::Snapshot, _config: AmigaConfig) {}
 
-    /// Fill the Paula IPL output stage a save before version 70 did not
-    /// hold. Applied after the earlier steps when reading versions 66 to 69.
-    fn migrate_v69_snapshot(state: &mut Self::Snapshot);
+    /// Fill the Paula IPL output stage of a save before version 74, which
+    /// held a shorter stage or none. Applied after the earlier steps when
+    /// reading versions 66 to 73.
+    fn settle_snapshot_paula_ipl_stage(state: &mut Self::Snapshot);
 
     // ---------- clock / lifecycle ----------
 
@@ -1475,11 +1473,7 @@ impl<C: OcsConfiguration> AmigaMachine for OcsCore<C> {
         state.restore_copper_pending_jump(jump)
     }
 
-    fn take_snapshot_copper_jump(state: &mut Self::Snapshot, list: u8) {
-        state.take_copper_jump(list);
-    }
-
-    fn migrate_v69_snapshot(state: &mut Self::Snapshot) {
+    fn settle_snapshot_paula_ipl_stage(state: &mut Self::Snapshot) {
         state.settle_paula_ipl_stage();
     }
 
@@ -1792,11 +1786,7 @@ impl<C: EcsConfiguration> AmigaMachine for EcsCore<C> {
         state.restore_copper_pending_jump(jump)
     }
 
-    fn take_snapshot_copper_jump(state: &mut Self::Snapshot, list: u8) {
-        state.take_copper_jump(list);
-    }
-
-    fn migrate_v69_snapshot(state: &mut Self::Snapshot) {
+    fn settle_snapshot_paula_ipl_stage(state: &mut Self::Snapshot) {
         state.settle_paula_ipl_stage();
     }
 
@@ -2124,11 +2114,7 @@ impl<C: A1200Configuration> AmigaMachine for A1200Core<C> {
         state.restore_copper_pending_jump(jump)
     }
 
-    fn take_snapshot_copper_jump(state: &mut Self::Snapshot, list: u8) {
-        state.take_copper_jump(list);
-    }
-
-    fn migrate_v69_snapshot(state: &mut Self::Snapshot) {
+    fn settle_snapshot_paula_ipl_stage(state: &mut Self::Snapshot) {
         state.settle_paula_ipl_stage();
     }
 
@@ -2398,28 +2384,6 @@ impl AmigaRuntimeKind {
             Self::A600Ntsc(rt) => rt.snapshot_in_v68_layout(),
             Self::AgaPal(rt) => rt.snapshot_in_v68_layout(),
             Self::AgaNtsc(rt) => rt.snapshot_in_v68_layout(),
-        }
-    }
-
-    /// This runtime's save with any pending Copper jump already taken; see
-    /// [`AmigaRuntime::snapshot_with_copper_jump_taken`].
-    #[doc(hidden)]
-    pub fn snapshot_with_copper_jump_taken(&self) -> Result<Vec<u8>, emu198x_shell::MachineError> {
-        match self {
-            Self::A1000Pal(rt) => rt.snapshot_with_copper_jump_taken(),
-            Self::A1000Ntsc(rt) => rt.snapshot_with_copper_jump_taken(),
-            Self::A500Rev5Pal(rt) => rt.snapshot_with_copper_jump_taken(),
-            Self::A500Rev5Ntsc(rt) => rt.snapshot_with_copper_jump_taken(),
-            Self::A500Rev6APal(rt) => rt.snapshot_with_copper_jump_taken(),
-            Self::A500Rev6ANtsc(rt) => rt.snapshot_with_copper_jump_taken(),
-            Self::A2000CrRev6Pal(rt) => rt.snapshot_with_copper_jump_taken(),
-            Self::A2000CrRev6Ntsc(rt) => rt.snapshot_with_copper_jump_taken(),
-            Self::A500PlusPal(rt) => rt.snapshot_with_copper_jump_taken(),
-            Self::A500PlusNtsc(rt) => rt.snapshot_with_copper_jump_taken(),
-            Self::A600Pal(rt) => rt.snapshot_with_copper_jump_taken(),
-            Self::A600Ntsc(rt) => rt.snapshot_with_copper_jump_taken(),
-            Self::AgaPal(rt) => rt.snapshot_with_copper_jump_taken(),
-            Self::AgaNtsc(rt) => rt.snapshot_with_copper_jump_taken(),
         }
     }
 
