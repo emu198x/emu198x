@@ -250,6 +250,23 @@ class WorkspaceDependencies(unittest.TestCase):
             '{ version = "0.46.2", default-features = false }',
         )
 
+    def test_a_crate_that_moves_too_stays_a_path(self) -> None:
+        # The platform crates leave together, and the UI and the video crate
+        # inherit the shell.
+        spec = '{ path = "crates/emu198x-shell", version = "0.44.9" }'
+        self.assertEqual(
+            extract_repo.registry_spec("emu198x-shell", spec, {"emu198x-shell"}), spec
+        )
+        self.assertEqual(
+            extract_repo.registry_spec("emu198x-shell", spec, {"emu198x-ui"}), '"0.44.9"'
+        )
+        with unittest.mock.patch.object(extract_repo, "published") as published:
+            warnings = extract_repo.inherited_registry_warnings(
+                {"emu198x-shell": spec}, {"emu198x-shell"}, {"emu198x-shell"},
+            )
+        published.assert_not_called()
+        self.assertEqual(warnings, [])
+
     def test_a_registry_dependency_is_left_alone(self) -> None:
         for spec in ('"1"', '{ version = "1", features = ["derive"] }'):
             self.assertEqual(extract_repo.registry_spec("serde", spec), spec)

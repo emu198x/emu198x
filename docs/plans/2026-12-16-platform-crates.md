@@ -3,8 +3,9 @@
 **Status: direction agreed with Steve on 2026-12-16.** The crates leave
 together, in one repository for now, and each gets its own later
 (§ Amendment 2026-12-16 in
-[`workspace-shape.md`](../../decisions/workspace-shape.md)). The repository's
-name, and creating it, still need his go-ahead.
+[`workspace-shape.md`](../../decisions/workspace-shape.md)). He approved the
+name `emu198x/platform` and creating it the same day. Step 1 is done (#2808).
+Until step 4, **a platform crate is changed in `emu198x/platform`, not here**.
 
 Seven published crates that every machine builds on still live in the suite.
 They should move to one repository, before the Amiga and the rest of the 68k
@@ -68,7 +69,7 @@ So the shared repository is set up to be split again:
   `repository` link. Names and versions carry on, so nothing that depends on
   them changes.
 
-Proposed name: `emu198x/platform`.
+Name: `emu198x/platform`.
 
 ## What it costs
 
@@ -118,7 +119,10 @@ This is worth doing even if the rest waits: it stops the false versions.
 
 ### 3. Hand over publishing
 
-- The names and versions carry on, so there is no first publish. **Steve adds
+- The names and versions carry on, so there is no new crate to publish. The
+  first release is prepared by hand, as a patch release of all seven:
+  release-plz can't run until each crate has been released from its own
+  repository (emu198x/nec-upd765a#6). **Steve adds
   a trusted publisher for each of the seven crates on crates.io**, for the new
   repository's `release-plz.yml`.
 - `Publish crates` is switched off here first, so only one repository can
@@ -149,5 +153,4 @@ special steps.
 
 ## For Steve to decide
 
-1. The name `emu198x/platform`, and creating it, once step 1 has landed.
-2. When to split it. Nothing here sets a date.
+When to split it. Nothing here sets a date.

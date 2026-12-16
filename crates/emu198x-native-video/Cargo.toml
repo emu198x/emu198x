@@ -48,4 +48,6 @@ web-sys = { version = "0.3", features = [
 ] }
 
 [dev-dependencies]
-emu198x-test-skip = { path = "../emu198x-test-skip", version = "0.1.0" }
+# No version: release-plz may otherwise publish this crate before a new
+# test-skip it names.
+emu198x-test-skip = { path = "../emu198x-test-skip" }

@@ -106,15 +106,17 @@ def workspace_dependencies() -> dict[str, str]:
     return specs
 
 
-def registry_spec(name: str, spec: str) -> str:
+def registry_spec(name: str, spec: str, moving: set[str] = frozenset()) -> str:
     """A `[workspace.dependencies]` spec as the extracted repository needs it.
 
     A crate that stays here, such as `emu198x-shell` for a system family, is
     a path in this workspace and a registry version in the new one: its
     `path` goes and its `version` stays, as `rewrite_manifest` does for a
-    crate's own dependencies.
+    crate's own dependencies. One that is `moving` too keeps its path, which
+    is the same in both places.
     """
-    if not re.search(r'path = "crates/', spec):
+    path = re.search(r'path = "crates/([^"]+)"', spec)
+    if not path or path.group(1) in moving:
         return spec
     version = re.search(r'version = "([^"]+)"', spec)
     if not version:
@@ -140,12 +142,16 @@ def published(name: str, version: str) -> bool:
         raise
 
 
-def inherited_registry_warnings(specs: dict[str, str], used: set[str]) -> list[str]:
+def inherited_registry_warnings(
+    specs: dict[str, str], used: set[str], moving: set[str] = frozenset()
+) -> list[str]:
     """Report missing exact versions without second-guessing Cargo's resolver."""
     warnings = []
     for key in sorted(used & specs.keys()):
         spec = tomllib.loads(f"dep = {specs[key]}")["dep"]
         if not isinstance(spec, dict) or not spec.get("path", "").startswith("crates/"):
+            continue
+        if spec["path"].removeprefix("crates/") in moving:
             continue
         version = spec.get("version", "")
         # Ranges and partial versions are requirements, not lookup keys.
@@ -456,7 +462,7 @@ def skeleton(entry: dict, repo_dir: pathlib.Path, crates: list[str], deps: set[s
     if missing:
         sys.exit(f"workspace dependencies with no single-line spec here: {missing}")
     dependency_lines = "\n".join(
-        f"{dep} = {registry_spec(dep, specs[dep])}" for dep in sorted(deps)
+        f"{dep} = {registry_spec(dep, specs[dep], set(crates))}" for dep in sorted(deps)
     )
     crate_rows = "\n".join(
         f"| [`{crate}`](crates/{crate}) | [crates.io](https://crates.io/crates/{crate}) |"
@@ -658,7 +664,7 @@ def extract(repo: str, ref: str = "main") -> tuple[pathlib.Path, dict, list[str]
     for crate in crates:
         warnings += rewrite_manifest(repo_dir / "crates" / crate / "Cargo.toml", moving, used)
     skeleton(entry, repo_dir, crates, used)
-    warnings += inherited_registry_warnings(workspace_dependencies(), used)
+    warnings += inherited_registry_warnings(workspace_dependencies(), used, moving)
     for warning in warnings:
         print(f"warning: {warning}", file=sys.stderr)
 
