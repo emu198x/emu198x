@@ -52,6 +52,7 @@ pub(crate) fn render_texture(
     let stage = offscreen_crt::CrtStage::with_uniforms(
         device,
         queue,
+        emu198x_native_video::PRESENTATION_SHADER,
         source,
         [filter, width as f32, height as f32, field],
         width * 2,

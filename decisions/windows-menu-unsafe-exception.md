@@ -1,6 +1,6 @@
 # The Windows menu attachment is a second, one-call unsafe exception
 
-**Status:** Adopted 2026-10-25 (Steve). Applies to `crates/emu198x-win-menu`
+**Status:** Adopted 2026-10-25 (Steve). Applies to `emu198x-win-menu`
 only. Every other crate except `emu198x-apple` keeps the workspace's
 `unsafe_code = "forbid"`.
 

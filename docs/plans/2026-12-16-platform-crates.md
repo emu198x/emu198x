@@ -4,8 +4,8 @@
 together, in one repository for now, and each gets its own later
 (§ Amendment 2026-12-16 in
 [`workspace-shape.md`](../../decisions/workspace-shape.md)). He approved the
-name `emu198x/platform` and creating it the same day. Step 1 is done (#2808).
-Until step 4, **a platform crate is changed in `emu198x/platform`, not here**.
+name `emu198x/platform` and creating it the same day. **All four steps are
+done (2026-12-17).** A platform crate is changed in `emu198x/platform`.
 
 Seven published crates that every machine builds on still live in the suite.
 They should move to one repository, before the Amiga and the rest of the 68k
@@ -139,9 +139,10 @@ This is worth doing even if the rest waits: it stops the false versions.
 - **Gate:** every package gives the same named test results before and after,
   and no accuracy corpus result changes.
 
-One loose end: `emu198x-esp-at-modem` is also published from here, but
-`release-plz.toml` doesn't list it. crates.io has 0.53.3 while this workspace
-is at 0.59.0. Step 4 needs to settle who publishes it.
+One loose end: `emu198x-esp-at-modem` is publishable and still lives here, on
+the suite's version, but nothing releases it: crates.io has 0.53.3. Only the
+published C64 crates use it. It needs a repository of its own, like any other
+peripheral.
 
 ## Afterwards
 

@@ -16,20 +16,3 @@
 # `corpus` entries become the repository's nightly workflow. They are the jobs
 # for these crates in .github/workflows/nightly-accuracy.yml, which leave it
 # when the crates do.
-
-# The platform crates every machine builds on
-# (docs/plans/2026-12-16-platform-crates.md). One repository for now; each is
-# to have its own later.
-[[repo]]
-name = "platform"
-crates = [
-    "emu198x-shell",
-    "emu198x-ui",
-    "emu198x-native-video",
-    "emu198x-pointer",
-    "emu198x-win-menu",
-    "emu198x-app-icon",
-    "emu198x-test-skip",
-]
-summary = "The crates every Emu198x machine builds on: the shared shell and its host contracts, the desktop window and GPU video, pointer capture, the Windows menu bar, the application icon, and how a test says its fixture is missing."
-consumers = "Used by every Emu198x machine family, binary and web player."

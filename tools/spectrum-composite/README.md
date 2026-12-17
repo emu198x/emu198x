@@ -14,6 +14,9 @@ Requires Cargo, Python with Pillow, and a native wgpu adapter. On a restricted
 macOS process, Metal may report no adapter; run the comparison renderer with
 GPU access. The generated report is `target/spectrum-composite-comparison/index.html`.
 The original offline binaries have their own Cargo workspace and lockfile.
+The script finds the production shader in the `emu198x-native-video` release the
+emulators build with; to run `render-crt` or `decode-gpu` yourself, set
+`EMU198X_CRT_SHADER` to that crate's `src/shader.wgsl`.
 The live receiver derived from the experiment is now in the shared native-video
 crate; its selectable paths leave the default renderer, machine timing and
 digital golden images unchanged.

@@ -1,7 +1,7 @@
 //! Cached GPU encoder/decoder benchmark with independent f64 CPU verification.
 use emu198x_spectrum_composite_experiment::{
     CARRIER_HZ, Connection, Experiment, FRAME_LINES, HEIGHT, LINE_PIXELS, PIXEL_HZ, Receiver,
-    WIDTH, colour, low_pass, rgb,
+    WIDTH, colour, low_pass, production_shader, rgb,
 };
 use std::{error::Error, f64::consts::TAU, fs, path::Path, sync::mpsc, time::Instant};
 mod offscreen_crt;
@@ -217,7 +217,7 @@ impl Decoder {
                 width,
             });
         }
-        let crt = offscreen_crt::CrtStage::new(&device, &queue, &picture);
+        let crt = offscreen_crt::CrtStage::new(&device, &queue, &production_shader()?, &picture);
         Ok(Self {
             device,
             queue,

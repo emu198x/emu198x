@@ -5,6 +5,8 @@ import hashlib
 import json
 import re
 
+from crate_sources import source_file
+
 root = Path(__file__).resolve().parents[2]
 out = root / 'target/phosphor-validation'
 log = (root / 'target/phosphor-validation.log').read_text()
@@ -16,7 +18,7 @@ sources = ['crates/emu198x-native-video/src/lib.rs', 'crates/emu198x-native-vide
            'tools/spectrum-composite/src/offscreen_crt.rs']
 (out / 'results.json').write_text(json.dumps({
     'validation_log': log,
-    'source_sha256': {p: hashlib.sha256((root/p).read_bytes()).hexdigest() for p in sources},
+    'source_sha256': {p: hashlib.sha256(source_file(p).read_bytes()).hexdigest() for p in sources},
     'image_sha256': {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in out.glob('*.png')},
     'phosphor_median_ms': float(re.search(r'update: ([0-9.]+) ms', log).group(1)),
     'timing_scope': '30 warmed completed updates: upload, source-space phosphor pass and completion; excludes decoding, CRT, readback and window',

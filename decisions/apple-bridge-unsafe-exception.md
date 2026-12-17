@@ -1,7 +1,7 @@
 # The Apple bridge may use unsafe code
 
 **Status:** Adopted 2026-10-20 (Steve). Applies to `crates/emu198x-apple`
-only. The one other exception is `crates/emu198x-win-menu`, under
+only. The one other exception is `emu198x-win-menu` (in `emu198x/platform`), under
 [`windows-menu-unsafe-exception.md`](windows-menu-unsafe-exception.md).
 Every other crate keeps the workspace's `unsafe_code = "forbid"`.
 

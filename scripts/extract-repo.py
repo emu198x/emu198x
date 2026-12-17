@@ -50,10 +50,6 @@ CONFIG = ROOT / "scripts" / "extract-repos.toml"
 ORG = "emu198x"
 USER_AGENT = "emu198x-extract-repo (https://github.com/emu198x/emu198x)"
 
-# Published test helpers a split-out crate takes from crates.io instead of a
-# path. The version is the requirement written into its manifest.
-PUBLISHED_HELPERS = {"emu198x-test-skip": "0.1"}
-
 # Files every extracted repository carries unchanged from this one.
 COPIED = ["LICENSE", "MANIFESTO.md", "PRINCIPLES.md", "rust-toolchain.toml"]
 
@@ -177,8 +173,7 @@ def rewrite_manifest(path: pathlib.Path, moving: set[str], used: set[str]) -> li
     """Point a moved crate's manifest at its new home. Returns warnings.
 
     Path dependencies on crates moving with it stay paths. Anything else must
-    already be published: its `path` is dropped and its `version` kept. A
-    published test helper takes its registry requirement.
+    already be published: its `path` is dropped and its `version` kept.
     """
     text = path.read_text()
     warnings = []
@@ -196,8 +191,6 @@ def rewrite_manifest(path: pathlib.Path, moving: set[str], used: set[str]) -> li
         if not target or target.group(1) in moving:
             return match.group(0)
         name = target.group(1)
-        if name in PUBLISHED_HELPERS:
-            return f'{key} = "{PUBLISHED_HELPERS[name]}"'
         version = re.search(r'version = "([^"]+)"', body)
         if not version:
             sys.exit(f"{path.parent.name}: dependency {name} has no version to publish against")
@@ -209,9 +202,6 @@ def rewrite_manifest(path: pathlib.Path, moving: set[str], used: set[str]) -> li
         return f"{key} = {{ {rest} }}"
 
     text = re.sub(r"^([A-Za-z0-9_-]+) = \{([^}\n]*)\}", dependency, text, flags=re.M)
-    # The comment above a helper's path dependency explains why it was a path.
-    for helper in PUBLISHED_HELPERS:
-        text = re.sub(rf"(?:^#.*\n)+(?={re.escape(helper)} = \")", "", text, flags=re.M)
     manifest = tomllib.loads(text)
     for table in (manifest, *manifest.get("target", {}).values()):
         for kind in ("dependencies", "dev-dependencies", "build-dependencies"):
@@ -687,8 +677,7 @@ def unreleased_siblings(repo_dir: pathlib.Path) -> set[str]:
 
     A chip extracted before the chip it builds on is released (ANTIC before
     GTIA, the YM2610 before the YM2612) depends on a version crates.io does
-    not have yet. Each such dependency is a candidate for the same patch as
-    an unreleased test helper.
+    not have yet. `verify` patches each one in from here.
     """
     names = set()
     for manifest in repo_dir.glob("crates/*/Cargo.toml"):
@@ -734,14 +723,14 @@ def unordered_dev_dependencies(repo_dir: pathlib.Path) -> list[str]:
 def verify(repo_dir: pathlib.Path) -> None:
     """Format, Clippy and tests, as the shared CI runs them.
 
-    A helper or sibling crate this workspace has made publishable but not
+    A sibling crate this workspace has made publishable but not
     yet published is patched in from here, so the checks can run before it
     is released. The patch is a command-line `--config`, never written to
     the repository.
     """
     patches = []
     local = []
-    for name in sorted(set(PUBLISHED_HELPERS) | unreleased_siblings(repo_dir)):
+    for name in sorted(unreleased_siblings(repo_dir)):
         manifest = ROOT / "crates" / name / "Cargo.toml"
         version = re.search(r'^version = "([^"]+)"', manifest.read_text(), re.M)
         if not version:
@@ -763,7 +752,7 @@ def verify(repo_dir: pathlib.Path) -> None:
     run("cargo", "clippy", *patches, "--workspace", "--all-targets", "--", "-D", "warnings", cwd=repo_dir)
     run("cargo", "test", *patches, "--workspace", cwd=repo_dir)
     # A dry-run publish resolves against the registry, so it waits for the
-    # patched helpers and siblings to be released.
+    # patched siblings to be released.
     if patches:
         print("skipping cargo publish --dry-run until its patched dependencies are published")
         return

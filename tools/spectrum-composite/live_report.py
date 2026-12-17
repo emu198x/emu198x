@@ -8,6 +8,8 @@ import re
 import subprocess
 import sys
 
+from crate_sources import source_file
+
 root = Path(__file__).resolve().parents[2]
 out = Path(sys.argv[1]) if len(sys.argv) > 1 else root / 'target/signal-live-validation'
 log = (out / 'validation.log').read_text()
@@ -30,7 +32,7 @@ metrics = {
     'decode_median_ms': {name: float(value) for name, value in re.findall(r'^(.+): ([0-9.]+) ms$', log, re.M)},
     'spectrum_max_byte_deltas': [int(value) for value in re.findall(r'max byte delta (\d+)', log)],
     'head': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip(),
-    'source_sha256': {path: hashlib.sha256((root/path).read_bytes()).hexdigest() for path in source_paths},
+    'source_sha256': {path: hashlib.sha256(source_file(path).read_bytes()).hexdigest() for path in source_paths},
     'image_sha256': {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in out.glob('*.png')},
     'timing_scope': '30 warmed completed decodes; uploads + four GPU passes + completion; no emulator execution, setup, readback, CRT or window presentation',
 }

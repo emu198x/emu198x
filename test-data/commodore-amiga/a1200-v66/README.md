@@ -30,7 +30,7 @@ A parked guest is the black/silent negative control. Capture is create-new-only
 and refuses any source HEAD after the original base; never regenerate saves
 or native observations using the extracted engine.
 
-The immutable resampler kernel in `crates/emu198x-shell/data/` preserves the
+The immutable resampler kernel in `crates/emu198x-shell/data/` (now in `emu198x/platform`) preserves the
 original coefficient bits across hosts. All eight continuations compare
 exactly on macOS ARM and Linux ARM, including pending f64 resampler history;
 no platform-specific expected output or floating-point tolerance is used.

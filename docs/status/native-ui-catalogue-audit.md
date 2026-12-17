@@ -27,7 +27,7 @@ one unsafe call it needs lives in `emu198x-win-menu`
 Linux uses a stub in the winit window; the GTK4 frontend, the separate
 `emu198x-gtk-window` program, has its own menu bar. Therefore the selector counts
 below describe the macOS and Windows menu surface, not equivalent controls on
-every host. See [shared menu construction and attachment](../../crates/emu198x-ui/src/menu.rs).
+every host. See [shared menu construction and attachment](https://github.com/emu198x/platform/blob/main/crates/emu198x-ui/src/menu.rs).
 
 The inventory comes from the [system registry](systems.toml), each binary's
 `Cargo.toml`, `src/main.rs`, `src/app.rs` and `src/ui.rs`, and its runtime's
