@@ -1724,15 +1724,6 @@ dependencies = [
 [[package]]
 name = "emu198x-esp-at-modem"
 version = "0.53.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "35b9981c2711cb4f06fc4243e47c32545fd85b24ee633b0bba5f74f5515fb25e"
-dependencies = [
- "serde_json",
-]
-
-[[package]]
-name = "emu198x-esp-at-modem"
-version = "0.61.0"
 dependencies = [
  "serde_json",
 ]
@@ -3546,7 +3537,7 @@ dependencies = [
  "emu198x-common-commodore-c128",
  "emu198x-common-commodore-c64",
  "emu198x-common-commodore-iec",
- "emu198x-esp-at-modem 0.53.3",
+ "emu198x-esp-at-modem",
  "emu198x-machine-commodore-1541",
  "emu198x-machine-commodore-1571",
  "emu198x-machine-commodore-1581",
@@ -3595,7 +3586,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d4833d8a74bc4889108fffb626728220715cb915c38d83c7b5e1c7b9bf56aa5a"
 dependencies = [
  "emu198x-common-commodore-vic-20",
- "emu198x-esp-at-modem 0.53.3",
+ "emu198x-esp-at-modem",
  "emu198x-machine-commodore-vic-20-ntsc",
  "emu198x-machine-commodore-vic-20-pal",
  "emu198x-mos-vic-i",

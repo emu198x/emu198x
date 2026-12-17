@@ -16,3 +16,10 @@
 # `corpus` entries become the repository's nightly workflow. They are the jobs
 # for these crates in .github/workflows/nightly-accuracy.yml, which leave it
 # when the crates do.
+
+[[repo]]
+name = "esp-at-modem"
+crates = ["emu198x-esp-at-modem"]
+history = ["crates/runtime-commodore-vic-20/src/serial.rs"]
+summary = "A cycle-accurate ESP-AT and Hayes WiFi modem on a bit-banged 8N1 serial line, for 8-bit emulators."
+consumers = "Used by the Commodore 64 and VIC-20."

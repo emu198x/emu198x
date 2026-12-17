@@ -140,9 +140,9 @@ This is worth doing even if the rest waits: it stops the false versions.
   and no accuracy corpus result changes.
 
 One loose end: `emu198x-esp-at-modem` is publishable and still lives here, on
-the suite's version, but nothing releases it: crates.io has 0.53.3. Only the
-published C64 crates use it. It needs a repository of its own, like any other
-peripheral.
+the suite's version, but nothing releases it: crates.io has 0.53.3. The
+published C64 and VIC-20 crates use it, so it belongs to neither. It is moving
+to `emu198x/esp-at-modem`.
 
 ## Afterwards
 
