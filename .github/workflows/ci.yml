@@ -134,6 +134,9 @@ jobs:
       - name: Check the machine dependency gate
         run: python3 scripts/status/test_machine_dependencies.py
 
+      - name: Test the shipping-crate checks
+        run: python3 scripts/status/test_shipping_crates.py
+
       # The committed status pages are generated from the registry and the
       # dependency graph. Neither needs a build, so this costs seconds and
       # sits here rather than behind the test job. A page edited by hand

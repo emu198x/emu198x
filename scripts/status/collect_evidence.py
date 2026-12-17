@@ -499,7 +499,9 @@ def main() -> int:
     registry = tomllib.loads(REGISTRY.read_text())["system"]
     closures, ids, roots = workspace_metadata()
 
-    shipping = sorted({system["crate"] for system in registry})
+    shipping = sorted(
+        {s["crate"] for s in registry if "release_repository" not in s}
+    )
     unknown = [crate for crate in shipping if crate not in closures]
     if unknown:
         raise SystemExit(f"registry names crates not in the workspace: {unknown}")

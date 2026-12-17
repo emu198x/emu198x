@@ -18,9 +18,12 @@ def partitions(
     tests, have moved to that repository and come from crates.io. Nothing in
     this workspace is that board's own evidence, so it owns no crates here;
     the binary's crates stay shared.
+
+    A row with `release_repository` has a binary that has moved too, so
+    nothing here is evidence for it, shared or not.
     """
     reach: dict[str, set[str]] = defaultdict(set)
-    for binary in {s["crate"] for s in systems}:
+    for binary in {s["crate"] for s in systems if "release_repository" not in s}:
         for member in closures[binary]:
             reach[member].add(binary)
     board_rows = [
@@ -47,7 +50,9 @@ def partitions(
             for s in systems
             if s["crate"] == binary and s["machine_id"] != row["machine_id"]
         )
-        if "machine_repository" in row:
+        if "release_repository" in row:
+            own, shared = set(), set()
+        elif "machine_repository" in row:
             own = set()
             shared = set(closures[binary])
         elif "machine_crate" in row:

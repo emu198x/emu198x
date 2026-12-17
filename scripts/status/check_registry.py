@@ -5,6 +5,7 @@ The registry is the only place the repo's four vocabularies are joined, so it
 is worth exactly as much as its accuracy. This is what keeps it honest:
 
 - every shipping crate has at least one machine,
+- a crate released from its family's repository has left this one,
 - every machine a profile declares appears in the registry,
 - machine crates do not depend on other machine crates,
 - every label and milestone the registry names actually exists.
@@ -174,6 +175,37 @@ def moved_board_problems(system: dict, owner: str, lock: dict) -> list[str]:
     return problems
 
 
+def shipping_problems(systems: list[dict], shipping: set[str]) -> list[str]:
+    """Every binary is released from exactly one place, and it has a machine.
+
+    `release_repository` names the family repository that releases a binary.
+    Still shipping it here as well would publish it twice and let two
+    repositories write one Homebrew formula.
+    """
+    problems = []
+    places: dict[str, set[str | None]] = {}
+    for system in systems:
+        repository = system.get("release_repository")
+        places.setdefault(system["crate"], set()).add(repository)
+        if repository is None:
+            continue
+        if not re.fullmatch(r"emu198x/[a-z0-9-]+", repository):
+            problems.append(
+                f"{system['machine_id']}: release_repository {repository} "
+                "is not an emu198x repository"
+            )
+    for crate in sorted(shipping - set(places)):
+        problems.append(f"crate {crate} ships but no registry entry names it")
+    for crate, repositories in sorted(places.items()):
+        if len(repositories) > 1:
+            problems.append(f"machines that ship in {crate} disagree about release_repository")
+        elif repositories == {None} and crate not in shipping:
+            problems.append(f"registry names crate {crate}, which does not ship")
+        elif repositories != {None} and crate in shipping:
+            problems.append(f"crate {crate} has a release_repository but still ships from here")
+    return problems
+
+
 def gh(args: list[str]):
     out = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, check=False)
     if out.returncode != 0 or not out.stdout.strip():
@@ -192,13 +224,12 @@ def main() -> int:
     # Every shipping crate must host at least one machine. A crate nobody
     # registered is a machine that no status view can see.
     listed_crates = {s["crate"] for s in systems}
-    for crate in sorted(shipping_crates() - listed_crates):
-        problems.append(f"crate {crate} ships but no registry entry names it")
-    for crate in sorted(listed_crates - shipping_crates()):
-        problems.append(f"registry names crate {crate}, which does not ship")
+    problems += shipping_problems(systems, shipping_crates())
 
     lock = tomllib.loads((ROOT / "Cargo.lock").read_text())
     for system in systems:
+        if system.get("release_repository"):
+            continue  # Its binary, and so its board, are checked where they live.
         if (owner := system.get("machine_crate")) and system.get("machine_repository"):
             problems += moved_board_problems(system, owner, lock)
             continue

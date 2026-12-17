@@ -124,9 +124,10 @@ def _usability(rows) -> str:
         "# Current system usability",
         "",
         (
-            "Every machine this repository ships, and where the evidence for each "
-            f"one lives. {len(rows)} machines across "
-            f"{len({r[0]['crate'] for r in rows})} shipping crates."
+            "Every Emu198x machine, where it ships from, and where the evidence for "
+            f"each one lives. {len(rows)} machines across "
+            f"{len({r[0]['crate'] for r in rows})} shipping crates. A crate with a "
+            "repository beside it is built and released there, not here."
         ),
         "",
         "## How to read this",
@@ -169,8 +170,11 @@ def _usability(rows) -> str:
         owned = str(len(own))
         if repository := system.get("machine_repository"):
             owned += f" (board tests in [{repository}](https://github.com/{repository}))"
+        ships = f"`{system['crate']}`"
+        if repository := system.get("release_repository"):
+            ships += f" ([{repository}](https://github.com/{repository}))"
         out.append(
-            f"| {machine} | `{system['crate']}` | {owned} | {len(shared)} "
+            f"| {machine} | {ships} | {owned} | {len(shared)} "
             f"| [{system['label']}]({label_url(system['label'])}) "
             f"| [{system['milestone']}]({milestone_url(system['milestone'])}) |"
         )

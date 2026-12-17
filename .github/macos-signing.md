@@ -3,7 +3,7 @@
 The release workflow signs every macOS binary with a Developer ID certificate
 and has Apple notarise it, so Gatekeeper opens a downloaded emulator without
 the "cannot be opened because the developer cannot be verified" block. It does
-this only when all six secrets below exist on `emu198x/emu198x`. With none of
+this only when the repository can read all six secrets below. With none of
 them it builds unsigned binaries, as releases up to v0.25.0 did; with some but
 not all it fails, so a half-configured release cannot ship.
 
@@ -78,9 +78,12 @@ six seconds without an error. Add an entitlements plist only when a feature need
 
 ## Secrets
 
-Create these as **repository** secrets on `emu198x/emu198x` (Settings →
-Secrets and variables → Actions). Release builds run only on tag pushes, so
-pull requests never need them.
+Create these as **organisation** secrets on `emu198x`, readable by all its
+repositories. `gh` limits a new one to private repositories unless told
+otherwise, and a public repository then gets an empty value with no error, so
+keep `--visibility all`. Signing runs only on tag pushes, so pull requests never
+need them. A family repository sets `require-release-secrets: true` in its
+`release.yml`, which stops a build that can't read them.
 
 | Secret | Value |
 |---|---|
@@ -114,9 +117,9 @@ Holder can create Developer ID certificates.
    for the value):
 
    ```sh
-   base64 -i DeveloperID.p12 | gh secret set CODESIGN_CERTIFICATE -R emu198x/emu198x
-   gh secret set CODESIGN_CERTIFICATE_PASSWORD -R emu198x/emu198x
-   gh secret set CODESIGN_IDENTITY -R emu198x/emu198x
+   base64 -i DeveloperID.p12 | gh secret set CODESIGN_CERTIFICATE --org emu198x --visibility all
+   gh secret set CODESIGN_CERTIFICATE_PASSWORD --org emu198x --visibility all
+   gh secret set CODESIGN_IDENTITY --org emu198x --visibility all
    ```
 
 6. Delete `DeveloperID.p12`.
@@ -133,9 +136,9 @@ Holder can create Developer ID certificates.
 5. Store the three notarisation secrets:
 
    ```sh
-   gh secret set NOTARYTOOL_KEY -R emu198x/emu198x < AuthKey_<KEYID>.p8
-   gh secret set NOTARYTOOL_KEY_ID -R emu198x/emu198x
-   gh secret set NOTARYTOOL_ISSUER -R emu198x/emu198x
+   gh secret set NOTARYTOOL_KEY --org emu198x --visibility all < AuthKey_<KEYID>.p8
+   gh secret set NOTARYTOOL_KEY_ID --org emu198x --visibility all
+   gh secret set NOTARYTOOL_ISSUER --org emu198x --visibility all
    ```
 
 6. Keep the `.p8` somewhere safe or delete it; a lost key is revoked and

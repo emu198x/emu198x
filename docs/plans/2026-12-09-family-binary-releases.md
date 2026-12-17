@@ -1,7 +1,9 @@
 # A family releases its own emulator
 
-**Status: agreed with Steve on 2026-12-09.** Steps 1 and 2 are done; step 3,
-the signing secrets, is next.
+**Status: agreed with Steve on 2026-12-09.** Steps 1 to 4 are done: the CPC's
+first release from `emu198x/amstrad-cpc`, 0.62.0, was published, signed and
+notarised on 2026-12-17, and Homebrew upgrades to it. The index release in row
+6 is still to settle. Step 5 is next.
 
 `workspace-shape.md` (§ Amendment 2026-11-02) keeps each family's binary in
 the suite release until a shared family release workflow exists in
@@ -100,8 +102,10 @@ family's emulator.
 
 ## Decided
 
-- **Signing secrets** are organisation secrets limited to named
-  repositories, not copies in every family repository.
+- **Signing secrets** are organisation secrets every repository can read, not
+  copies in each one (changed on 2026-12-17 from a list of named repositories).
+  A family's `release.yml` sets `require-release-secrets`, because a secret it
+  can't read arrives empty and the release would be unsigned.
 - **Each binary continues from the suite's version**, so Homebrew sees an
   upgrade and no formula's version is handled by hand.
 - **The suite keeps publishing an index release**, so there is still one
