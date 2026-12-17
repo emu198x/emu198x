@@ -7,6 +7,9 @@ Amended 2026-12-15: Paula delays every change by the same five system ticks,
 and raises VERTB from Agnus's line strobe. This replaces the 2026-12-07
 amendment, which delayed register writes only; see
 [Superseded](#superseded-a-delay-for-register-writes-only).
+Amended 2026-12-17: STOP runs in four-clock passes and samples once in each,
+where it used to compare on every clock; see
+[STOP is a loop](#stop-is-a-loop).
 
 ## Question
 
@@ -75,8 +78,8 @@ Harte single-step traces.
 
 1. **Core: sample at the final prefetch.** Each instruction latches the IPL
    level when its final prefetch begins, and the boundary check compares the
-   latched level, not the live input. STOP keeps comparing every tick, since it
-   has no prefetch. The level-7 transition latch
+   latched level, not the live input. STOP has no prefetch; it latches as each
+   of its passes begins (see [STOP is a loop](#stop-is-a-loop)). The level-7 transition latch
    (`motorola-68000-level-7-transition.md`) keeps sampling every tick and stays
    as it is.
 2. **Core: the input synchronizer.** The IPL input is sampled every clock and
@@ -126,8 +129,7 @@ promotion queues, so it came after that check. The check now runs at the
 promoted instruction's Execute, after the prefetch, where trace is already
 taken; the interrupt stacks the promoted instruction's address. With that,
 the most recent prefetch at the boundary is the final prefetch for every
-form, with no per-form exceptions. STOP compares the synchronized level
-every clock. The level-7 transition is detected on the synchronized level.
+form, with no per-form exceptions. The level-7 transition is detected on the synchronized level.
 
 **Step 2.** `sampled_ipl` is the synchronizer: the pins are sampled as each
 clock ends and the level is valid internally on the next.
@@ -151,10 +153,11 @@ bus-cycle and line-number corrections in
 | 7 | 291 | 42 | 181 | 633,144 |
 
 Both edges of the window are sharp: 3 and 6 each lose dozens of scripts. 4 and
-5 match the same scripts. They differ only in `cpucol`, which times the wake
-from STOP and matches with neither (#2551); 5 leaves fewer differing pixels
-there. The 2026-12-07 version used 4 to stay off the edge of a wider window.
-This window has no such middle, so the nearer value is used.
+5 match the same scripts. When this table was measured they differed only in
+`cpucol`, which times the wake from STOP, and 5 left fewer differing pixels
+there. Since STOP became a loop, `cpucol` draws the same picture with either,
+and so does `vblrace`, so no program I have found tells the two apart. 5 stays because nothing favours
+changing it.
 
 **VERTB comes from the line strobe.** Paula has no vertical-blank pin. Agnus
 puts a strobe on the register bus at the start of every line, and the register
@@ -169,6 +172,70 @@ used to raise it as the horizontal counter wrapped, three colour clocks early.
 In `vblank6` the CPU then took the interrupt one instruction too soon and read
 line $1E, where the A500 photo shows $27.
 
+### STOP is a loop
+
+The 2026-12-04 version said STOP compares the level on every clock, because it
+makes no prefetch. `cpucol` showed that was wrong (#2551): handlers entered
+from STOP began up to four colour clocks early.
+
+**What the sources say.** US patent 4,325,121 (Gunter and Tredennick, Motorola,
+1982) prints the microcode, though its text never names the MC68000. In columns 177-178 the STOP box, `stop1`,
+makes no bus access and gives `a1`, instruction dispatch, as its next address.
+STOP is still in the instruction register, so it runs again, and goes on running
+until an exception ends it. The *M68000 User's Manual* gives its execution time
+as four clocks with no bus cycles. The MAME-generated SingleStepTests rows for
+STOP are four clocks long too.
+
+**The rule.** Each pass of STOP behaves like any other four-clock instruction. It
+latches the synchronized level and S as it begins, and takes any exception as it
+ends. A NOP does the same with its one prefetch, so a stopped CPU answers a
+request on the same clock as one running NOPs would. `tests/stop.rs` in
+`motorola-68000` checks that for every phase of the request.
+
+**What STOP loads counts from the second pass.**
+
+| Immediate | What happens |
+|---|---|
+| Lower interrupt mask | A request above the new mask is taken from the second pass. |
+| S clear | The second pass is a privilege violation (#2505). It stacks the new SR and the address of the next instruction. |
+| T1 set | Nothing. The trace request is settled before STOP begins, as the *M68000 Programmer's Reference Manual* says, and a later pass does not renew it. |
+
+**Checked against the A500.** I measured Dirk Hoffmann's A500 ECS photographs
+against the ruler dashes in the same picture. Positions are in pixels of the
+reference image, four to a colour clock:
+
+| Edge | Photo | Emu198x | vAmiga image |
+|---|---:|---:|---:|
+| `cpucol`, first stripe, sections 1 and 2 | 279.3 | 280 | 276 |
+| `cpucol`, first stripe, sections 3 to 9 | 283.0 | 284 | 284 |
+| `stop1`, white ends | 287.5 | 288 | 284 |
+| `stop5`, white turns red | 355.5 | 356 | 352 |
+| `stop5`, white turns red again | 600.3 | 600 | 596 |
+
+`stop3` times the privilege violation. After it, the yellow dashes sit within 0.2
+pixels of where Emu198x draws them. `stop2`, `stop3` and `stop4` match vAmiga's
+images exactly. `cpucol`, `stop1` and `stop5` do not, because vAmiga wakes one
+colour clock early where the photographs agree with Emu198x.
+
+`vblrace` needs no measuring. A handler that wakes from STOP at vertical blank
+races the Copper to write the same 31 colours, and the number of yellow stripes
+says how many the Copper wrote last. The A500 ECS and A500+ photographs agree:
+
+| Yellow stripes in `vblrace` | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Photo | 0 | 4 | 8 | 12 | 17 | 21 | 23 | 27 | 31 |
+| Emu198x | 0 | 4 | 8 | 12 | 17 | 21 | 23 | 27 | 31 |
+| vAmiga image | 1 | 5 | 9 | 13 | 17 | 21 | 23 | 27 | 31 |
+
+Emu198x drew vAmiga's counts before this change. So `vblrace1` to `vblrace4`
+left the list of scripts that match vAmiga, and now match the A500.
+
+The 68010 follows the same rule, but the photographs of it cannot check that
+yet: Emu198x enters every 68010 interrupt handler too early, from STOP or not
+(#2613).
+The 68020 and later compare the level on every clock, as before. I have no
+measurement of them.
+
 ### Superseded: a delay for register writes only
 
 The 2026-12-07 version delayed register writes by four ticks and passed
@@ -178,11 +245,12 @@ late ([amiga-cpu-bus-cycles-sync-to-c1.md](amiga-cpu-bus-cycles-sync-to-c1.md)),
 so they needed a shorter delay than the true one, and VERTB was raised early.
 With both corrected, one delay fits.
 
-It also accepted three scripts as losses (#2601). `dropcpu66` and `stop1` now
-match. `colorlag` on the ECS model does not.
+It also accepted three scripts as losses (#2601). `dropcpu66` now matches.
+`stop1` matches the A500 photograph but not vAmiga's image. `colorlag` on the
+ECS model does not match.
 
-`vhpos2` (#2546) now matches as well. `cpucol` (#2551) is unchanged at 5,216
-differing pixels.
+`vhpos2` (#2546) now matches as well. `cpucol` (#2551) stayed at 5,216
+differing pixels until STOP became a loop, and is now at 2,144.
 
 **Snapshots.** The latched level is a CPU field, so the Atari ST envelope
 advances to 2, the Mega Drive to 3 and the Neo Geo to 2. The Amiga envelope

@@ -154,7 +154,8 @@ pub const TAG_ADDX_WRITE: u8 = 72;
 // CHK follow-up: bounds comparison after EA read
 pub const TAG_CHK_EXECUTE: u8 = 80;
 
-/// STOP: enter stopped state after FetchIRC completes the pipeline refill.
+/// STOP, at the end of its first pass: leave for an exception, or stay
+/// stopped.
 pub const TAG_STOP_WAIT: u8 = 86;
 
 // Exception follow-ups
@@ -367,6 +368,17 @@ pub enum State {
     /// CPU halted (double bus error or unimplemented instruction).
     Halted,
     /// CPU stopped (STOP instruction, waiting for interrupt).
+    ///
+    /// The MC68000's STOP is not an idle state. Its microcode makes no bus
+    /// access and goes back to instruction dispatch, where STOP is still in
+    /// the instruction register, so it runs again (US patent 4,325,121,
+    /// columns 177-178, `stop1`, next address `a1`). Each pass takes four
+    /// clocks, STOP's execution time in the MC68000 User's Manual, and can end
+    /// in an exception, as any instruction can. The interrupt level and S are
+    /// latched as the pass begins, so the mask and S that STOP loads count from
+    /// the second pass. A trace request is settled before STOP begins and no
+    /// later pass renews it. While stopped, `followup_tag` counts the clocks of
+    /// the pass.
     Stopped,
 }
 
@@ -649,7 +661,7 @@ pub struct Cpu68000 {
     /// Sampled on every tick by the input synchronizer, which makes it valid
     /// internally one clock later (MC68000 User's Manual 5.3). An instruction
     /// takes an interrupt on the level synchronized when its final prefetch
-    /// began; STOP compares the synchronized level every clock.
+    /// began; STOP latches one on each pass (see [`State::Stopped`]).
     pub ipl: u8,
     /// The input synchronizer: the level sampled on the IPL pins at the end
     /// of the previous clock, which is the level valid internally during
@@ -1611,14 +1623,18 @@ impl Cpu68000 {
             }
             State::Halted => {}
             State::Stopped => {
-                // The STOP instruction waits for an interrupt with a
-                // priority higher than the current mask. It makes no
-                // prefetch, so it compares the synchronized level on
-                // every clock.
-                if let Some(level) = self.take_interrupt(self.sampled_ipl) {
-                    self.state = State::Idle;
+                let left_stop = if self.mc68000_timing() {
+                    self.advance_stop_pass()
+                } else if let Some(level) = self.take_interrupt(self.sampled_ipl) {
+                    // 68020+: compare the synchronized level every clock.
                     // STOP left irc_addr at the instruction after it.
                     self.initiate_interrupt_exception(level, self.irc_addr);
+                    true
+                } else {
+                    false
+                };
+                if left_stop {
+                    self.state = State::Idle;
                     self.process_instant_ops();
                     // Dispatch bus cycle if needed
                     if matches!(self.state, State::Idle)
@@ -1836,6 +1852,58 @@ impl Cpu68000 {
         } else {
             (level > self.regs.interrupt_mask()).then_some(level)
         }
+    }
+
+    /// Latch the interrupt that ends the pass of STOP now beginning, if one is
+    /// requested. The level is compared with the mask here, so on the first
+    /// pass it is the mask from before STOP loaded the status register.
+    ///
+    /// The instruction before STOP latches at its final prefetch, four clocks
+    /// before its boundary, and a pass of STOP is four clocks long. The A500
+    /// photographs of vAmigaTS `CPU/CpuCol/cpucol` agree: a request that
+    /// reaches the pins two clocks before a pass ends waits for the next one.
+    pub(crate) fn latch_interrupt_in_stop(&mut self) {
+        self.prefetch_ipl = if self.level7_transition_pending {
+            Some(7)
+        } else {
+            let requested = self.sampled_ipl > self.regs.interrupt_mask();
+            Some(if requested { self.sampled_ipl } else { 0 })
+        };
+    }
+
+    /// Take the interrupt latched as this pass of STOP began.
+    pub(crate) fn take_interrupt_latched_in_stop(&mut self) -> Option<u8> {
+        let level = self.prefetch_ipl.filter(|&level| level > 0)?;
+        if level == 7 {
+            self.level7_transition_pending = false;
+        }
+        Some(level)
+    }
+
+    /// Advance a later pass of STOP by one clock. Returns true when the pass
+    /// ends in an exception, which is then queued.
+    ///
+    /// An immediate that clears S makes the second pass a privilege
+    /// violation. The A500 photograph of vAmigaTS `CPU/Timing/STOP/stop3`
+    /// shows it: exception processing begins two passes, eight clocks, after
+    /// STOP does, and returns to the instruction after STOP.
+    fn advance_stop_pass(&mut self) -> bool {
+        if self.followup_tag == 0 {
+            self.latch_interrupt_in_stop();
+        }
+        if self.followup_tag < 3 {
+            self.followup_tag += 1;
+            return false;
+        }
+        self.followup_tag = 0;
+        if let Some(level) = self.take_interrupt_latched_in_stop() {
+            self.initiate_interrupt_exception(level, self.irc_addr);
+        } else if !self.regs.is_supervisor() {
+            self.begin_group1_exception(8, self.irc_addr);
+        } else {
+            return false;
+        }
+        true
     }
 
     /// Move IRC -> IR, advance PC, queue FetchIRC + Execute.
@@ -3398,6 +3466,11 @@ mod tests {
         assert_eq!(cpu.interrupts_taken, 0);
         assert_eq!(cpu.sampled_ipl, 2);
 
+        // It was not valid as this pass of STOP began, so the next one takes it.
+        for _ in 0..6 {
+            cpu.tick();
+            assert_eq!(cpu.interrupts_taken, 0);
+        }
         cpu.tick();
         assert_eq!(cpu.interrupts_taken, 1);
         assert_eq!(cpu.target_ipl, 2);
@@ -3412,7 +3485,11 @@ mod tests {
         cpu.tick();
         assert!(matches!(cpu.state, State::Stopped));
         assert!(cpu.level7_transition_pending);
-        cpu.tick();
+        // The next pass of STOP takes it.
+        for _ in 0..7 {
+            assert_eq!(cpu.interrupts_taken, 0);
+            cpu.tick();
+        }
         assert_eq!(cpu.interrupts_taken, 1);
         assert!(!cpu.level7_transition_pending);
     }

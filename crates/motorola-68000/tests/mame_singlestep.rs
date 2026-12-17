@@ -7,7 +7,7 @@
 //! corpus.
 //!
 //! The agreement sweep is a regression gate for the currently agreed subset:
-//! 240,090 rows. It parses all 127 files and all 317,500 rows, quarantines the
+//! 241,992 rows. It parses all 127 files and all 317,500 rows, quarantines the
 //! producer-declared-unverified TAS and TRAPV files, and reports the remaining
 //! explicit evidence-boundary exclusions before comparing state.
 //!
@@ -54,8 +54,8 @@ const EXPECTED_ADDRESS_ERROR_IR_MATCHES: usize = 55_486;
 const EXPECTED_ADDRESS_ERROR_SR_MATCHES: usize = 55_354;
 const EXPECTED_ADDRESS_ERROR_PC_MATCHES: usize = 17_689;
 const EXPECTED_DIVERGENT_GROUP_ROWS: usize = 14_304;
-const EXPECTED_STOP_ROWS: usize = 2_500;
-const EXPECTED_AGREEMENT_ROWS: usize = 240_090;
+const EXPECTED_TRACED_STOP_ROWS: usize = 598;
+const EXPECTED_AGREEMENT_ROWS: usize = 241_992;
 const EXPECTED_FULL_COMPARISON_ROWS: usize = 312_500;
 const MAX_TICKS_PER_CASE: usize = 800;
 
@@ -1046,7 +1046,7 @@ struct ExclusionCounts {
     upstream_quarantine: usize,
     address_error: usize,
     divergent_group: usize,
-    stop: usize,
+    traced_stop: usize,
 }
 
 #[derive(Clone, Copy)]
@@ -1054,7 +1054,7 @@ enum ComparisonClass {
     Agreement,
     AddressError,
     DivergentGroup,
-    Stop,
+    TracedStop,
 }
 
 #[derive(Default)]
@@ -1068,7 +1068,7 @@ struct ComparisonCounts {
     agreement: ClassCount,
     address_error: ClassCount,
     divergent_group: ClassCount,
-    stop: ClassCount,
+    traced_stop: ClassCount,
 }
 
 impl ComparisonCounts {
@@ -1077,7 +1077,7 @@ impl ComparisonCounts {
             ComparisonClass::Agreement => &mut self.agreement,
             ComparisonClass::AddressError => &mut self.address_error,
             ComparisonClass::DivergentGroup => &mut self.divergent_group,
-            ComparisonClass::Stop => &mut self.stop,
+            ComparisonClass::TracedStop => &mut self.traced_stop,
         };
         count.rows += 1;
         count.passed += usize::from(passed);
@@ -1090,8 +1090,8 @@ impl ComparisonCounts {
         self.address_error.passed += other.address_error.passed;
         self.divergent_group.rows += other.divergent_group.rows;
         self.divergent_group.passed += other.divergent_group.passed;
-        self.stop.rows += other.stop.rows;
-        self.stop.passed += other.stop.passed;
+        self.traced_stop.rows += other.traced_stop.rows;
+        self.traced_stop.passed += other.traced_stop.passed;
     }
 }
 
@@ -1100,8 +1100,11 @@ fn comparison_class(label: &str, case: &FixtureCase) -> ComparisonClass {
         ComparisonClass::AddressError
     } else if is_divergent_group(label) {
         ComparisonClass::DivergentGroup
-    } else if label == "STOP" {
-        ComparisonClass::Stop
+    } else if label == "STOP" && case.initial.sr & 0xA000 == 0xA000 {
+        // A supervisor STOP entered with T1 set. The source row ends before
+        // trace processing, and this core enters it without a boundary at
+        // which to compare.
+        ComparisonClass::TracedStop
     } else {
         ComparisonClass::Agreement
     }
@@ -1158,8 +1161,8 @@ fn run_fixture(path: &Path, mode: SweepMode) -> Result<FixtureResult, String> {
                     result.exclusions.divergent_group += 1;
                     continue;
                 }
-                ComparisonClass::Stop => {
-                    result.exclusions.stop += 1;
+                ComparisonClass::TracedStop => {
+                    result.exclusions.traced_stop += 1;
                     continue;
                 }
             }
@@ -1205,31 +1208,31 @@ fn print_result(result: &FixtureResult, mode: SweepMode) {
     let excluded = result.exclusions.upstream_quarantine
         + result.exclusions.address_error
         + result.exclusions.divergent_group
-        + result.exclusions.stop;
+        + result.exclusions.traced_stop;
     if excluded > 0 {
         println!(
-            "    excluded: upstream={} address-error={} divergent-group={} stop={}",
+            "    excluded: upstream={} address-error={} divergent-group={} traced-stop={}",
             result.exclusions.upstream_quarantine,
             result.exclusions.address_error,
             result.exclusions.divergent_group,
-            result.exclusions.stop
+            result.exclusions.traced_stop
         );
     }
     if matches!(mode, SweepMode::Full)
         && (result.comparisons.address_error.rows > 0
             || result.comparisons.divergent_group.rows > 0
-            || result.comparisons.stop.rows > 0)
+            || result.comparisons.traced_stop.rows > 0)
     {
         println!(
-            "    categories: agreement={}/{} address-error={}/{} divergent-group={}/{} stop={}/{}",
+            "    categories: agreement={}/{} address-error={}/{} divergent-group={}/{} traced-stop={}/{}",
             result.comparisons.agreement.passed,
             result.comparisons.agreement.rows,
             result.comparisons.address_error.passed,
             result.comparisons.address_error.rows,
             result.comparisons.divergent_group.passed,
             result.comparisons.divergent_group.rows,
-            result.comparisons.stop.passed,
-            result.comparisons.stop.rows
+            result.comparisons.traced_stop.passed,
+            result.comparisons.traced_stop.rows
         );
     }
     if let Some((case_name, mismatches)) = &result.first_failure {
@@ -1305,7 +1308,7 @@ fn run_sweep(mode: SweepMode) {
         exclusions.upstream_quarantine += result.exclusions.upstream_quarantine;
         exclusions.address_error += result.exclusions.address_error;
         exclusions.divergent_group += result.exclusions.divergent_group;
-        exclusions.stop += result.exclusions.stop;
+        exclusions.traced_stop += result.exclusions.traced_stop;
         comparisons.add(&result.comparisons);
         if result.passed != result.compared {
             fixtures_with_failures += 1;
@@ -1316,24 +1319,24 @@ fn run_sweep(mode: SweepMode) {
     println!("TOTAL ROWS: {total_rows}");
     println!("  compared and passing: {total_passed}/{total_compared}");
     println!(
-        "  excluded: upstream={} address-error={} divergent-group={} stop={}",
+        "  excluded: upstream={} address-error={} divergent-group={} traced-stop={}",
         exclusions.upstream_quarantine,
         exclusions.address_error,
         exclusions.divergent_group,
-        exclusions.stop
+        exclusions.traced_stop
     );
     println!("  fixtures with comparison failures: {fixtures_with_failures}");
     if matches!(mode, SweepMode::Full) {
         println!(
-            "  comparison categories: agreement={}/{} address-error={}/{} divergent-group={}/{} stop={}/{}",
+            "  comparison categories: agreement={}/{} address-error={}/{} divergent-group={}/{} traced-stop={}/{}",
             comparisons.agreement.passed,
             comparisons.agreement.rows,
             comparisons.address_error.passed,
             comparisons.address_error.rows,
             comparisons.divergent_group.passed,
             comparisons.divergent_group.rows,
-            comparisons.stop.passed,
-            comparisons.stop.rows
+            comparisons.traced_stop.passed,
+            comparisons.traced_stop.rows
         );
     }
 
@@ -1354,8 +1357,8 @@ fn run_sweep(mode: SweepMode) {
                 "divergent-group evidence boundary changed"
             );
             assert_eq!(
-                exclusions.stop, EXPECTED_STOP_ROWS,
-                "STOP evidence boundary changed"
+                exclusions.traced_stop, EXPECTED_TRACED_STOP_ROWS,
+                "traced-STOP evidence boundary changed"
             );
             assert_eq!(
                 total_compared, EXPECTED_AGREEMENT_ROWS,
@@ -1365,7 +1368,7 @@ fn run_sweep(mode: SweepMode) {
         SweepMode::Full => {
             assert_eq!(exclusions.address_error, 0);
             assert_eq!(exclusions.divergent_group, 0);
-            assert_eq!(exclusions.stop, 0);
+            assert_eq!(exclusions.traced_stop, 0);
             assert_eq!(
                 total_compared, EXPECTED_FULL_COMPARISON_ROWS,
                 "full-comparison denominator changed"
@@ -1383,8 +1386,8 @@ fn run_sweep(mode: SweepMode) {
                 "divergent-group partition changed"
             );
             assert_eq!(
-                comparisons.stop.rows, EXPECTED_STOP_ROWS,
-                "STOP partition changed"
+                comparisons.traced_stop.rows, EXPECTED_TRACED_STOP_ROWS,
+                "traced-STOP partition changed"
             );
         }
     }
@@ -2451,7 +2454,7 @@ fn run_address_error_sweep() {
 }
 
 /// Parse the complete registered corpus and compare the explicitly bounded
-/// 240,090-row agreement subset.
+/// 241,992-row agreement subset.
 #[test]
 #[ignore]
 fn mame_agreement_sweep() {
