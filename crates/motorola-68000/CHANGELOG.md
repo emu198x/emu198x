@@ -43,6 +43,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   latch the interrupt level as they begin. STOP used to compare the level on
   every clock. Loading a status register with S clear is now a privilege
   violation on the second pass. Loading one with T1 set no longer traces STOP
+- Give the MC68010 its own interrupt and exception timing. The MC68020 and later
+  keep the sequence they shared with it
 - Clear a previously asserted external RESET output when `reset_to` starts a
   new processor reset sequence
 - Serialize installed MC68020-family instruction-cache contents so a warm

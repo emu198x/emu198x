@@ -230,9 +230,9 @@ says how many the Copper wrote last. The A500 ECS and A500+ photographs agree:
 Emu198x drew vAmiga's counts before this change. So `vblrace1` to `vblrace4`
 left the list of scripts that match vAmiga, and now match the A500.
 
-The 68010 follows the same rule, but the photographs of it cannot check that
-yet: Emu198x enters every 68010 interrupt handler too early, from STOP or not
-(#2613).
+The 68010 follows the same rule. With its interrupt entry corrected (#2613),
+Emu198x draws the stripes in the 68010 photographs of `vblrace` too; the counts
+are in [motorola-68010-acknowledged-interrupt-vector.md](motorola-68010-acknowledged-interrupt-vector.md#bus-sequence-boundary).
 The 68020 and later compare the level on every clock, as before. I have no
 measurement of them.
 
