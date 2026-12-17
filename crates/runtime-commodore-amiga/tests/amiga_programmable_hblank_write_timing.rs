@@ -759,7 +759,7 @@ struct CaseReportContext<'a> {
 }
 
 #[test]
-#[ignore = "FIXTURE: explicit ten-run programmable-HBLANK write-timing UAE-family compatibility gate"]
+#[ignore = "FIXTURE: run scripts/verify-amiga-programmable-hblank-write-timing.sh, which builds the test disks"]
 fn programmable_hblank_write_timing_matches_registered_uae_observations() {
     let revision = revision_from_environment()
         .unwrap_or_else(|error| panic!("invalid accuracy revision identity: {error}"));
@@ -2366,7 +2366,7 @@ fn rgb4_word_to_rgb8(word: u16) -> Result<[u8; 3], String> {
 
 fn required_directory(variable: &str) -> Result<PathBuf, String> {
     let value = std::env::var_os(variable)
-        .ok_or_else(|| format!("{variable} must name the built corpus directory"))?;
+        .ok_or_else(|| format!("{variable} is not set; run scripts/verify-amiga-programmable-hblank-write-timing.sh, which builds the test disks and sets it"))?;
     let path = PathBuf::from(value);
     if !path.is_dir() {
         return Err(format!(
@@ -2415,7 +2415,7 @@ fn diagnostics_root() -> PathBuf {
 
 fn revision_from_environment() -> Result<RevisionIdentity, String> {
     let full =
-        std::env::var(GIT_REVISION_ENV).map_err(|_| format!("{GIT_REVISION_ENV} is not set"))?;
+        std::env::var(GIT_REVISION_ENV).map_err(|_| format!("{GIT_REVISION_ENV} is not set; run scripts/verify-amiga-programmable-hblank-write-timing.sh, which sets it"))?;
     if full.len() != 40
         || !full
             .bytes()
@@ -2433,7 +2433,11 @@ fn revision_from_environment() -> Result<RevisionIdentity, String> {
                 "{GIT_DIRTY_ENV} is {other:?}, expected true or false"
             ));
         }
-        Err(_) => return Err(format!("{GIT_DIRTY_ENV} is not set")),
+        Err(_) => {
+            return Err(format!(
+                "{GIT_DIRTY_ENV} is not set; run scripts/verify-amiga-programmable-hblank-write-timing.sh, which sets it"
+            ));
+        }
     };
     Ok(RevisionIdentity { full, dirty })
 }

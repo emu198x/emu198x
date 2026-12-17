@@ -319,7 +319,7 @@ struct CapturedField {
 }
 
 #[test]
-#[ignore = "FIXTURE: explicit programmable-HBLANK corpus consensus and measurement gate"]
+#[ignore = "FIXTURE: run scripts/verify-amiga-programmable-hblank.sh, which builds the test disks"]
 fn programmable_hblank_corpus_matches_consensus_and_records_disagreements() {
     let dist = required_directory(DIST_ENV);
     let manifest = load_and_validate_suite(&dist);
@@ -1092,7 +1092,7 @@ fn write_failure_diagnostics(
 fn required_directory(variable: &str) -> PathBuf {
     let path = PathBuf::from(
         std::env::var_os(variable)
-            .unwrap_or_else(|| panic!("{variable} must name the built corpus directory")),
+            .unwrap_or_else(|| panic!("{variable} is not set; run scripts/verify-amiga-programmable-hblank.sh, which builds the test disks and sets it")),
     );
     assert!(
         path.is_dir(),

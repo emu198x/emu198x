@@ -186,7 +186,7 @@ struct ReferenceObservation {
 }
 
 #[test]
-#[ignore = "FIXTURE: explicit project-authored Paula waveform corpus gate"]
+#[ignore = "FIXTURE: run scripts/verify-amiga-paula-audio.sh, which builds the test disks"]
 fn paula_audio_corpus_matches_registered_routing_cadence_and_volume_relationship() {
     let dist = required_directory(DIST_ENV);
     let manifest = load_and_validate_suite(&dist);
@@ -1032,7 +1032,7 @@ fn parse_hex_word(value: &str) -> Result<u16, String> {
 fn required_directory(variable: &str) -> PathBuf {
     let path = PathBuf::from(
         std::env::var_os(variable)
-            .unwrap_or_else(|| panic!("{variable} must name the built corpus directory")),
+            .unwrap_or_else(|| panic!("{variable} is not set; run scripts/verify-amiga-paula-audio.sh, which builds the test disks and sets it")),
     );
     assert!(
         path.is_dir(),
