@@ -141,7 +141,7 @@ this repository has one release, one version and one release pull request
 again, and the amendment below is history.
 
 `emu198x-esp-at-modem` is the one publishable crate left. Nothing releases it
-from here; it waits for a repository of its own.
+from here; it is moving to `emu198x/esp-at-modem`.
 
 ## Amendment 2026-12-15: release-plz for the independently versioned crates
 

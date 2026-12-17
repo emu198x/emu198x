@@ -2,7 +2,7 @@
 name = "emu198x-esp-at-modem"
 description = "Cycle-accurate ESP-AT WiFi modem on a bit-banged 8N1 serial line, for 8-bit emulators"
 edition.workspace = true
-version.workspace = true
+version = "0.53.3"
 publish = true
 license.workspace = true
 repository.workspace = true
