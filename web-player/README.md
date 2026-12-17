@@ -36,15 +36,17 @@ records the source revision, whether it was modified, and whether the Spectrum
 ### Bundled Spectrum 48K ROM
 
 Set `EMU198X_SPECTRUM_48K_ROM` to the path of the Sinclair 48K ROM and the
-builder compiles `emu198x-spectrum-web`, the module that runs the 48K model,
-with its `bundled-rom` feature. Sites supply the image from an encrypted CI
+builder compiles it into the two modules that run Sinclair's 48K boards, through
+a `bundled-rom` feature in each: `emu198x-spectrum-web` runs the default model,
+and the fleet's Spectrum family runs the others. Sites supply the image from an encrypted CI
 secret; it never enters this repository. Before building, the builder checks
 the image is the unmodified ROM (SHA1 `5ea7c2b824672e914525d1d5c419d71b84a426a2`,
 16384 bytes) and stops on anything else, including patched 48K images. Unset
 or empty, the build is unchanged and the 48K asks for firmware as before.
 
-With the ROM bundled, the catalogue marks the 48K model's firmware as bundled,
-the 48K starts (and lesson `src` programs run) without a firmware prompt, and
+With the ROM bundled, the catalogue marks the firmware of the nine 48K boards,
+Issue 1 to Issue 6A, as bundled. They start without a firmware prompt (and lesson
+`src` programs run on the default model), and
 Controls & session information shows Amstrad's requested acknowledgement.
 The 16K, Spectrum+, 128K, +2 and +3 models, and every other family, still
 use the visitor's own firmware. The ROM is only ever inside the wasm; the

@@ -27,8 +27,11 @@ const help={
  'snk-neo-geo':'Arrow keys move; X, Z, C and V are A, B, C and D. Enter is Start and right Shift is Select. Choose a game’s ROM set as a zip, or a homebrew program ROM, then your own AES BIOS.',
 };
 // `bundledSpectrum48k` is set only when the build embedded the verified 48K ROM
-// in the Spectrum module's wasm. It marks that one variant's firmware as
-// bundled; every other model keeps its bring-your-own firmware.
+// in the Spectrum modules' wasm. It marks these models' firmware as bundled:
+// Sinclair's 48K boards, which all shipped with that ROM. Every other model keeps
+// its bring-your-own firmware, the 16K boards included. Adding one needs an entry
+// in decisions/test-rom-policy.md.
+export const BUNDLED_48K_MODELS=['spectrum_48k_issue1','spectrum_48k_issue2','spectrum_issue3_48k','spectrum_issue3b_48k','spectrum_issue4a_48k','spectrum_issue4b_48k','spectrum_issue5_6c001e6_48k','spectrum_issue5_6c001e7_48k','spectrum_issue6a_48k'];
 export function makeCatalogue(profiles,{bundledSpectrum48k=false}={}) {
  return families.map(({family,alias})=>{
   const old=legacy.find(entry=>entry.id===family);
@@ -40,7 +43,7 @@ export function makeCatalogue(profiles,{bundledSpectrum48k=false}={}) {
     for(const slot of variant.slots)if(slot.kind==='Disk')slot.accept=slot.id==='drive-9'?'.d81':'.d64,.g64';
   }
   if(family==='sinclair-zx-spectrum')for(const variant of variants)variant.slots.push({id:'snapshot',kind:'Snapshot',display_name:'Snapshot',accept:'.sna,.z80',required:false});
-  if(family==='sinclair-zx-spectrum' && bundledSpectrum48k)for(const variant of variants)if(variant.id==='spectrum_issue3_48k')variant.firmware=variant.firmware.map(firmware=>({...firmware,bundled:true}));
+  if(family==='sinclair-zx-spectrum' && bundledSpectrum48k)for(const variant of variants)if(BUNDLED_48K_MODELS.includes(variant.id))variant.firmware=variant.firmware.map(firmware=>({...firmware,bundled:true}));
   // The optional L0 ROM keeps its MAME name, 000-lo.lo.
   if(family==='snk-neo-geo')for(const variant of variants)variant.firmware=variant.firmware.map(firmware=>firmware.id==='neo-geo-l0'?{...firmware,accept:'.lo,.rom,.bin'}:firmware);
   const defaultVariant=defaults[family] || variants[0].id;

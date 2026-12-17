@@ -35,6 +35,7 @@ async function handle({id, command, args = []}) {
       const module = await import(`./modules/${folder}/${name}.js`); await module.default();
       if (kind === 'fleet') {
         machine=new module.Fleet(variant.family,variant.id);
+        if(variant.bundled)machine.bundled_firmware();
         for(const [id,bytes] of Object.entries(roms))if(bytes.length)machine.firmware(id,bytes);
         machine.boot();
       }

@@ -43,7 +43,7 @@ outputs rather than redistributed ROMs.
 | Super Mario Bros. ROM (NES regression) | `EMU198X_NES_SMB_ROM` | Commercial, copyrighted (Nintendo) | No — never bundle |
 | Manic Miner / Jet Set Willy TZX (Spectrum regression) | `EMU198X_SPECTRUM_MANIC_MINER_TZX` / `…_JET_SET_WILLY_TZX` | Commercial (Bug-Byte / Software Projects); some titles have permissive distribution permission, varies | No — never bundle |
 | Mealybug Tearoom PPU tests (mattcurrie) | `EMU198X_GB_MEALYBUG_ROOT` (the `ppu/` directory: ROMs plus `*_dmg_blob.png` references, and `*_dmg_cpu_b.png` for the two ROMs with upstream `expected/DMG-CPU B/` images, which the gate scores instead) | MIT | Yes if we want; currently not bundled |
-| Sinclair 48K ROM (firmware, browser builds only) | `EMU198X_SPECTRUM_48K_ROM` | Commercial (Amstrad), permitted for redistribution with emulators | Not in this repo; embedded in the published `@emu198x/zx-spectrum` wasm and in the Spectrum module of the shared web-player distribution, only as the verified unmodified image — see § Firmware in a published browser build |
+| Sinclair 48K ROM (firmware, browser builds only) | `EMU198X_SPECTRUM_48K_ROM` | Commercial (Amstrad), permitted for redistribution with emulators | Not in this repo; embedded in the published `@emu198x/zx-spectrum` wasm and in the Spectrum modules of the shared web-player distribution, only as the verified unmodified image — see § Firmware in a published browser build |
 | ZEXDOC / ZEXALL | `EMU198X_ZEX_DIR` | No explicit grant; long-standing redistribution | No — referenced externally since 2026-07-04 |
 | Amiga Test Kit v1.12 | `EMU198X_AMIGA_TEST_KIT_ADF` | Public domain / Unlicense | Yes for the ADF; required Kickstart remains proprietary |
 | Amiga Test Kit v1.21 | `EMU198X_AMIGA_TEST_KIT_V121_ADF` | Public domain / Unlicense | Yes for the ADF; required Kickstart remains proprietary |
@@ -218,18 +218,19 @@ Sinclair ROM (SHA1 `5ea7c2b824672e914525d1d5c419d71b84a426a2`, CRC32
 `ddee531f`, 16384 bytes). Two artifacts may carry it:
 
 - the published `@emu198x/zx-spectrum` npm wasm; and
-- the Spectrum module of the shared web-player distribution, compiled by this
+- the Spectrum modules of the shared web-player distribution, compiled by this
   repository's publish job from its encrypted build secret and published on
   npm as `@emu198x/player`; consuming sites install that package instead of
-  building it (since 2026-10-20). It serves the player's 48K model only.
+  building it (since 2026-10-20). It serves the player's nine Sinclair 48K
+  boards, Issue 1 to Issue 6A (since 2026-12-17), and no other model.
 
 In both it is embedded in wasm, never committed to this repository, and never
 served as a separate file — see § How it reaches the artifact below. The
 player's 16K, Spectrum+, 128K, +2, +2A, +2B and +3 models stay
-bring-your-own, even where the runtime would accept the same 48K image: a
-second model or a second image needs its own entry here, not a reading of this
-one. No other firmware, no other system. C64 KERNAL and Amiga Kickstart are
-unchanged: never bundled, no permission of this kind on record.
+bring-your-own, even where the runtime would accept the same 48K image: another
+model or another image needs its own entry here, not a reading of this one. No
+other firmware, no other system. C64 KERNAL and Amiga Kickstart are unchanged:
+never bundled, no permission of this kind on record.
 
 **Basis.** Cliff Lawson of Amstrad plc, answering Andrew Owen on
 comp.sys.sinclair, 31 August 1999. Archived by World of Spectrum:
@@ -383,12 +384,33 @@ When a new test ROM corpus is added:
   to justify a second firmware image is the drift — it covers one ROM,
   on one system, in two named browser artifacts.
 - **"The 128K (or +2, +3, 16K, Spectrum+) model could use the bundled ROM
-  too"** — no. The web player bundles for its 48K model only. Widening it is
+  too"** — no. The web player bundles for Sinclair's 48K boards only. Widening it is
   a new entry with its own reasoning, not a flag flip.
 - **"Serve the ROM beside the player" or "accept any 16 KiB image"** — no.
   Embedded in wasm, and only the verified SHA1.
 
 ## Log
+
+### 2026-12-17 — The player's other 48K boards use the included ROM
+
+The player's included ROM now starts all nine of Sinclair's 48K boards, Issue 1
+to Issue 6A. Until now it started only the Issue 3, the default model. Steve
+agreed to this on 2026-12-17.
+
+It is the same image, under the same permission, in the same package. The boards
+are revisions of one machine, the 48K Spectrum, and differ in their ULA and
+circuit, not their ROM. The permission names the Spectrum 48 and does not
+distinguish between issues. The Emu198x site has a page for each board, and since
+those pages began opening the player on their own board, eight of them asked a
+visitor for a ROM the player was already carrying.
+
+The player runs its default model and the other boards from separate wasm
+modules, so the image is now compiled into both. The same check covers both: one
+verified SHA1, and no ROM file in the package. The acknowledgement is shown
+whichever board is running.
+
+The 16K boards stay bring-your-own. So do the Spectrum+, the 128K and later
+models, and the Timex machines and clones, which the permission does not cover.
 
 ### 2026-10-20 — The player's ROM is compiled here and published on npm
 

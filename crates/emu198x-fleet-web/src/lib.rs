@@ -491,6 +491,20 @@ impl Fleet {
         self.firmware.insert(id.into(), bytes.to_vec());
         Ok(())
     }
+    /// Supplies the embedded Sinclair 48K ROM. The page asks for it only for
+    /// the models the player's catalogue marks as carrying their firmware.
+    /// # Errors
+    /// Rejects other families, and changes after boot.
+    #[cfg(feature = "bundled-rom")]
+    pub fn bundled_firmware(&mut self) -> Result<(), String> {
+        if self.family != "sinclair-zx-spectrum" {
+            return Err(format!("no firmware is included for {}", self.family));
+        }
+        self.firmware(
+            "sinclair-zx-spectrum-48k-rom",
+            emu198x_spectrum_web::BUNDLED_ROM,
+        )
+    }
     /// Builds the selected runtime using only the supplied images.
     /// # Errors
     /// Reports missing or invalid firmware.
