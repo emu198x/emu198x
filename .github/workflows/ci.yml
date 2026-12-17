@@ -174,6 +174,21 @@ jobs:
       - name: Check the Amiga synthetic firmware matches its source
         run: python3 test-data/synthetic-firmware/build-synthetic-firmware.py --check
 
+      # The test cards are ours and cover consoles in several families, so they
+      # are built here too. The assembler is pinned; refresh both together.
+      - name: Check the test cards match their sources
+        env:
+          ASM198X_TAG: asm198x-v0.0.96
+          ASM198X_ARCHIVE_SHA256: '2b8b9da36b0de63ea7ee93a37e9e6ed1d5bb1fe705977a0c85fa0f8c0b5db568'
+        run: |
+          archive=asm198x-x86_64-unknown-linux-gnu.tar.xz
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --max-time 45 "https://github.com/asm198x/asm198x/releases/download/$ASM198X_TAG/$archive" -o "$archive"
+          printf '%s  %s\n' "$ASM198X_ARCHIVE_SHA256" "$archive" | sha256sum --check --strict
+          tar -xJf "$archive"
+          ASM198X="$RUNNER_TEMP/asm198x-x86_64-unknown-linux-gnu/asm198x" \
+            python3 "$GITHUB_WORKSPACE/test-data/test-cards/build.py" --check
+
   # Pull requests build and test on Linux only. macOS left on 2026-11-02 and
   # Windows on 2026-11-03, at Steve's request: GitHub's runners for them were
   # slow and scarce enough to block pull requests across the family. Every
