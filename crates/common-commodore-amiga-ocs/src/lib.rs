@@ -2350,10 +2350,18 @@ impl<C: Configuration> OcsCore<C> {
                 // the dispatch table; KS 2.x / 3.x compares this value
                 // against ECS ($FFFC) and AGA ($FFF8) markers.
                 0x07C => self.denise.deniseid(),
-                0x0A0..=0x0DA => paula_decode::audio_register(offset)
-                    .map(|(ch, f)| self.paula.read_audio(ch, f))
-                    .unwrap_or(0xFFFF),
-                _ => 0xFFFF,
+                // Every other register is write-only or absent. The read
+                // still selects it, and it takes whatever the data bus holds:
+                // "Reading a write-only register will trash the register"
+                // (Amiga Hardware Reference Manual, 1989). Photographs of an
+                // A500 show that to be the word last moved on the chip bus,
+                // which for a program in chip or slow RAM is usually its own
+                // prefetch (vAmigaTS CPU/Timing MOVE1W).
+                _ => {
+                    let bus = self.memory.last_bus_value();
+                    self.dispatch_custom_write(offset, bus);
+                    bus
+                }
             };
             if self.debug_reg_read_log.len() < 262144 {
                 self.debug_reg_read_log.push((
@@ -3098,6 +3106,44 @@ mod tests {
                 "byte write at {addr:#08x}"
             );
         }
+    }
+
+    // vAmigaTS CPU/Timing MOVE1W reads COLOR00 with the opcode $337C on the
+    // bus, and the photograph of an A500 shows the bar turn $37C.
+    #[test]
+    fn reading_a_write_only_register_writes_the_bus_into_it() {
+        for (is_word, addr) in [(true, 0x00DF_F180), (false, 0x00DF_F181)] {
+            let mut amiga = AmigaOcs::new(vec![0; 256 * 1024]);
+            amiga.poke_word(0x00DF_F180, 0x0123);
+            amiga.memory.set_last_bus_value(0x337C);
+            let read = BusTransaction {
+                addr,
+                is_read: true,
+                is_word,
+                data: 0,
+            };
+            let response = amiga.dispatch_custom_register(&read);
+            assert!(matches!(response, Some(BusResponse::Word(0x337C))));
+            assert_eq!(amiga.color(0), 0x037C);
+        }
+    }
+
+    #[test]
+    fn reading_a_readable_register_or_peeking_writes_nothing() {
+        let mut amiga = AmigaOcs::new(vec![0; 256 * 1024]);
+        amiga.poke_word(0x00DF_F180, 0x0123);
+        amiga.poke_word(0x00DF_F09A, 0xC004);
+        amiga.memory.set_last_bus_value(0x337C);
+        let _ = amiga.read_word(0x00DF_F180);
+        let read = BusTransaction {
+            addr: 0x00DF_F01C,
+            is_read: true,
+            is_word: true,
+            data: 0,
+        };
+        let response = amiga.dispatch_custom_register(&read);
+        assert!(matches!(response, Some(BusResponse::Word(0x4004))));
+        assert_eq!(amiga.color(0), 0x0123);
     }
 
     fn a530_compatibility_config() -> A530Config {

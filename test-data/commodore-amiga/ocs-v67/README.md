@@ -55,3 +55,11 @@ original files are unchanged and still restored and checked; the replacement
 outputs live in `../ipl-sample-point/ocs-v67/`, on top of the C1 layer. See
 `../ipl-sample-point/README.md`. The never-regenerate rule still holds for
 every original here.
+
+## Exception: last chip-bus word (2026-12-17)
+
+ROM, CIA and Fast RAM transfers no longer change the last chip-bus word, which
+moved the final save of 24 cases here. The original files are unchanged and
+still restored and checked; the replacement outputs live in
+`../chip-bus-word/ocs-v67/`. See `../chip-bus-word/README.md`. The never-regenerate
+rule still holds for every original here.

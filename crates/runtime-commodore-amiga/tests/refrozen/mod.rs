@@ -25,6 +25,8 @@
 //!   Approved 2026-12-16; see
 //!   `decisions/amiga-cpu-bus-cycles-sync-to-c1.md` and
 //!   `decisions/motorola-68000-interrupt-sample-point.md`.
+//! - `chip-bus-word/`: ROM, CIA and Fast RAM transfers leave the last
+//!   chip-bus word alone. Approved 2026-12-17; see its README.
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -38,10 +40,11 @@ pub type Packet = (u64, u32, u8, Vec<u32>);
 /// One field: elapsed ticks, complete-frame SHA-256 and audio packets.
 pub type Field = (u64, [u8; 32], Vec<Packet>);
 
-/// Compare a final save with a frozen hash of it, whole. Version 75 appends
+/// Compare a final save with a frozen hash of it, whole. A hash frozen at the
+/// current version is checked as it is. Version 75 appends
 /// two bytes of sprite-enable history, version 76 one of blitter interrupts
-/// in flight and version 77 one of bitplane gate delay, so a hash frozen at version 74 is checked against
-/// the same save without them.
+/// in flight and version 77 one of bitplane gate delay, so a hash frozen at
+/// version 74 is checked against the same save without them.
 pub fn matches_final_save(current: &[u8], expected: [u8; 32]) -> bool {
     let Some((body, _since_v74)) = current
         .strip_prefix(&[77])
@@ -54,7 +57,8 @@ pub fn matches_final_save(current: &[u8], expected: [u8; 32]) -> bool {
         .chain_update(body)
         .finalize()
         .into();
-    v74 == expected
+    let whole: [u8; 32] = Sha256::digest(current).into();
+    whole == expected || v74 == expected
 }
 
 pub fn decode(output: &[u8]) -> (Vec<Field>, [u8; 32]) {
@@ -69,7 +73,7 @@ struct Layer {
 }
 
 /// Oldest first. A new correction appends its layer.
-const LAYERS: [Layer; 4] = [
+const LAYERS: [Layer; 5] = [
     Layer {
         directory: "long-fields",
         shape: assert_long_field_shape,
@@ -85,6 +89,10 @@ const LAYERS: [Layer; 4] = [
     Layer {
         directory: "own-bus-cell",
         shape: assert_guest_progress_shape,
+    },
+    Layer {
+        directory: "chip-bus-word",
+        shape: assert_final_save_shape,
     },
 ];
 
@@ -324,6 +332,23 @@ pub fn assert_guest_progress_shape(suite: &str, key: &str, previous: &[u8], curr
             "{suite}/{key}: the field with fewer clocks holds no more audio"
         );
     }
+}
+
+/// The only difference a saved value that the guest never reads may make to a
+/// continuation: the final save. Every field is identical, and a fresh path
+/// keeps no final save, so it has nothing to re-freeze.
+pub fn assert_final_save_shape(suite: &str, key: &str, previous: &[u8], current: &[u8]) {
+    assert!(
+        !key.ends_with(".fresh"),
+        "{suite}/{key}: a fresh path cannot change"
+    );
+    let (previous, previous_final) = decode(previous);
+    let (current, current_final) = decode(current);
+    assert!(previous == current, "{suite}/{key}: every field identical");
+    assert!(
+        previous_final != current_final,
+        "{suite}/{key}: only the final save differs"
+    );
 }
 
 /// Whether an original comparison still passes; capture mode only.

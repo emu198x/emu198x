@@ -2124,10 +2124,18 @@ impl<C: Configuration> EcsCore<C> {
                 // paths (BPLCON3 BRDRBLNK / KILLEHB, programmable
                 // sync) are available.
                 0x07C => self.denise.deniseid(),
-                0x0A0..=0x0DA => paula_decode::audio_register(offset)
-                    .map(|(ch, f)| self.paula.read_audio(ch, f))
-                    .unwrap_or(0xFFFF),
-                _ => 0xFFFF,
+                // Every other register is write-only or absent. The read
+                // still selects it, and it takes whatever the data bus holds:
+                // "Reading a write-only register will trash the register"
+                // (Amiga Hardware Reference Manual, 1989). Photographs of an
+                // A500 show that to be the word last moved on the chip bus,
+                // which for a program in chip or slow RAM is usually its own
+                // prefetch (vAmigaTS CPU/Timing MOVE1W).
+                _ => {
+                    let bus = self.memory.last_bus_value();
+                    self.dispatch_custom_write(offset, bus);
+                    bus
+                }
             };
             if self.debug_reg_read_log.len() < 262144 {
                 self.debug_reg_read_log.push((

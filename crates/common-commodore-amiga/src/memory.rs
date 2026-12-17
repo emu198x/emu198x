@@ -338,7 +338,8 @@ impl Memory {
         self.overlay = overlay;
     }
 
-    /// Snapshot the current floating-bus value. Diagnostic accessor.
+    /// The word last moved on the chip bus, by the CPU or by DMA. A custom
+    /// register takes it when the CPU reads a register that cannot answer.
     #[must_use]
     pub fn last_bus_value(&self) -> u16 {
         self.last_bus_value.get()
@@ -346,9 +347,8 @@ impl Memory {
 
     /// Directly overwrite the floating-bus state. For callers that
     /// drive the chip bus outside Memory's read/write path — e.g.
-    /// the machine layer routing CIA or custom-register accesses,
-    /// which don't go through Memory but still leave residue on the
-    /// bus.
+    /// the machine layer routing custom-register accesses, which don't go
+    /// through Memory but still leave residue on the bus.
     pub fn set_last_bus_value(&self, val: u16) {
         self.last_bus_value.set(val);
     }
@@ -481,12 +481,14 @@ impl Memory {
         byte
     }
 
+    /// The byte at `addr`, and whether reading it drives the chip bus. ROM is
+    /// on the processor's side of the bus buffers, so it does not.
     fn peek_byte_inner(&self, addr: u32) -> (u8, bool) {
         let addr = addr & 0xFF_FFFF;
 
         // OVL routes low-memory READS to ROM when active.
         if self.overlay && (OVL_BASE..OVL_TOP).contains(&addr) {
-            return (self.overlay_rom_byte(addr), true);
+            return (self.overlay_rom_byte(addr), false);
         }
 
         // Chip RAM, with incomplete address decode (Agnus 19-bit
@@ -505,7 +507,7 @@ impl Memory {
 
         // ROM at its anchor.
         if (ROM_BASE..ROM_TOP).contains(&addr) {
-            return (self.rom_window_byte(addr), true);
+            return (self.rom_window_byte(addr), false);
         }
 
         // Extended ROM, where one is fitted. Below the Kickstart arm because
@@ -516,7 +518,7 @@ impl Memory {
             && addr < ext.base + 0x0008_0000
         {
             let off = ((addr - ext.base) & ext.mask) as usize;
-            return (ext.rom[off], true);
+            return (ext.rom[off], false);
         }
 
         // Unmapped read: no device responds, so the bus floats high.
@@ -570,9 +572,7 @@ impl Memory {
     pub fn read_word(&self, addr: u32) -> u16 {
         let hi = self.read_byte(addr);
         let lo = self.read_byte(addr.wrapping_add(1));
-        let word = (u16::from(hi) << 8) | u16::from(lo);
-        self.last_bus_value.set(word);
-        word
+        (u16::from(hi) << 8) | u16::from(lo)
     }
 
     /// Read one longword (big-endian) from the active memory map.
@@ -606,7 +606,6 @@ impl Memory {
         }
 
         if self.try_write_a1000_rom_window(addr, val) {
-            self.update_bus_from_byte(addr, val);
             return true;
         }
 
@@ -623,7 +622,6 @@ impl Memory {
     /// Write one word (big-endian) through the active memory map.
     pub fn write_word(&mut self, addr: u32, val: u16) {
         if self.try_write_a1000_rom_window_word(addr & 0xFF_FFFF, val) {
-            self.last_bus_value.set(val);
             return;
         }
         let hi_mapped = self.write_byte_inner(addr, (val >> 8) as u8);
@@ -844,10 +842,11 @@ mod tests {
     fn unmapped_reads_return_open_bus_ff() {
         let mut mem = Memory::new(test_rom());
         assert_eq!(mem.read_word(0xC0_0000), 0xFFFF);
-        // Drive the bus with a ROM read (first long of test_rom).
-        let _ = mem.read_long(0x00FC_0000);
-        // Last word driven onto the bus was the low word of
-        // $DEAD_BEEF = $BEEF.
+        mem.write_word(0x0000_0100, 0xBEEF);
+        assert_eq!(mem.last_bus_value(), 0xBEEF);
+        // A ROM read stays on the processor's side of the bus buffers.
+        assert_eq!(mem.read_long(0x00FC_0000), 0xDEAD_BEEF);
+        assert_eq!(mem.read_word(0x00FC_0000), 0xDEAD);
         assert_eq!(mem.last_bus_value(), 0xBEEF);
         // Unmapped reads stay at open bus.
         assert_eq!(mem.read_word(0xA0_0000), 0xFFFF);
@@ -975,8 +974,11 @@ mod tests {
     }
 
     #[test]
-    fn normal_reads_still_drive_bus_after_non_driving_peeks() {
-        let mem = Memory::new(test_rom());
+    fn chip_ram_reads_drive_the_bus_and_peeks_do_not() {
+        let mut mem = Memory::new(test_rom());
+        mem.set_overlay(false);
+        mem.write_word(0x0000_0000, 0xDEAD);
+        mem.write_word(0x0000_0002, 0xBEEF);
         mem.set_last_bus_value(0x1357);
 
         assert_eq!(mem.peek_long(0x0000_0000), 0xDEAD_BEEF);
@@ -984,10 +986,10 @@ mod tests {
 
         assert_eq!(mem.read_byte(0x0000_0000), 0xDE);
         assert_eq!(mem.last_bus_value(), 0xDE57);
-        assert_eq!(mem.read_word(0x0000_0002), 0xBEEF);
+        assert_eq!(mem.read_word(0x0000_0000), 0xDEAD);
+        assert_eq!(mem.last_bus_value(), 0xDEAD);
+        assert_eq!(mem.read_long(0x0000_0000), 0xDEAD_BEEF);
         assert_eq!(mem.last_bus_value(), 0xBEEF);
-        assert_eq!(mem.read_long(0x0000_0004), 0xCAFE_BABE);
-        assert_eq!(mem.last_bus_value(), 0xBABE);
     }
 
     #[test]

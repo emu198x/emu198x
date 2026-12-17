@@ -55,6 +55,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep ROM, CIA and Fast RAM transfers out of the last chip-bus word. They use
+  the processor's own data bus
 - Deliver a change to Paula's interrupt level made by an INTENA or INTREQ
   write to the CPU's IPL pins a fixed number of system ticks late
   (`PAULA_IPL_DELAY_TICKS`, fitted to vAmigaTS tests confirmed by A500
