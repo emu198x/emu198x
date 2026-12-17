@@ -4,6 +4,23 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.63.0] - 2026-12-17
+
+
+### Added
+
+- *(amiga)* Centre the picture in the window and in recordings
+- *(68010)* Run MOVES, and MOVE from CCR to memory
+- Start every 48K Spectrum in the browser without asking for a ROM
+
+
+### Fixed
+
+- *(68010)* Enter interrupts and exceptions in the time Motorola gives
+- *(68010)* Stop user programs reading the whole status register
+- *(68010)* Take the time each instruction takes on a real 68010
+- *(amiga)* Change a write-only register when the CPU reads it
+
 ## [0.62.0] - 2026-12-17
 
 
