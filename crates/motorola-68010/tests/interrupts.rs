@@ -5,7 +5,7 @@
 //! Format/Vector word saved in the short exception frame.
 
 use motorola_68000::bus::{BusStatus, FunctionCode};
-use motorola_68000::cpu::{State, TAG_EXC_IACK_COMPLETE};
+use motorola_68000::cpu::{State, TAG_EXC_IACK_68010};
 use motorola_68000::microcode::MicroOp;
 use motorola_68010::Cpu68010;
 
@@ -270,7 +270,7 @@ fn serde_after_iack_preserves_the_pending_frame_and_handler_continuation() {
         "the test must complete interrupt acknowledge"
     );
     assert!(matches!(cpu.state, State::Idle));
-    assert_eq!(cpu.followup_tag, TAG_EXC_IACK_COMPLETE);
+    assert_eq!(cpu.followup_tag, TAG_EXC_IACK_68010);
     assert_eq!(cpu.micro_ops.front(), Some(MicroOp::Execute));
     assert_eq!(
         cpu.data,

@@ -2,6 +2,8 @@
 
 **Date:** 2026-07-25
 **Status:** implemented
+**Amended:** 2026-12-17. The MC68010 now follows its own bus sequence and
+timing; see [Bus-sequence boundary](#bus-sequence-boundary).
 
 ## Question
 
@@ -68,9 +70,10 @@ transition and return rule is defined in
 
 ## Bus-sequence boundary
 
-This change is architecturally ordered around acknowledge: it obtains the
-selected vector before writing the Format/Vector word. It is not a
-cycle-exact model of every stack write.
+The MC68010 follows Motorola's sequence. The MC68020 and later share a path
+that is ordered around the acknowledge only: it obtains the selected vector
+before writing the Format/Vector word, and is not a cycle-exact model of every
+stack write.
 
 The processor-specific sequences are not interchangeable:
 
@@ -81,13 +84,45 @@ The processor-specific sequences are not interchangeable:
 - the MC68020, MC68030 and MC68040 manuals do not guarantee the order of
   individual exception bus cycles.
 
-The current formatted-frame path matches the MC68010's coarse
-acknowledge-before-frame boundary. It does not reproduce the MC68010's
-literal per-word stack-write order. Later wrappers inherit final frame
-and vector identity only; their shared micro-operation order must not be
-treated as a pin-level timing claim.
+**MC68010 (2026-12-17, #2613).** Entry takes 46 clocks, with five reads and
+four writes, as Table 9-19 of the *M68000 User's Manual*, ninth edition, says.
+It used to take 36 and stack the frame in the later processors' order. The
+sequence is now eight idle clocks, acknowledge, PCL, SR, PCH, Format/Vector,
+the two vector words, and the handler's first two words with two idle clocks
+between them.
+
+Motorola gives the total and the order, not the place of the idle clocks. Eight
+before the acknowledge and two between the handler's words is how Moira,
+vAmiga's CPU core, divides them.
+
+The two-clock gap, and the idle clocks before the frame, apply to the MC68010's
+other exceptions too. They now take the manual's clocks: 38 for illegal, A-line,
+F-line, privilege, trace, TRAP and TRAPV, 42 for divide by zero and 44 for CHK.
+Their stack-write order is unchanged, as I have no source for it.
+
+Dirk Hoffmann's photographs of an A500 with a 68010 check the total. In
+vAmigaTS `vblrace`, a handler woken from STOP races the Copper to 31 colour
+registers, and the yellow stripes count the Copper's wins:
+
+| `vblrace` | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Photo, 68010 | 0 | 0 | 4 | 8 | 12 | 16 | 20 | 22 | 26 | 30 |
+| Emu198x, 68010 | 0 | 0 | 4 | 8 | 12 | 16 | 20 | 22 | 26 | 30 |
+| Emu198x before | 0 | 1 | 5 | 9 | 13 | 18 | 22 | 24 | 28 | 31 |
+
+That is a temporary A500 build with the CPU changed, because no model fits a
+68010 by default. The photographed machine has an enhanced Agnus and this model
+has the original one. The A2000 model, which has the enhanced one, scrambles
+this picture for an unrelated reason (#2826).
+
+Later wrappers inherit final frame and vector identity only; their shared
+micro-operation order must not be treated as a pin-level timing claim.
 
 ## Snapshot compatibility
+
+The 2026-12-17 amendment adds follow-up tags 141 and 142 and no field. A
+snapshot taken during an MC68010 interrupt by an earlier build still resumes,
+because the steps it was saved in remain for the later processors.
 
 The existing `exc_vector` field is sufficient for the acknowledged
 vector. Its interrupt-entry meaning is new, and follow-up tag 46 becomes
@@ -133,7 +168,9 @@ section 6.2.4, Figure 6-6 and Table 6-4, pp. 6-9 to 6-11; and section 6.3.2,
 pp. 6-12 to 6-13.
 
 The bus-sequence distinction uses the processor-specific MC68010
-interrupt-exception timing diagram (section 5.3.2, Figure 5-7). The
+interrupt-exception timing diagram (Motorola, *MC68010/MC68012 16-/32-Bit
+Virtual Memory Microprocessors*, Advance Information, 1985, section 5.3.2,
+Figure 5-7). The
 later-family ordering caveat is explicit in section 6.1 of the MC68020,
 MC68030 and MC68040 user's manuals.
 

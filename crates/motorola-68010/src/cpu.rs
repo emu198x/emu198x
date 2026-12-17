@@ -33,7 +33,6 @@
 //! - Privileged 68010 `MOVE from SR`.
 //! - Loop mode optimisation on DBcc.
 //! - Restartable Format `$8` bus-error frames.
-//! - Cycle-exact exception stack and acknowledge ordering.
 //!
 //! `BKPT` (`$4848`-`$484F`) is left to fall through to the 68000's
 //! ILLEGAL trap, which matches the 68010 behaviour exactly when no

@@ -23,16 +23,17 @@ use crate::cpu::{
     TAG_BSR_EXECUTE, TAG_CHK_EXECUTE, TAG_DATA_DST_LONG, TAG_DATA_SRC_LONG, TAG_DBCC_EXECUTE,
     TAG_EA_DST_DISP, TAG_EA_DST_LONG, TAG_EA_DST_PCDISP, TAG_EA_FF_AFTER_BD,
     TAG_EA_FF_INDIRECT_DONE, TAG_EA_FF_STREAM, TAG_EA_SRC_DISP, TAG_EA_SRC_LONG, TAG_EA_SRC_PCDISP,
-    TAG_EXC_FETCH_VECTOR, TAG_EXC_FINISH, TAG_EXC_IACK_68000, TAG_EXC_IACK_COMPLETE,
-    TAG_EXC_STACK_FORMAT, TAG_EXC_STACK_INSTR_ADDR_HI, TAG_EXC_STACK_INSTR_ADDR_LO,
-    TAG_EXC_STACK_PC_HI, TAG_EXC_STACK_PC_LO, TAG_EXC_STACK_SR, TAG_EXC_SYNC_PC_HI,
-    TAG_EXC_SYNC_SR, TAG_EXECUTE, TAG_FETCH_DST_DATA, TAG_FETCH_DST_EA, TAG_FETCH_SRC_DATA,
-    TAG_FETCH_SRC_EA, TAG_JSR_EXECUTE, TAG_JUMP_ABS_LO, TAG_LINK_DISP, TAG_LONG_BRANCH_LO,
-    TAG_MOVEM_NEXT, TAG_MOVEM_RESOLVE_EA, TAG_MOVEM_STORE, TAG_MOVEP_TRANSFER, TAG_MULDIV_EXECUTE,
-    TAG_RETURN_PC_HI, TAG_RETURN_PC_LO, TAG_RETURN_SR, TAG_RTE_READ_FMT2_HI, TAG_RTE_READ_FMT2_LO,
-    TAG_RTE_READ_FMTA_STEP, TAG_RTE_READ_FORMAT, TAG_RTE_READ_PC_HI, TAG_RTE_READ_PC_LO,
-    TAG_RTE_READ_SR, TAG_RTR_READ_CCR, TAG_RTR_READ_PC_HI, TAG_RTR_READ_PC_LO, TAG_RTS_PC_HI,
-    TAG_RTS_PC_LO, TAG_SR_REFETCH, TAG_STOP_WAIT, TAG_UNLK_POP_HI, TAG_UNLK_POP_LO, TAG_WRITEBACK,
+    TAG_EXC_FETCH_VECTOR, TAG_EXC_FINISH, TAG_EXC_IACK_68000, TAG_EXC_IACK_68010,
+    TAG_EXC_IACK_COMPLETE, TAG_EXC_STACK_FORMAT, TAG_EXC_STACK_INSTR_ADDR_HI,
+    TAG_EXC_STACK_INSTR_ADDR_LO, TAG_EXC_STACK_PC_HI, TAG_EXC_STACK_PC_LO, TAG_EXC_STACK_SR,
+    TAG_EXC_SYNC_FORMAT, TAG_EXC_SYNC_PC_HI, TAG_EXC_SYNC_SR, TAG_EXECUTE, TAG_FETCH_DST_DATA,
+    TAG_FETCH_DST_EA, TAG_FETCH_SRC_DATA, TAG_FETCH_SRC_EA, TAG_JSR_EXECUTE, TAG_JUMP_ABS_LO,
+    TAG_LINK_DISP, TAG_LONG_BRANCH_LO, TAG_MOVEM_NEXT, TAG_MOVEM_RESOLVE_EA, TAG_MOVEM_STORE,
+    TAG_MOVEP_TRANSFER, TAG_MULDIV_EXECUTE, TAG_RETURN_PC_HI, TAG_RETURN_PC_LO, TAG_RETURN_SR,
+    TAG_RTE_READ_FMT2_HI, TAG_RTE_READ_FMT2_LO, TAG_RTE_READ_FMTA_STEP, TAG_RTE_READ_FORMAT,
+    TAG_RTE_READ_PC_HI, TAG_RTE_READ_PC_LO, TAG_RTE_READ_SR, TAG_RTR_READ_CCR, TAG_RTR_READ_PC_HI,
+    TAG_RTR_READ_PC_LO, TAG_RTS_PC_HI, TAG_RTS_PC_LO, TAG_SR_REFETCH, TAG_STOP_WAIT,
+    TAG_UNLK_POP_HI, TAG_UNLK_POP_LO, TAG_WRITEBACK,
 };
 use crate::microcode::MicroOp;
 
@@ -2178,8 +2179,33 @@ impl Cpu68000 {
                 self.micro_ops.push(MicroOp::Execute);
             }
 
+            TAG_EXC_IACK_68010 => {
+                // As on the 68000, but the whole frame follows the
+                // acknowledge: PC low, SR, PC high, Format/Vector.
+                self.exc_vector = Some(self.data as u8);
+                let sp = self.regs.active_sp().wrapping_sub(8);
+                self.regs.set_active_sp(sp);
+                self.addr = sp.wrapping_add(4);
+                self.data = self.exc_pending_pc & 0xFFFF;
+                self.followup_tag = TAG_EXC_SYNC_SR;
+                self.micro_ops.push(MicroOp::WriteWord);
+                self.micro_ops.push(MicroOp::Execute);
+            }
+
+            TAG_EXC_SYNC_FORMAT => {
+                let vector = self
+                    .exc_vector
+                    .expect("a 68010 interrupt must retain its acknowledged vector");
+                self.addr = self.regs.active_sp().wrapping_add(6);
+                self.data = u32::from(vector) * 4;
+                // The frame is complete; fetch the retained vector.
+                self.followup_tag = TAG_EXC_STACK_SR;
+                self.micro_ops.push(MicroOp::WriteWord);
+                self.micro_ops.push(MicroOp::Execute);
+            }
+
             TAG_EXC_IACK_COMPLETE => {
-                // MC68010+ interrupt acknowledge selects the vector before
+                // MC68020+ interrupt acknowledge selects the vector before
                 // the Format/Vector word is built. Retain the response so the
                 // shared post-stack continuation fetches the same vector
                 // without issuing a second acknowledge cycle.
@@ -2279,8 +2305,13 @@ impl Cpu68000 {
             TAG_EXC_SYNC_PC_HI => {
                 self.addr = self.regs.active_sp().wrapping_add(2);
                 self.data = self.exc_pending_pc >> 16;
-                // The frame is complete; fetch the retained vector.
-                self.followup_tag = TAG_EXC_STACK_SR;
+                // A six-byte frame is complete, so fetch the retained vector.
+                // The 68010 has its Format/Vector word to write.
+                self.followup_tag = if self.variant_six_word_frame {
+                    TAG_EXC_SYNC_FORMAT
+                } else {
+                    TAG_EXC_STACK_SR
+                };
                 self.micro_ops.push(MicroOp::WriteWord);
                 self.micro_ops.push(MicroOp::Execute);
             }
@@ -2301,10 +2332,11 @@ impl Cpu68000 {
                 self.next_fetch_addr = self.regs.pc;
                 // All entry-side SR effects were applied before the exception
                 // frame and vector fetch began.
-                // A 68000 exception or interrupt waits two clocks between
-                // the handler's two prefetches (Table 8-14; Moira's
-                // jumpToVector). Each has retained its vector by now.
-                let sync_68000 = self.exc_vector.is_some() && !self.variant_six_word_frame;
+                // A 68000 or 68010 exception or interrupt waits two clocks
+                // between the handler's two prefetches (Tables 8-14 and
+                // 9-19; Moira's jumpToVector). Each has retained its vector
+                // by now.
+                let sync_68000 = self.exc_vector.is_some() && self.mc68000_timing();
                 self.exc_vector = None;
                 self.exc_master_interrupt_pending = false;
                 self.micro_ops.clear();

@@ -186,6 +186,11 @@ pub const TAG_RETURN_SR: u8 = 138;
 pub const TAG_RETURN_PC_LO: u8 = 139;
 /// 68000 interrupt: the acknowledge cycle has supplied the vector.
 pub const TAG_EXC_IACK_68000: u8 = 140;
+/// 68010 interrupt: the acknowledge cycle has supplied the vector.
+pub const TAG_EXC_IACK_68010: u8 = 141;
+/// 68010 interrupt: the PC's high word has been written; write the
+/// Format/Vector word.
+pub const TAG_EXC_SYNC_FORMAT: u8 = 142;
 /// Exception: 68010+ Format/Vector word just pushed; restore the
 /// pending PC into `self.data` and continue with the regular PC
 /// push. Only used when `variant_six_word_frame` is enabled.
@@ -198,8 +203,9 @@ pub const TAG_EXC_STACK_INSTR_ADDR_HI: u8 = 44;
 /// Address pushed; restore `self.data` to the Format/Vector value
 /// and continue with the format-word push.
 pub const TAG_EXC_STACK_INSTR_ADDR_LO: u8 = 45;
-/// Exception: 68010+ interrupt acknowledge completed; retain the
-/// selected vector and push its Format/Vector offset.
+/// Exception: 68020+ interrupt acknowledge completed; retain the
+/// selected vector and push its Format/Vector offset. The 68010 uses
+/// [`TAG_EXC_IACK_68010`].
 pub const TAG_EXC_IACK_COMPLETE: u8 = 46;
 
 // Address error exception follow-ups (14-byte group 0 frame)
@@ -1990,17 +1996,30 @@ impl Cpu68000 {
         self.regs.sr = (self.regs.sr & !0x0700) | (u16::from(self.target_ipl) << 8);
         self.in_followup = true;
 
-        if self.variant_six_word_frame {
-            // 68010+: the selected interrupt vector must supply both
+        if self.mc68010_timing() {
+            // 68010: eight idle clocks, the acknowledge, then the frame as
+            // PC low, SR, PC high and Format/Vector (MC68010/MC68012 Advance
+            // Information, 1985, Figure 5-7). The User's Manual, ninth
+            // edition, Table 9-19, gives 46 clocks in all. Neither says where
+            // the idle clocks fall; before the acknowledge is Moira's
+            // execInterrupt.
+            self.micro_ops.push(MicroOp::Internal(8));
+            self.exc_pending_pc = pc_to_push;
+            self.exc_vector = None;
+            self.followup_tag = TAG_EXC_IACK_68010;
+            self.micro_ops.push(MicroOp::InterruptAck);
+            self.micro_ops.push(MicroOp::Execute);
+        } else if self.variant_six_word_frame {
+            // 68020+: the selected interrupt vector must supply both
             // the Format/Vector word and the handler fetch. Acquire it
             // before constructing the 8-byte Format-$0 frame so a
             // device vector or spurious response cannot leave an
             // autovector-derived offset in the frame.
             //
-            // RTE on 68010+ pops 8 bytes for Format $0 (Stage J
-            // fix); pushing 6 bytes here was leaking 2 bytes per
-            // interrupt, accumulating into SSP overflow past the top
-            // of chip RAM. Surfaced during A1200 Stage L.
+            // RTE pops 8 bytes for Format $0 (Stage J fix); pushing 6
+            // bytes here was leaking 2 bytes per interrupt,
+            // accumulating into SSP overflow past the top of chip RAM.
+            // Surfaced during A1200 Stage L.
             self.exc_pending_pc = pc_to_push;
             self.exc_vector = None;
             self.followup_tag = TAG_EXC_IACK_COMPLETE;
@@ -2047,6 +2066,20 @@ impl Cpu68000 {
         self.in_followup = true;
         self.micro_ops.clear();
 
+        if self.mc68000_timing() {
+            // TRAP and the exceptions whose instruction never executes
+            // wait four clocks first, and divide by zero eight (Moira's
+            // DIVU/DIVS). With them the totals are those of the M68000
+            // User's Manual, ninth edition: 34 and 38 clocks on the 68000
+            // (Table 8-14), 38 and 42 on the 68010 (Table 9-19). TRAPV and
+            // CHK bring their own lead-in.
+            match vector {
+                4 | 8 | 9 | 10 | 11 | 32..=47 => self.micro_ops.push(MicroOp::Internal(4)),
+                5 => self.micro_ops.push(MicroOp::Internal(8)),
+                _ => {}
+            }
+        }
+
         if self.variant_six_word_frame {
             // Stash the PC so `TAG_EXC_STACK_FORMAT` can restore it
             // into `self.data` for the PC push.
@@ -2077,15 +2110,6 @@ impl Cpu68000 {
         } else {
             // 68000: a six-byte frame written PC low, SR, PC high, as
             // SingleStepTests records and Moira's writeStackFrame0000 does.
-            // TRAP and the exceptions whose instruction never executes
-            // wait four clocks first (MC68000 User's Manual Table 8-14:
-            // 34 clocks), and divide by zero eight (Moira's DIVU/DIVS).
-            // TRAPV and CHK bring their own lead-in.
-            match vector {
-                4 | 8 | 9 | 10 | 11 | 32..=47 => self.micro_ops.push(MicroOp::Internal(4)),
-                5 => self.micro_ops.push(MicroOp::Internal(8)),
-                _ => {}
-            }
             let sp = self.regs.active_sp().wrapping_sub(6);
             self.regs.set_active_sp(sp);
             self.exc_pending_pc = pc_to_push;
@@ -2102,6 +2126,11 @@ impl Cpu68000 {
     /// `variant_um_ea_calc_timing`, and keep it.
     pub(crate) fn mc68000_timing(&self) -> bool {
         !self.variant_um_ea_calc_timing
+    }
+
+    /// Whether this is an MC68010: MC68000 timing with formatted frames.
+    pub(crate) fn mc68010_timing(&self) -> bool {
+        self.mc68000_timing() && self.variant_six_word_frame
     }
 
     /// Check supervisor mode. If in user mode, trigger a privilege violation

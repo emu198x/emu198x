@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Enter an interrupt in 46 clocks, as Motorola specifies, with the bus cycles in
+  the data sheet's order. It took 36. The other exceptions take the manual's
+  times too: they were 2 to 10 clocks short
 - Use the interrupt-acknowledge result for both handler selection and the
   stacked Format/Vector offset
 - Fetch bus- and address-error handlers relative to VBR instead of the
