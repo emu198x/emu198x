@@ -12,7 +12,7 @@
 
 use emu198x_shell::MachineCore;
 use emu198x_shell::display::Display;
-use runtime_commodore_amiga::{AmigaRuntimeKind, Model};
+use runtime_commodore_amiga::{AmigaLiveAccess, AmigaRuntimeKind, Model};
 
 /// One model per chip stack — the three arms the enum dispatches over.
 const ONE_PER_STACK: [Model; 3] = [Model::A500OcsPal, Model::A600EcsPal, Model::A1200AgaPal];
@@ -41,5 +41,29 @@ fn every_chip_stack_states_its_display_through_the_variant_enum() {
             pixel_clock_hz > 0.0 && lines_per_tv_height > 0.0,
             "{model:?} states an unusable raster: {pixel_clock_hz} Hz over {lines_per_tv_height} lines"
         );
+    }
+}
+
+/// The standard display, HSTART $81 to HSTOP $1C1, has as much border on its
+/// left as on its right in what a window and a recording show.
+#[test]
+fn every_chip_stack_centres_the_standard_display() {
+    // The framebuffer starts at colour clock $2C, two lores pixels a clock.
+    const FIRST: u32 = 0x81 - 0x2C * 2;
+    const END: u32 = 0x1C1 - 0x2C * 2;
+    for model in ONE_PER_STACK {
+        let runtime = AmigaRuntimeKind::blank(model);
+        let (width, height) = runtime.framebuffer_dims();
+        let area = runtime
+            .picture_area()
+            .unwrap_or_else(|| panic!("{model:?} states no picture area"));
+        assert_eq!(area.within(width, height), area, "{model:?} must fit");
+
+        let samples = width / 384;
+        assert_eq!(area.x % samples, 0);
+        let left = FIRST * samples - area.x;
+        let right = area.x + area.width - END * samples;
+        assert_eq!(left, right, "{model:?}");
+        assert_eq!((area.y, area.height), (0, height), "{model:?}");
     }
 }

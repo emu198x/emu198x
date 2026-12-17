@@ -40,7 +40,7 @@ use crate::{
     Accelerator, AmigaConfig, ChipsetKind, ECS_AGA_CHIP_RAM_BYTES, FAT_AGNUS_CHIP_RAM_BYTES,
     FATTER_AGNUS_CHIP_RAM_BYTES, KIB, Model, OCS_AGNUS_CHIP_RAM_BYTES, profile_for,
 };
-use emu198x_shell::display::{Display, NTSC_ACTIVE_LINES, PAL_ACTIVE_LINES};
+use emu198x_shell::display::{Display, NTSC_ACTIVE_LINES, PAL_ACTIVE_LINES, PictureArea};
 
 pub(crate) const KICKSTART_ROM_ID: &str = "commodore-amiga-kickstart-rom";
 pub(crate) const A1000_BOOTSTRAP_ROM_ID: &str = "commodore-amiga-a1000-bootstrap-rom";
@@ -753,10 +753,35 @@ impl<M: AmigaMachine + AmigaLiveAccess> MachineCore for AmigaRuntime<M> {
         })
     }
 
+    /// The standard 320-pixel display with equal border either side.
+    ///
+    /// Denise blanks the line from 19 lores pixels past the standard
+    /// display's right edge, so that is all the border there is to show on
+    /// the right; the left is trimmed to match. The framebuffer itself starts
+    /// 22 lores pixels earlier, where tests and saved captures measure from.
+    fn picture_area(&self) -> Option<PictureArea> {
+        let (width, height) = AmigaLiveAccess::framebuffer_dims(&self.machine);
+        let samples_per_lores = width / FRAMEBUFFER_LORES_WIDTH;
+        Some(PictureArea {
+            x: PICTURE_FIRST_LORES * samples_per_lores,
+            y: 0,
+            width: PICTURE_LORES_WIDTH * samples_per_lores,
+            height,
+        })
+    }
+
     fn capabilities(&self) -> CapabilitySet {
         self.profile.capabilities.clone()
     }
 }
+
+/// Lores pixels across the framebuffer, whatever its sample rate.
+const FRAMEBUFFER_LORES_WIDTH: u32 = 384;
+/// First lores pixel of the framebuffer a window and a recording show.
+const PICTURE_FIRST_LORES: u32 = 22;
+/// Lores pixels they show: the 320 of a standard display, and 19 of border on
+/// each side.
+const PICTURE_LORES_WIDTH: u32 = 358;
 
 /// Media slot of the drive at `unit`: `floppy-0` (DF0) to `floppy-3` (DF3).
 pub(crate) const FLOPPY_SLOTS: [&str; MAX_DRIVES] =

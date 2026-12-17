@@ -3230,6 +3230,25 @@ impl emu198x_shell::MachineCore for AmigaRuntimeKind {
         }
     }
 
+    fn picture_area(&self) -> Option<emu198x_shell::display::PictureArea> {
+        match self {
+            Self::A1000Pal(rt) => rt.picture_area(),
+            Self::A1000Ntsc(rt) => rt.picture_area(),
+            Self::A500Rev5Pal(rt) => rt.picture_area(),
+            Self::A500Rev5Ntsc(rt) => rt.picture_area(),
+            Self::A500Rev6APal(rt) => rt.picture_area(),
+            Self::A500Rev6ANtsc(rt) => rt.picture_area(),
+            Self::A2000CrRev6Pal(rt) => rt.picture_area(),
+            Self::A2000CrRev6Ntsc(rt) => rt.picture_area(),
+            Self::A500PlusPal(rt) => rt.picture_area(),
+            Self::A500PlusNtsc(rt) => rt.picture_area(),
+            Self::A600Pal(rt) => rt.picture_area(),
+            Self::A600Ntsc(rt) => rt.picture_area(),
+            Self::AgaPal(rt) => rt.picture_area(),
+            Self::AgaNtsc(rt) => rt.picture_area(),
+        }
+    }
+
     // The Amiga joins the shared debug tier via `impl DebugPrimitives` (see
     // `debug.rs`), which the shell's blanket impl turns into `DebugTarget`.
     // Always present: the family enum is always backed by a live machine.
