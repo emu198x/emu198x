@@ -3,9 +3,9 @@
 The release workflow signs every macOS binary with a Developer ID certificate
 and has Apple notarise it, so Gatekeeper opens a downloaded emulator without
 the "cannot be opened because the developer cannot be verified" block. It does
-this only when the repository can read all six secrets below. With none of
-them it builds unsigned binaries, as releases up to v0.25.0 did; with some but
-not all it fails, so a half-configured release cannot ship.
+this only when the repository can read all six secrets below. If it can't read
+one, the build stops before it starts, so neither an unsigned nor a
+half-configured release can ship. Releases up to v0.25.0 were unsigned.
 
 ## How it works
 
@@ -82,7 +82,7 @@ Create these as **organisation** secrets on `emu198x`, readable by all its
 repositories. `gh` limits a new one to private repositories unless told
 otherwise, and a public repository then gets an empty value with no error, so
 keep `--visibility all`. Signing runs only on tag pushes, so pull requests never
-need them. A family repository sets `require-release-secrets: true` in its
+need them. Each repository sets `require-release-secrets: true` in its
 `release.yml`, which stops a build that can't read them.
 
 | Secret | Value |
