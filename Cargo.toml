@@ -108,7 +108,7 @@ bytemuck = { version = "1.23", features = ["derive"] }
 # The shell and the other platform crates live in emu198x/platform. Every
 # crate here that builds on the shell takes it through this one requirement, so
 # a breaking bump of its version is a one-line change.
-emu198x-shell = "0.44.10"
+emu198x-shell = "0.44.11"
 flate2 = "1"
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 pollster = "1.0"

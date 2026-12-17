@@ -29,6 +29,22 @@ collisions at clock 34. The reference is Altirra `ATGTIAEmulator::Render`.
 Any optional presentation crop belongs after chip processing. The historical
 audit figures below describe the earlier nominal television window.
 
+## The Amiga is trimmed as it is shown
+
+The Amiga's framebuffer is 384 low-resolution pixels wide and the standard
+display sits off-centre in it: 41 pixels of border on the left, 23 on the
+right. Moving the framebuffer would move every saved capture and every test
+that reads a pixel by its beam position, so it stays where it is.
+
+The window and video recordings show the middle 358 pixels instead, through
+`MachineCore::picture_area`: the standard 320, and 19 of border each side.
+Denise blanks the line beyond that on the right. Screenshots and every other
+capture keep the whole framebuffer.
+
+The trim hides up to 18 pixels at the left of a picture that fills the
+overscan. A set showing the 369-pixel window above, centred on the standard
+display, would hide all but six of them.
+
 ## Why "no less" as well as "no more"
 
 Cropping tighter than the window looks harmless, because the extra is usually
