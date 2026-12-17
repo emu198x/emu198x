@@ -31,9 +31,8 @@
 //! - Loop mode optimisation on DBcc.
 //! - Restartable Format `$8` bus-error frames.
 //!
-//! `BKPT` (`$4848`-`$484F`) is left to fall through to the 68000's
-//! ILLEGAL trap, which matches the 68010 behaviour exactly when no
-//! debug controller is attached.
+//! `BKPT` (`$4848`-`$484F`) takes the illegal instruction trap, as the
+//! 68010 does when no debug controller answers its acknowledge cycle.
 
 use std::ops::{Deref, DerefMut};
 
@@ -189,9 +188,10 @@ pub fn decode_68010_opcode(cpu: &mut Cpu68000, opcode: u16) -> bool {
         0x4E7A => execute_movec_cr_to_rn(cpu),
         0x4E7B => execute_movec_rn_to_cr(cpu),
 
-        // Everything else (BKPT, plus the 68020+ family) falls
-        // through. The 68000's default ILLEGAL trap is the correct
-        // 68010 behaviour for BKPT with no debugger attached.
+        // BKPT. The 68020 and later fall through to the core's trap.
+        op if (op & 0xFFF8) == 0x4848 && !cpu.variant_um_ea_calc_timing => execute_bkpt(cpu),
+
+        // Everything else is the 68020+ family's, or illegal.
         _ => false,
     }
 }
@@ -235,7 +235,8 @@ pub fn continue_68010_opcode(cpu: &mut Cpu68000) -> bool {
 /// and queue the PC pop. The rest of the work happens in the
 /// continuation hook.
 fn execute_rtd(cpu: &mut Cpu68000) -> bool {
-    let ext = cpu.consume_irc();
+    // The word after the displacement is never needed, so it is not fetched.
+    let ext = cpu.irc;
     cpu.variant_pending_disp = i32::from(ext as i16) as u32;
     cpu.in_followup = true;
     cpu.followup_tag = TAG_RTD_PC_HI;
@@ -254,6 +255,23 @@ fn execute_move_from_ccr_to_dn(cpu: &mut Cpu68000, opcode: u16) -> bool {
     let reg = (opcode & 7) as usize;
     let ccr = cpu.regs.sr & 0x00FF;
     cpu.regs.d[reg] = (cpu.regs.d[reg] & 0xFFFF_0000) | u32::from(ccr);
+    true
+}
+
+/// `BKPT #n`: run a breakpoint-acknowledge cycle, then take the illegal
+/// instruction trap, as an MC68010 with no debugger attached does.
+///
+/// The cycle belongs to CPU space, at address 0. The bus here has no such
+/// cycle, so a program read of the next word stands in for it, with Moira's
+/// two clocks either side. That reproduces the photograph of vAmigaTS BKPT1.
+/// Motorola's 45 clocks (Table 9-19) would be three more.
+fn execute_bkpt(cpu: &mut Cpu68000) -> bool {
+    cpu.begin_group1_exception(4, cpu.instr_start_pc);
+    // These replace the four clocks other illegal instructions wait.
+    cpu.micro_ops.pop();
+    cpu.micro_ops.push_front(MicroOp::Internal(2));
+    cpu.micro_ops.push_front(MicroOp::FetchIRC);
+    cpu.micro_ops.push_front(MicroOp::Internal(2));
     true
 }
 
@@ -325,8 +343,9 @@ fn execute_movec_cr_to_rn(cpu: &mut Cpu68000) -> bool {
         return true;
     }
     let ext = cpu.consume_irc();
+    push_movec_clocks(cpu, 4);
     let Some(value) = read_control_register(cpu, ext) else {
-        cpu.begin_group1_exception(4, cpu.instr_start_pc);
+        begin_unknown_control_register(cpu, 4);
         return true;
     };
     write_extension_register(cpu, ext, value);
@@ -340,11 +359,32 @@ fn execute_movec_rn_to_cr(cpu: &mut Cpu68000) -> bool {
         return true;
     }
     let ext = cpu.consume_irc();
+    push_movec_clocks(cpu, 2);
     let value = read_extension_register(cpu, ext);
     if !write_control_register(cpu, ext, value) {
-        cpu.begin_group1_exception(4, cpu.instr_start_pc);
+        begin_unknown_control_register(cpu, 2);
     }
     true
+}
+
+/// A MOVEC that names a control register this processor lacks is illegal. The
+/// MC68010 finds out only after it has taken the extension word and refilled
+/// its prefetch: the photographs of vAmigaTS MOVEC3 and MOVEC4 show the trap
+/// later than another illegal instruction's by that much.
+fn begin_unknown_control_register(cpu: &mut Cpu68000, clocks: u8) {
+    cpu.begin_group1_exception(4, cpu.instr_start_pc);
+    if !cpu.variant_um_ea_calc_timing {
+        cpu.micro_ops.push_front(MicroOp::FetchIRC);
+        cpu.micro_ops.push_front(MicroOp::Internal(clocks));
+    }
+}
+
+/// The MC68010 takes 12 clocks to read a control register and 10 to write
+/// one. Moira puts the idle clocks before the extension word's refill.
+fn push_movec_clocks(cpu: &mut Cpu68000, clocks: u8) {
+    if !cpu.variant_um_ea_calc_timing {
+        cpu.micro_ops.push_front(MicroOp::Internal(clocks));
+    }
 }
 
 /// Decode the data/address register field of a MOVEC extension word

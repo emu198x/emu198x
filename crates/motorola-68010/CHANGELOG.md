@@ -13,7 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Give each instruction the MC68010's own time and bus cycles. Every
+  instruction had taken the MC68000's. Five groups follow photographs of a real
+  MC68010 where Motorola's manual differs
 - Make `MOVE` from SR privileged, as the MC68010 and its successors have it
+- Run a breakpoint-acknowledge cycle before `BKPT` traps
 - Enter an interrupt in 46 clocks, as Motorola specifies, with the bus cycles in
   the data sheet's order. It took 36. The other exceptions take the manual's
   times too: they were 2 to 10 clocks short

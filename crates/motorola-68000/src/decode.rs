@@ -292,10 +292,8 @@ impl Cpu68000 {
                         Size::Long => result,
                     };
                     if size == Size::Long {
-                        let d: u8 = 4;
-                        if d > 0 {
-                            self.micro_ops.push(MicroOp::Internal(d));
-                        }
+                        let clocks = if self.mc68010_timing() { 2 } else { 4 };
+                        self.micro_ops.push(MicroOp::Internal(clocks));
                     }
                 } else {
                     // Memory mode: -(Ay),-(Ax) — uses followup tags
@@ -603,6 +601,11 @@ impl Cpu68000 {
                     _ => ccr,
                 };
                 self.regs.sr = (self.regs.sr & 0xFF00) | (result as u16 & 0xFF);
+            }
+            if self.mc68010_timing() {
+                // The 68010 does not reread the next word.
+                self.micro_ops.push_front(MicroOp::Internal(8));
+                return;
             }
             self.micro_ops.push(MicroOp::Internal(8));
             if self.mc68000_timing() {
@@ -1283,12 +1286,12 @@ impl Cpu68000 {
                             // Dn: 68000=6 cycles (Internal(2)), 68020=0
                             self.regs.d[ea_reg as usize] =
                                 (self.regs.d[ea_reg as usize] & 0xFFFF_0000) | (self.data & 0xFFFF);
-                            let d: u8 = 2;
-                            if d > 0 {
-                                self.micro_ops.push(MicroOp::Internal(d));
+                            if !self.mc68010_timing() {
+                                self.micro_ops.push(MicroOp::Internal(2));
                             }
                         } else {
-                            // Memory: dummy read then write
+                            // Memory: a dummy read (not on the 68010), then
+                            // the write.
                             self.in_followup = true;
                             self.followup_tag = TAG_FETCH_DST_EA;
                             self.continue_instruction();
@@ -1527,7 +1530,13 @@ impl Cpu68000 {
             if self.regs.sr & crate::flags::V != 0 {
                 let next_pc = self.instr_start_pc.wrapping_add(2);
                 self.begin_group1_exception(7, next_pc);
-                // TRAPV completes its prefetch before stacking.
+                // TRAPV completes its prefetch before stacking. The 68010
+                // then waits two clocks, for 40 in all. That is Motorola's
+                // 1985 data sheet (Table 7-22) and the photograph of vAmigaTS
+                // TRAPV3; the 1993 manual (Table 9-19) says 38.
+                if self.mc68010_timing() {
+                    self.micro_ops.push_front(MicroOp::Internal(2));
+                }
                 self.micro_ops.push_front(MicroOp::FetchIRC);
             }
             return;
@@ -1586,6 +1595,9 @@ impl Cpu68000 {
                 let val = self.regs.usp;
                 self.regs.set_a(r, val);
             }
+            if self.mc68010_timing() {
+                self.micro_ops.push(MicroOp::Internal(2));
+            }
             return;
         }
 
@@ -1632,12 +1644,14 @@ impl Cpu68000 {
             0x4E70 => {
                 // RESET (supervisor only). Per M68000 Programmer's Reference:
                 // 132 total clocks, of which the final prefetch is 4
-                // (SingleStepTests: 128 idle, then the prefetch).
+                // (SingleStepTests: 128 idle, then the prefetch). The 68010
+                // takes 130.
                 if self.check_supervisor() {
                     return;
                 }
                 self.micro_ops.push(MicroOp::AssertReset);
-                self.micro_ops.push(MicroOp::Internal(128));
+                let clocks = if self.mc68010_timing() { 126 } else { 128 };
+                self.micro_ops.push(MicroOp::Internal(clocks));
             }
             _ => {
                 // Treat unknown opcodes as illegal for this CPU core model and
@@ -1815,6 +1829,7 @@ impl Cpu68000 {
                     if self.calc_ea_start(m, false) {
                         self.followup_tag = TAG_FETCH_DST_DATA;
                     }
+                    self.push_mc68010_address_clocks();
                     self.micro_ops.push(MicroOp::Execute);
                 } else {
                     self.followup_tag = TAG_EXECUTE;
@@ -1826,7 +1841,8 @@ impl Cpu68000 {
                 // MOVE is write-only: skip the destination read. Read-modify-
                 // write instructions (ALU ops, CLR) need it, and so does Scc
                 // on the 68000, which reads before writing (SingleStepTests,
-                // MAME); the 68020+ model writes only.
+                // MAME); the 68020+ model writes only. The 68010 writes
+                // without reading for Scc, CLR and MOVE from SR.
                 let is_move = (self.ir & 0xC000) == 0 && (self.ir & 0x3000) != 0;
                 let is_scc = (self.ir & 0xF0C0) == 0x50C0 && (self.ir & 0x0038) != 0x0008;
                 let is_move_from_ccr = (self.ir & 0xFFC0) == 0x42C0;
@@ -1835,7 +1851,12 @@ impl Cpu68000 {
                     self.begin_moves_transfer();
                     return;
                 }
-                if is_move || is_move_from_ccr || (is_scc && !self.mc68000_timing()) {
+                let register = matches!(self.dst_mode, Some(AddrMode::DataReg(_)));
+                if is_move
+                    || is_move_from_ccr
+                    || (is_scc && !self.mc68000_timing())
+                    || (self.mc68010_timing() && !register && self.mc68010_writes_only())
+                {
                     self.followup_tag = TAG_EXECUTE;
                     self.micro_ops.push(MicroOp::Execute);
                     return;
@@ -2010,7 +2031,8 @@ impl Cpu68000 {
             TAG_BCC_EXECUTE => {
                 // 68000 (SingleStepTests, Moira): taken, two clocks then the
                 // target; not taken, four clocks and, past a word
-                // displacement, the refill it skipped at decode.
+                // displacement, the refill it skipped at decode. The 68010
+                // spends two clocks either way.
                 let cond = ((self.ir >> 8) & 0x0F) as u8;
                 let mc68000 = self.mc68000_timing();
                 if self.check_condition(cond) {
@@ -2027,7 +2049,8 @@ impl Cpu68000 {
                     self.micro_ops.push(MicroOp::FetchIRC);
                     self.micro_ops.push(MicroOp::PromoteIRC);
                 } else if mc68000 {
-                    self.micro_ops.push(MicroOp::Internal(4));
+                    let clocks = if self.mc68010_timing() { 2 } else { 4 };
+                    self.micro_ops.push(MicroOp::Internal(clocks));
                     if self.ir & 0xFF == 0 {
                         self.micro_ops.push(MicroOp::FetchIRC);
                     }
@@ -2039,18 +2062,23 @@ impl Cpu68000 {
                 // 68000 (SingleStepTests, Moira execDbcc): two clocks, then
                 // condition true, two more and the refill (12); looping,
                 // the target (10); expired, a read of the next word, then
-                // the refill (14).
+                // the refill (14). On the 68010 the condition true spends only
+                // the first two clocks (10), and the last pass two more after
+                // its discarded read (16).
                 let cond = ((self.ir >> 8) & 0x0F) as u8;
                 let reg = self.ea_reg as usize;
                 let disp = self.src_val as i16 as i32;
                 let mc68000 = self.mc68000_timing();
+                let mc68010 = self.mc68010_timing();
                 if mc68000 {
                     self.micro_ops.push(MicroOp::Internal(2));
                 }
 
                 if self.check_condition(cond) {
                     if mc68000 {
-                        self.micro_ops.push(MicroOp::Internal(2));
+                        if !mc68010 {
+                            self.micro_ops.push(MicroOp::Internal(2));
+                        }
                         self.micro_ops.push(MicroOp::FetchIRC);
                     }
                 } else {
@@ -2079,6 +2107,9 @@ impl Cpu68000 {
                         self.addr = self.instr_start_pc.wrapping_add(4);
                         self.program_space_access = true;
                         self.micro_ops.push(MicroOp::ReadWord);
+                        if mc68010 {
+                            self.micro_ops.push(MicroOp::Internal(2));
+                        }
                         self.micro_ops.push(MicroOp::FetchIRC);
                     }
                 }
@@ -2797,10 +2828,8 @@ impl Cpu68000 {
                 } else {
                     // In bounds: preserve X/N, clear ZVC, no trap
                     self.regs.sr &= !0x0007;
-                    let d: u8 = 6;
-                    if d > 0 {
-                        self.micro_ops.push(MicroOp::Internal(d));
-                    }
+                    let clocks = if self.mc68010_timing() { 4 } else { 6 };
+                    self.micro_ops.push(MicroOp::Internal(clocks));
                     self.in_followup = false;
                 }
             }
@@ -3065,7 +3094,11 @@ impl Cpu68000 {
                         self.regs.sr = sr;
 
                         // 68000: 38 + 2*(set bits) clocks.
-                        let total = 38 + 2 * src_word.count_ones();
+                        let total = if self.mc68010_timing() {
+                            40
+                        } else {
+                            38 + 2 * src_word.count_ones()
+                        };
                         let internal = total.saturating_sub(4) as u8;
                         self.micro_ops.push(MicroOp::Internal(internal));
                     }
@@ -3088,7 +3121,11 @@ impl Cpu68000 {
                         // 68000: Booth encoding transitions.
                         let v = u32::from(src_word);
                         let transitions = ((v ^ (v << 1)) & 0xFFFF).count_ones();
-                        let total = 38 + 2 * transitions;
+                        let total = if self.mc68010_timing() {
+                            40 + 2 * u32::from(src < 0)
+                        } else {
+                            38 + 2 * transitions
+                        };
                         let internal = total.saturating_sub(4) as u8;
                         self.micro_ops.push(MicroOp::Internal(internal));
                     }
@@ -3128,7 +3165,13 @@ impl Cpu68000 {
                             self.regs.sr = sr;
                         }
                         // 68000: Cwik variable cycle count.
-                        let total_cycles = Self::divu_cycles(dividend, src_word);
+                        let total_cycles = if !self.mc68010_timing() {
+                            Self::divu_cycles(dividend, src_word)
+                        } else if quotient > 0xFFFF {
+                            8
+                        } else {
+                            108
+                        };
                         let internal = total_cycles.saturating_sub(4);
                         if internal > 0 {
                             self.micro_ops.push(MicroOp::Internal(internal));
@@ -3172,7 +3215,16 @@ impl Cpu68000 {
                             self.regs.sr = sr;
                         }
                         // 68000: Cwik variable cycle count.
-                        let total_cycles = Self::divs_cycles(dividend, divisor);
+                        let total_cycles = if !self.mc68010_timing() {
+                            Self::divs_cycles(dividend, divisor)
+                        } else if dividend.unsigned_abs() >> 16 >= u32::from(divisor.unsigned_abs())
+                        {
+                            16
+                        } else {
+                            // The manual prints 122 as the longest. The
+                            // photograph of vAmigaTS DIVS1 shows Moira's 118.
+                            118 + 2 * u8::from(dividend < 0)
+                        };
                         let internal = total_cycles.saturating_sub(4);
                         if internal > 0 {
                             self.micro_ops.push(MicroOp::Internal(internal));

@@ -198,6 +198,8 @@ type Case = (&'static str, u16, [u16; 2], u32, u32, u32);
 /// Table 9-19 of the *M68000 User's Manual*, ninth edition. It counts one more
 /// read than this for the illegal, privilege and divide-by-zero entries. The
 /// 1985 data sheet does not, for the first two, so only the clocks are checked.
+/// TRAPV is the data sheet's 40, which photographs of an MC68010 bear out, and
+/// not the manual's 38.
 #[test]
 fn instruction_exceptions_take_the_manuals_clocks() {
     let cases: &[Case] = &[
@@ -206,7 +208,7 @@ fn instruction_exceptions_take_the_manuals_clocks() {
         ("line F", SUPERVISOR, [0xF000, NOP], 11, 34, 38),
         ("privilege", USER, [0x4E73, NOP], 8, 34, 38),
         ("TRAP #0", SUPERVISOR, [0x4E40, NOP], 32, 34, 38),
-        ("TRAPV", SUPERVISOR | 2, [0x4E76, NOP], 7, 34, 38),
+        ("TRAPV", SUPERVISOR | 2, [0x4E76, NOP], 7, 34, 40),
         ("DIVU D1,D0", SUPERVISOR, [0x80C1, NOP], 5, 38, 42),
         ("CHK D1,D0", SUPERVISOR, [0x4181, NOP], 6, 40, 44),
         // Trace follows the traced NOP's own four clocks.

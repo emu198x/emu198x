@@ -1793,11 +1793,20 @@ impl Cpu68000 {
         // Bcc not taken, DIVU/DIVS and RESET spend their clocks before the
         // final prefetch, as an indexed LEA or PEA spends its last two.
         let opcode = self.ir;
+        let mc68010 = self.mc68010_timing();
         let clocks_first = opcode & 0xF000 == 0x6000
-            || opcode & 0xF0C0 == 0x80C0
+            || opcode & 0xF0C0 == 0x80C0 && !mc68010
             || opcode == 0x4E70
             || opcode & 0xF1C0 == 0x41C0
-            || opcode & 0xFFC0 == 0x4840;
+            || opcode & 0xFFC0 == 0x4840
+            // The 68010 prefetches before it divides, but after it
+            // multiplies, moves to or from USP, or works on a long or an
+            // address register.
+            || mc68010
+                && (opcode & 0xF0C0 == 0xC0C0
+                    || opcode & 0xFFF0 == 0x4E60
+                    || matches!(opcode & 0xF000, 0x9000 | 0xB000 | 0xD000)
+                    || matches!(opcode & 0xF1C0, 0x8080 | 0xC080));
         if !self.mc68000_timing()
             || clocks_first
             || self.micro_ops.is_empty()
