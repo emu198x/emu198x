@@ -20,7 +20,6 @@ members = [
     "crates/emu198x-nes",
     "crates/emu198x-snes",
     "crates/emu198x-spectrum",
-    "crates/emu198x-gtk-window",
     "crates/video-validation",
     "crates/format-snk-neo-geo-romset",
     "crates/gvp-a530",
@@ -114,9 +113,6 @@ bytemuck = { version = "1.23", features = ["derive"] }
 emu198x-shell = "0.44.10"
 flate2 = "1"
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
-# The GTK4 Linux window process (emu198x-gtk-window, `gtk` feature). Calls GTK's own widgets, so it
-# is a native frontend under decisions/native-ui-strategy.md.
-gtk4 = { version = "0.11", features = ["v4_6"] }
 pollster = "1.0"
 png = "0.18"
 postcard = { version = "1.1", default-features = false, features = ["alloc"] }
@@ -129,7 +125,6 @@ thiserror = "2"
 toml = "1.1"
 twox-hash = { version = "2.1", default-features = false, features = ["std", "xxhash64"] }
 wgpu = "31"
-winit = "0.30"
 zip = { version = "9.0", default-features = false, features = ["deflate"] }
 
 [workspace.lints.rust]
@@ -195,7 +190,7 @@ unix-archive = ".tar.gz"
 # archives, so it is not split per target.
 #
 # libexec/ holds the Linux GTK window, emu198x-gtk-window, which the release
-# job builds there before dist runs (scripts/build-gtk-window.sh). dist's
+# job installs there before dist runs (scripts/build-gtk-window.sh). dist's
 # includes are the same for every target, so the macOS and Windows archives
 # carry it empty. Homebrew installs it under the formula's share/ directory,
 # not bin/, so the formulae never collide over the one name

@@ -52,8 +52,8 @@ def shipping_crates() -> set[str]:
     crates it drops are the six chips the denylist would have had to list.
 
     A crate whose manifest opts out of the release (`dist = false`) does not
-    ship, whatever entry point it has: `emu198x-gtk-window` is the window a
-    machine binary opens, not a machine.
+    ship, whatever entry point it has: `emu198x-catalogue` is a developer
+    tool, not a machine.
     """
     return {
         p.name

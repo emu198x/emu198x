@@ -39,10 +39,9 @@ The suite keeps the cross-family hosts (`emu198x-apple`, `emu198x-fleet-web`,
 `emu198x-catalogue` and the web players), every binary that hasn't moved, and
 the 68k families.
 
-`emu198x-gtk-window` stays for now. It isn't published, and every Linux
-archive is built with it. It speaks a window protocol defined in
-`emu198x-ui`, so it should follow when the family binaries move, which is
-already when it has to be published
+`emu198x-gtk-window` followed on 2026-12-17. It speaks a window protocol
+defined in `emu198x-ui`, so the two belong together, and a family that
+releases its own emulator needs it from crates.io
 ([`2026-12-09-family-binary-releases.md`](2026-12-09-family-binary-releases.md)).
 
 ## One repository for now, seven later

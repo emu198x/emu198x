@@ -1,6 +1,7 @@
 # A family releases its own emulator
 
-**Status: agreed with Steve on 2026-12-09.** Nothing here is built yet.
+**Status: agreed with Steve on 2026-12-09.** Steps 1 and 2 are done; step 3,
+the signing secrets, is next.
 
 `workspace-shape.md` (§ Amendment 2026-11-02) keeps each family's binary in
 the suite release until a shared family release workflow exists in
@@ -52,10 +53,11 @@ Each is its own pull request, and each leaves releases working.
 ### 2. Publish the GTK window
 
 - `emu198x-gtk-window` takes its own version and is published. The workflow
-  installs it by version.
-- **Verified by:** a Linux archive built this way holds a byte-identical
-  `libexec/emu198x-gtk-window` to one built from source at the same commit,
-  and the package smoke test passes.
+  installs it by version. It is in `emu198x/platform` since 2026-12-17.
+- **Verified by:** the published source is the source this repository last
+  built, and the package smoke test passes on both Linux targets. This plan
+  first asked for a byte-identical program. That can't hold: an installed crate
+  is compiled from another path, with its own lockfile.
 
 ### 3. Secrets (Steve)
 
@@ -91,7 +93,7 @@ Each is its own pull request, and each leaves releases working.
 
 ## What stays here
 
-The platform crates, `emu198x-gtk-window`, and the hosts that span families:
+The hosts that span families:
 `emu198x-apple`, `emu198x-fleet-web`, `emu198x-catalogue` and the web
 players. A suite release then builds those alone, and indexes every
 family's emulator.

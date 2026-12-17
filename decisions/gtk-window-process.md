@@ -2,10 +2,10 @@
 
 **Status:** Adopted 2026-10-26 (Steve asked for headless modes to stop
 depending on GTK). Applies to the Linux GTK4 frontend of
-[`host-ui-model.md`](host-ui-model.md) § 12. The window lives in
-`crates/emu198x-gtk-window`; its protocol is
-[`emu198x-ui/src/window_protocol.rs`](https://github.com/emu198x/platform/blob/main/crates/emu198x-ui/src/window_protocol.rs)
-in `emu198x/platform`.
+[`host-ui-model.md`](host-ui-model.md) § 12. The window is
+[`emu198x-gtk-window`](https://github.com/emu198x/platform/tree/main/crates/emu198x-gtk-window)
+in `emu198x/platform`; its protocol, beside it, is
+[`emu198x-ui/src/window_protocol.rs`](https://github.com/emu198x/platform/blob/main/crates/emu198x-ui/src/window_protocol.rs).
 
 ## The problem
 
@@ -48,8 +48,10 @@ needs a window:
 
 Every Linux release archive carries the window as
 `libexec/emu198x-gtk-window`, beside the machine binary. The release job
-builds it there before dist packs the archives
-(`scripts/build-gtk-window.sh`). dist's `include` list is the same for
+installs a pinned version from crates.io there before dist packs the archives
+(`scripts/build-gtk-window.sh`), and fails if that version speaks another
+protocol than the emulators do. Otherwise every emulator would refuse the
+window and open the winit one, with nothing to show why. dist's `include` list is the same for
 every target, so the macOS and Windows archives carry `libexec/` empty.
 
 Homebrew installs the archive's extra files into the formula's
@@ -119,3 +121,4 @@ Stop and re-read this record if you are about to:
 |------|-------|
 | 2026-10-26 | Adopted. Steve asked for headless modes not to depend on GTK; the window moved out of `emu198x-ui` into its own process. |
 | 2026-10-26 | Shipped in the Linux release archives, on by default (Steve). Uses the system's GTK; no Homebrew GTK dependency. |
+| 2026-12-17 | Published from `emu198x/platform`, so that a family can release its own emulator with the window in it. |

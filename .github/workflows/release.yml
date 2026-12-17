@@ -62,8 +62,8 @@ jobs:
       workflows-ref: v1
       homebrew-tap-repository: emu198x/homebrew-tap
       package-prefix: emu198x-
-      # Every archive includes target/gtk-window/libexec; on Linux this builds
-      # the GTK window into it, elsewhere it stays empty. $TARGETS is the
+      # Every archive includes target/gtk-window/libexec; on Linux this puts
+      # the published GTK window in it, elsewhere it stays empty. $TARGETS is the
       # target triple dist is building. See scripts/build-gtk-window.sh.
       pre-build: bash scripts/build-gtk-window.sh "$TARGETS"
       qualify-linux-packages: libasound2-dev libudev-dev pkg-config libgtk-4-dev
