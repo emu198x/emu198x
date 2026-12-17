@@ -1,0 +1,3 @@
+# Holds a block from the reader's own system ROM.
+/snk-neo-geo.zip
+__pycache__/

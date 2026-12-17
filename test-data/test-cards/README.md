@@ -1,0 +1,58 @@
+# Test cards
+
+A games console shows nothing without a cartridge, so these give it something
+of ours to show. They are modelled on the cards television stations used to
+broadcast, with each part testing something:
+
+- **The circle** looks round if the picture has the right shape.
+- **The edge** of black and white squares marks the last pixel the machine
+  draws on each side.
+- **The colours** are the machine's own. The SG-1000 and Sord M5 show all 15 they
+  have, and the Master System 52 of its 64. The rest show a spread of hues, from
+  dark to pale.
+- **The greys** step evenly, as many as the machine can make.
+- **The lines** get narrower from right to left, down to single pixels.
+
+The wordmark is the Emu198x artwork, sampled once for each width in
+`wordmark.txt`. Don't redraw it.
+
+| Image | Machines | How it shows the colours |
+|---|---|---|
+| `sega-master-system.sms` | Master System, Mark III | Changes half the palette every eight lines |
+| `sega-game-gear.gg` | Game Gear | The same |
+| `sega-sg-1000.sg` | SG-1000, SG-1000 II | Two colours in every eight pixels |
+| `sord-m5.bin` | Sord M5 | The same; starts from the machine's own ROM |
+| `sega-mega-drive.gen` | Mega Drive, Genesis | Three palettes in turn; names itself from the region |
+| `nintendo-snes.sfc` | SNES, Super Famicom | Eight HDMA channels, a new colour on every line |
+| `snk-neo-geo.zip` | Neo Geo AES | A palette for every tile that wants one |
+
+## Building them
+
+```sh
+python3 build.py          # write the images
+python3 build.py --check  # compare them with their sources, as CI does
+```
+
+This needs [`asm198x`](https://github.com/asm198x/asm198x) 0.0.96 on your path,
+or named in `ASM198X`. `card.py` draws the card, `build.py` turns the drawing
+into each machine's tiles and colours, and the assembly files show it.
+
+**The Neo Geo image is not here.** That console's ROM will not start a cartridge
+unless it contains a block of SNK's program, which isn't ours to give away. Build
+it with the block from your own system ROM:
+
+```sh
+python3 build.py --neo-geo path/to/neo-epo.bin
+```
+
+## Checking an emulator
+
+```sh
+emu198x-snes --headless --cart nintendo-snes.sfc --frames 60 --screenshot card.png
+python3 build.py --compare nintendo-snes.sfc card.png
+```
+
+The comparison finds the card in the screenshot and checks every pixel of it
+against the drawing: each part must be one colour wherever it appears. It doesn't
+judge whether that colour is the right one. The Sord M5 needs about 400 frames
+and the Neo Geo 900, because their own ROMs run first.
