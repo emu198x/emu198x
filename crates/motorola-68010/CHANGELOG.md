@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Make `MOVE` from SR privileged, as the MC68010 and its successors have it
 - Enter an interrupt in 46 clocks, as Motorola specifies, with the bus cycles in
   the data sheet's order. It took 36. The other exceptions take the manual's
   times too: they were 2 to 10 clocks short

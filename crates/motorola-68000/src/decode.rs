@@ -1261,7 +1261,10 @@ impl Cpu68000 {
 
                 match sub_op {
                     0 => {
-                        // MOVE from SR (0x40C0) — not privileged on 68000
+                        // MOVE from SR (0x40C0): privileged from the 68010 on.
+                        if self.variant_six_word_frame && self.check_supervisor() {
+                            return;
+                        }
                         self.data = u32::from(self.regs.sr);
                         self.size = Size::Word;
                         let Some(mode) = self.ea_mode(ea_mode_bits, ea_reg) else {
