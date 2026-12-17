@@ -30,7 +30,6 @@
 //!
 //! - `MOVES` (`$0Exx`) — privileged data move using SFC/DFC.
 //! - Memory destinations for `MOVE from CCR`.
-//! - Privileged 68010 `MOVE from SR`.
 //! - Loop mode optimisation on DBcc.
 //! - Restartable Format `$8` bus-error frames.
 //!
