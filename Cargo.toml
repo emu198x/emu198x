@@ -251,3 +251,6 @@ inherits = "release"
 # 6000-frame headless 48K run measured within noise (19.3 s vs 18.9 s).
 # codegen-units = 1 stays: raising it added CPU (87 s) and 25% binary size.
 lto = false
+
+[patch.crates-io]
+emu198x-shell = { git = "https://github.com/emu198x/platform", branch = "fix/video-pixel-aspect" }

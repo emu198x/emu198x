@@ -4013,8 +4013,7 @@ dependencies = [
 [[package]]
 name = "emu198x-shell"
 version = "0.44.10"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0cacd1419bcf7b4e2c7aca0b7fd5bfc0b410aa1d671484b304027c518bca33eb"
+source = "git+https://github.com/emu198x/platform?branch=fix%2Fvideo-pixel-aspect#5cbee5ae8ec02fe7b8110f2ad1a34e7687490af6"
 dependencies = [
  "cpal",
  "debug198x",
@@ -4433,7 +4432,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6539,7 +6538,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -7480,7 +7479,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
