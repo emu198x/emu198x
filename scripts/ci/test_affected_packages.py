@@ -254,7 +254,7 @@ class RealWorkspaceTest(unittest.TestCase):
         # The shell comes from crates.io, so a new release of it arrives as a
         # change to its entry in the lock file.
         result = affected(["Cargo.lock"], dirs, dependents, lock={"emu198x-shell"}, test_users=test_users)
-        for machine in ("emu198x-spectrum", "emu198x-amstrad-cpc", "emu198x-msx"):
+        for machine in ("emu198x-spectrum", "emu198x-amiga", "emu198x-msx"):
             self.assertIn(machine, result["packages"])
 
     def test_the_registry_reaches_the_crate_whose_test_reads_it(self) -> None:

@@ -773,18 +773,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "emu198x-amstrad-cpc"
-version = "0.61.1"
-dependencies = [
- "emu198x-app-icon",
- "emu198x-common-amstrad-cpc",
- "emu198x-runtime-amstrad-cpc",
- "emu198x-shell",
- "emu198x-ui",
- "serde_json",
-]
-
-[[package]]
 name = "emu198x-amstrad-gate-array"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

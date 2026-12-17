@@ -73,6 +73,22 @@ class BoardEvidenceTests(unittest.TestCase):
         self.assertEqual(result["ntsc"], ([], ["app"], ["pal"]))
         self.assertEqual(result["pal"], ([], ["app"], ["ntsc"]))
 
+    def test_a_binary_released_elsewhere_has_no_evidence_here(self) -> None:
+        moved = {"release_repository": "emu198x/family", "crate": "app",
+                 "label": "system:moved", "milestone": "Moved 100%"}
+        systems = [
+            {"machine_id": "ntsc", **moved},
+            {"machine_id": "pal", **moved},
+            {"machine_id": "other", "crate": "other-app",
+             "label": "system:other", "milestone": "Other 100%"},
+        ]
+        closures = {"other-app": {"other-app", "chip"}}
+        result = partitions(systems, closures)
+        self.assertEqual(result["ntsc"], ([], [], ["pal"]))
+        self.assertEqual(result["other"], (["chip", "other-app"], [], []))
+        page, _ = render(systems, closures)
+        self.assertIn("`app` ([emu198x/family](https://github.com/emu198x/family))", page)
+
     def test_two_machine_ids_cannot_claim_the_same_concrete_crate(self) -> None:
         with self.assertRaises(ValueError):
             partitions(

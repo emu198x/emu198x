@@ -19,6 +19,11 @@
 # `crate` is the shipping binary. It is not one-to-one: the Sega crate hosts
 # two machines, which is what #998 is about.
 #
+# `release_repository` is set when that binary is built and released by its
+# family's own repository instead of by this one. The website reads it to find
+# the machine's downloads, so add it only once that repository has released the
+# binary: until then the website's build fails.
+#
 # Checked by `scripts/status/check_registry.py` in CI: every machine a profile
 # declares must appear here, and every label and milestone named here must
 # exist.
@@ -66,6 +71,7 @@ machine_id = "amstrad-cpc464"
 machine_crate = "emu198x-machine-amstrad-cpc464"
 machine_repository = "emu198x/amstrad-cpc"
 crate = "emu198x-amstrad-cpc"
+release_repository = "emu198x/amstrad-cpc"
 label = "system:cpc"
 milestone = "Amstrad CPC 100%"
 
@@ -74,6 +80,7 @@ machine_id = "amstrad-cpc664"
 machine_crate = "emu198x-machine-amstrad-cpc664"
 machine_repository = "emu198x/amstrad-cpc"
 crate = "emu198x-amstrad-cpc"
+release_repository = "emu198x/amstrad-cpc"
 label = "system:cpc"
 milestone = "Amstrad CPC 100%"
 
@@ -82,6 +89,7 @@ machine_id = "amstrad-cpc6128"
 machine_crate = "emu198x-machine-amstrad-cpc6128"
 machine_repository = "emu198x/amstrad-cpc"
 crate = "emu198x-amstrad-cpc"
+release_repository = "emu198x/amstrad-cpc"
 label = "system:cpc"
 milestone = "Amstrad CPC 100%"
 

@@ -41,7 +41,7 @@ select; “None” means the catalogue has alternatives but no menu to choose th
 | [acorn-bbc-micro](../../crates/emu198x-acorn-bbc-micro/src/app.rs) | 1 | Single profile | — | Model B |
 | [acorn-electron](../../crates/emu198x-acorn-electron/src/app.rs) | 1 | Single profile | — | Electron |
 | [amiga](../../crates/emu198x-amiga/src/app.rs) | 18 | `--model` | 18/18 | Six base machines; RAM/accelerator presets × region |
-| [amstrad-cpc](../../crates/emu198x-amstrad-cpc/src/app.rs) | 3 | `--model` | None | CPC464 / CPC664 / CPC6128 configurations |
+| [amstrad-cpc](https://github.com/emu198x/amstrad-cpc/blob/main/crates/emu198x-amstrad-cpc/src/app.rs) | 3 | `--model` | None | CPC464 / CPC664 / CPC6128 configurations |
 | [atari-2600](../../crates/emu198x-atari-2600/src/app.rs) | 2 | `--model` / `--region` | 2/2 | Region |
 | [atari-5200](../../crates/emu198x-atari-5200/src/app.rs) | 1 | NTSC only | — | One model despite a region flag |
 | [atari-7800](../../crates/emu198x-atari-7800/src/app.rs) | 2 | `--model` / `--region` | 2/2 | Region |
