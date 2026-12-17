@@ -9,17 +9,23 @@ import argparse
 import hashlib
 import html
 import json
+import os
 import platform
 import subprocess
 from PIL import Image, ImageDraw
+
+from crate_sources import source_file
 
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parents[1]
 W, H = 352, 296
 
 
+SHADER = source_file("crates/emu198x-native-video/src/shader.wgsl")
+
+
 def run(*args):
-    subprocess.run([str(a) for a in args], check=True)
+    subprocess.run([str(a) for a in args], check=True, env={**os.environ, "EMU198X_CRT_SHADER": str(SHADER)})
 
 
 def fixtures(extra_png):
@@ -42,7 +48,7 @@ def fixtures(extra_png):
                 for x in range(48+block*64,112+block*64):
                     patterns.putpixel((x,y),pair[((x//period)+(y//period))%2])
     yield "dither-grid", patterns.tobytes(), "Four colour pairs, each at 1/2/4/8-pixel checker sizes. Tests loss of fine colour detail and dither blending."
-    sources = [("spectrum-boot", REPO / "crates/emu198x-runtime-sinclair-zx-spectrum/tests/goldens/spectrum-48k-boot.png",
+    sources = [("spectrum-boot", source_file("crates/emu198x-runtime-sinclair-zx-spectrum/tests/goldens/spectrum-48k-boot.png"),
         "Runtime boot golden, with its legacy normal RGB=205 recovered as indices. Raw comparison uses current RGB=194.")]
     if extra_png:
         sources.append(("runtime-capture",extra_png,"Supplied runtime capture: " + extra_png.name))
@@ -121,7 +127,7 @@ def main():
     evidence = {
         "machine":platform.platform(),
         "repo_commit":subprocess.check_output(["git","-C",str(REPO),"rev-parse","HEAD"],text=True).strip(),
-        "production_shader_sha256":hashlib.sha256((REPO/"crates/emu198x-native-video/src/shader.wgsl").read_bytes()).hexdigest(),
+        "production_shader_sha256":hashlib.sha256(SHADER.read_bytes()).hexdigest(),
         "experiment_source_sha256":{str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest()
             for p in [ROOT/"src/lib.rs",ROOT/"src/main.rs",ROOT/"src/render_crt.rs",ROOT/"src/decode_gpu.rs",ROOT/"src/decode.wgsl",ROOT/"src/offscreen_crt.rs",ROOT/"report.py",ROOT/"Cargo.lock"]},
         "fixtures":records,"sensitivity":sensitivity,

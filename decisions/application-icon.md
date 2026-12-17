@@ -10,10 +10,10 @@ packages, so the icon has to come from the binary itself:
 
 | Where | How | Code |
 |---|---|---|
-| Window icon (Windows title bar and taskbar, Linux X11) | winit window attributes, from PNGs embedded in `emu198x-ui` | `crates/emu198x-ui/src/icon.rs` |
+| Window icon (Windows title bar and taskbar, Linux X11) | winit window attributes, from PNGs embedded in `emu198x-ui` | [`emu198x-ui/src/icon.rs`](https://github.com/emu198x/platform/blob/main/crates/emu198x-ui/src/icon.rs) in `emu198x/platform` |
 | macOS Dock, while running | an `NSImageView` set as the Dock tile's content view | same file |
-| Windows `.exe` in Explorer | an `.ico` resource compiled by `embed-resource` | `crates/emu198x-app-icon`, called from each emulator's `build.rs` |
-| Linux `.desktop` entry | `emu198x.png` shipped in every release archive | `include` in `[workspace.metadata.dist]` |
+| Windows `.exe` in Explorer | an `.ico` resource compiled by `embed-resource` | `emu198x-app-icon`, in `emu198x/platform`, called from each emulator's `build.rs` |
+| Linux `.desktop` entry | `emu198x.png` shipped in every release archive | `packaging/emu198x.png`, named by `include` in `[workspace.metadata.dist]` |
 
 An icon that fails to load is a warning, never a startup failure.
 
@@ -55,4 +55,6 @@ that runs and fails stops the build.
   `emu198x_app_icon::embed()`.
 - Copying icon PNG bytes into a machine crate rather than `emu198x-ui`.
 - Editing the icon SVGs by hand instead of regenerating them from the 198x-ui
-  kit (`crates/emu198x-app-icon/art/README.md`).
+  kit ([`emu198x-app-icon/art/README.md`](https://github.com/emu198x/platform/blob/main/crates/emu198x-app-icon/art/README.md)).
+- Changing the artwork in `emu198x/platform` without copying the new
+  `emu198x.png` to `packaging/`.

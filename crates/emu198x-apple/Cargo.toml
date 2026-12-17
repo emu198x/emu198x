@@ -30,7 +30,7 @@ emu198x-shell = { workspace = true }
 # The tests drive the repository's synthetic Game Boy cartridge, so their
 # build links that family whichever features the caller selected.
 emu198x-apple = { path = ".", features = ["nintendo-game-boy", "sinclair-zx-spectrum"] }
-emu198x-test-skip = { path = "../emu198x-test-skip", version = "0.1.0" }
+emu198x-test-skip = "0.1.0"
 # Decodes emu198x_commands the way the Swift host does.
 serde_json = { workspace = true }
 

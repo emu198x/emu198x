@@ -113,13 +113,12 @@ It also means the package-release machinery removed from
 repo's one-suite-one-version tag — is not reintroduced by this change.
 Publishing these six is a `cargo publish` per crate, not a release model.
 
-`.github/workflows/publish-crates.yml` publishes through crates.io Trusted
-Publishing: the workflow has OIDC permission and receives a short-lived token,
-so no crates.io credential is stored in GitHub or needed on a developer
-machine. Since 2026-12-15 it runs release-plz for the crates that are still
-independently versioned here, separate from the suite's tag and changelog
+Each extracted repository publishes through crates.io Trusted Publishing: its
+`release-plz.yml` has OIDC permission and receives a short-lived token, so no
+crates.io credential is stored in GitHub or needed on a developer machine.
+This repository publishes no crates of its own since 2026-12-17
 ([`releases-are-cut-from-commits-not-packages.md`](releases-are-cut-from-commits-not-packages.md),
-§ Amendment 2026-12-15).
+§ Amendment 2026-12-17).
 
 ### Drift triggers
 

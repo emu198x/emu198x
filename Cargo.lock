@@ -839,7 +839,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-app-icon"
-version = "0.46.2"
+version = "0.46.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "858f5875d2af244cc6b4b0491c9532e6d74e370600ddb040f28a5fd6a22ee28d"
 dependencies = [
  "embed-resource",
 ]
@@ -3117,18 +3119,15 @@ checksum = "09baff7955e5bc4da46cf6fd5dde205a9cbd775bb34c34a7bcc811fedc9a5fdb"
 
 [[package]]
 name = "emu198x-native-video"
-version = "0.48.0"
+version = "0.48.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1fbd1ca81ce24a035e00aed12e337de705aff767c377418ab87f04362c35181f"
 dependencies = [
  "bytemuck",
  "emu198x-shell",
- "emu198x-test-skip",
- "js-sys",
  "pollster",
  "serde",
  "thiserror 2.0.21",
- "wasm-bindgen",
- "wasm-bindgen-test",
- "web-sys",
  "wgpu",
  "winit",
 ]
@@ -3340,7 +3339,9 @@ checksum = "6f2ba7497eca8518d699c343359c6bebab174fa7dbbb400f4189e3d8dadec356"
 
 [[package]]
 name = "emu198x-pointer"
-version = "0.46.2"
+version = "0.46.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4520519a47514c68e72d9115169c32f83561d2ae8f0e65f223e3a8cabbef2220"
 
 [[package]]
 name = "emu198x-ricoh-apu-2a03"
@@ -4074,11 +4075,12 @@ dependencies = [
 
 [[package]]
 name = "emu198x-shell"
-version = "0.44.9"
+version = "0.44.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0cacd1419bcf7b4e2c7aca0b7fd5bfc0b410aa1d671484b304027c518bca33eb"
 dependencies = [
  "cpal",
  "debug198x",
- "emu198x-test-skip",
  "gilrs",
  "isa198x-disasm",
  "png",
@@ -4316,7 +4318,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-test-skip"
-version = "0.1.0"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8be2a90561f36e0c51a746cab7e29b25480ac84e8e22101cfa9ff7c8474f533f"
 
 [[package]]
 name = "emu198x-ti-sn76489"
@@ -4350,7 +4354,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-ui"
-version = "0.47.0"
+version = "0.47.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eb488b9ae7347be3b7cafbfc6fbb6438bd4dc8621efca28de5ffe9e435637836"
 dependencies = [
  "emu198x-native-video",
  "emu198x-pointer",
@@ -4398,7 +4404,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-win-menu"
-version = "0.46.3"
+version = "0.46.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c33a9fffd3e66f1b46a36e8dc6a8efbdf136ded4c3e00a8b28c5fe7bae3a3b0c"
 dependencies = [
  "muda",
  "winit",

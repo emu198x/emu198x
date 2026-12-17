@@ -10,10 +10,16 @@ pub struct CrtStage {
 }
 
 impl CrtStage {
-    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, source: &wgpu::Texture) -> Self {
+    pub fn new(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        shader: &str,
+        source: &wgpu::Texture,
+    ) -> Self {
         Self::with_uniforms(
             device,
             queue,
+            shader,
             source,
             [2.0, 352.0, 296.0, 0.0],
             WIDTH,
@@ -24,6 +30,7 @@ impl CrtStage {
     pub fn with_uniforms(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
+        shader: &str,
         source: &wgpu::Texture,
         uniforms: [f32; 4],
         width: u32,
@@ -31,9 +38,7 @@ impl CrtStage {
     ) -> Self {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("unmodified production CRT shader"),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!("../../../crates/emu198x-native-video/src/shader.wgsl").into(),
-            ),
+            source: wgpu::ShaderSource::Wgsl(shader.into()),
         });
         let format = wgpu::TextureFormat::Rgba8Unorm;
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {

@@ -5,7 +5,7 @@
 //! Horizontal schedule: Chapter 11, Table 11-1 (6C ULA). Receiver FIRs and
 //! gain calibration are explicit experimental assumptions, not measured hardware.
 
-use std::f64::consts::TAU;
+use std::{env, error::Error, f64::consts::TAU, fs};
 
 pub const PIXEL_HZ: f64 = 7_000_000.0;
 pub const CARRIER_HZ: f64 = 4_433_618.75;
@@ -20,6 +20,14 @@ const Y_PIN: [f64; 16] = [
 ];
 const U_PIN: [f64; 8] = [2.016, 1.013, 2.358, 1.347, 2.692, 1.681, 3.027, 2.016];
 const V_PIN: [f64; 8] = [1.925, 2.153, 0.495, 0.737, 3.099, 3.341, 1.684, 1.925];
+
+/// The production presenter's WGSL, from the file `EMU198X_CRT_SHADER` names.
+/// `report.py` points it at the `emu198x-native-video` the emulators build with.
+pub fn production_shader() -> Result<String, Box<dyn Error>> {
+    let path = env::var("EMU198X_CRT_SHADER")
+        .map_err(|_| "set EMU198X_CRT_SHADER to emu198x-native-video's src/shader.wgsl")?;
+    Ok(fs::read_to_string(path)?)
+}
 
 /// Picture-oriented, black-referenced Y/U/V, with white Y normalised to 1.
 /// Chroma gains match the documented blue U and red V excursions to nominal

@@ -1,4 +1,5 @@
 //! Render the production WGSL unmodified, offscreen, for an honest baseline.
+use emu198x_spectrum_composite_experiment::production_shader;
 use std::{error::Error, fs, sync::mpsc};
 mod offscreen_crt;
 
@@ -62,7 +63,7 @@ async fn run() -> Result<(), Box<dyn Error>> {
             depth_or_array_layers: 1,
         },
     );
-    let crt = offscreen_crt::CrtStage::new(&device, &queue, &source);
+    let crt = offscreen_crt::CrtStage::new(&device, &queue, &production_shader()?, &source);
     let stride = (ow * 4).div_ceil(256) * 256;
     let readback = device.create_buffer(&wgpu::BufferDescriptor {
         label: None,

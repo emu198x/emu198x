@@ -1,7 +1,7 @@
 # Decision: releases are cut from commits, not from packages
 
 **Date:** 2026-08-18
-**Status:** ACTIVE (amended 2026-12-15)
+**Status:** ACTIVE (amended 2026-12-15 and 2026-12-17)
 **Applies to:** how a version is decided and a release PR is opened
 **Supersedes:** the release-plz configuration removed in this change
 
@@ -122,16 +122,26 @@ dependency on release-plz only looked real — see
 
 - "Just add the new crate to `release-plz.toml`" — there is no such file, and
   the hand-maintained list is one of the reasons why.
-- "Bring back release-plz for per-package versions" — it is back, but only for
-  the independently versioned crates; see the amendment below. The suite
-  version stays with git-cliff.
-- "Let release-plz tag or make GitHub releases here" — see the amendment:
-  either would set off the suite's cargo-dist build or bury its downloads.
+- "Bring back release-plz for per-package versions" — the independently
+  versioned crates have their own repositories now, and release-plz runs there
+  (§ Amendment 2026-12-17). The suite version stays with git-cliff.
 - "Name the release branch after the version" — see *a fixed release branch*.
 - "Let git-cliff pick the bump with its defaults" — that declares 1.0 on the
   next `fix!:`.
 - Adding `if: always()` to `release-pr` — it would compute the version from the
   wrong tag.
+
+## Amendment 2026-12-17: no crate is released from here
+
+The seven crates of the amendment below now live in
+[`emu198x/platform`](https://github.com/emu198x/platform), which releases them
+with release-plz. The suite takes them from crates.io like every family
+repository does, and `publish-crates.yml` and `release-plz.toml` are gone. So
+this repository has one release, one version and one release pull request
+again, and the amendment below is history.
+
+`emu198x-esp-at-modem` is the one publishable crate left. Nothing releases it
+from here; it waits for a repository of its own.
 
 ## Amendment 2026-12-15: release-plz for the independently versioned crates
 

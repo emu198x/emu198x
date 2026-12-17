@@ -17,9 +17,8 @@ name: Maintain release
 #
 # So the package model is gone rather than patched. What remains here is what
 # the suite needs: tag the suite version, then work out the next one from the
-# commits and put it in a PR. The independently versioned crates release
-# separately, through release-plz in `publish-crates.yml`, which makes no tags
-# and never touches the suite version. See decisions/ for why.
+# commits and put it in a PR. The independently versioned crates release from
+# their own repositories. See decisions/ for why.
 
 on:
   push:
@@ -83,7 +82,7 @@ jobs:
           for manifest in crates/emu198x-*/Cargo.toml; do
             name=$(awk -F'"' '/^name = / { print $2; exit }' "$manifest")
             case "$name" in
-              emu198x-catalogue|emu198x-native-video|emu198x-shell|emu198x-ui)
+              emu198x-catalogue)
                 continue
                 ;;
             esac

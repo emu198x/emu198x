@@ -2,16 +2,13 @@
 resolver = "2"
 members = [
     # Active members
-    "crates/emu198x-test-skip",
     "crates/common-commodore-amiga",
     "crates/emu198x-c64",
     "crates/emu198x-amiga",
-    "crates/emu198x-app-icon",
     "crates/emu198x-catalogue",
     "crates/emu198x-dragon",
     "crates/emu198x-tandy-coco",
     "crates/emu198x-game-boy",
-    "crates/emu198x-native-video",
     "crates/emu198x-web",
     "crates/emu198x-commodore-web",
     "crates/emu198x-spectrum-web",
@@ -23,11 +20,7 @@ members = [
     "crates/emu198x-nes",
     "crates/emu198x-snes",
     "crates/emu198x-spectrum",
-    "crates/emu198x-shell",
-    "crates/emu198x-ui",
     "crates/emu198x-gtk-window",
-    "crates/emu198x-pointer",
-    "crates/emu198x-win-menu",
     "crates/video-validation",
     "crates/format-snk-neo-geo-romset",
     "crates/gvp-a530",
@@ -115,38 +108,17 @@ repository = "https://github.com/emu198x/emu198x"
 
 [workspace.dependencies]
 bytemuck = { version = "1.23", features = ["derive"] }
-cpal = "0.18"
-# One requirement for the 81 crates that build on the shell, so a breaking
-# bump of its version is a one-line change here.
-emu198x-shell = { path = "crates/emu198x-shell", version = "0.44.9" }
+# The shell and the other platform crates live in emu198x/platform. Every
+# crate here that builds on the shell takes it through this one requirement, so
+# a breaking bump of its version is a one-line change.
+emu198x-shell = "0.44.10"
 flate2 = "1"
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
-gilrs = "0.11"
 # The GTK4 Linux window process (emu198x-gtk-window, `gtk` feature). Calls GTK's own widgets, so it
 # is a native frontend under decisions/native-ui-strategy.md.
 gtk4 = { version = "0.11", features = ["v4_6"] }
-# muda 0.19 gates its Linux GTK backend behind the `gtk` feature
-# (default-on upstream). We disable it because we don't yet wire native
-# menus on Linux (the `init_for_gtk_window` path is the `track-1c` TODO
-# in `crates/emu198x-spectrum/src/ui/menu.rs`), and dropping the
-# feature removes the entire gtk3-rs subtree — closing Dependabot
-# alert #1 (glib 0.18.x unsoundness in `VariantStrIter`) and the
-# libxdo-dev CI install. When Linux menus actually land, re-enable
-# the feature (and reopen the alert decision) or switch to a gtk4
-# backend if muda upstream ships one. See
-# `decisions/native-menu-shell.md`.
-muda = { version = "=0.22.2", default-features = false }
-# macOS-only AppKit bindings for the Dock icon (emu198x-ui/src/icon.rs). The
-# 0.6/0.3 line is the one muda and rfd already pull in; winit 0.30 is on the
-# older 0.5/0.2 line, so matching winit would mean the unsafe-only 0.2 API.
-objc2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false }
-objc2-foundation = { version = "0.3", default-features = false }
-# Windows .exe icon resource, compiled by emu198x-app-icon's build helper.
-embed-resource = "3.0"
 pollster = "1.0"
 png = "0.18"
-rfd = "0.18"
 postcard = { version = "1.1", default-features = false, features = ["alloc"] }
 rmp-serde = "1.3"
 serde = { version = "1", features = ["derive"] }
@@ -228,7 +200,7 @@ unix-archive = ".tar.gz"
 # carry it empty. Homebrew installs it under the formula's share/ directory,
 # not bin/, so the formulae never collide over the one name
 # (decisions/gtk-window-process.md).
-include = ["crates/emu198x-app-icon/emu198x.png", "target/gtk-window/libexec"]
+include = ["packaging/emu198x.png", "target/gtk-window/libexec"]
 # Discord announcements are a custom job of the shared binary-release workflow
 # (stevehill1981/198x-workflows), not a dist post-announce job: the release is
 # cut by `gh release create` with GITHUB_TOKEN, and a release created with that
@@ -287,15 +259,8 @@ inherits = "release"
 # codegen-units = 1 stays: raising it added CPU (87 s) and 25% binary size.
 lto = false
 
-# A family repository's published crates build on the platform crates this
-# workspace builds from source. Without this, a published family runtime
-# would use crates.io's emu198x-shell while the binary here uses the in-tree
-# one: two different crates, so the runtime's MachineCore implementation
-# would not be for the binary's MachineCore. The patch applies only while the
-# in-tree shell's version satisfies what the family crate asks for; a
-# breaking shell release means republishing the family against it first.
-# The ESP AT modem is here for the same reason: the published C64 crates
-# depend on it, and two copies at one version make `-p` ambiguous.
+# The published C64 crates depend on the ESP AT modem, which this workspace
+# still holds. Without this, two copies at one version would make `-p`
+# ambiguous.
 [patch.crates-io]
-emu198x-shell = { path = "crates/emu198x-shell" }
 emu198x-esp-at-modem = { path = "crates/emu198x-esp-at-modem" }

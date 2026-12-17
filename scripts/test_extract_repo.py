@@ -113,17 +113,22 @@ class UnorderedDevDependencies(unittest.TestCase):
 
 
 class VerificationMode(unittest.TestCase):
-    def check(self, registry_has_helper: bool) -> tuple[str, list[tuple[str, ...]]]:
+    def check(self, registry_has_sibling: bool) -> tuple[str, list[tuple[str, ...]]]:
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
-            crate = root / "crates/emu198x-test-skip"
+            crate = root / "crates/emu198x-gtia"
             crate.mkdir(parents=True)
             (crate / "Cargo.toml").write_text('[package]\nversion = "0.1.0"\n')
+            moved = root / "extracted/crates/emu198x-antic"
+            moved.mkdir(parents=True)
+            (moved / "Cargo.toml").write_text(
+                '[package]\nname = "emu198x-antic"\n[dependencies]\nemu198x-gtia = "0.1.0"\n'
+            )
             output = io.StringIO()
             with (
                 contextlib.redirect_stdout(output),
                 unittest.mock.patch.object(extract_repo, "ROOT", root),
-                unittest.mock.patch.object(extract_repo, "published", return_value=registry_has_helper),
+                unittest.mock.patch.object(extract_repo, "published", return_value=registry_has_sibling),
                 unittest.mock.patch.object(extract_repo, "run") as run,
             ):
                 extract_repo.verify(root / "extracted")
@@ -131,7 +136,7 @@ class VerificationMode(unittest.TestCase):
 
     def test_local_checks_are_labelled_and_skip_publication_dry_run(self) -> None:
         output, commands = self.check(False)
-        self.assertIn("emu198x-test-skip; not registry-only", output)
+        self.assertIn("emu198x-gtia; not registry-only", output)
         self.assertEqual([args[1] for args in commands], ["fmt", "clippy", "test"])
         self.assertIn("--config", commands[-1])
 
@@ -172,24 +177,6 @@ class RewriteManifest(unittest.TestCase):
             moving={"a", "b"},
         )
         self.assertIn('b = { path = "../b", version = "0.3.0" }', text)
-
-    def test_the_test_helper_takes_its_registry_requirement_and_loses_its_comment(self) -> None:
-        text, used, _ = rewrite(
-            """\
-            [package]
-            name = "a"
-            version = "0.1.0"
-
-            [dev-dependencies]
-            # Path-only on purpose, while the helper is unpublished.
-            emu198x-test-skip = { path = "../emu198x-test-skip" }
-            serde_json = { workspace = true }
-            """,
-            moving={"a"},
-        )
-        self.assertIn('[dev-dependencies]\nemu198x-test-skip = "0.1"\n', text)
-        self.assertNotIn("unpublished", text)
-        self.assertEqual(used, {"serde_json"})
 
     def test_workspace_dependencies_are_recognized_in_each_cargo_spelling(self) -> None:
         _, used, _ = rewrite(

@@ -4,7 +4,8 @@
 depending on GTK). Applies to the Linux GTK4 frontend of
 [`host-ui-model.md`](host-ui-model.md) § 12. The window lives in
 `crates/emu198x-gtk-window`; its protocol is
-`crates/emu198x-ui/src/window_protocol.rs`.
+[`emu198x-ui/src/window_protocol.rs`](https://github.com/emu198x/platform/blob/main/crates/emu198x-ui/src/window_protocol.rs)
+in `emu198x/platform`.
 
 ## The problem
 

@@ -244,30 +244,18 @@ class RealWorkspaceTest(unittest.TestCase):
 
     def test_every_member_is_reachable_from_itself(self) -> None:
         dirs, dependents, test_users = workspace()
-        self.assertGreater(len(dirs), 90)
+        self.assertIn("emu198x-fleet-web", dirs)
         for name, directory in dirs.items():
             result = affected([f"{directory}/src/lib.rs"], dirs, dependents, test_users=test_users)
             self.assertIn(name, result["packages"], name)
 
     def test_a_shared_crate_change_reaches_the_machines_built_on_it(self) -> None:
         dirs, dependents, test_users = workspace()
-        result = affected([f"{dirs['emu198x-shell']}/src/lib.rs"], dirs, dependents, test_users=test_users)
+        # The shell comes from crates.io, so a new release of it arrives as a
+        # change to its entry in the lock file.
+        result = affected(["Cargo.lock"], dirs, dependents, lock={"emu198x-shell"}, test_users=test_users)
         for machine in ("emu198x-spectrum", "emu198x-amstrad-cpc", "emu198x-msx"):
             self.assertIn(machine, result["packages"])
-
-    def test_one_family_change_leaves_the_other_families_emulators_out(self) -> None:
-        # emu198x-native-video's tests draw four families' runtimes, and every
-        # emulator draws through it. Its tests are reached; the emulators of
-        # the other families are not.
-        dirs, dependents, test_users = workspace()
-        runtime = "emu198x-runtime-sinclair-zx-spectrum"
-        if runtime not in dirs:
-            self.skipTest("the Spectrum family has left this workspace")
-        result = affected([f"{dirs[runtime]}/src/lib.rs"], dirs, dependents, test_users=test_users)
-        self.assertIn("emu198x-spectrum", result["packages"])
-        self.assertIn("emu198x-native-video", result["packages"])
-        for other in ("emu198x-msx", "emu198x-atari-2600", "emu198x-ui"):
-            self.assertNotIn(other, result["packages"])
 
     def test_the_registry_reaches_the_crate_whose_test_reads_it(self) -> None:
         dirs, dependents, test_users = workspace()
