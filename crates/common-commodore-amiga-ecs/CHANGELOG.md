@@ -41,6 +41,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Write the last chip-bus word into a write-only register when the CPU reads
+  it, and return that word. The read used to return `$FFFF` and change nothing
 - Deliver ECS programmable blanking through Super Denise's retained signal stages instead of consuming the live Agnus level
 
 - Re-encode the current floppy track after a successful writable DMA flush so

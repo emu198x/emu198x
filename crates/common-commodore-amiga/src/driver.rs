@@ -1436,14 +1436,20 @@ pub trait AmigaDriver {
         self.cpu_base_mut().bus_status = status;
     }
 
-    /// Convert one motherboard chip-select response into CPU input and update
-    /// the motherboard's floating-bus residue.
+    /// Convert one motherboard chip-select response into CPU input, and keep
+    /// the word it left on the chip bus.
+    ///
+    /// ROM, the CIAs and Fast RAM answer on the processor's own data bus.
+    /// The A500 service manual (1987) names the two `D[15:0]`, "Processor
+    /// Data (68000)", and `DRD[15:0]`, "DRAM Data (DRAM, chips)".
     fn motherboard_bus_response_status(
         &mut self,
         tx: &BusTransaction,
         response: BusResponse,
     ) -> BusStatus {
-        if !tx.is_read {
+        if !self.cpu_cycle_uses_chip_bus(tx.addr, tx.is_read) {
+            // The chip bus keeps the word it had.
+        } else if !tx.is_read {
             self.memory_mut().set_last_bus_value(tx.data);
         } else {
             match response {

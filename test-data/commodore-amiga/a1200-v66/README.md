@@ -45,6 +45,14 @@ unchanged and still restored and checked; the replacement outputs live in
 `decisions/amiga-long-fields.md`. The never-regenerate rule still
 holds for every original here.
 
+## Exception: last chip-bus word (2026-12-17)
+
+ROM, CIA and Fast RAM transfers no longer change the last chip-bus word, which
+moved the final save of 4 cases here. The original files are unchanged and
+still restored and checked; the replacement outputs live in
+`../chip-bus-word/a1200-v66/`. See `../chip-bus-word/README.md`. The never-regenerate
+rule still holds for every original here.
+
 | File | Bytes | SHA-256 |
 |---|---:|---|
 | active-interlaced.rom | 524288 | `ee84646dfdb0ed93cd2cf4f2921f48a3297710ef4cf7c64beca4fbf31a13d68a` |

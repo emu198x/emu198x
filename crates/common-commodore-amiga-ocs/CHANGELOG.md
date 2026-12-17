@@ -54,6 +54,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Write the last chip-bus word into a write-only register when the CPU reads
+  it, and return that word. The read used to return `$FFFF` and change nothing
 - Re-encode the current floppy track after a successful writable DMA flush so
   subsequent reads observe persisted sectors without losing rotational phase
 - Keep active Copper fetch cells ahead of both a nasty blitter and the CPU,
