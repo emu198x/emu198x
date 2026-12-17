@@ -1586,28 +1586,27 @@ impl Cpu68000 {
         }
 
         // --- STOP (0x4E72) ---
-        // The real 68000 reads the immediate SR from IRC but does NOT
-        // complete a pipeline refill before entering the stopped state.
-        // We consume IRC for the immediate, then clear the FetchIRC it
-        // queued and enter Stopped directly.
+        // STOP takes its immediate from IRC and makes no prefetch, so the
+        // word after it is fetched only when an exception handler returns.
         if opcode == 0x4E72 {
             if self.check_supervisor() {
                 return;
             }
-            let new_sr = self.consume_irc();
-            self.regs.sr = new_sr & self.sr_write_mask();
-            // Clear the FetchIRC that consume_irc queued — STOP doesn't
-            // complete the pipeline refill.
-            self.micro_ops.clear();
-            // Fix irc_addr so that interrupt wake-up (which saves irc_addr
-            // as the return PC) pushes the address of the next instruction
-            // after STOP, not the stale address of the immediate word.
+            // Exceptions taken from STOP return to the instruction after it.
             self.irc_addr = self.next_fetch_addr;
-            // Per M68000 reference: STOP halts "until trace, interrupt, or
-            // reset occurs." If T1 was set as STOP began, or the loaded SR
-            // sets it, take a trace exception immediately instead of
-            // halting.
-            if self.trace_pending.is_some() || self.regs.sr & 0x8000 != 0 {
+            self.micro_ops.clear();
+            if self.mc68000_timing() {
+                // The first four-clock pass (see `State::Stopped`).
+                self.latch_interrupt_in_stop();
+                self.regs.sr = self.irc & self.sr_write_mask();
+                self.in_followup = true;
+                self.followup_tag = TAG_STOP_WAIT;
+                self.micro_ops.push(MicroOp::Internal(4));
+                self.micro_ops.push(MicroOp::Execute);
+                return;
+            }
+            self.regs.sr = self.irc & self.sr_write_mask();
+            if self.trace_pending.is_some() {
                 self.begin_group1_exception(9, self.next_fetch_addr);
             } else {
                 self.state = State::Stopped;
@@ -3135,10 +3134,20 @@ impl Cpu68000 {
                 self.in_followup = false;
             }
 
-            // --- STOP: pipeline refill complete, enter stopped state ---
+            // --- STOP (see `State::Stopped`) ---
             TAG_STOP_WAIT => {
-                self.state = State::Stopped;
                 self.in_followup = false;
+                self.followup_tag = 0;
+                // "A trace exception occurs if instruction tracing is enabled
+                // when the STOP instruction begins execution" (M68000PRM,
+                // STOP). An immediate that sets T1 does not trace STOP itself.
+                if self.trace_pending.is_some() {
+                    self.begin_group1_exception(9, self.irc_addr);
+                } else if let Some(level) = self.take_interrupt_latched_in_stop() {
+                    self.initiate_interrupt_exception(level, self.irc_addr);
+                } else {
+                    self.state = State::Stopped;
+                }
             }
 
             _ => {

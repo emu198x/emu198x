@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Expose the internally rejected odd-address transfer as a diagnostic
   `AddressErrorObservation`, without claiming an external bus transfer
-- Add a binary `SingleStepTests/m68000` harness covering a 240,090-row
+- Add a binary `SingleStepTests/m68000` harness covering a 241,992-row
   agreement subset and a separate 55,606-event address-error taxonomy
 
 ### Changed
@@ -35,10 +35,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Pass the IPL input through a one-clock synchronizer, and take an interrupt
   on the level synchronized when the instruction's final prefetch began,
-  recognising it after that prefetch at the next instruction's start; STOP
-  compares the synchronized level every clock. The CPU's serde layout gains
+  recognising it after that prefetch at the next instruction's start. The
+  CPU's serde layout gains
   the latched level; `snapshot_layout::with_layout_before_prefetch_latch`
   reads the earlier layout, restoring with no latched level
+- Run STOP on the MC68000 and MC68010 as repeated four-clock passes that each
+  latch the interrupt level as they begin. STOP used to compare the level on
+  every clock. Loading a status register with S clear is now a privilege
+  violation on the second pass. Loading one with T1 set no longer traces STOP
 - Clear a previously asserted external RESET output when `reset_to` starts a
   new processor reset sequence
 - Serialize installed MC68020-family instruction-cache contents so a warm

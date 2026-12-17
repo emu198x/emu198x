@@ -34,7 +34,8 @@ Emu198x keeps two separate comparisons:
 
 - an agreement sweep excludes the 5,000 upstream-unverified rows,
   55,606 address-error rows, 14,304 instruction-family divergences and
-  2,500 STOP rows, then requires all remaining 240,090 rows to agree;
+  598 STOP rows entered with trace set, which end before trace
+  processing, then requires all remaining 241,992 rows to agree;
 - an address-error evidence sweep requires all 55,606 source-designated
   events to be observed with matching direction, frame address bus and
   function code, while separately pinning frame-field and final-state
@@ -94,7 +95,7 @@ Stop and revisit this decision if:
 | Crate | Pass rate | Oracle |
 |---|---|---|
 | `motorola-68000` | 1,000,058 / 1,000,058 = 100.00 % | SingleStepTests/680x0 (implementation-generated) |
-| `motorola-68000` MAME agreement subset | 240,090 / 240,090 = 100.00 % | SingleStepTests/m68000 (MAME-generated) |
+| `motorola-68000` MAME agreement subset | 241,992 / 241,992 = 100.00 % | SingleStepTests/m68000 (MAME-generated) |
 | `motorola-68010` | 1,831,992 / 1,832,000 = 99.99956 % | Musashi (m68k-test-gen, count=8000) |
 | `motorola-68020` | 1,944,000 / 1,944,000 = 100.00 % | Musashi (m68k-test-gen, count=8000) |
 | `motorola-68030` | 1,920,000 / 1,920,000 = 100.00 % | Musashi (m68k-test-gen, count=8000) |
@@ -103,7 +104,7 @@ Stop and revisit this decision if:
 | 68020 inherited retained subset | 666,066 / 666,066 exact | SingleStepTests 68000 subset; 124,225 structural address-error and 73 long-branch rows excluded |
 
 **~7.62 million Musashi comparisons + 1 million SingleStepTests/680x0
-comparisons + 240,090 MAME-generated agreement comparisons + 1.42 million
+comparisons + 241,992 MAME-generated agreement comparisons + 1.42 million
 inherited-subset exact comparisons = ~10.28 million recorded
 comparisons.** All five processor variants report ≥ 99.99956 % in their
 primary generated suites.

@@ -1402,12 +1402,9 @@ fn interrupt_is_sampled_at_the_final_prefetch() {
     assert_eq!((d16[3], predecrement[3]), (1, 2));
 }
 
-/// STOP makes no prefetch, so it compares the synchronized level on every
-/// clock. A level reaching the pins at one clock is valid internally at
-/// the next (MC68000 User's Manual 5.3), where exception processing begins
-/// with its six idle clocks (Table 8-14) before the first stack write.
-#[test]
-fn stop_recognises_a_request_one_clock_after_it_reaches_the_pins() {
+/// The clock of the first stack write for a level-3 request that reaches the
+/// pins `phase` clocks into a pass of STOP, counted from the request.
+fn first_write_from_stop(phase: u32) -> u32 {
     use motorola_68000::cpu::State;
 
     let mut mem = TestMem::new(0x10000);
@@ -1416,31 +1413,36 @@ fn stop_recognises_a_request_one_clock_after_it_reaches_the_pins() {
     mem.write_word(0x1002, 0x2000); // #$2000
     mem.write_word(0x0200, 0x60FE); // BRA.S *
     let mut cpu = setup_cpu(&mut mem, 0x8000, 0x1000);
-    for _ in 0..100 {
+    while !matches!(cpu.state, State::Stopped) {
         cpu.ipl = 0;
         service_bus(&mut cpu, &mut mem);
         cpu.tick();
     }
-    assert!(matches!(cpu.state, State::Stopped));
+    // That was the first clock of a four-clock pass.
+    for _ in 0..39 + phase {
+        service_bus(&mut cpu, &mut mem);
+        cpu.tick();
+    }
 
-    let mut first_write = None;
     for clock in 0..40 {
         cpu.ipl = 3;
         if let State::BusCycle { is_read: false, .. } = cpu.state {
-            first_write = Some(clock);
-            break;
+            return clock;
         }
         service_bus(&mut cpu, &mut mem);
         cpu.tick();
-        if clock == 0 {
-            assert!(
-                matches!(cpu.state, State::Stopped),
-                "the level is not yet valid internally on the clock it arrives"
-            );
-        }
     }
-    // Clock 0: the level reaches the pins. Clock 1: recognised; the six
-    // idle clocks follow, then the write is dispatched and its bus cycle
-    // is under way as clock 9 begins.
-    assert_eq!(first_write, Some(9));
+    panic!("the interrupt was never taken");
+}
+
+/// STOP runs in four-clock passes and latches the synchronized level as each
+/// begins. A level reaching the pins at one clock is valid internally at the
+/// next (MC68000 User's Manual 5.3), so one that arrives on the last clock of
+/// a pass is latched at once and one that arrives on the first waits longest.
+/// Exception processing begins as the latching pass ends, with its six idle
+/// clocks (Table 8-14) before the first stack write.
+#[test]
+fn stop_recognises_a_request_at_the_start_of_its_next_pass() {
+    let first_writes: Vec<u32> = (0..4).map(first_write_from_stop).collect();
+    assert_eq!(first_writes, [15, 14, 13, 12]);
 }
