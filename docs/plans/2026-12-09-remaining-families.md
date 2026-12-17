@@ -76,7 +76,7 @@ repository takes its own images and its own half of the script.
 **Commodore 64.** The C128 is built on the C64's common crate and one
 runtime serves both, and that runtime depends on every drive. The C64,
 C128, the 1541, 1571 and 1581, and the IEC and GCR crates move as one
-repository. The WiFi modem is already published on its own.
+repository. The WiFi modem is published from `emu198x/esp-at-modem`.
 
 **MSX and C-BIOS.** The suite's CI boots the MSX on C-BIOS, fetched from
 the private corpora store. The `msx` repository keeps that check the same
