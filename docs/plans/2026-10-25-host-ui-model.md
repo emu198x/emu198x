@@ -201,7 +201,7 @@ Approved 2026-10-25 (decision § 12). It can start in parallel with steps
   host with its own loop, which would have copied pacing, commands and
   media handling (#2114).
 - The GTK window is a program of its own, `emu198x-gtk-window`
-  (`crates/emu198x-gtk-window`), so the machine binaries never link GTK and
+  ([in `emu198x/platform`](https://github.com/emu198x/platform/tree/main/crates/emu198x-gtk-window)), so the machine binaries never link GTK and
   their headless, script and MCP modes run where GTK is not installed
   (`decisions/gtk-window-process.md`). The machine binary keeps
   `HostCore`, starts the window beside its executable, and talks to it over
