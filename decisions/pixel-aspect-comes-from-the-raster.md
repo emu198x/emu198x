@@ -90,7 +90,9 @@ stop them being confused:
 - A **monitor** displays the raster it is handed, so the framebuffer *is* the
   picture and its dimensions decide the shape. This is the one case where
   reading the framebuffer is correct rather than the bug this entry is about.
-- An **LCD** has square pixels because its pixels are square.
+- An **LCD** variant is for panels whose pixels are square, such as the Game
+  Boy's. Not every panel's are: the Game Gear's is a `Monitor` with a 4:3
+  shape (see below).
 
 `Display::pixel_aspect_ratio` takes the framebuffer dimensions and ignores them
 for two variants out of three. That asymmetry is the point, and
@@ -165,7 +167,11 @@ prepared to break. `the_published_ntsc_ratios_all_land` is that check.
 display, and the fleet already holds the counterexamples:
 
 - The **Game Gear** reports `Region::Ntsc`, true of its timing and silent
-  about the panel it drives. `Display::Lcd`.
+  about the panel it drives. That panel is 4:3 and shows 160x144, so its pixels
+  are 6:5: `Display::Monitor { aspect: 4.0 / 3.0 }`. This entry called it
+  `Display::Lcd`, with square pixels, until 2026-12-17, and cited nothing for
+  it. An owner's measurement of the screen, 66 mm by 50 mm, says otherwise. No
+  Sega document giving the size has been found yet.
 - The **PET** drove a 4:3 monochrome monitor and reports `Region::Other`.
   `Display::Monitor { aspect: 4.0 / 3.0 }` — and that is exact, not a
   fallback: filling 4:3 is right for a display that shows the whole raster.
