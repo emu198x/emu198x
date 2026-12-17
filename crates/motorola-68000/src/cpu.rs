@@ -191,6 +191,9 @@ pub const TAG_EXC_IACK_68010: u8 = 141;
 /// 68010 interrupt: the PC's high word has been written; write the
 /// Format/Vector word.
 pub const TAG_EXC_SYNC_FORMAT: u8 = 142;
+/// 68010+ MOVES: the operand is in `data`, or its write is done. The reads and
+/// writes queued ahead of this tag use the function code in SFC or DFC.
+pub const TAG_MOVES_DONE: u8 = 143;
 /// Exception: 68010+ Format/Vector word just pushed; restore the
 /// pending PC into `self.data` and continue with the regular PC
 /// push. Only used when `variant_six_word_frame` is enabled.
@@ -2275,11 +2278,15 @@ impl Cpu68000 {
         };
 
         // PC-relative modes (PcDisp, PcIndex) use program space FC.
-        let fc_ea = if self.program_space_access {
+        let fc_ea = if let Some(fc) = self.moves_function_code() {
+            fc
+        } else if self.program_space_access {
             fc_prog
         } else {
             fc_data
         };
+
+        let fc_operand_write = self.moves_function_code().unwrap_or(fc_data);
 
         let (addr, fc, is_read, is_word, data) = match op {
             MicroOp::PrefetchAhead => (self.next_fetch_addr, fc_prog, true, true, None),
@@ -2301,29 +2308,35 @@ impl Cpu68000 {
             MicroOp::ReadLong => (self.addr, fc_ea, true, true, None),
             MicroOp::WriteByte => (
                 self.addr,
-                fc_data,
+                fc_operand_write,
                 false,
                 false,
                 Some(self.data as u8 as u16),
             ),
-            MicroOp::WriteWord => (self.addr, fc_data, false, true, Some(self.data as u16)),
+            MicroOp::WriteWord => (
+                self.addr,
+                fc_operand_write,
+                false,
+                true,
+                Some(self.data as u16),
+            ),
             MicroOp::WriteLongHi => (
                 self.addr,
-                fc_data,
+                fc_operand_write,
                 false,
                 true,
                 Some((self.data >> 16) as u16),
             ),
             MicroOp::WriteLongLo => (
                 self.addr.wrapping_add(2),
-                fc_data,
+                fc_operand_write,
                 false,
                 true,
                 Some((self.data & 0xFFFF) as u16),
             ),
             MicroOp::WriteLong => (
                 self.addr,
-                fc_data,
+                fc_operand_write,
                 false,
                 true,
                 Some((self.data >> 16) as u16),

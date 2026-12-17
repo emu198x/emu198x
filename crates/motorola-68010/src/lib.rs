@@ -22,12 +22,8 @@
 //!
 //! # Deferred surface
 //!
-//! `MOVES`, memory destinations for `MOVE from CCR`,
-//! 68010 loop-mode timing, external `BKPT`
-//! acknowledge, restartable Format `$8` bus-error frames and
-//! cycle-exact exception stack ordering remain unimplemented. The
-//! current short-frame interrupt result is architectural; the shared
-//! compatibility bus is not a claim of variant-accurate pins.
+//! Loop-mode timing, external `BKPT` acknowledge and restartable Format
+//! `$8` bus-error frames remain unimplemented.
 
 pub mod cpu;
 

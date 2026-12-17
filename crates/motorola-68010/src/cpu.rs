@@ -18,8 +18,8 @@
 //!   through the standard control-register namespace.
 //! - `MOVE from CCR` (`$42C0` with mode 0) — the 68010 added a
 //!   non-privileged read of the CCR alongside the 68000's privileged
-//!   `MOVE from SR`. Memory destinations (modes 2-7) need the
-//!   multi-step EA pipeline and are deferred to a later phase.
+//!   `MOVE from SR`.
+//! - `MOVES` — privileged data move using SFC/DFC.
 //! - `RTD #d16` (`$4E74`) — pops PC then adjusts SP by d16.
 //!
 //! The shared core supplies the four-word Format `$0` exception frame,
@@ -28,8 +28,6 @@
 //!
 //! Deferred to later work:
 //!
-//! - `MOVES` (`$0Exx`) — privileged data move using SFC/DFC.
-//! - Memory destinations for `MOVE from CCR`.
 //! - Loop mode optimisation on DBcc.
 //! - Restartable Format `$8` bus-error frames.
 //!
@@ -40,6 +38,8 @@
 use std::ops::{Deref, DerefMut};
 
 use motorola_68000::Cpu68000;
+use motorola_68000::alu::Size;
+use motorola_68000::cpu::TAG_FETCH_DST_EA;
 use motorola_68000::microcode::MicroOp;
 
 /// Variant follow-up tag reserved by the 68010 / 68020 / etc.
@@ -172,6 +172,12 @@ pub fn decode_68010_opcode(cpu: &mut Cpu68000, opcode: u16) -> bool {
         // MOVE from CCR, Dn destination (mode 0).
         op if (op & 0xFFF8) == 0x42C0 => execute_move_from_ccr_to_dn(cpu, op),
 
+        // MOVE from CCR, memory destination.
+        op if (op & 0xFFC0) == 0x42C0 => execute_move_from_ccr_to_memory(cpu, op),
+
+        // MOVES <ea>,Rn / MOVES Rn,<ea>. Privileged.
+        op if (op & 0xFF00) == 0x0E00 && (op & 0x00C0) != 0x00C0 => execute_moves(cpu, op),
+
         // RTD #d16 ($4E74). Pops PC from the stack, then adjusts SP
         // by a 16-bit sign-extended displacement that follows the
         // opcode as an extension word. Multi-step; bus cycles run
@@ -248,6 +254,63 @@ fn execute_move_from_ccr_to_dn(cpu: &mut Cpu68000, opcode: u16) -> bool {
     let reg = (opcode & 7) as usize;
     let ccr = cpu.regs.sr & 0x00FF;
     cpu.regs.d[reg] = (cpu.regs.d[reg] & 0xFFFF_0000) | u32::from(ccr);
+    true
+}
+
+/// Whether an effective address is memory alterable: not a register, not
+/// PC-relative, and not immediate.
+fn is_memory_alterable(opcode: u16) -> bool {
+    let (mode, reg) = ((opcode >> 3) & 7, opcode & 7);
+    mode >= 2 && (mode != 7 || reg < 2)
+}
+
+/// Queue the address calculation for an instruction whose one operand is the
+/// opcode's effective address.
+fn begin_memory_operand(cpu: &mut Cpu68000, opcode: u16) -> bool {
+    let Some(mode) = cpu.ea_mode(((opcode >> 3) & 7) as u8, (opcode & 7) as u8) else {
+        return false;
+    };
+    cpu.src_mode = None;
+    cpu.dst_mode = Some(mode);
+    cpu.in_followup = true;
+    cpu.followup_tag = TAG_FETCH_DST_EA;
+    true
+}
+
+/// `MOVE CCR,<ea>` to memory: a word, with the high byte zero.
+fn execute_move_from_ccr_to_memory(cpu: &mut Cpu68000, opcode: u16) -> bool {
+    if !is_memory_alterable(opcode) {
+        return false;
+    }
+    cpu.size = Size::Word;
+    if begin_memory_operand(cpu, opcode) {
+        cpu.continue_instruction();
+    }
+    true
+}
+
+/// `MOVES`: move between a register and the address space in SFC or DFC.
+///
+/// The extension word is `A/D | register | direction`, with the direction bit
+/// set for a write to memory. The core does the rest, from
+/// `variant_ext_word`.
+fn execute_moves(cpu: &mut Cpu68000, opcode: u16) -> bool {
+    if !is_memory_alterable(opcode) {
+        return false;
+    }
+    if cpu.check_supervisor() {
+        return true;
+    }
+    cpu.size = match (opcode >> 6) & 3 {
+        0 => Size::Byte,
+        1 => Size::Word,
+        _ => Size::Long,
+    };
+    cpu.variant_ext_word = cpu.consume_irc();
+    if begin_memory_operand(cpu, opcode) {
+        // The address's own extension words arrive after this one's refill.
+        cpu.micro_ops.push(MicroOp::Execute);
+    }
     true
 }
 
