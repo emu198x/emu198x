@@ -29,11 +29,11 @@ use crate::cpu::{
     TAG_EXC_SYNC_FORMAT, TAG_EXC_SYNC_PC_HI, TAG_EXC_SYNC_SR, TAG_EXECUTE, TAG_FETCH_DST_DATA,
     TAG_FETCH_DST_EA, TAG_FETCH_SRC_DATA, TAG_FETCH_SRC_EA, TAG_JSR_EXECUTE, TAG_JUMP_ABS_LO,
     TAG_LINK_DISP, TAG_LONG_BRANCH_LO, TAG_MOVEM_NEXT, TAG_MOVEM_RESOLVE_EA, TAG_MOVEM_STORE,
-    TAG_MOVEP_TRANSFER, TAG_MULDIV_EXECUTE, TAG_RETURN_PC_HI, TAG_RETURN_PC_LO, TAG_RETURN_SR,
-    TAG_RTE_READ_FMT2_HI, TAG_RTE_READ_FMT2_LO, TAG_RTE_READ_FMTA_STEP, TAG_RTE_READ_FORMAT,
-    TAG_RTE_READ_PC_HI, TAG_RTE_READ_PC_LO, TAG_RTE_READ_SR, TAG_RTR_READ_CCR, TAG_RTR_READ_PC_HI,
-    TAG_RTR_READ_PC_LO, TAG_RTS_PC_HI, TAG_RTS_PC_LO, TAG_SR_REFETCH, TAG_STOP_WAIT,
-    TAG_UNLK_POP_HI, TAG_UNLK_POP_LO, TAG_WRITEBACK,
+    TAG_MOVEP_TRANSFER, TAG_MOVES_DONE, TAG_MULDIV_EXECUTE, TAG_RETURN_PC_HI, TAG_RETURN_PC_LO,
+    TAG_RETURN_SR, TAG_RTE_READ_FMT2_HI, TAG_RTE_READ_FMT2_LO, TAG_RTE_READ_FMTA_STEP,
+    TAG_RTE_READ_FORMAT, TAG_RTE_READ_PC_HI, TAG_RTE_READ_PC_LO, TAG_RTE_READ_SR, TAG_RTR_READ_CCR,
+    TAG_RTR_READ_PC_HI, TAG_RTR_READ_PC_LO, TAG_RTS_PC_HI, TAG_RTS_PC_LO, TAG_SR_REFETCH,
+    TAG_STOP_WAIT, TAG_UNLK_POP_HI, TAG_UNLK_POP_LO, TAG_WRITEBACK,
 };
 use crate::microcode::MicroOp;
 
@@ -682,6 +682,14 @@ impl Cpu68000 {
                 // Execute lets the FetchIRC complete first so calc_ea_start()
                 // in TAG_FETCH_DST_EA reads the correct extension word.
                 self.micro_ops.push(MicroOp::Execute);
+            }
+            return;
+        }
+
+        // --- MOVES ($0E00-$0EBF): 68010+ only — illegal on M68000 ---
+        if (opcode & 0xFF00) == 0x0E00 && (opcode & 0xC0) != 0xC0 {
+            if !self.try_variant_decode(opcode) {
+                self.begin_group1_exception(4, self.instr_start_pc);
             }
             return;
         }
@@ -1821,7 +1829,13 @@ impl Cpu68000 {
                 // MAME); the 68020+ model writes only.
                 let is_move = (self.ir & 0xC000) == 0 && (self.ir & 0x3000) != 0;
                 let is_scc = (self.ir & 0xF0C0) == 0x50C0 && (self.ir & 0x0038) != 0x0008;
-                if is_move || (is_scc && !self.mc68000_timing()) {
+                let is_move_from_ccr = (self.ir & 0xFFC0) == 0x42C0;
+                let is_moves = (self.ir & 0xFF00) == 0x0E00 && (self.ir & 0xC0) != 0xC0;
+                if is_moves {
+                    self.begin_moves_transfer();
+                    return;
+                }
+                if is_move || is_move_from_ccr || (is_scc && !self.mc68000_timing()) {
                     self.followup_tag = TAG_EXECUTE;
                     self.micro_ops.push(MicroOp::Execute);
                     return;
@@ -3168,6 +3182,8 @@ impl Cpu68000 {
                 }
                 self.in_followup = false;
             }
+
+            TAG_MOVES_DONE => self.finish_moves_transfer(),
 
             // --- STOP (see `State::Stopped`) ---
             TAG_STOP_WAIT => {

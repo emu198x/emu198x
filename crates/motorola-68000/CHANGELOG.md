@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Carry out the operand transfer of `MOVES` for the MC68010 and later
 - Expose the internally rejected odd-address transfer as a diagnostic
   `AddressErrorObservation`, without claiming an external bus transfer
 - Add a binary `SingleStepTests/m68000` harness covering a 241,992-row

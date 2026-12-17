@@ -6,7 +6,8 @@
 
 use crate::addressing::AddrMode;
 use crate::alu::Size;
-use crate::cpu::{AluOp, BitOp, Cpu68000};
+use crate::bus::FunctionCode;
+use crate::cpu::{AluOp, BitOp, Cpu68000, TAG_MOVES_DONE};
 use crate::microcode::MicroOp;
 
 impl Cpu68000 {
@@ -62,6 +63,12 @@ impl Cpu68000 {
                     self.data = u32::from(val);
                 }
             }
+            return;
+        }
+
+        // MOVE from CCR to memory (68010+)
+        if (opcode & 0xFFC0) == 0x42C0 {
+            self.data = u32::from(self.regs.sr & 0x00FF);
             return;
         }
 
@@ -314,6 +321,80 @@ impl Cpu68000 {
         };
         if clocks > 0 {
             self.push_trailing_clocks(clocks);
+        }
+    }
+
+    /// The function code of a MOVES operand cycle, or `None` for any other.
+    ///
+    /// SFC and DFC hold three bits, and the bus type names only the four
+    /// address spaces Motorola defines. The others, and CPU space, are given
+    /// the data space of the current mode.
+    pub(crate) fn moves_function_code(&self) -> Option<FunctionCode> {
+        if !(self.in_followup && self.followup_tag == TAG_MOVES_DONE) {
+            return None;
+        }
+        let code = if self.variant_ext_word & 0x0800 != 0 {
+            self.regs.dfc
+        } else {
+            self.regs.sfc
+        };
+        Some(match code {
+            1 => FunctionCode::UserData,
+            2 => FunctionCode::UserProgram,
+            6 => FunctionCode::SupervisorProgram,
+            _ => FunctionCode::SupervisorData,
+        })
+    }
+
+    /// MOVES: the address is in `addr`. Queue the transfer its extension word
+    /// asks for. The clocks before it are Table 9-16's, placed as Moira does.
+    pub(crate) fn begin_moves_transfer(&mut self) {
+        if self.mc68010_timing() {
+            let clocks = match self.dst_mode {
+                Some(AddrMode::AddrIndPostInc(_)) => 8,
+                Some(
+                    AddrMode::AddrInd(_) | AddrMode::AddrIndPreDec(_) | AddrMode::AddrIndIndex(_),
+                ) => 6,
+                _ => 4,
+            };
+            self.micro_ops.push(MicroOp::Internal(clocks));
+        }
+        self.followup_tag = TAG_MOVES_DONE;
+        if self.variant_ext_word & 0x0800 != 0 {
+            // Read the register only now: MOVES An,(An)+ and MOVES An,-(An)
+            // store the address register's new value.
+            let reg = usize::from((self.variant_ext_word >> 12) & 7);
+            self.data = if self.variant_ext_word & 0x8000 != 0 {
+                self.regs.a(reg)
+            } else {
+                self.regs.d[reg]
+            };
+            self.queue_write_ops(self.size);
+        } else {
+            self.queue_read_ops(self.size);
+        }
+        self.micro_ops.push(MicroOp::Execute);
+    }
+
+    /// MOVES: put a value read from memory in its register. An address
+    /// register takes it sign-extended. No flags change.
+    pub(crate) fn finish_moves_transfer(&mut self) {
+        self.in_followup = false;
+        if self.variant_ext_word & 0x0800 != 0 {
+            return;
+        }
+        let reg = usize::from((self.variant_ext_word >> 12) & 7);
+        let value = self.data;
+        if self.variant_ext_word & 0x8000 != 0 {
+            let value = match self.size {
+                Size::Byte => value as u8 as i8 as i32 as u32,
+                Size::Word => value as u16 as i16 as i32 as u32,
+                Size::Long => value,
+            };
+            self.regs.set_a(reg, value);
+        } else {
+            let mask = self.size.mask();
+            self.regs.d[reg] = (self.regs.d[reg] & !mask) | (value & mask);
         }
     }
 

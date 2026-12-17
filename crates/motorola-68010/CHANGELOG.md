@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Add `MOVES`, and `MOVE` from CCR to memory
+
 ### Fixed
 
 - Make `MOVE` from SR privileged, as the MC68010 and its successors have it
