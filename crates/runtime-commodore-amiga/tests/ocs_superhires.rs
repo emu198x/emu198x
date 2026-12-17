@@ -32,10 +32,10 @@ fn render(rom: &[u8], adf: Vec<u8>) -> Vec<u8> {
 }
 
 #[test]
-#[ignore = "FIXTURE: needs Kickstart 1.3 and the pinned vAmigaTS ddf1sh and ddf2sh ADFs"]
+#[ignore = "FIXTURE: set EMU198X_OCS_SHRES_FIXTURES to a folder with kick13.rom and the vAmigaTS ddf1sh.adf and ddf2sh.adf"]
 fn ocs_ignores_superhires_writes_in_the_copper_list() {
     let root = PathBuf::from(
-        env::var_os("EMU198X_OCS_SHRES_FIXTURES").expect("set the fixture directory"),
+        env::var_os("EMU198X_OCS_SHRES_FIXTURES").expect("set EMU198X_OCS_SHRES_FIXTURES to a folder with kick13.rom and the vAmigaTS Denise/Modes/superhires ddf1sh.adf and ddf2sh.adf"),
     );
     let rom = fs::read(root.join("kick13.rom")).expect("read Kickstart 1.3");
     assert_eq!(
