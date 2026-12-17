@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Shared distribution consumed by both public sites. Firmware-free unless
 // EMU198X_SPECTRUM_48K_ROM names the genuine Sinclair 48K ROM, which is then
-// compiled into the Spectrum module's wasm (never copied as a file).
+// compiled into the two Spectrum modules' wasm (never copied as a file).
 import {execFileSync} from 'node:child_process';
 import {cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -18,10 +18,11 @@ const families=['spectrum','commodore','nes','game-boy'];
 // Verified before anything is built, so a wrong image fails fast and loudly.
 const spectrumRom=spectrum48kRom();
 const bundledSpectrum48k=Boolean(spectrumRom);
-// Only the legacy Spectrum crate serves the 48K model; its `bundled-rom`
-// feature embeds the image. Every other module stays bring-your-own.
+// Two modules serve the 48K boards: the legacy Spectrum crate runs the default
+// model and the fleet's Spectrum family runs the others. A `bundled-rom` feature
+// embeds the image in each. Every other module stays bring-your-own.
 const bundleEnv=bundledSpectrum48k?{...process.env,EMU198X_SPECTRUM_48K_ROM:path.resolve(spectrumRom)}:process.env;
-if(bundledSpectrum48k)console.log('Browser player: embedding the verified Sinclair 48K ROM in the Spectrum module.');
+if(bundledSpectrum48k)console.log('Browser player: embedding the verified Sinclair 48K ROM in the Spectrum modules.');
 const buildRoot=path.join(root,'target'); mkdirSync(buildRoot,{recursive:true});
 const stage=mkdtempSync(path.join(buildRoot,'browser-player-'));
 try {
@@ -46,11 +47,13 @@ try {
   const fleetFamilies=catalogue.map(entry=>entry.family);
   for(const family of fleetFamilies) {
     const out=path.join(stage,'modules',family), name='emu198x_fleet_web';
+    const bundles=bundledSpectrum48k && family==='sinclair-zx-spectrum';
+    const features=bundles?`${family},bundled-rom`:family, env=bundles?bundleEnv:process.env;
     if(process.env.WASM_BINDGEN) {
-      execFileSync('cargo',['build','--locked','--release','--lib','-p','emu198x-fleet-web','--no-default-features','--features',family,'--target','wasm32-unknown-unknown'],{cwd:root,stdio:'inherit'});
+      execFileSync('cargo',['build','--locked','--release','--lib','-p','emu198x-fleet-web','--no-default-features','--features',features,'--target','wasm32-unknown-unknown'],{cwd:root,stdio:'inherit',env});
       const target=path.resolve(root,process.env.CARGO_TARGET_DIR || 'target');
       execFileSync(process.env.WASM_BINDGEN,[path.join(target,'wasm32-unknown-unknown/release',`${name}.wasm`),'--target','web','--out-dir',out],{stdio:'inherit'});
-    } else execFileSync('wasm-pack',['build',path.join(root,'crates/emu198x-fleet-web'),'--target','web','--release','--out-dir',out,'--no-pack','--no-opt','--','--no-default-features','--features',family],{cwd:root,stdio:'inherit'});
+    } else execFileSync('wasm-pack',['build',path.join(root,'crates/emu198x-fleet-web'),'--target','web','--release','--out-dir',out,'--no-pack','--no-opt','--','--no-default-features','--features',features],{cwd:root,stdio:'inherit',env});
     for(const file of [`${name}.d.ts`,`${name}_bg.wasm.d.ts`,'package.json','.gitignore'])rmSync(path.join(out,file),{force:true});
   }
   cpSync(path.join(root,'LICENSE'),path.join(stage,'LICENSE.txt'));

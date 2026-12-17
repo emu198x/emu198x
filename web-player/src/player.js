@@ -11,9 +11,9 @@ const listen = (target, type, handler) => target.addEventListener(type, handler,
 let disposed = false, animation;
 const variant=system.variants?.find(entry=>entry.id===(system.selectedVariant || system.defaultVariant));
 const fleet=system.kind==='fleet' || (variant && variant.id!==system.defaultVariant);
-// Only the Spectrum 48K can carry bundled firmware, and only in a build that
+// Only the 48K Spectrums can carry bundled firmware, and only in a build that
 // embedded the verified ROM in its wasm; the catalogue says which.
-const bundledFirmware=!fleet && system.kind==='spectrum' && Boolean(variant?.firmware?.some(entry=>entry.bundled));
+const bundledFirmware=system.kind==='spectrum' && Boolean(variant?.firmware?.some(entry=>entry.bundled));
 const cartridge = system.console ?? ['nes','game-boy'].includes(system.kind);
 let keymap={};
 const slots=fleet ? variant.slots : [];
@@ -134,7 +134,7 @@ async function startMachine(propagateErrors = false) {
       data.error ? request.reject(new Error(data.error)) : request.resolve(data.result);
     };
     worker.onerror = event => { if(current === generation) { stop(); status(event.message || 'Emulator failed to load. Please restart.',true); } };
-    const bootArgs=[system.kind,roms,media,audioContext?.sampleRate || 48000,fleet ? {family:system.family,id:variant.id} : null];
+    const bootArgs=[system.kind,roms,media,audioContext?.sampleRate || 48000,fleet ? {family:system.family,id:variant.id,...(bundledFirmware && {bundled:true})} : null];
     const boot=await rpc('boot',...bootArgs);
     sessionSeed=bootArgs; mounted={}; if(media)rememberMedia(media);
     await persistence.remember(roms);
@@ -266,7 +266,7 @@ canvas.setAttribute('aria-label',`${system.name} screen. ${system.help}`);
 const sizes = {'game-boy':[160,144],nes:[256,240],spectrum:[352,296],c64:[416,312],amiga:[768,576]};
 [canvas.width,canvas.height]=sizes[system.kind] || [640,480];
 $('media').accept=fleet ? slot()?.accept || '' : system.media; $('media').required=cartridge;
-$('pad').hidden=!cartridge; $('firmware-settings').hidden=fleet ? !variant.firmware.length : cartridge || bundledFirmware;
+$('pad').hidden=!cartridge; $('firmware-settings').hidden=bundledFirmware || (fleet ? !variant.firmware.length : cartridge);
 $('choose-media').hidden=cartridge || (fleet && !slots.length);
 $('begin').textContent=cartridge ? 'Choose a cartridge' : (fleet && !variant.firmware.length) || bundledFirmware ? 'Start' : 'Choose ROM files';
 $('choose-media').textContent=cartridge ? 'Change cartridge' : system.kind==='amiga' ? 'Choose disk' : 'Choose program or disk';
@@ -304,7 +304,7 @@ if(fleet) {
     $('tape-controls').hidden=false;
     for(const [id,playing] of [['tape-play',true],['tape-stop',false]])$(id).onclick=async()=>{try {await rpc('transport',tape.id,playing);status(playing?'Tape playing.':'Tape stopped.');}catch(error){status(String(error),true);}};
   }
-  for(const firmware of variant.firmware){const input=firmwareInput(firmware.id,firmware.display_name+(firmware.optional && !firmware.display_name.includes('optional')?' (optional)':''),firmware.optional);if(firmware.accept)input.accept=firmware.accept;}
+  if(!bundledFirmware)for(const firmware of variant.firmware){const input=firmwareInput(firmware.id,firmware.display_name+(firmware.optional && !firmware.display_name.includes('optional')?' (optional)':''),firmware.optional);if(firmware.accept)input.accept=firmware.accept;}
   for(const entry of slots) { const option=document.createElement('option'); option.value=entry.id; option.textContent=entry.display_name; $('slot').append(option); }
   $('slot-label').hidden=slots.length<2;
   $('slot').onchange=()=>{ exampleMedia=undefined; $('media').value=''; $('media').accept=slot()?.accept || ''; persistence?.mediaChanged(); status('Choose media for this slot.'); };

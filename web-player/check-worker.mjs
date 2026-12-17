@@ -6,6 +6,7 @@ import {pathToFileURL,fileURLToPath} from 'node:url';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
+import {BUNDLED_48K_MODELS} from './catalogue.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const dist=path.resolve(process.argv[2] || '/private/tmp/198x/browser-player');
 const read=file=>new Uint8Array(readFileSync(file));
@@ -28,6 +29,20 @@ function printSevenTape() {
  const program=[0x00,0x0a,0x09,0x00,0xf5,0x37,0x0e,0x00,0x00,0x07,0x00,0x00,0x0d];
  const header=[0x00,...[...'probe     '].map(c=>c.charCodeAt(0)),program.length,0,10,0,program.length,0];
  return new Uint8Array([...block(0x00,header),...block(0xff,program)]);
+}
+// What a Spectrum shows once its ROM has started: how much of the screen is ink.
+// With no firmware sent, only an included ROM can put the copyright line there.
+async function startupInk(variant) {
+ const worker=new Worker(bootstrap,{eval:true,workerData:pathToFileURL(path.join(dist,'worker.js')).href});
+ let waiting; worker.on('error',error=>waiting?.reject(error));
+ worker.on('message',({result,error})=>error?waiting.reject(new Error(error)):waiting.resolve(result));
+ const rpc=(command,...args)=>new Promise((resolve,reject)=>{waiting={resolve,reject};worker.postMessage({id:1,command,args});});
+ try {
+  await rpc('boot','spectrum',{},null,48000,variant);
+  let frame;for(let i=0;i<200;i++)frame=await rpc('step');
+  let ink=0;for(let i=0;i<frame.pixels.length;i+=4)if(frame.pixels[i]+frame.pixels[i+1]+frame.pixels[i+2]<96)ink++;
+  return ink;
+ } finally {await worker.terminate();}
 }
 async function check(kind,roms,media) {
  const worker=new Worker(bootstrap,{eval:true,workerData:pathToFileURL(path.join(dist,'worker.js')).href});
@@ -80,9 +95,20 @@ async function check(kind,roms,media) {
 await check('game-boy',{}, {format:'gb',bytes:fixture('nintendo-game-boy-logo.gb')});
 await check('nes',{}, {format:'nes',bytes:fixture('nintendo-nes-logo.nes')});
 if(process.env.SPECTRUM_ROM)await check('spectrum',{rom:read(process.env.SPECTRUM_ROM)},null);
-// A build with the 48K ROM embedded must start the Spectrum with no firmware sent.
+// A build with the 48K ROM embedded must start every 48K board with no firmware
+// sent, and must still refuse a model that is not marked.
 const spectrum=JSON.parse(readFileSync(path.join(dist,'catalog.json'))).find(entry=>entry.id==='sinclair-zx-spectrum');
-if(spectrum.variants.find(variant=>variant.id==='spectrum_issue3_48k').firmware.some(firmware=>firmware.bundled))await check('spectrum',{},null);
+if(spectrum.variants.find(variant=>variant.id==='spectrum_issue3_48k').firmware.some(firmware=>firmware.bundled)) {
+ await check('spectrum',{},null);
+ const marked=spectrum.variants.filter(variant=>variant.firmware.some(firmware=>firmware.bundled)).map(variant=>variant.id);
+ assert.deepEqual(marked.toSorted(),BUNDLED_48K_MODELS.toSorted(),'a 48K model is missing from the catalogue');
+ const family=spectrum.family;
+ const banner=await startupInk(null);
+ assert(banner>0,'the 48K shows no copyright line');
+ for(const id of marked)assert.equal(await startupInk({family,id,bundled:true}),banner,`${id} does not reach the copyright line`);
+ await assert.rejects(startupInk({family,id:'spectrum_issue3_16k'}),/firmware|rom/i);
+ console.log(`spectrum: ${marked.length} 48K models start with the included ROM; the 16K asks for its own`);
+}
 if(process.env.AMIGA_ROM)await check('amiga',{kickstart:read(process.env.AMIGA_ROM)},null);
 if(process.env.C64_ROM_DIR)await check('c64',Object.fromEntries(['kernal','basic','chargen'].map((name,i)=>[name,read(path.join(process.env.C64_ROM_DIR,['kernal_generic.rom','basic_generic.rom','chargen_openroms.rom'][i]))]).concat([['drive',new Uint8Array()]])),null);
 // Independently produced native checkpoints, same input schedule on WASM.
