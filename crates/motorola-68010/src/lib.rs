@@ -22,7 +22,7 @@
 //!
 //! # Deferred surface
 //!
-//! Loop-mode timing, external `BKPT` acknowledge and restartable Format
+//! Loop-mode timing, a debugger's answer to `BKPT` and restartable Format
 //! `$8` bus-error frames remain unimplemented.
 
 pub mod cpu;

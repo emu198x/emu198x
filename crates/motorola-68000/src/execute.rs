@@ -82,12 +82,16 @@ impl Cpu68000 {
 
         // TAS: test byte, set flags, then set bit 7 (must be before TST).
         // In memory the 68000 holds the bus for two clocks between the read
-        // and the write of its read-modify-write cycle (10 clocks).
+        // and the write of its read-modify-write cycle (10 clocks). The 68010
+        // spends clocks on the address and after the prefetch instead.
         if (opcode & 0xFFC0) == 0x4AC0 {
             let val = self.dst_val & 0xFF;
             self.set_flags_logic(val, Size::Byte);
             self.data = val | 0x80;
-            if self.mc68000_timing() && !matches!(self.dst_mode, Some(AddrMode::DataReg(_))) {
+            if self.mc68000_timing()
+                && !self.mc68010_timing()
+                && !matches!(self.dst_mode, Some(AddrMode::DataReg(_)))
+            {
                 self.micro_ops.push(MicroOp::Internal(2));
             }
             return;
@@ -108,8 +112,9 @@ impl Cpu68000 {
                 0x00
             };
             // Scc Dn takes two more clocks when the condition is true
-            // (6 rather than 4).
+            // (6 rather than 4), except on the 68010.
             if self.mc68000_timing()
+                && !self.mc68010_timing()
                 && self.data != 0
                 && matches!(self.dst_mode, Some(AddrMode::DataReg(_)))
             {
@@ -192,6 +197,9 @@ impl Cpu68000 {
                     // Don't set in_followup=false here — let TAG_WRITEBACK
                     // handle the clean exit so the instruction-end FetchIRC runs.
                     return;
+                }
+                if self.mc68010_timing() && matches!(self.bit_op, BitOp::Bclr) {
+                    self.micro_ops.push(MicroOp::Internal(2));
                 }
                 self.data = match self.bit_op {
                     BitOp::Btst => unreachable!(),
@@ -294,6 +302,9 @@ impl Cpu68000 {
     ///   for a long from memory, and 2 for CMPA whatever the source.
     ///
     /// Byte and word operations into Dn spend none.
+    ///
+    /// The MC68010 is shorter, and mostly spends them before its final prefetch
+    /// (Tables 9-6 and 9-8, and Moira): see `push_mc68010_alu_register_clocks`.
     fn push_alu_register_clocks(&mut self) {
         if !self.mc68000_timing() {
             return;
@@ -310,6 +321,15 @@ impl Cpu68000 {
             Some(AddrMode::DataReg(_) | AddrMode::AddrReg(_) | AddrMode::Immediate)
         );
         let is_cmp = matches!(self.alu_op, AluOp::Cmp);
+        if self.mc68010_timing() {
+            self.push_mc68010_alu_register_clocks(
+                is_cmp,
+                immediate_group,
+                quick_group,
+                register_source,
+            );
+            return;
+        }
         let clocks = match self.dst_mode {
             Some(AddrMode::AddrReg(_)) if is_cmp => 2,
             Some(AddrMode::AddrReg(_)) if self.size == Size::Word || register_source => 4,
@@ -321,6 +341,75 @@ impl Cpu68000 {
         };
         if clocks > 0 {
             self.push_trailing_clocks(clocks);
+        }
+    }
+
+    /// The MC68010's share of [`Self::push_alu_register_clocks`].
+    ///
+    /// An address register takes the MC68000's clocks. A long into a data
+    /// register takes two, except that CMPI takes none, and nor does CMP from
+    /// memory. ADDQ and SUBQ keep the MC68000's four.
+    ///
+    /// The manual prints 4 clocks for ADDQ.W #,An, 6 for ADDA.L from a
+    /// register, and 2 more than this for CMP.L from memory. Photographs of an
+    /// MC68010 in an A500 show the figures used here (vAmigaTS ADDQ3w, ADDA1l,
+    /// ADDA2l, CMP1l and CMP2l).
+    fn push_mc68010_alu_register_clocks(
+        &mut self,
+        is_cmp: bool,
+        immediate: bool,
+        quick: bool,
+        register_source: bool,
+    ) {
+        let long = self.size == Size::Long;
+        let clocks = match self.dst_mode {
+            Some(AddrMode::AddrReg(_)) if quick => 4,
+            Some(AddrMode::DataReg(_)) if quick => 4 * u8::from(long),
+            Some(AddrMode::AddrReg(_)) if is_cmp => 2,
+            Some(AddrMode::AddrReg(_)) => 2 + 2 * u8::from(!long || register_source),
+            Some(AddrMode::DataReg(_)) if is_cmp => {
+                2 * u8::from(long && register_source && !immediate)
+            }
+            Some(AddrMode::DataReg(_)) if long => 2,
+            _ => 0,
+        };
+        if clocks == 0 {
+        } else if immediate || quick {
+            self.push_trailing_clocks(clocks);
+        } else {
+            self.micro_ops.push(MicroOp::Internal(clocks));
+        }
+    }
+
+    /// Whether this is a single-operand instruction that only writes its
+    /// memory operand on the MC68010: CLR, Scc, and MOVE from SR or CCR.
+    pub(crate) fn mc68010_writes_only(&self) -> bool {
+        let opcode = self.ir;
+        (opcode & 0xFF00) == 0x4200
+            || (opcode & 0xFFC0) == 0x40C0
+            || ((opcode & 0xF0C0) == 0x50C0 && (opcode & 0x0038) != 0x0008)
+    }
+
+    /// Queue the clocks the MC68010 adds to a memory address it does not read
+    /// from first. The manual's "no fetch" column (Table 9-1) is longer than
+    /// the address's own extension words and -(An)'s two clocks by this much.
+    /// CLR has its own table (9-10), where only an index costs more.
+    pub(crate) fn push_mc68010_address_clocks(&mut self) {
+        let opcode = self.ir;
+        let is_tas = (opcode & 0xFFC0) == 0x4AC0;
+        if !self.mc68010_timing() || !(is_tas || self.mc68010_writes_only()) {
+            return;
+        }
+        let is_clr = (opcode & 0xFF00) == 0x4200 && (opcode & 0xC0) != 0xC0;
+        let clocks = match self.dst_mode {
+            Some(AddrMode::AddrIndIndex(_)) => 2,
+            _ if is_clr => 0,
+            Some(AddrMode::AddrInd(_) | AddrMode::AddrIndPreDec(_)) => 2,
+            Some(AddrMode::AddrIndPostInc(_)) => 4,
+            _ => 0,
+        };
+        if clocks > 0 {
+            self.micro_ops.push(MicroOp::Internal(clocks));
         }
     }
 
@@ -489,7 +578,31 @@ impl Cpu68000 {
                     let is_move = (opcode & 0xC000) == 0 && (opcode & 0x3000) != 0;
                     let is_tas = (opcode & 0xFFC0) == 0x4AC0;
                     let predecrement = matches!(self.dst_mode, Some(AddrMode::AddrIndPreDec(_)));
-                    if (is_move && !predecrement) || is_tas {
+                    let is_clr = (opcode & 0xFF00) == 0x4200 && (opcode & 0xC0) != 0xC0;
+                    if self.mc68010_timing() && is_tas {
+                        self.queue_write_ops(self.size);
+                        self.push_trailing_clocks(2);
+                    } else if self.mc68010_timing()
+                        && is_clr
+                        && matches!(
+                            self.dst_mode,
+                            Some(
+                                AddrMode::AddrInd(_)
+                                    | AddrMode::AddrIndPostInc(_)
+                                    | AddrMode::AddrIndPreDec(_)
+                            )
+                        )
+                    {
+                        // CLR writes before its final prefetch unless the
+                        // address had extension words, and puts a long's low
+                        // word first only for -(An) (Moira).
+                        if predecrement && self.size == Size::Long {
+                            self.micro_ops.push(MicroOp::WriteLongLo);
+                            self.micro_ops.push(MicroOp::WriteLongHi);
+                        } else {
+                            self.queue_write_ops(self.size);
+                        }
+                    } else if (is_move && !predecrement) || is_tas {
                         self.queue_write_ops(self.size);
                         if self.move_refills_after_write() {
                             self.micro_ops.push(MicroOp::FetchIRC);
