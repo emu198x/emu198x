@@ -140,8 +140,8 @@ repository does, and `publish-crates.yml` and `release-plz.toml` are gone. So
 this repository has one release, one version and one release pull request
 again, and the amendment below is history.
 
-`emu198x-esp-at-modem` is the one publishable crate left. Nothing releases it
-from here; it is moving to `emu198x/esp-at-modem`.
+`emu198x-esp-at-modem`, the last publishable crate here, moved to
+[`emu198x/esp-at-modem`](https://github.com/emu198x/esp-at-modem) the same day.
 
 ## Amendment 2026-12-15: release-plz for the independently versioned crates
 

@@ -138,10 +138,10 @@ This is worth doing even if the rest waits: it stops the false versions.
 - **Gate:** every package gives the same named test results before and after,
   and no accuracy corpus result changes.
 
-One loose end: `emu198x-esp-at-modem` is publishable and still lives here, on
-the suite's version, but nothing releases it: crates.io has 0.53.3. The
-published C64 and VIC-20 crates use it, so it belongs to neither. It is moving
-to `emu198x/esp-at-modem`.
+`emu198x-esp-at-modem` was publishable too, but nothing released it. The
+published C64 and VIC-20 crates use it, so it belongs to neither, and it moved
+to [`emu198x/esp-at-modem`](https://github.com/emu198x/esp-at-modem) on
+2026-12-17.
 
 ## Afterwards
 

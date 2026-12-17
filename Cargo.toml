@@ -48,7 +48,6 @@ members = [
     "crates/emu198x-atari-7800",
     "crates/emu198x-atari-800xl",
     "crates/emu198x-atari-st",
-    "crates/emu198x-esp-at-modem",
     "crates/emu198x-commodore-pet",
     "crates/emu198x-commodore-vic-20",
     "crates/emu198x-jupiter-ace",
@@ -253,9 +252,3 @@ inherits = "release"
 # 6000-frame headless 48K run measured within noise (19.3 s vs 18.9 s).
 # codegen-units = 1 stays: raising it added CPU (87 s) and 25% binary size.
 lto = false
-
-# The published C64 and VIC-20 crates depend on the ESP AT modem, which this workspace
-# still holds. Without this, two copies at one version would make `-p`
-# ambiguous.
-[patch.crates-io]
-emu198x-esp-at-modem = { path = "crates/emu198x-esp-at-modem" }

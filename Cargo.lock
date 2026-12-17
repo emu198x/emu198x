@@ -1690,7 +1690,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-esp-at-modem"
-version = "0.53.3"
+version = "0.53.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c029674898a7bcaede6254a4295e4a026e837493d100c8b254230bbf2f248564"
 dependencies = [
  "serde_json",
 ]
