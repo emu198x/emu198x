@@ -60,6 +60,16 @@ For write DMA:
 The second `DSKLEN` arm starts a new transfer, clears stale FIFO contents and
 selects the new direction.
 
+Agnus admits a disk cell one CCK before it services it. A processor that is
+not synchronised to C1, such as the A1200's 68EC020, can re-arm `DSKLEN` in
+between, so Paula may have no word to give or take when the cell arrives. The
+cell still belongs to disk DMA and stays closed to the CPU, but nothing moves:
+no chip-RAM write, no length count and no `DSKPT` advance. No primary source
+covers this case. vAmiga, which checks its FIFO at the cell itself, moves
+nothing when the FIFO is empty; WinUAE skips the memory access but still
+advances the pointer. The rule above, that `DSKPT` advances only after an
+accepted transfer, settles the difference.
+
 The FIFO and transfer state from which the request mask is derived, plus the
 record of whether disk DMA actually used the current CCK, are serialized
 machine state. The actual-use latch remains valid across both CPU phases of
