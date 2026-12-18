@@ -8,8 +8,9 @@ broadcast, with each part testing something:
 - **The edge** of black and white squares marks the last pixel the machine
   draws on each side.
 - **The colours** are the machine's own. The SG-1000 and Sord M5 show all 15 they
-  have, and the Master System 52 of its 64. The rest show a spread of hues, from
-  dark to pale.
+  have, and the Master System 52 of its 64. The NES shows six hues, as much as
+  its four palettes allow, and the original Game Boy its four greys. The rest
+  show a spread of hues, from dark to pale.
 - **The greys** step evenly, as many as the machine can make.
 - **The lines** get narrower from right to left, down to single pixels.
 
@@ -25,6 +26,8 @@ The wordmark is the Emu198x artwork, sampled once for each width in
 | `sega-mega-drive.gen` | Mega Drive, Genesis | Three palettes in turn; names itself from the region |
 | `nintendo-snes.sfc` | SNES, Super Famicom | Eight HDMA channels, a new colour on every line |
 | `snk-neo-geo.zip` | Neo Geo AES | A palette for every tile that wants one |
+| `nintendo-nes.nes` | NES | One of four palettes for each 16-pixel square |
+| `nintendo-game-boy.gb` | Game Boy, Game Boy Color and Advance | Greys, or eight palettes with half refilled for each row |
 
 ## Building them
 
@@ -56,3 +59,6 @@ The comparison finds the card in the screenshot and checks every pixel of it
 against the drawing: each part must be one colour wherever it appears. It doesn't
 judge whether that colour is the right one. The Sord M5 needs about 400 frames
 and the Neo Geo 900, because their own ROMs run first.
+
+The Game Boy card carries no Nintendo logo, so where a Game Boy boot ROM is
+installed, start it with `--skip-boot-rom`.
