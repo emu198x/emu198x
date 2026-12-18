@@ -422,6 +422,210 @@ def mega_drive() -> bytes:
 
 
 # --------------------------------------------------------------------------
+# Game Boy
+# --------------------------------------------------------------------------
+
+GAME_BOY = Card(160, 144, 1, mark=128, band=48, columns=8, greys=4, column_width=16)
+
+
+def game_boy_tile(tile: Indices) -> bytes:
+    return bytes(planes(row, plane) for row in tile for plane in range(2))
+
+
+def pack(sets: Iterable[frozenset[int]], size: int) -> list[list[int]]:
+    """Palettes of `size` colours enough for every tile, the fullest first."""
+    palettes: list[list[int]] = []
+    for wanted in sorted(set(sets), key=lambda s: (-len(s), sorted(s))):
+        for palette in palettes:
+            if len(set(palette) | wanted) <= size:
+                palette += sorted(wanted - set(palette))
+                break
+        else:
+            palettes.append(sorted(wanted))
+    return palettes
+
+
+def game_boy() -> bytes:
+    card = GAME_BOY
+    pixels = card.draw("GAME BOY")
+    chart = hue_chart(card.columns, card.chart_rows)
+    # The background is the darker grey, as on the PM5544 card, so that the
+    # greys' palette holds it, and the grid is white, as the circle's edge is.
+    named = {
+        "black": (0, 0, 0), "hatch": (10, 10, 10), "grid": (31, 31, 31),
+        "white": (31, 31, 31), "emu": (2, 22, 28), "198x": (31, 25, 0),
+    }  # fmt: skip
+
+    def rgb(role: Role) -> tuple[int, int, int]:
+        match role:
+            case Bar():
+                red, green, blue = levels(chart(role), 31)
+                return red, green, blue
+            case Grey(step):
+                return (round(step * 31 / 3),) * 3
+            case _:
+                return named[role]
+
+    def shade(role: Role) -> int:
+        """The grey for a role on the original, darkest 3."""
+        match role:
+            case "emu":
+                return 2
+            case "198x":
+                return 1
+            case _:
+                light = sum(a * b for a, b in zip(rgb(role), (0.3, 0.59, 0.11)))
+                return 3 - round(light / 31 * 3)
+
+    def colour(role: Role) -> int:
+        red, green, blue = rgb(role)
+        return blue << 10 | green << 5 | red
+
+    grey = Tiles(game_boy_tile, 255)
+    grey_map = [0] * (32 * 18)
+    for x, y, cell in cells(pixels):
+        grey_map[y * 32 + x] = grey.number([[shade(r) for r in row] for row in cell])
+
+    # In colour: tiles without the chart keep their palettes all frame; the
+    # chart's rows take theirs from two sets in turn.
+    sets = {
+        (x, y): frozenset(colour(role) for row in cell for role in row)
+        for x, y, cell in cells(pixels)
+    }
+    rows = range(1, 1 + card.chart_rows)
+    in_chart = {
+        (x, y)
+        for x, y, cell in cells(pixels)
+        if y in rows and any(isinstance(role, Bar) for row in cell for role in row)
+    }
+    fixed = pack((s for at, s in sets.items() if at not in in_chart), 4)
+    by_row = [pack((sets[at] for at in in_chart if at[1] == y), 4) for y in rows]
+    each = max(len(palettes) for palettes in by_row)
+    if len(fixed) + 2 * each > 8:
+        raise SystemExit(f"{len(fixed)} + 2 x {each} palettes; there is room for 8")
+
+    def first(row: int) -> int:
+        return len(fixed) + row % 2 * each
+
+    tiles = Tiles(game_boy_tile, 255)
+    screen, choices = [0] * (32 * 18), [0] * (32 * 18)
+    for x, y, cell in cells(pixels):
+        if (x, y) in in_chart:
+            row = y - 1
+            group = by_row[row]
+            number = next(n for n, p in enumerate(group) if sets[x, y] <= set(p))
+            palette, number = group[number], first(row) + number
+        else:
+            number = next(n for n, p in enumerate(fixed) if sets[x, y] <= set(p))
+            palette = fixed[number]
+        index = [[palette.index(colour(role)) for role in line] for line in cell]
+        screen[y * 32 + x] = tiles.number(index)
+        choices[y * 32 + x] = number
+
+    def words(palettes: list[list[int]], count: int) -> bytes:
+        padded = [p + [0] * (4 - len(p)) for p in palettes]
+        padded += [[0] * 4] * (count - len(palettes))
+        return b"".join(struct.pack("<4H", *p) for p in padded)
+
+    colours = b"".join(
+        words(group, size)
+        for group, size in ((fixed, len(fixed)), (by_row[0], each), (by_row[1], each))
+    )
+    schedule = b""
+    for row in range(2, card.chart_rows):
+        data = words(by_row[row], each)
+        for chunk in range(0, len(data), 4):
+            line = 8 + (row - 1) * 8 + chunk // 4
+            schedule += (
+                bytes([line, 0x80 | first(row) * 8 + chunk]) + data[chunk : chunk + 4]
+            )
+    files = {
+        "grey-map.bin": bytes(grey_map),
+        "grey-tiles.bin": grey.data(),
+        "colour-map.bin": bytes(screen),
+        "colour-palettes.bin": bytes(choices),
+        "colours.bin": colours.ljust(64, b"\0"),
+        "schedule.bin": schedule + b"\xff",
+        "colour-tiles.bin": tiles.data(),
+    }
+    image = bytearray(assemble("game-boy.asm", files, "--dialect", "rgbasm"))
+    if len(image) > 0x8000:
+        raise SystemExit(f"the Game Boy program is {len(image)} bytes")
+    image = image.ljust(0x8000, b"\0")
+    image[0x134:0x13B] = b"EMU198X"
+    image[0x143] = 0x80  # in colour where the machine has it, in grey where not
+    # No Nintendo logo: start it with --skip-boot-rom where a boot ROM is installed.
+    image[0x14D] = -sum(b + 1 for b in image[0x134:0x14D]) & 0xFF
+    return bytes(image)
+
+
+# --------------------------------------------------------------------------
+# NES
+# --------------------------------------------------------------------------
+
+NES = Card(256, 240, 8 / 7, mark=160, band=48, columns=12, greys=4, column_width=16)
+# Every 16-pixel square takes one of four palettes of three colours, and black
+# behind them all. The chart's six hues share them with white, which the
+# circle's edge and the grid need wherever a square meets them.
+NES_PALETTES = [
+    [0x00, 0x10, 0x30],  # greys
+    [0x30, 0x2C, 0x28],  # the wordmark, whose two colours are hues as well
+    [0x30, 0x16, 0x1A],
+    [0x30, 0x12, 0x14],
+]
+NES_HUES = [0x16, 0x28, 0x1A, 0x2C, 0x12, 0x14]  # red round to magenta
+NES_NAMED = {"black": 0x0F, "hatch": 0x0F, "grid": 0x30, "white": 0x30}
+
+
+def nes_colour(role: Role) -> int:
+    match role:
+        case Bar(column, _):
+            return NES_HUES[column // 2]
+        case Grey(step):
+            return (0x0F, 0x00, 0x10, 0x30)[step]
+        case "emu":
+            return 0x2C
+        case "198x":
+            return 0x28
+        case _:
+            return NES_NAMED[role]
+
+
+def nes_tile(tile: Indices) -> bytes:
+    return bytes(planes(row, plane) for plane in range(2) for row in tile)
+
+
+def nes() -> bytes:
+    pixels = NES.draw("NES")
+    tiles = Tiles(nes_tile, 256)
+    screen, choices = [0] * 960, [0] * 64
+    for x, y, block in cells(pixels, 16):
+        wanted = {nes_colour(role) for row in block for role in row} - {0x0F}
+        for number, palette in enumerate(NES_PALETTES):
+            if wanted <= set(palette):
+                break
+        else:
+            raise SystemExit(f"no NES palette has {sorted(wanted)}, at {x},{y}")
+        choices[y // 2 * 8 + x // 2] |= number << (y % 2 * 4 + x % 2 * 2)
+        index = {0x0F: 0} | {colour: at + 1 for at, colour in enumerate(palette)}
+        for down in (0, 8):
+            for across in (0, 8):
+                tile = [
+                    [index[nes_colour(role)] for role in row[across : across + 8]]
+                    for row in block[down : down + 8]
+                ]
+                at = (y * 2 + down // 8) * 32 + x * 2 + across // 8
+                screen[at] = tiles.number(tile)
+    colours = bytes(c for palette in NES_PALETTES for c in [0x0F, *palette])
+    files = {
+        "colours.bin": colours,
+        "map.bin": bytes(screen + choices),
+        "tiles.bin": tiles.data().ljust(0x2000, b"\0"),
+    }
+    return assemble("nes.s", files, "--dialect", "ca65")
+
+
+# --------------------------------------------------------------------------
 # Super Nintendo
 # --------------------------------------------------------------------------
 
@@ -640,6 +844,8 @@ CARDS: dict[str, tuple[Callable[[], bytes], list[tuple[Card, str]]]] = {
         [(MEGA_DRIVE, "MEGA DRIVE"), (MEGA_DRIVE, "GENESIS")],
     ),
     "nintendo-snes.sfc": (snes, [(SNES, "SNES / SUPER FAMICOM")]),
+    "nintendo-nes.nes": (nes, [(NES, "NES")]),
+    "nintendo-game-boy.gb": (game_boy, [(GAME_BOY, "GAME BOY")]),
 }
 
 
