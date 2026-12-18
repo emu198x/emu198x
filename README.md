@@ -174,9 +174,6 @@ cargo run --release -p emu198x-amiga -- --model a1200 --kickstart kick31a1200.ro
 # Game Boy windowed
 cargo run --release -p emu198x-game-boy -- game.gb
 
-# Dragon 32
-cargo run --release -p emu198x-dragon -- --rom ~/.emu198x/roms/dragon/dragon32.rom --tape game.cas --autoload --video crt
-
 # MSX1 headless capture
 cargo run --release -p emu198x-msx -- --bios ~/.emu198x/roms/microsoft-msx/msx.rom --frames 200 --screenshot msx-boot.png
 

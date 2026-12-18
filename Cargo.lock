@@ -1655,28 +1655,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "emu198x-dragon"
-version = "0.65.0"
-dependencies = [
- "emu198x-app-icon",
- "emu198x-machine-dragon-32",
- "emu198x-motorola-vdg-6847",
- "emu198x-runtime-dragon",
- "emu198x-shell",
- "emu198x-test-skip",
- "emu198x-ui",
- "format198x-dragon-data-dragon-bin",
- "format198x-dragon-data-dragon-cas",
- "format198x-dragon-data-dragon-disk",
- "format198x-dragon-data-dragon-pak",
- "png",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "zip",
-]
-
-[[package]]
 name = "emu198x-esp-at-modem"
 version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
