@@ -49,11 +49,65 @@ input[type=file] { max-width: 100%; font-size: 1rem; }
 input::file-selector-button { min-height: 44px; font: inherit; padding: .4rem .7rem; background: var(--surface); color: var(--player-ink, CanvasText); border: 1px solid var(--line); border-radius: 3px; margin-right: .5rem; }
 .help { margin-top: .6rem; color: var(--muted); font-size: .875rem; }
 a { color: inherit; text-underline-offset: .15em; }
-#pad { margin-top: 1rem; gap: .8rem; align-items: center; flex-wrap: wrap; }
-#pad, #pad > div { display: flex; gap: .4rem; }
-#pad .system-buttons { margin-left: auto; }
-#pad button { touch-action: none; user-select: none; min-width: 44px; }
+/* The on-screen controller, shaped like the machine's own: a cross (or a stick)
+   on the left, the face buttons on the right, the small system buttons between. */
+#pad { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'dpad system actions'; align-items: center; gap: .75rem; margin-top: .75rem; touch-action: none; user-select: none; -webkit-user-select: none; }
+#pad button { touch-action: none; user-select: none; -webkit-user-select: none; min-width: 44px; }
 #pad button[aria-pressed=true] { background: var(--player-ink, CanvasText); color: var(--surface); }
+.dpad { grid-area: dpad; position: relative; display: grid; grid-template: repeat(3, 44px) / repeat(3, 44px); width: 132px; height: 132px; }
+.dpad::before { content: ''; grid-area: 2 / 2; border-block: 1px solid var(--line); }
+.dpad button { min-height: 0; padding: 0; border-radius: 0; font-size: 0; }
+.dpad [data-button=up] { grid-area: 1 / 2; border-bottom: 0; border-radius: 4px 4px 0 0; }
+.dpad [data-button=down] { grid-area: 3 / 2; border-top: 0; border-radius: 0 0 4px 4px; }
+.dpad [data-button=left] { grid-area: 2 / 1; border-right: 0; border-radius: 4px 0 0 4px; }
+.dpad [data-button=right] { grid-area: 2 / 3; border-left: 0; border-radius: 0 4px 4px 0; }
+/* Small arrowheads, drawn so they need no font. */
+.dpad button::after { content: ''; display: block; margin: auto; width: 0; height: 0; border: 7px solid transparent; }
+.dpad [data-button=up]::after { border-bottom-color: currentColor; border-top-width: 0; }
+.dpad [data-button=down]::after { border-top-color: currentColor; border-bottom-width: 0; }
+.dpad [data-button=left]::after { border-right-color: currentColor; border-left-width: 0; }
+.dpad [data-button=right]::after { border-left-color: currentColor; border-right-width: 0; }
+.system-buttons { grid-area: system; display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; min-width: 0; }
+.system-buttons button { min-height: 32px; padding: .2rem .7rem; border-radius: 999px; font-size: .8125rem; }
+.actions { grid-area: actions; display: flex; align-items: center; gap: .8rem; }
+.actions button { width: 60px; height: 60px; padding: 0; border-radius: 50%; font-weight: 700; }
+/* Game Boy: B low and A high on a slant, Select and Start below the middle. */
+#pad[data-pad=game-boy] { grid-template-areas: 'dpad . actions' 'dpad system system'; }
+#pad[data-pad=game-boy] .actions [data-button=b] { margin-top: 2.5rem; }
+#pad[data-pad=game-boy] .system-buttons { justify-content: flex-start; }
+/* Mega Drive and Neo Geo: the face buttons climb in an arc. */
+#pad:is([data-pad=mega-drive], [data-pad=neo-geo]) .actions { gap: .5rem; }
+#pad:is([data-pad=mega-drive], [data-pad=neo-geo]) .actions button { width: 52px; height: 52px; }
+#pad:is([data-pad=mega-drive], [data-pad=neo-geo]) .actions button:nth-child(1) { margin-top: 1.5rem; }
+#pad:is([data-pad=mega-drive], [data-pad=neo-geo]) .actions button:nth-child(2) { margin-top: .5rem; }
+#pad:is([data-pad=mega-drive], [data-pad=neo-geo]) .actions button:nth-child(4) { margin-top: -.75rem; }
+/* A joystick: a round base and a knob, with the four directions still there for keys. */
+#pad:is([data-pad=joystick], [data-pad=neo-geo]) .dpad { border: 1px solid var(--line); border-radius: 50%; }
+#pad:is([data-pad=joystick], [data-pad=neo-geo]) .dpad::before { grid-area: 2 / 2; margin: 6px; border: 1px solid var(--line); border-radius: 50%; }
+#pad:is([data-pad=joystick], [data-pad=neo-geo]) .dpad button { border: 0; background: transparent; }
+#pad:is([data-pad=joystick], [data-pad=neo-geo]) .dpad button[aria-pressed=true] { background: color-mix(in srgb, var(--player-ink, CanvasText) 25%, transparent); color: inherit; }
+/* Narrow phones: the cross and the face buttons keep their sides, and the
+   small system buttons drop to a row of their own beneath. */
+@media (max-width: 380px) {
+  #pad, #pad[data-pad=game-boy] { grid-template-columns: auto auto; grid-template-areas: 'dpad actions' 'system system'; justify-content: space-between; row-gap: .5rem; }
+  .dpad { grid-template: repeat(3, 40px) / repeat(3, 40px); width: 120px; height: 120px; }
+  .actions button { width: 52px; height: 52px; }
+  #pad[data-pad=mega-drive] .actions button { width: 46px; height: 46px; }
+}
+/* On a phone three or four face buttons leave no room between: the system buttons go beneath. */
+@media (max-width: 480px) {
+  #pad:is([data-pad=mega-drive], [data-pad=neo-geo]) { grid-template-columns: auto auto; grid-template-areas: 'dpad actions' 'system system'; justify-content: space-between; row-gap: .5rem; }
+}
+/* On a phone the Neo Geo's four buttons don't fit one row: C and D above A and B. */
+@media (max-width: 480px) {
+  #pad[data-pad=neo-geo] .actions { display: grid; grid-template-columns: repeat(2, 50px); gap: .5rem; }
+  #pad[data-pad=neo-geo] .actions button:nth-child(n) { width: 50px; height: 50px; margin: 0; }
+  #pad[data-pad=neo-geo] .actions [data-button=a] { grid-area: 2 / 1; }
+  #pad[data-pad=neo-geo] .actions [data-button=b] { grid-area: 2 / 2; }
+  #pad[data-pad=neo-geo] .actions [data-button=c] { grid-area: 1 / 1; }
+  #pad[data-pad=neo-geo] .actions [data-button=d] { grid-area: 1 / 2; }
+}
+.asking #pad { display: none; }
 /* Physical-keyboard users have the controls legend; touch gets a compact pad. */
 @media (hover: hover) and (pointer: fine) { #pad { display: none; } button:not(:disabled):hover { border-color: currentColor; } .primary:hover { background: white; } }
 @media (max-width: 420px) { .toolbar { gap: .35rem; } .toolbar button { padding-inline: .6rem; } .sound { margin-left: 0; } }

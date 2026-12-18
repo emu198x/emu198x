@@ -6,6 +6,12 @@
       <span id="file-hint">Your files stay on this device.</span>
     </div>
   </div>
+  <!-- Laid out like the machine's own controller (data-pad), just under the screen. The cross reads where the thumb is, so it can roll between directions. -->
+  <div id="pad" hidden aria-label="Controller" data-pad="nes">
+    <div class="dpad" role="group" aria-label="Direction"><button type="button" data-button="up" aria-label="Up"></button><button type="button" data-button="left" aria-label="Left"></button><button type="button" data-button="right" aria-label="Right"></button><button type="button" data-button="down" aria-label="Down"></button></div>
+    <div class="system-buttons"><button type="button" data-button="select">Select</button><button type="button" data-button="start">Start</button></div>
+    <div class="actions"><button type="button" data-button="b">B</button><button type="button" data-button="a">A</button><button type="button" data-button="c" hidden>C</button><button type="button" data-button="d" hidden>D</button></div>
+  </div>
   <div class="toolbar" aria-label="Player controls">
     <input id="media" type="file" hidden>
     <button id="choose-media" type="button">Choose a cartridge</button>
@@ -34,11 +40,6 @@
     <button id="boot" type="submit" class="confirm">Start</button>
   </details>
 </form>
-<div id="pad" hidden aria-label="Controller">
-  <div class="directions"><button data-button="up" aria-label="Up">↑</button><button data-button="left" aria-label="Left">←</button><button data-button="down" aria-label="Down">↓</button><button data-button="right" aria-label="Right">→</button></div>
-  <div class="actions"><button data-button="b">B</button><button data-button="a">A</button><button data-button="c" hidden>C</button><button data-button="d" hidden>D</button></div>
-  <div class="system-buttons"><button data-button="select">Select</button><button data-button="start">Start</button></div>
-</div>
 <p id="mouse-hint" hidden></p>
 <details class="help" id="save-settings"><summary>Save &amp; resume</summary>
   <p>Save your progress and supported disk changes before restarting or leaving. Saves include the loaded ROM files and software. Device saves belong to this site and may be removed when browser data is cleared; export a file to keep a separate copy.</p>

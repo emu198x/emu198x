@@ -235,6 +235,91 @@ try {
     assert.deepEqual(await shown(), [kernal, ...drives], `${model}: the ROM files section offers every ROM`);
     receipts.push({model, driveRoms: 'passed'});
   }
+  // On a touch screen each console gets a pad shaped like its own, just under
+  // the screen, with no button off the edge or on top of another.
+  const pads = [['nintendo-nes', 'nes', ['B', 'A'], ['Select', 'Start']], ['nintendo-game-boy', 'game-boy', ['B', 'A'], ['Select', 'Start']],
+    ['sega-master-system', 'sega', ['1', '2'], ['Pause']], ['sega-mega-drive', 'mega-drive', ['A', 'B', 'C'], ['Mode', 'Start']],
+    ['snk-neo-geo', 'neo-geo', ['A', 'B', 'C', 'D'], ['Select', 'Start']], ['atari-2600', 'joystick', ['Fire'], ['Select', 'Reset']]];
+  await call('Emulation.setTouchEmulationEnabled', {enabled: true, maxTouchPoints: 5});
+  const padLayout = () => evaluate(`(() => {
+    const root = document.querySelector('emu198x-player').shadowRoot, pad = root.getElementById('pad');
+    const box = element => { const r = element.getBoundingClientRect(); return {left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height}; };
+    const buttons = [...pad.querySelectorAll('button')].filter(button => button.checkVisibility());
+    return {shape: pad.dataset.pad, shown: pad.checkVisibility(), document: document.documentElement.scrollWidth,
+      screen: box(root.querySelector('.screen-wrap')), pad: box(pad), dpad: box(pad.querySelector('.dpad')),
+      faces: [...pad.querySelectorAll('.actions button')].filter(button => button.checkVisibility()).map(button => button.textContent),
+      system: [...pad.querySelectorAll('.system-buttons button')].filter(button => button.checkVisibility()).map(button => button.textContent),
+      buttons: buttons.map(button => ({label: button.textContent || button.getAttribute('aria-label'), fits: button.scrollWidth <= button.clientWidth, ...box(button)}))};
+  })()`);
+  // The screen takes its size from the first frame, which moves the pad; measure once it is still.
+  const settledPad = async () => {
+    let before = '';
+    for (let attempt = 0; attempt < 50; attempt++) {
+      await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
+      const layout = await padLayout(), now = JSON.stringify(layout);
+      if (now === before) return layout;
+      before = now;
+    }
+    throw new Error('The pad did not stop moving');
+  };
+  const openPad = async (family, width) => {
+    await call('Emulation.setDeviceMetricsOverride', {width, height: 800, deviceScaleFactor: 1, mobile: true});
+    const url = `http://127.0.0.1:${server.address().port}/web-player/check-pad.html?family=${family}&width=${width}`;
+    await call('Page.navigate', {url});
+    let ready = false;
+    for (let attempt = 0; attempt < 100 && !ready; attempt++) {
+      ready = await evaluate(`location.href === ${JSON.stringify(url)} && document.readyState === "complete" && Boolean(window.ready)`);
+      if (!ready) await delay(20);
+    }
+    assert(ready, `${family}: pad fixture did not load`);
+    await evaluate('window.ready');
+  };
+  // The cross follows one thumb into a diagonal and round to another direction;
+  // a second thumb presses a face button meanwhile; each finger lets go of only
+  // its own keys.
+  await openPad(pads[0][0], 390);
+  const touch = (type, points) => call('Input.dispatchTouchEvent', {type, touchPoints: points});
+  const inputs = async () => (await evaluate('window.inputs.splice(0)')).sort();
+  for (const [family, , faces] of pads) {
+    await evaluate(`window.mount(${JSON.stringify(family)})`);
+    const {dpad, buttons} = await settledPad(), face = buttons.find(button => button.label === faces[0]);
+    const at = (x, y) => ({x: dpad.left + dpad.width * x, y: dpad.top + dpad.height * y});
+    const thumb = {x: face.left + face.width / 2, y: face.top + face.height / 2, id: 2};
+    await touch('touchStart', [{...at(.85, .15), id: 1}]);
+    assert.deepEqual(await inputs(), ['right+', 'up+'], `${family}: the top-right of the cross is a diagonal`);
+    await touch('touchMove', [{...at(.15, .5), id: 1}]);
+    assert.deepEqual(await inputs(), ['left+', 'right-', 'up-'], `${family}: rolling the thumb left lets go of up and right`);
+    await touch('touchStart', [{...at(.15, .5), id: 1}, thumb]);
+    const pressed = await inputs();
+    assert(pressed.length === 1 && pressed[0].endsWith('+'), `${family}: a second thumb presses one face button, ${pressed}`);
+    await touch('touchEnd', [thumb]);
+    assert.deepEqual(await inputs(), [pressed[0].replace('+', '-')], `${family}: lifting the second thumb lets go of only its button`);
+    await touch('touchEnd', [{...at(.15, .5), id: 1}]);
+    assert.deepEqual(await inputs(), ['left-'], `${family}: lifting the first thumb lets go of the direction`);
+    receipts.push({family, touch: 'passed'});
+  }
+  for (const [family, shape, faces, system] of pads) for (const width of [320, 390]) {
+    await openPad(family, width);
+    const layout = await settledPad();
+    assert.equal(layout.shape, shape, `${family}: pad shape`);
+    assert(layout.shown, `${family}: the pad shows on a touch screen`);
+    assert(layout.document <= width, `${family}/${width}: document overflows to ${layout.document}px`);
+    assert(layout.pad.top - layout.screen.bottom < 24, `${family}/${width}: the pad sits under the screen ${JSON.stringify(layout)}`);
+    assert.deepEqual(layout.faces, faces, `${family}: face buttons in the pad's order`);
+    assert.deepEqual(layout.system, system, `${family}: system buttons`);
+    for (const button of layout.buttons) {
+      assert(button.left >= 0 && button.right <= width, `${family}/${width}: ${button.label} inside the window`);
+      assert(button.width >= 32 && button.height >= 32, `${family}/${width}: ${button.label} big enough to touch`);
+      assert(button.fits, `${family}/${width}: ${button.label} fits its button`);
+    }
+    for (const [a, b] of layout.buttons.flatMap((a, i) => layout.buttons.slice(i + 1).map(b => [a, b])))
+      assert(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top, `${family}/${width}: ${a.label} and ${b.label} overlap`);
+    if (process.env.PLAYER_LAYOUT_SCREENSHOTS) {
+      const {data} = await call('Page.captureScreenshot');
+      await writeFile(path.join(process.env.PLAYER_LAYOUT_SCREENSHOTS, `pad-${family}-${width}.png`), Buffer.from(data, 'base64'));
+    }
+    receipts.push({family, width, pad: shape, layout: 'passed'});
+  }
   console.log(JSON.stringify({status: 'PASS', receipts}, null, 2));
 } finally {
   socket?.close();
