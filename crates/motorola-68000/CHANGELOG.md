@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Keep the synchronized interrupt level of the last ten clocks, so an MC68010
+- Keep the synchronized interrupt level of the last ten clocks, so an
   instruction can take its level from before its final prefetch. The CPU's
   serde layout gains it; read older saves inside
   `snapshot_layout::with_layout_before_interrupt_history`
@@ -43,6 +43,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Take an interrupt where an A500's MC68000 does. ABCD, SBCD, ADDX and SUBX
+  between `-(An)` operands, CMPM, LINK, UNLK, MOVEP from memory, PEA to an
+  indexed address, and MOVE to `(An)+`, or a long from a register to `(An)`,
+  `d16(An)` or `d8(An,Xn)`, take the interrupt level 2 to 10 clocks before
+  their final prefetch. They had taken interrupts one instruction early
 - Pass the IPL input through a one-clock synchronizer, and take an interrupt
   on the level synchronized when the instruction's final prefetch began,
   recognising it after that prefetch at the next instruction's start. The

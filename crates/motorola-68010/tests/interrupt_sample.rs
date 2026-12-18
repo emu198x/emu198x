@@ -1,9 +1,9 @@
-//! Where the 68010 takes the interrupt level an instruction compares.
+//! Where the 68000 and 68010 take the interrupt level an instruction compares.
 //!
 //! An instruction compares the level the input synchronizer held when its
-//! final prefetch began, and the 68000 does exactly that. Some 68010
-//! instructions take it a set number of clocks earlier, which photographs of
-//! an A500 with a 68010 running vAmigaTS's `CPU/IPL` programs show.
+//! final prefetch began. Some instructions take it a set number of clocks
+//! earlier, and the two CPUs differ in which; photographs of an A500 with
+//! each CPU running vAmigaTS's `CPU/IPL` programs show them.
 //!
 //! Each test raises level 3 at every clock in turn and finds the last raise
 //! taken straight after the instruction under test.
@@ -48,6 +48,8 @@ fn run(new: fn() -> Cpu68000, code: &[u16], raise: Option<u64>, restore: Option<
     cpu.regs.ssp = STACK;
     cpu.regs.set_a(4, 0x2000);
     cpu.regs.set_a(5, 0x2100);
+    // UNLK A6 takes its stack pointer from A6.
+    cpu.regs.set_a(6, STACK - 0x100);
     cpu.regs.pc = CODE + 4;
     cpu.setup_prefetch(NOP, code[0]);
     let mut fetches = Vec::new();
@@ -127,53 +129,71 @@ fn last_raise_before_final_prefetch(new: fn() -> Cpu68000, code: &[u16], next: u
     Some(last as i64 - prefetch as i64)
 }
 
-/// Each form, the words from its start to the next instruction, and how many
-/// clocks before its final prefetch the 68010 takes its level.
-const FORMS: &[(&str, &[u16], u32, i64)] = &[
-    ("CMPA.W D4,A4", &[0xB8C4], 1, 2),
-    ("CMPA.W (A4),A5", &[0xBAD4], 1, 2),
-    ("CMP.L D4,D5", &[0xBA84], 1, 2),
-    ("ADD.L D4,D5", &[0xDA84], 1, 4),
-    ("ADD.W D4,D5", &[0xDA44], 1, 2),
-    ("ADDA.W D4,A4", &[0xD8C4], 1, 4),
-    ("ADDA.L (A4),A4", &[0xD9D4], 1, 2),
-    ("AND.L D4,D5", &[0xCA84], 1, 4),
-    ("ADDX.L D4,D5", &[0xDB84], 1, 4),
-    ("CLR.W (A4)", &[0x4254], 1, 4),
-    ("MOVE.W D4,(A5)", &[0x3A84], 1, 6),
-    ("MOVE.L D4,(A5)+", &[0x2AC4], 1, 10),
-    ("PEA $2000.W", &[0x4878, 0x2000], 2, 10),
-    ("LINK A6,#-4", &[0x4E56, 0xFFFC], 2, 10),
-    // BSR.S to the word after the next: the next instruction is its target.
-    ("BSR.S +2", &[0x6102], 2, 8),
-    ("NOP", &[NOP], 1, 0),
-    ("MOVE.W (A4),D5", &[0x3A14], 1, 0),
+/// A form, the words from its start to the next instruction, and how many
+/// clocks before its final prefetch the 68000 and the 68010 take its level.
+type Form = (&'static str, &'static [u16], u32, i64, i64);
+
+const FORMS: &[Form] = &[
+    ("CMPA.W D4,A4", &[0xB8C4], 1, 0, 2),
+    ("CMPA.W (A4),A5", &[0xBAD4], 1, 0, 2),
+    ("CMP.L D4,D5", &[0xBA84], 1, 0, 2),
+    ("CMPM.W (A4)+,(A5)+", &[0xBB4C], 1, 6, 2),
+    ("CMPM.L (A4)+,(A5)+", &[0xBB8C], 1, 10, 2),
+    ("ADD.L D4,D5", &[0xDA84], 1, 0, 4),
+    ("ADD.W D4,D5", &[0xDA44], 1, 0, 2),
+    ("ADDA.W D4,A4", &[0xD8C4], 1, 0, 4),
+    ("ADDA.L (A4),A4", &[0xD9D4], 1, 0, 2),
+    ("AND.L D4,D5", &[0xCA84], 1, 0, 4),
+    ("ADDX.L D4,D5", &[0xDB84], 1, 0, 4),
+    ("ADDX.W -(A4),-(A5)", &[0xDB4C], 1, 6, 6),
+    ("ADDX.L -(A4),-(A5)", &[0xDB8C], 1, 4, 0),
+    ("ABCD -(A4),-(A5)", &[0xCB0C], 1, 6, 6),
+    ("CLR.W (A4)", &[0x4254], 1, 0, 4),
+    ("MOVE.W D4,(A5)", &[0x3A84], 1, 0, 6),
+    ("MOVE.L D4,(A5)", &[0x2A84], 1, 4, 10),
+    ("MOVE.L D4,(A5)+", &[0x2AC4], 1, 4, 10),
+    ("MOVE.W D4,(A5)+", &[0x3AC4], 1, 4, 6),
+    ("MOVE.W (A4),(A5)+", &[0x3AD4], 1, 4, 4),
+    ("MOVE.L (A4),(A5)+", &[0x2AD4], 1, 4, 4),
+    ("MOVE.L D4,$10(A5)", &[0x2B44, 0x0010], 2, 4, 4),
+    ("MOVEP.W $0(A4),D4", &[0x090C, 0x0000], 2, 6, 6),
+    ("MOVEP.L $0(A4),D4", &[0x094C, 0x0000], 2, 6, 6),
+    ("PEA $2000.W", &[0x4878, 0x2000], 2, 0, 10),
+    ("PEA $10(A4,D0.W)", &[0x4874, 0x0010], 2, 2, 0),
+    ("LINK A6,#-4", &[0x4E56, 0xFFFC], 2, 10, 10),
+    ("UNLK A6", &[0x4E5E], 1, 4, 4),
+    // BSR.S and JSR to the word after the next: the next instruction is
+    // their target.
+    ("BSR.S +2", &[0x6102], 2, 0, 8),
+    ("JSR $4008.W", &[0x4EB8, 0x4008], 3, 0, 8),
+    ("NOP", &[NOP], 1, 0, 0),
+    ("MOVE.W (A4),D5", &[0x3A14], 1, 0, 0),
+    ("MOVE.W D4,$10(A5)", &[0x3B44, 0x0010], 2, 0, 0),
 ];
 
-#[test]
-fn the_68000_takes_the_level_its_final_prefetch_begins_with() {
+fn check(new: fn() -> Cpu68000, lookback: fn(&Form) -> i64) {
     let mut wrong = Vec::new();
-    for &(name, code, next, _) in FORMS {
-        let found = last_raise_before_final_prefetch(Cpu68000::new, code, next);
+    for form in FORMS {
+        let &(name, code, next, _, _) = form;
+        let found = last_raise_before_final_prefetch(new, code, next);
         // A raise reaches the synchronizer at the end of its clock and is
         // valid one clock later.
-        if found != Some(-2) {
-            wrong.push(format!("{name}: {found:?}"));
+        let expected = -2 - lookback(form);
+        if found != Some(expected) {
+            wrong.push(format!("{name}: {found:?}, expected {expected}"));
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
 #[test]
-fn some_68010_instructions_take_the_level_before_their_final_prefetch() {
-    let mut wrong = Vec::new();
-    for &(name, code, next, lookback) in FORMS {
-        let found = last_raise_before_final_prefetch(mc68010, code, next);
-        if found != Some(-2 - lookback) {
-            wrong.push(format!("{name}: {found:?}, expected {}", -2 - lookback));
-        }
-    }
-    assert!(wrong.is_empty(), "{wrong:#?}");
+fn the_68000_takes_some_levels_before_the_final_prefetch() {
+    check(Cpu68000::new, |form| form.3);
+}
+
+#[test]
+fn the_68010_takes_some_levels_before_the_final_prefetch() {
+    check(mc68010, |form| form.4);
 }
 
 #[test]

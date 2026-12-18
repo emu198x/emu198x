@@ -260,7 +260,7 @@ A start or stop that an older save held pending for a clock happens on the
 next clock instead.
 
 Version 78 (2026-12-18) appends the 68000's interrupt level history; see
-[the MC68010 amendment](#mc68010-interrupt-level-history-amendment). Versions
+[the MC68000 interrupt level history amendment](#mc68000-interrupt-level-history-amendment). Versions
 66 to 77 still load, with an empty history.
 
 ## MC68000 interrupt sample-point amendment
@@ -290,11 +290,11 @@ kept, and tests re-encode the migrated save in the older layout and compare
 it with the original bytes. Older builds reject the new versions in their
 version check, before decoding the payload.
 
-## MC68010 interrupt level history amendment
+## MC68000 interrupt level history amendment
 
-Some 68010 instructions take the interrupt level from up to ten clocks before
-their final prefetch
-([The 68010 takes some levels early](motorola-68000-interrupt-sample-point.md#the-68010-takes-some-levels-early)).
+Some 68000 and 68010 instructions take the interrupt level from up to ten
+clocks before their final prefetch
+([Some instructions take the level early](motorola-68000-interrupt-sample-point.md#some-instructions-take-the-level-early)).
 So the CPU's layout gains `interrupt_history` after `prefetch_ipl`: the
 synchronized level of the last ten clocks and how far back the current
 instruction looks.
@@ -305,10 +305,9 @@ the previous version inside
 `motorola_68000::snapshot_layout::with_layout_before_interrupt_history`, and
 the one before that inside `with_layout_before_prefetch_latch`, which now skips
 both fields. The Amiga appends the history to its tail and keeps its body in the
-version-68 layout. Every older save restores with an empty history. A 68000
-never looks back, so its saves continue exactly as before. A 68010 restored
-within ten clocks of a level change can take that interrupt one instruction
-early or late. Tests re-encode migrated saves in the older layout and compare
+version-68 layout. Every older save restores with an empty history. A CPU
+restored within ten clocks of a level change can take that interrupt one
+instruction early or late. Tests re-encode migrated saves in the older layout and compare
 them with the original bytes.
 
 ## Atari (decided 2026-06-26): use serde, same as everyone else

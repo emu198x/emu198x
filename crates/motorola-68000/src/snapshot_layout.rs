@@ -57,9 +57,9 @@ pub fn with_layout_before_prefetch_latch<R>(f: impl FnOnce() -> R) -> R {
 /// history was saved.
 ///
 /// A CPU decoded here has an empty history and takes its next instruction's
-/// level as the final prefetch begins. A 68010 restored within ten clocks of
-/// a change in level can then take an interrupt one instruction early or
-/// late; nothing else differs.
+/// level as the final prefetch begins. A CPU restored within ten clocks of a
+/// change in level can then take an interrupt one instruction early or late;
+/// nothing else differs.
 pub fn with_layout_before_interrupt_history<R>(f: impl FnOnce() -> R) -> R {
     let _scope = Scope::enter(&BEFORE_INTERRUPT_HISTORY);
     f()
