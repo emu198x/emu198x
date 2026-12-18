@@ -34,6 +34,7 @@ stretches it back. A pixel is part of the wordmark where its alpha is at least
 | `snk-neo-geo.zip` | Neo Geo AES | A palette for every tile that wants one |
 | `nintendo-nes.nes` | NES | One of four palettes for each 16-pixel square |
 | `nintendo-game-boy.gb` | Game Boy, Game Boy Color and Advance | Greys, or eight palettes with half refilled for each row |
+| `atari-2600.bin` | Atari 2600 | No picture memory: the playfield, the colour bars and the greys are drawn line by line, and both players show the wordmark in white |
 | `atari-5200.bin` | Atari 5200 | Four colours a line, and players for the middle of the chart; colours change between lines |
 | `atari-7800.bin` | Atari 7800 | Eight palettes, half rewritten for each stretch of the card |
 
