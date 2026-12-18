@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Bump Amiga snapshots to version 78 for the 68000's interrupt level history;
+  versions 66 to 77 still load, with an empty history
+
 ### Added
 
 - Accept an MC68010 in place of the MC68000 on the A1000, A500 and A2000, set

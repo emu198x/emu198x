@@ -1580,6 +1580,9 @@ fn bltbdat_hold_survives_restore_and_v72_retains_the_old_result() -> Result<(), 
     let current = runtime.snapshot()?;
     let v73_tail = [0x0f, 0x00, 0xf0, 0x0f, 1];
     let body = current
+        .strip_suffix(&[0; 2])
+        .expect("interrupts were never enabled, so the interrupt level history is empty");
+    let body = body
         .strip_suffix(&[0; 4])
         .expect("sprite DMA off, no blitter interrupt in flight, no gate delay on original Agnus");
     let body = body
@@ -4586,7 +4589,7 @@ fn ecs_snapshot_restore_preserves_model_specific_gayle_composition() -> Result<(
 /// field back to 65, and confirm the version-mismatch arm fires with a
 /// human-readable reason naming the snapshot version. The first byte
 /// of the envelope is the postcard varint encoding of `version`; for
-/// `SNAPSHOT_VERSION = 77` that byte is `0x4D`.
+/// `SNAPSHOT_VERSION = 78` that byte is `0x4E`.
 /// Replacing it with another single-byte value keeps the envelope
 /// length stable and lands us inside the explicit version-mismatch
 /// branch instead of the postcard-parse-error branch above.
@@ -4598,8 +4601,8 @@ fn restore_rejects_mismatched_snapshot_version() -> Result<(), Box<dyn Error>> {
     )?;
     let mut bytes = runtime.snapshot()?;
     assert_eq!(
-        bytes[0], 77,
-        "postcard varint for SNAPSHOT_VERSION = 77 should be 0x4D"
+        bytes[0], 78,
+        "postcard varint for SNAPSHOT_VERSION = 78 should be 0x4E"
     );
     bytes[0] = 65;
 
@@ -4614,7 +4617,7 @@ fn restore_rejects_mismatched_snapshot_version() -> Result<(), Box<dyn Error>> {
         matches!(
             err,
             MachineError::InvalidSnapshot { ref reason }
-                if reason == "unsupported snapshot version 65; expected 66 to 77"
+                if reason == "unsupported snapshot version 65; expected 66 to 78"
         ),
         "expected version-mismatch reason, got {err:?}"
     );
@@ -5038,7 +5041,7 @@ fn a1200_prefetch_transfer_and_holding_register_survive_runtime_restore()
         }
         assert!(reached, "prefetch boundary not reached: holding={held}");
         let bytes = original.snapshot()?;
-        assert_eq!(bytes[0], 77);
+        assert_eq!(bytes[0], 78);
         let mut restored = AmigaA1200PalRuntime::new(Model::A1200AgaPal, rom.clone())?;
         restored.restore(&bytes)?;
         assert_eq!(bytes, restored.snapshot()?);
@@ -5211,7 +5214,7 @@ fn area_channel_fill_holding_and_drain_stages_survive_runtime_restore() -> Resul
             });
             if state.execution.startup_ccks_remaining == 0 && visited.insert(key) {
                 let bytes = original.snapshot()?;
-                assert_eq!(bytes[0], 77);
+                assert_eq!(bytes[0], 78);
                 let mut restored = runtime_commodore_amiga::AmigaA500Rev5PalRuntime::new(
                     Model::A500OcsPal,
                     blank_kickstart(),

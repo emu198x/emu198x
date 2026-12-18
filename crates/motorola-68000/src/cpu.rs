@@ -34,6 +34,7 @@ use crate::bus::{
     BusStatus, DataPortSize, FunctionCode, TransferSize, dynamic_transfer_bytes,
     dynamic_write_data, extract_dynamic_bus_data, interrupt_acknowledge_address,
 };
+use crate::interrupt_sample::InterruptLevelHistory;
 use crate::microcode::{MicroOp, MicroOpQueue};
 use crate::registers::{Registers, StackBank};
 use serde::{Deserialize, Serialize};
@@ -693,6 +694,11 @@ pub struct Cpu68000 {
     /// existed; the boundary then compares the synchronized level.
     #[serde(with = "crate::snapshot_layout::prefetch_ipl")]
     pub(crate) prefetch_ipl: Option<u8>,
+    /// The synchronized level of each recent clock, and how many clocks
+    /// before its final prefetch the current instruction takes its level
+    /// (see [`crate::interrupt_sample`]).
+    #[serde(with = "crate::snapshot_layout::interrupt_history")]
+    pub(crate) interrupt_history: InterruptLevelHistory,
     /// The address of an instruction that began with T1 set, so a trace
     /// exception follows it (MC68000 User's Manual §6.3.8).
     ///
@@ -1322,6 +1328,7 @@ impl Cpu68000 {
             sampled_ipl: 0,
             level7_transition_pending: false,
             prefetch_ipl: None,
+            interrupt_history: InterruptLevelHistory::default(),
             trace_pending: None,
             loop_opcode: None,
             prefetch_ahead: None,
@@ -1437,6 +1444,8 @@ impl Cpu68000 {
     /// The 68000 and 68010 expose only T1. The 68020 adds T0, and exception
     /// entry clears both trace bits while preserving M for stack selection.
     fn enter_exception_supervisor_mode(&mut self) {
+        // Exception processing takes the level as its prefetches begin.
+        self.interrupt_history.set_lookback(0);
         self.regs.set_supervisor(true);
         if self.variant_extended_sr_writes {
             self.regs.sr &= !0xC000;
@@ -1470,6 +1479,7 @@ impl Cpu68000 {
         self.sampled_ipl = self.ipl;
         self.level7_transition_pending = false;
         self.prefetch_ipl = None;
+        self.interrupt_history = InterruptLevelHistory::default();
         self.loop_opcode = None;
         self.reset_out = false;
         self.exc_master_interrupt_pending = false;
@@ -1863,6 +1873,7 @@ impl Cpu68000 {
         if self.sampled_ipl < 7 && self.ipl == 7 {
             self.level7_transition_pending = true;
         }
+        self.interrupt_history.push(self.sampled_ipl);
         self.sampled_ipl = self.ipl;
     }
 
@@ -1870,7 +1881,7 @@ impl Cpu68000 {
     /// final prefetch is its last, so the latch holds the level its boundary
     /// compares.
     fn latch_interrupt_level_at_prefetch(&mut self) {
-        self.prefetch_ipl = Some(self.sampled_ipl);
+        self.prefetch_ipl = Some(self.interrupt_history.level_to_latch(self.sampled_ipl));
     }
 
     /// Select one interrupt at an instruction boundary: the level latched

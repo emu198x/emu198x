@@ -524,6 +524,25 @@ impl AmigaA1200Snapshot {
             .restore_prefetch_interrupt_level(level)
     }
 
+    /// The 68000's interrupt level history, which travels outside this
+    /// struct's serde layout.
+    #[must_use]
+    pub fn interrupt_level_history(
+        &self,
+    ) -> motorola_68000::interrupt_sample::InterruptLevelHistory {
+        self.cpu.as_base().interrupt_level_history()
+    }
+
+    /// Install the interrupt level history read from the runtime envelope.
+    pub fn restore_interrupt_level_history(
+        &mut self,
+        history: motorola_68000::interrupt_sample::InterruptLevelHistory,
+    ) {
+        self.cpu
+            .as_base_mut()
+            .restore_interrupt_level_history(history);
+    }
+
     /// Paula's IPL output stage, which travels outside this struct's serde
     /// layout.
     #[must_use]

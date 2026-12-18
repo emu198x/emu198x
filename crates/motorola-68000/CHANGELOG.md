@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Keep the synchronized interrupt level of the last ten clocks, so an MC68010
+  instruction can take its level from before its final prefetch. The CPU's
+  serde layout gains it; read older saves inside
+  `snapshot_layout::with_layout_before_interrupt_history`
 - Define `Cpu68000::tick` as one modelled CPU clock period; four calls make up
   the minimum 68000 bus cycle
 - Extend the direct CPU serde layout with persisted instruction-cache state;

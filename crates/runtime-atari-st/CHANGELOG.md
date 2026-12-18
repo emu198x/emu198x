@@ -4,6 +4,8 @@
 
 ### Changed
 
+- Bump Atari ST postcard snapshots to version 3 for the 68000's interrupt
+  level history; versions 1 and 2 still load
 - Bump Atari ST postcard snapshots to version 2 for the 68000's prefetch
   interrupt latch; version 1 still loads, with no latched level
 

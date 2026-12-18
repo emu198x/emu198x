@@ -205,6 +205,12 @@ impl Cpu68000 {
         }
 
         let opcode = self.ir;
+        self.interrupt_history
+            .set_lookback(if self.mc68010_timing() {
+                crate::interrupt_sample::mc68010_lookback(opcode)
+            } else {
+                0
+            });
 
         // --- MOVE.b/w/l (0x1xxx, 0x2xxx, 0x3xxx) ---
         // Top 2 bits = 00, next 2 bits encode size (non-zero)
