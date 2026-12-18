@@ -725,21 +725,30 @@ pub trait AmigaDriver {
                             );
                         }
                         DmaTransferTarget::Disk { write, .. } => {
-                            if write {
+                            // Agnus admitted Paula's request one CCK ago. A
+                            // processor that is not synchronised to C1, such
+                            // as the A1200's 68EC020, can write DSKLEN in
+                            // between. Re-arming empties Paula's FIFO and may
+                            // change direction or end the transfer, so Paula
+                            // may have no word to give or take. The cell
+                            // stays Agnus's, but no word moves: no chip-RAM
+                            // write, no length count, and DSKPT advances only
+                            // after an accepted transfer
+                            // (decisions/amiga-disk-dma-fifo-arbitration.md).
+                            let moved = if write {
                                 let word = self.memory().read_chip_ram_word(transfer.address);
-                                assert!(
-                                    self.paula_mut().accept_disk_write_dma_slot(word),
-                                    "admitted disk write lost its FIFO entry"
-                                );
-                            } else {
-                                let word = self
-                                    .paula_mut()
-                                    .service_disk_read_dma_slot()
-                                    .expect("admitted disk read lost its FIFO word");
+                                self.paula_mut().accept_disk_write_dma_slot(word)
+                            } else if let Some(word) = self.paula_mut().service_disk_read_dma_slot()
+                            {
                                 self.memory_mut().write_word(transfer.address, word);
                                 self.record_disk_dma_memory_write(transfer.address, word);
+                                true
+                            } else {
+                                false
+                            };
+                            if moved {
+                                self.agnus_mut().dsk_pt = transfer.address.wrapping_add(2);
                             }
-                            self.agnus_mut().dsk_pt = transfer.address.wrapping_add(2);
                             self.agnus_mut().record_disk_bus_usage(true);
                         }
                         DmaTransferTarget::Refresh => self.agnus_mut().service_refresh_dma(),
