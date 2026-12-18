@@ -7,7 +7,9 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-form { margin: 0; }
+/* The pad's layout follows the player's own width, not the page's: a site
+   can embed the player in a column much narrower than the phone. */
+form { margin: 0; container-type: inline-size; }
 .screen-wrap { position: relative; background: #11151a; overflow: hidden; border-radius: 3px; }
 /* The presenter filters into device pixels; CSS must not filter them again. */
 canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
@@ -91,9 +93,9 @@ a { color: inherit; text-underline-offset: .15em; }
 #pad:is([data-pad=joystick], [data-pad=neo-geo]) .dpad::before { grid-area: 2 / 2; margin: 6px; border: 1px solid var(--line); border-radius: 50%; }
 #pad:is([data-pad=joystick], [data-pad=neo-geo]) .dpad button { border: 0; background: transparent; }
 #pad:is([data-pad=joystick], [data-pad=neo-geo]) .dpad button[aria-pressed=true] { background: color-mix(in srgb, var(--player-ink, CanvasText) 25%, transparent); color: inherit; }
-/* Narrow phones: the cross and the face buttons keep their sides, and the
+/* A narrow player: the cross and the face buttons keep their sides, and the
    small system buttons drop to a row of their own beneath. */
-@media (max-width: 380px) {
+@container (max-width: 348px) {
   #pad, #pad[data-pad=game-boy] { grid-template-columns: auto auto; grid-template-areas: 'dpad actions' 'system system'; justify-content: space-between; row-gap: .5rem; }
   .dpad { grid-template: repeat(3, 40px) / repeat(3, 40px); width: 120px; height: 120px; }
   .actions button { width: 52px; height: 52px; }
@@ -101,12 +103,20 @@ a { color: inherit; text-underline-offset: .15em; }
   #pad[data-pad=mega-drive-6] .actions { grid-template-columns: repeat(3, 46px); }
   #pad[data-pad=mega-drive-6] .actions :is([data-button=a], [data-button=b], [data-button=c]) { width: 46px; height: 46px; }
 }
-/* On a phone three or four face buttons leave no room between: the system buttons go beneath. */
-@media (max-width: 480px) {
+/* The narrowest players, such as a site's column on a 320px phone: a smaller
+   cross, and the Mega Drive's six buttons a little closer. */
+@container (max-width: 300px) {
+  .dpad { grid-template: repeat(3, 36px) / repeat(3, 36px); width: 108px; height: 108px; }
+  #pad[data-pad=mega-drive-6] .actions { grid-template-columns: repeat(3, 44px); gap: .4rem; }
+  #pad[data-pad=mega-drive-6] .actions :is([data-button=a], [data-button=b], [data-button=c]) { width: 44px; height: 44px; }
+  #pad[data-pad=mega-drive-6] .actions :is([data-button=x], [data-button=y], [data-button=z]) { width: 38px; height: 38px; }
+}
+/* In a phone-sized player three or four face buttons leave no room between: the system buttons go beneath. */
+@container (max-width: 448px) {
   #pad:is([data-pad=mega-drive], [data-pad=mega-drive-6], [data-pad=neo-geo]) { grid-template-columns: auto auto; grid-template-areas: 'dpad actions' 'system system'; justify-content: space-between; row-gap: .5rem; }
 }
-/* On a phone the Neo Geo's four buttons don't fit one row: C and D above A and B. */
-@media (max-width: 480px) {
+/* In a phone-sized player the Neo Geo's four buttons don't fit one row: C and D above A and B. */
+@container (max-width: 448px) {
   #pad[data-pad=neo-geo] .actions { display: grid; grid-template-columns: repeat(2, 50px); gap: .5rem; }
   #pad[data-pad=neo-geo] .actions button:nth-child(n) { width: 50px; height: 50px; margin: 0; }
   #pad[data-pad=neo-geo] .actions [data-button=a] { grid-area: 2 / 1; }
