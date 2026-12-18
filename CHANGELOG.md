@@ -4,6 +4,15 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.66.1] - 2026-12-18
+
+
+### Fixed
+
+- Show the Atari 7800 in all 256 of MARIA's colours
+- *(68000)* Take interrupts at the instruction an A500's 68000 does
+- Fit the touch controller to the player, not the phone
+
 ## [0.66.0] - 2026-12-18
 
 
