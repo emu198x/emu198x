@@ -23,7 +23,8 @@ export function playerExtras({root,system,model,asset,pause,release,setDisplay,s
  if(system.console) {
   for(const [action,label] of [['start',roles[0]],['select',roles[1]]])root.querySelector(`#pad [data-button=${action}]`).textContent=label;
   // The Master System and SG-1000 have one Pause button, on the console; both keys press it.
-  root.querySelector('#pad [data-button=select]').hidden=roles[0]===roles[1];
+  // The Mega Drive's ports hold three-button pads, which have no Mode button to report.
+  root.querySelector('#pad [data-button=select]').hidden=roles[0]===roles[1] || system.family==='sega-mega-drive';
   $('input-settings').hidden=false;
   const used=new Set();
   for(const [action,code] of Object.entries(canonical)) {
