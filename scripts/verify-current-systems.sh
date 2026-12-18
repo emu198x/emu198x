@@ -183,6 +183,9 @@ JSON
 }
 
 reference_root="${EMU198X_REFERENCE_ROOT:-}"
+# The 198x umbrella checkout this repository sits in, if any; its
+# `assets/test-suites/` holds the test corpora (see scripts/check-fixtures.sh).
+umbrella="$(cd "${repo_root}/../.." 2>/dev/null && pwd || echo "")"
 script_dir="${out_dir}/scripts"
 mkdir -p "${script_dir}"
 
@@ -241,6 +244,7 @@ if [[ "${mode}" != "unit" ]]; then
         nes_apu_root="$(first_existing_dir \
             "${reference_root}/nintendo/nes/test-suites/apu_test/rom_singles" \
             "${reference_root}/nintendo/nes/apu-tests/nes-test-roms-master/blargg_apu_2005.07.30" \
+            "${umbrella}/assets/test-suites/nes-test-roms/apu_test/rom_singles" \
             || true)"
     fi
     if [[ -n "${nes_apu_root}" && -d "${nes_apu_root}" ]]; then
