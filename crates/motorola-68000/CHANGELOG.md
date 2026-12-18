@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Time instructions as an MC68010 for the `motorola-68010` crate. The MC68000's
   own times do not change
+- Run the MC68010's loop mode for the `motorola-68010` crate: a `DBcc` that
+  branches back to a one-word loopable instruction stops fetching instructions
+  until the loop ends
 - Carry out the operand transfer of `MOVES` for the MC68010 and later
 - Expose the internally rejected odd-address transfer as a diagnostic
   `AddressErrorObservation`, without claiming an external bus transfer

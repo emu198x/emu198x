@@ -189,7 +189,12 @@ impl Cpu68000 {
         // interrupt latched at that prefetch takes this instruction's place,
         // which executes when the handler returns (MC68000 User's Manual
         // 6.3.2: pending interrupts are detected between instructions).
-        if let Some(level) = self.take_interrupt_at_boundary() {
+        // In loop mode the 68010 takes interrupts after the DBcc, not before
+        // it (MC68010 data sheet, 1985, section 7.1.3). Loop mode latches the
+        // level only as the DBcc hands back to the looped instruction, so
+        // this holds back the edge-triggered level 7.
+        let looping_dbcc = self.loop_opcode.is_some() && crate::loop_mode::is_dbcc(self.ir);
+        if !looping_dbcc && let Some(level) = self.take_interrupt_at_boundary() {
             self.initiate_interrupt_exception(level, self.instr_start_pc);
             return;
         }
@@ -2070,6 +2075,11 @@ impl Cpu68000 {
                 let disp = self.src_val as i16 as i32;
                 let mc68000 = self.mc68000_timing();
                 let mc68010 = self.mc68010_timing();
+                if let Some(looped) = self.loop_opcode {
+                    self.execute_dbcc_in_loop_mode(looped, cond, reg);
+                    self.in_followup = false;
+                    return;
+                }
                 if mc68000 {
                     self.micro_ops.push(MicroOp::Internal(2));
                 }

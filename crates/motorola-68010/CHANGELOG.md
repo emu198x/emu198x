@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Add `MOVES`, and `MOVE` from CCR to memory
+- Add loop mode. A one-word loopable instruction followed by a `DBcc` that
+  branches back to it runs without instruction fetches, in the time Motorola's
+  data sheet gives, and takes interrupts only after the `DBcc`
 
 ### Fixed
 

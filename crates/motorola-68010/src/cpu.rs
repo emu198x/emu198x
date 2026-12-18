@@ -24,11 +24,11 @@
 //!
 //! The shared core supplies the four-word Format `$0` exception frame,
 //! VBR-relative vector fetch and matching RTE path when this wrapper
-//! installs its formatted-frame flag.
+//! installs its formatted-frame flag. It also runs loop mode, which the
+//! 68010's instruction timing turns on.
 //!
 //! Deferred to later work:
 //!
-//! - Loop mode optimisation on DBcc.
 //! - Restartable Format `$8` bus-error frames.
 //!
 //! `BKPT` (`$4848`-`$484F`) takes the illegal instruction trap, as the
