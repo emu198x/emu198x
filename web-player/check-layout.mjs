@@ -247,7 +247,7 @@ try {
     const box = element => { const r = element.getBoundingClientRect(); return {left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height}; };
     const buttons = [...pad.querySelectorAll('button')].filter(button => button.checkVisibility());
     return {shape: pad.dataset.pad, shown: pad.checkVisibility(), document: document.documentElement.scrollWidth,
-      screen: box(root.querySelector('.screen-wrap')), pad: box(pad), dpad: box(pad.querySelector('.dpad')),
+      player: box(document.querySelector('emu198x-player')), screen: box(root.querySelector('.screen-wrap')), pad: box(pad), dpad: box(pad.querySelector('.dpad')),
       faces: [...pad.querySelectorAll('.actions button')].filter(button => button.checkVisibility()).map(button => button.textContent),
       system: [...pad.querySelectorAll('.system-buttons button')].filter(button => button.checkVisibility()).map(button => button.textContent),
       buttons: buttons.map(button => ({label: button.textContent || button.getAttribute('aria-label'), fits: button.scrollWidth <= button.clientWidth, ...box(button)}))};
@@ -263,9 +263,9 @@ try {
     }
     throw new Error('The pad did not stop moving');
   };
-  const openPad = async (family, width, preferences = {}) => {
+  const openPad = async (family, width, preferences = {}, player = 0) => {
     await call('Emulation.setDeviceMetricsOverride', {width, height: 800, deviceScaleFactor: 1, mobile: true});
-    const url = `http://127.0.0.1:${server.address().port}/web-player/check-pad.html?family=${family}&width=${width}&preferences=${encodeURIComponent(JSON.stringify(preferences))}`;
+    const url = `http://127.0.0.1:${server.address().port}/web-player/check-pad.html?family=${family}&width=${width}${player ? `&player=${player}` : ''}&preferences=${encodeURIComponent(JSON.stringify(preferences))}`;
     await call('Page.navigate', {url});
     let ready = false;
     for (let attempt = 0; attempt < 100 && !ready; attempt++) {
@@ -299,32 +299,34 @@ try {
     assert.deepEqual(await inputs(), ['left-'], `${family}: lifting the first thumb lets go of the direction`);
     receipts.push({family, touch: 'passed'});
   }
-  for (const [family, shape, faces, system, preferences = {}] of pads) for (const width of [320, 390]) {
-    await openPad(family, width, preferences);
-    const layout = await settledPad();
+  // The fixture's player fills the window less its margins; a site can embed it
+  // narrower than that, as code198x.com's 293px Dash column on a 390px phone.
+  for (const [family, shape, faces, system, preferences = {}] of pads) for (const [width, player] of [[320, 0], [390, 0], [390, 293], [320, 280]]) {
+    await openPad(family, width, preferences, player);
+    const layout = await settledPad(), at = player ? `${width}/${player}` : `${width}`;
     assert.equal(layout.shape, shape, `${family}: pad shape`);
     assert(layout.shown, `${family}: the pad shows on a touch screen`);
-    assert(layout.document <= width, `${family}/${width}: document overflows to ${layout.document}px`);
-    assert(layout.pad.top - layout.screen.bottom < 24, `${family}/${width}: the pad sits under the screen ${JSON.stringify(layout)}`);
+    assert(layout.document <= width, `${family}/${at}: document overflows to ${layout.document}px`);
+    assert(layout.pad.top - layout.screen.bottom < 24, `${family}/${at}: the pad sits under the screen ${JSON.stringify(layout)}`);
     assert.deepEqual(layout.faces, faces, `${family}: face buttons in the pad's order`);
     assert.deepEqual(layout.system, system, `${family}: system buttons`);
     for (const button of layout.buttons) {
-      assert(button.left >= 0 && button.right <= width, `${family}/${width}: ${button.label} inside the window`);
-      assert(button.width >= 32 && button.height >= 32, `${family}/${width}: ${button.label} big enough to touch`);
-      assert(button.fits, `${family}/${width}: ${button.label} fits its button`);
+      assert(button.left >= layout.player.left && button.right <= layout.player.right, `${family}/${at}: ${button.label} inside the player`);
+      assert(button.width >= 32 && button.height >= 32, `${family}/${at}: ${button.label} big enough to touch`);
+      assert(button.fits, `${family}/${at}: ${button.label} fits its button`);
     }
     for (const [a, b] of layout.buttons.flatMap((a, i) => layout.buttons.slice(i + 1).map(b => [a, b])))
-      assert(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top, `${family}/${width}: ${a.label} and ${b.label} overlap`);
+      assert(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top, `${family}/${at}: ${a.label} and ${b.label} overlap`);
     if (process.env.PLAYER_LAYOUT_SCREENSHOTS) {
       const {data} = await call('Page.captureScreenshot');
-      await writeFile(path.join(process.env.PLAYER_LAYOUT_SCREENSHOTS, `pad-${shape}-${width}.png`), Buffer.from(data, 'base64'));
+      await writeFile(path.join(process.env.PLAYER_LAYOUT_SCREENSHOTS, `pad-${shape}-${at.replace('/', '-')}.png`), Buffer.from(data, 'base64'));
     }
     // Only the three-button choice holds Mode through the first frame, the pad's power-up.
     const commands = await evaluate('window.commands');
     const powerUp = commands.slice(commands.indexOf('boot') + 1, commands.indexOf('boot') + 4);
     if (preferences.padType === 'three') assert.deepEqual(powerUp, ['mode+', 'step', 'mode-'], `${family}: three-button power-up`);
     else assert(!commands.includes('step'), `${family}: no held Mode at power-up, ${commands}`);
-    receipts.push({family, width, pad: shape, layout: 'passed'});
+    receipts.push({family, width, player: layout.player.width, pad: shape, layout: 'passed'});
   }
   console.log(JSON.stringify({status: 'PASS', receipts}, null, 2));
 } finally {

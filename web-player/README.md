@@ -71,8 +71,10 @@ document overflow, control bounds and native keyboard selection. It needs no
 WASM build or firmware. It also mounts the player with a stub worker at 390 and
 1280 pixels to check the ROM file screen: what shows while a program waits,
 closing and reopening it, a refused ROM, and starting. With touch emulated, it
-mounts each controller shape at 320 and 390 pixels (`check-pad.html`), checks
-that no button leaves the window, overlaps another or outgrows its label, and
+mounts each controller shape at 320 and 390 pixels (`check-pad.html`), and in
+players narrower than the window (293 and 280 pixels), as a site's column can
+make them. The pad's layout follows the player's width, not the window's. It
+checks that no button leaves the player, overlaps another or outgrows its label, and
 drives two fingers: one rolling round the cross, one on a face button, each
 letting go of only its own keys. For the Mega Drive it checks both pads, and
 that only the three-button choice holds Mode through the first frame. `--negative` restores the old sizing constraints and

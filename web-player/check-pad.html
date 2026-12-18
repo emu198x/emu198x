@@ -41,5 +41,7 @@ window.mount = async (family, preferences = {}) => {
   window.inputs.length = 0;
 };
 const search = new URL(location.href).searchParams;
+// A site can embed the player in a column narrower than the phone.
+if (search.get('player')) host.style.width = `${search.get('player')}px`;
 window.ready = window.mount(search.get('family'), JSON.parse(search.get('preferences') || '{}'));
 </script>
