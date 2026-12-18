@@ -23,11 +23,11 @@ ui = ["dep:emu198x-ui"]
 
 [dependencies]
 emu198x-shell = { workspace = true }
-emu198x-atari-maria = "0.1.2"
+emu198x-atari-maria = "0.2.0"
 emu198x-ui = { version = "0.47.0", optional = true }
-emu198x-machine-atari-7800 = "0.46.2"
+emu198x-machine-atari-7800 = "0.47.0"
 png = { workspace = true }
-emu198x-runtime-atari-7800 = "0.46.2"
+emu198x-runtime-atari-7800 = "0.47.0"
 serde_json = { workspace = true }
 
 # Embeds the application icon in the Windows .exe (no-op elsewhere).
