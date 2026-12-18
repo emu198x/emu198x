@@ -17,8 +17,10 @@ for(const name of (process.env.PLAYER_BROWSERS || 'chrome,webkit').split(',')) {
   }
   await go('coleco-colecovision');
   await control('media').setInputFiles({name:'test.col',mimeType:'application/octet-stream',buffer:Buffer.alloc(32768)});
-  await control('status').filter({hasText:'Choose'}).waitFor();
-  assert.equal(await control('error-help').isVisible(),true);
+  // A missing ROM is the next step, not a fault: the choosers open instead.
+  await page.locator('emu198x-player').locator('#setup.asking').waitFor();
+  assert.equal(await control('firmware-settings').evaluate(details=>details.open),true);
+  assert.equal(await control('error-help').isVisible(),false);
   await go('nintendo-game-boy');
   await page.getByText('Preferences',{exact:true}).click();
   await control('volume').fill('25');await control('volume').dispatchEvent('input');await control('display').selectOption('smooth');
