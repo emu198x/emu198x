@@ -252,18 +252,18 @@ selectable text instead.
 
 ## Bundled demos
 
-Eight display demos are bundled for the Game Boy, NES, Atari 2600, Atari 5200,
-Atari 7800, Master System, Game Gear and SG-1000. These are small project-owned
-programs, not commercial games or operating-system firmware. Title-card and
-solid-colour demos are labelled so their expected behaviour is clear.
+Nine display demos are bundled, for the Game Boy, NES, Atari 2600, Atari 5200,
+Atari 7800, Master System, Game Gear, SG-1000 and Mega Drive. These are small
+project-owned programs, not commercial games or operating-system firmware. Most
+show the Emu198x test card; the Atari demos still show the older title card.
 
 `demos.json` is the explicit distribution allowlist. `stage-demos.mjs` copies
 only those binaries, their build scripts and assembly sources, provenance and
-the GPL-2.0-or-later licence. The images and sources are pinned copies from
-the family repositories, listed in `test-data/family-images.toml`; the sources
-are under `test-data/synthetic-cartridges/source` and
-`test-data/sega/synthetic-cart/source`, and `provenance.json` names each
-demo's family repository, commit and path.
+the GPL-2.0-or-later licence. The test cards are built in this repository, from
+the sources in `test-data/test-cards`. The Atari images and sources are pinned
+copies from the family repositories, listed in `test-data/family-images.toml`,
+with their sources under `test-data/synthetic-cartridges/source`.
+`provenance.json` names each demo's repository, commit and path.
 No files from the firmware fixture directory or a user's ROM library are staged.
 Other families currently offer local media loading; they do not yet have a
 bundled demo. The default models are the browser-validated demo targets.
