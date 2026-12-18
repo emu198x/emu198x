@@ -238,7 +238,7 @@ try {
   // On a touch screen each console gets a pad shaped like its own, just under
   // the screen, with no button off the edge or on top of another.
   const pads = [['nintendo-nes', 'nes', ['B', 'A'], ['Select', 'Start']], ['nintendo-game-boy', 'game-boy', ['B', 'A'], ['Select', 'Start']],
-    ['sega-master-system', 'sega', ['1', '2'], ['Pause']], ['sega-mega-drive', 'mega-drive', ['A', 'B', 'C'], ['Mode', 'Start']],
+    ['sega-master-system', 'sega', ['1', '2'], ['Pause']], ['sega-mega-drive', 'mega-drive', ['A', 'B', 'C'], ['Start']],
     ['snk-neo-geo', 'neo-geo', ['A', 'B', 'C', 'D'], ['Select', 'Start']], ['atari-2600', 'joystick', ['Fire'], ['Select', 'Reset']]];
   await call('Emulation.setTouchEmulationEnabled', {enabled: true, maxTouchPoints: 5});
   const padLayout = () => evaluate(`(() => {
