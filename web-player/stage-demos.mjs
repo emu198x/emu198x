@@ -9,8 +9,8 @@ export function demoFor(family) {
  const demo=demos.find(item=>item.family===family);
  return demo?{url:`demos/${path.basename(demo.file)}`,title:demo.title,description:demo.description,source:'https://github.com/emu198x/emu198x/tree/main/web-player#bundled-demos'}:undefined;
 }
-// Most images and their sources are pinned copies from the family repositories;
-// the pins live in test-data/family-images.toml, which the script prints as JSON.
+// Any other image must be a pinned copy from a family repository; the pins
+// live in test-data/family-images.toml, which the script prints as JSON.
 function pins() {
  const manifest=JSON.parse(execFileSync('python3',[path.join(root,'scripts/family-images.py'),'--json'],{encoding:'utf8'}));
  return new Map(manifest.file.map(entry=>[entry.path,entry]));

@@ -14,6 +14,7 @@ import argparse
 import colorsys
 import hashlib
 import io
+import math
 import os
 import struct
 import subprocess
@@ -24,7 +25,7 @@ import zlib
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
-from card import HERE, Bar, Card, Grey, Role
+from card import HERE, Bar, Card, Grey, Role, wordmark
 
 ASM198X = os.environ.get("ASM198X", "asm198x")
 
@@ -897,6 +898,238 @@ def atari_5200() -> bytes:
 
 
 # --------------------------------------------------------------------------
+# Atari 2600
+# --------------------------------------------------------------------------
+
+# The TIA has no picture memory: a line is forty playfield blocks of four
+# pixels, two eight-pixel players and some colour registers, all rewritten as
+# the beam crosses. So this card is the others' layout at the TIA's own
+# resolution rather than the shared drawing. A colour store ending on cycle c
+# of a line takes effect at pixel 3c - 71 in Emu198x, measured with a probe.
+
+TIA_SMALL = {  # 3 x 5 capitals, for the name, which has 48 pixels to fit in
+    "A": "111 101 111 101 101",
+    "T": "111 010 010 010 010",
+    "R": "110 101 110 101 101",
+    "I": "111 010 010 010 111",
+    "0": "111 101 101 101 111",
+    "2": "111 001 111 100 111",
+    "6": "111 100 111 101 111",
+    " ": "000 000 000 000 000",
+}
+TIA_HUES = [4, 2, 14, 12, 10, 6]  # red round to violet
+TIA_GREYS = [0x02, 0x06, 0x0A, 0x0C]
+TIA_WHITE = 0x0E
+
+
+class Atari2600Card:
+    """The card as the TIA draws it: what the program shows, line by line."""
+
+    width, height = 160, 192
+    pixel_aspect = 12 / 7
+    centre_x, centre_y, radius = 79.5, 95.5, 86  # the radius in lines
+    players = 56  # the 48-pixel wordmark and fine lines start here
+    chart = range(8, 80)  # eight rows of nine lines
+    row_height = 9
+    band = range(80, 112)  # white lines at each end
+    mark_top, name_top = 84, 101
+    greys = range(112, 136)
+    lines = range(136, 182)
+    # Colour changes along a line: where they land, from the cycle they are
+    # written on.
+    columns = tuple(3 * cycle - 71 for cycle in range(35, 70, 5))  # 34 ... 124
+    grey_steps = tuple(3 * cycle - 71 for cycle in range(36, 72, 7))  # 37 ... 121
+    grid_rows = 28  # lines apart, and four blocks across: square on the screen
+
+    def half_width(self, y: int) -> float:
+        rise = (y + 0.5) - (self.centre_y + 0.5)
+        return math.sqrt(max(0, self.radius**2 - rise**2)) / self.pixel_aspect
+
+    def foot(self, y: int) -> bool:
+        """Below the lines, where the circle is narrower than the players."""
+        return y in self.lines and self.half_width(y) < 25.5
+
+    def inside(self, block: int, y: int) -> bool:
+        return abs(4 * block + 1.5 - self.centre_x) < self.half_width(y)
+
+    def mark(self) -> list[str]:
+        return wordmark(48, 13)
+
+    def name_rows(self, name: str) -> list[str]:
+        glyphs = [TIA_SMALL[letter].split() for letter in name]
+        text = ["0".join(glyph[row] for glyph in glyphs) for row in range(5)]
+        left = (48 - len(text[0])) // 2
+        return [("0" * left + row).ljust(48, "0") for row in text]
+
+    def sprite(self, y: int, name: str) -> str:
+        """The 48 pixels the players show on line y, as 1s and 0s."""
+        if self.mark_top <= y < self.mark_top + 13:
+            return "".join(
+                "0" if p == "." else "1" for p in self.mark()[y - self.mark_top]
+            )
+        if self.name_top <= y < self.name_top + 5:
+            return self.name_rows(name)[y - self.name_top]
+        if y in self.lines and not self.foot(y):
+            fine = y < self.lines.start + 17
+            return ("10" if fine else "1100") * (24 if fine else 12)
+        return "0" * 48
+
+    def blocks(self, y: int) -> list[bool]:
+        """The left twenty playfield blocks; the right twenty mirror them."""
+        on = []
+        for block in range(20):
+            if block < 2 or y < 8 or y >= self.height - 8:
+                on.append((block // 2 + y // 8) % 2 == 0)
+            elif y in (self.band.start, self.band.stop - 1):
+                on.append(True)
+            elif y in self.band:
+                on.append(False)
+            elif self.inside(block, y) and not self.foot(y):
+                if y in self.lines:
+                    on.append(block < 14 and block % 2 == 0)
+                else:
+                    on.append(True)
+            else:
+                # The grid, kept where the colour is white.
+                grid = block % 4 == 2 or (y - 96) % self.grid_rows == 0
+                if y in self.chart:
+                    grid = grid and 4 * block + 3 < self.columns[0]
+                on.append(grid)
+        return on
+
+    def colour_at(self, x: int, y: int) -> Role:
+        """What the playfield's colour is at pixel x, as a role."""
+        if y in self.chart:
+            row = (y - self.chart.start) // self.row_height
+            for column in range(6):
+                if self.columns[column] <= x < self.columns[column + 1]:
+                    return Bar(column, row)
+        if y in self.greys:
+            for step in range(4):
+                if self.grey_steps[step] <= x < self.grey_steps[step + 1]:
+                    return Grey(step)
+        return "white"
+
+    def draw(self, name: str) -> list[list[Role]]:
+        pixels = []
+        for y in range(self.height):
+            left = self.blocks(y)
+            blocks = left + left[::-1]
+            sprite = self.sprite(y, name)
+            row: list[Role] = []
+            for x in range(self.width):
+                if (
+                    self.players <= x < self.players + 48
+                    and sprite[x - self.players] == "1"
+                ):
+                    row.append("white")
+                elif blocks[x // 4]:
+                    row.append(self.colour_at(x, y))
+                else:
+                    row.append("black")
+            pixels.append(row)
+        return pixels
+
+
+ATARI_2600 = Atari2600Card()
+
+
+def tia_colour(role: Role) -> int:
+    match role:
+        case Bar(column, row):
+            return TIA_HUES[column] << 4 | row * 2
+        case Grey(step):
+            return TIA_GREYS[step]
+        case _:
+            return TIA_WHITE
+
+
+def atari_2600() -> bytes:
+    card = ATARI_2600
+    name = "ATARI 2600"
+
+    def playfield(y: int) -> tuple[int, int, int]:
+        """PF0, PF1 and PF2 for the left half, in the TIA's bit orders."""
+        on = card.blocks(y)
+        pf0 = sum(1 << (4 + b) for b in range(4) if on[b])
+        pf1 = sum(1 << (7 - b) for b in range(8) if on[4 + b])
+        pf2 = sum(1 << b for b in range(8) if on[12 + b])
+        return pf0, pf1, pf2
+
+    fields = [playfield(y) for y in range(card.height)]
+    sprites = [card.sprite(y, name) for y in range(card.height)]
+    tables = bytearray(4 * 256)
+    for y in range(card.height):
+        for at in range(3):
+            tables[at * 256 + y] = fields[y][at]
+        # Outside the band, one byte shows in all six copies.
+        tables[3 * 256 + y] = int(sprites[y][:8], 2)
+
+    # The band: the 48-pixel wordmark, one block of code a line, its bytes
+    # loaded as immediates. With both players vertically delayed, a store to
+    # one player's graphics releases the other's, so the last four stores
+    # change the picture between copies, at pixels 67, 76, 85 and 94.
+    band = []
+    for y in range(card.band.start + 2, card.band.stop - 1):
+        g = [int(sprites[y][at : at + 8], 2) for at in range(0, 48, 8)]
+        band += [
+            "        sta WSYNC",
+            f"        lda #${fields[y][0]:02X}",
+            "        sta PF0",
+            f"        lda #${g[0]:02X}",
+            "        sta GRP0",
+            f"        lda #${g[1]:02X}",
+            "        sta GRP1",
+            f"        lda #${g[2]:02X}",
+            "        sta GRP0          ; 20",
+            f"        ldx #${g[4]:02X}",
+            f"        ldy #${g[5]:02X}",
+            f"        lda #${g[3]:02X}       ; 26",
+            "        bit $80",
+            *["        nop"] * 7,
+            "        sta GRP1          ; 46",
+            "        stx GRP0",
+            "        sty GRP1",
+            "        sta GRP0",
+        ]
+
+    # The chart: one block of code a row, its colours loaded as immediates.
+    chart = []
+    for row in range(len(card.chart) // card.row_height):
+        colours = [tia_colour(Bar(column, row)) for column in range(6)] + [TIA_WHITE]
+        chart += [
+            f"        ldx #{card.row_height}",
+            f"row{row}:  sta WSYNC",
+            "        lda pf0,y",
+            "        sta PF0",
+            "        lda pf1,y",
+            "        sta PF1",
+            "        lda pf2,y",
+            "        sta PF2           ; 21",
+            f"        lda #${colours[0]:02X}       ; 23",
+            "        nop",
+            "        nop",
+            "        nop",
+            "        bit $80           ; 32",
+            "        sta COLUPF        ; 35",
+        ]
+        for colour in colours[1:]:
+            chart += [f"        lda #${colour:02X}", "        sta COLUPF"]
+        chart += ["        iny", "        dex", f"        bne row{row}"]
+    greys = [f"GREY{n} = ${value:02X}" for n, value in enumerate(TIA_GREYS)]
+    files = {
+        "tables.bin": bytes(tables),
+        "band.a": "\n".join(band) + "\n",
+        "chart.a": "\n".join(chart) + "\n",
+        "greys.a": "\n".join(greys) + "\n",
+    }
+    image = assemble("atari-2600.s", files, "--dialect", "acme")
+    if len(image) != 0x1000:
+        raise SystemExit(f"the 2600 card is {len(image)} bytes, not 4 KB")
+    return image
+
+
+# --------------------------------------------------------------------------
 # Super Nintendo
 # --------------------------------------------------------------------------
 
@@ -1119,6 +1352,7 @@ CARDS: dict[str, tuple[Callable[[], bytes], list[tuple[Card, str]]]] = {
     "nintendo-game-boy.gb": (game_boy, [(GAME_BOY, "GAME BOY")]),
     "atari-7800.bin": (atari_7800, [(ATARI_7800, "ATARI 7800")]),
     "atari-5200.bin": (atari_5200, [(ATARI_5200, "ATARI 5200")]),
+    "atari-2600.bin": (atari_2600, [(ATARI_2600, "ATARI 2600")]),
 }
 
 
@@ -1193,10 +1427,9 @@ def compare(card: str, capture: Path) -> str | None:
                             )
                         break
                 else:
-                    if (
-                        len({seen[role] for role in ("black", "white", "emu", "198x")})
-                        == 4
-                    ):
+                    # The 2600 shows the one-colour wordmark, in white.
+                    shown = [r for r in ("black", "white", "emu", "198x") if r in seen]
+                    if len({seen[role] for role in shown}) == len(shown):
                         return None
     return problem
 
