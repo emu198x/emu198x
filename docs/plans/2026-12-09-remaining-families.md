@@ -1,8 +1,8 @@
 # The remaining families move, quiet ones first
 
-The rest of #1999, with what is left of #1997 and #1998. Ten families'
-libraries have moved; everything below is still in this workspace. Decided
-with Steve on 2026-12-09:
+The rest of #1999, with what is left of #1997 and #1998. Rows 1 to 10 have
+moved; the 68k cores and their families, rows 11 to 13, are still in this
+workspace. Decided with Steve on 2026-12-09:
 
 - **Quiet families first.** The Spectrum and Amiga crates change daily and
   have open branches. Moving a family strands every branch that touches it,
@@ -10,11 +10,11 @@ with Steve on 2026-12-09:
 - **I create each repository; Steve does the first publish.** As for the
   CPC: a token publish from the family repository's `main`, then a trusted
   publisher per crate.
-- **Binaries start moving now.** The shared family release workflow
-  (`workspace-shape.md`, § Amendment 2026-11-02) is built and proven on the
-  Amstrad CPC while the library moves continue
-  (`2026-12-09-family-binary-releases.md`). Until
-  it is proven, each family's binary stays in the suite release.
+- **Binaries follow.** The shared family release workflow was proven on the
+  Amstrad CPC, whose emulator has released from its own repository since
+  2026-12-17. A family that has moved sends its binary after it, and one
+  still to move takes its binary with it (`workspace-shape.md`,
+  § Amendment 2026-12-18; `2026-12-09-family-binary-releases.md`).
 
 ## Order
 
