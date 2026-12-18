@@ -8,7 +8,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-common-atari-st = { path = "../common-atari-st", version = "0.63.0" }
+common-atari-st = { path = "../common-atari-st", version = "0.64.0" }
 
 [lints]
 workspace = true

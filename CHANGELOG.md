@@ -4,6 +4,21 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.64.0] - 2026-12-18
+
+
+### Added
+
+- Show the test cards as the browser player's console demos
+- *(68010)* Run loops without fetching instructions, as a real 68010 does
+- Show the Atari 5200 and 7800 test cards as the browser player's demos
+
+
+### Fixed
+
+- *(amiga)* Stop a disk re-arm crashing the A1200 mid-transfer
+- Stop the Mega Drive drawing its last cell in the border above the picture
+
 ## [0.63.0] - 2026-12-17
 
 
