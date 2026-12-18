@@ -18,7 +18,6 @@ not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0
 
 ### Fixed
 
-- Drop the Mode button from the Mega Drive touch pad
 - *(68010)* Take interrupts at the instruction an A500's 68010 does
 - Require the Atari 5200 BIOS
 
