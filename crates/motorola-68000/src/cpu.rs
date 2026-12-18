@@ -705,6 +705,12 @@ pub struct Cpu68000 {
     /// snapshot can fall mid-instruction, so it is saved.
     pub(crate) trace_pending: Option<u32>,
 
+    /// The instruction an MC68010 is looping on, while it is in loop mode
+    /// (see [`crate::loop_mode`]). The looped instruction is at the address
+    /// before the `DBcc`, so the opcode is the only state the loop adds.
+    #[serde(skip)]
+    pub(crate) loop_opcode: Option<u16>,
+
     /// The word an early final prefetch (`MicroOp::PrefetchAhead`) read,
     /// with its address: the word after the next instruction's opcode. The
     /// next promotion installs it in IRC instead of fetching it. IRC still
@@ -1317,6 +1323,7 @@ impl Cpu68000 {
             level7_transition_pending: false,
             prefetch_ipl: None,
             trace_pending: None,
+            loop_opcode: None,
             prefetch_ahead: None,
             reset_out: false,
             instruction_starts: 0,
@@ -1463,6 +1470,7 @@ impl Cpu68000 {
         self.sampled_ipl = self.ipl;
         self.level7_transition_pending = false;
         self.prefetch_ipl = None;
+        self.loop_opcode = None;
         self.reset_out = false;
         self.exc_master_interrupt_pending = false;
         self.rte_saved_sr = 0;
@@ -1582,9 +1590,24 @@ impl Cpu68000 {
             }
 
             // Dispatch next non-instant op
-            if matches!(self.state, State::Idle)
-                && let Some(op) = self.micro_ops.pop()
+            let mut next = if matches!(self.state, State::Idle) {
+                self.micro_ops.pop()
+            } else {
+                None
+            };
+            // A prefetch the loop holds takes its extra clocks, or none, and
+            // the step after it starts on this clock.
+            while let Some(op) = next
+                && let Some(clocks) = self.hold_loop_prefetch(op)
             {
+                if clocks > 0 {
+                    self.state = State::Internal { cycles: clocks };
+                    next = None;
+                } else {
+                    next = self.micro_ops.pop();
+                }
+            }
+            if let Some(op) = next {
                 if op.is_bus() {
                     if self.check_address_error(op) {
                         // Address error detected; exception sequence started
@@ -1932,6 +1955,7 @@ impl Cpu68000 {
     /// decode the new opcode.
     fn promote_pipeline(&mut self) {
         let fetched_ahead = self.prefetch_ahead.take();
+        let previous = (self.ir, self.instr_start_pc);
         self.instr_start_pc = self.irc_addr;
         self.ir = self.irc;
         self.opcode_at_start = self.ir;
@@ -1948,10 +1972,79 @@ impl Cpu68000 {
             self.irc = word;
             self.irc_addr = addr;
             self.regs.pc = self.next_fetch_addr;
+        } else if let Some(clocks) = self.hold_loop_word(previous) {
+            if clocks > 0 {
+                self.micro_ops.push(MicroOp::Internal(clocks));
+            }
         } else {
             self.micro_ops.push(MicroOp::FetchIRC);
         }
         self.micro_ops.push(MicroOp::Execute);
+    }
+
+    /// In loop mode, answer the looped instruction's early final prefetch from
+    /// the held displacement, and return the clocks it spends instead.
+    fn hold_loop_prefetch(&mut self, op: MicroOp) -> Option<u8> {
+        if op != MicroOp::PrefetchAhead
+            || self.loop_opcode != Some(self.ir)
+            || !crate::loop_mode::is_dbcc(self.irc)
+        {
+            return None;
+        }
+        let displacement_at = self.irc_addr.wrapping_add(2);
+        self.prefetch_ahead = Some((displacement_at, 0xFFFC));
+        self.next_fetch_addr = displacement_at.wrapping_add(2);
+        self.regs.pc = self.next_fetch_addr;
+        crate::loop_mode::loop_clocks(self.ir).map(|clocks| clocks.extra)
+    }
+
+    /// In loop mode, supply the word the promotion would fetch from the
+    /// words the loop holds, and return the clocks spent instead. Enter loop
+    /// mode when a `DBcc` has branched back to a loopable instruction, and
+    /// leave it when anything else runs.
+    ///
+    /// `previous` is the opcode and address of the instruction that just
+    /// ended; `ir` and `instr_start_pc` are now the next one's.
+    fn hold_loop_word(&mut self, previous: (u16, u32)) -> Option<u8> {
+        use crate::loop_mode::{is_dbcc, loop_clocks};
+        let (previous_ir, previous_start) = previous;
+        let looped_at = previous_start.wrapping_sub(2);
+        match self.loop_opcode {
+            Some(looped) if previous_ir == looped && is_dbcc(self.ir) => {
+                // The DBcc, then its displacement of -4.
+                self.irc = 0xFFFC;
+                self.irc_addr = self.instr_start_pc.wrapping_add(2);
+                self.next_fetch_addr = self.irc_addr.wrapping_add(2);
+                self.regs.pc = self.next_fetch_addr;
+                loop_clocks(looped).map(|clocks| clocks.extra)
+            }
+            Some(looped) if is_dbcc(previous_ir) && self.instr_start_pc == looped_at => {
+                // The looped instruction again, then the DBcc. Interrupts
+                // are compared here, after the DBcc.
+                debug_assert_eq!(self.ir, looped);
+                self.irc = previous_ir;
+                self.irc_addr = previous_start;
+                self.next_fetch_addr = previous_start.wrapping_add(2);
+                self.regs.pc = self.next_fetch_addr;
+                self.latch_interrupt_level_at_prefetch();
+                Some(0)
+            }
+            Some(_) => {
+                self.loop_opcode = None;
+                None
+            }
+            None => {
+                if self.mc68010_timing()
+                    && is_dbcc(previous_ir)
+                    && self.instr_start_pc == looped_at
+                    && self.regs.sr & crate::flags::T == 0
+                    && loop_clocks(self.ir).is_some()
+                {
+                    self.loop_opcode = Some(self.ir);
+                }
+                None
+            }
+        }
     }
 
     /// Clear transient state retained while constructing an address-error frame.

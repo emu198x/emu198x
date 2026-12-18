@@ -22,8 +22,10 @@
 //!
 //! # Deferred surface
 //!
-//! Loop-mode timing, a debugger's answer to `BKPT` and restartable Format
-//! `$8` bus-error frames remain unimplemented.
+//! A debugger's answer to `BKPT` and restartable Format `$8` bus-error
+//! frames remain unimplemented. A snapshot taken during loop mode restores
+//! outside it: the loop fetches its instructions again and re-enters loop
+//! mode on its next branch.
 
 pub mod cpu;
 

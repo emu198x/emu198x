@@ -34,6 +34,7 @@ pub mod disasm;
 pub mod ea;
 pub mod execute;
 pub mod icache;
+mod loop_mode;
 pub mod snapshot_layout;
 
 pub use cpu::{
