@@ -2599,6 +2599,28 @@ impl AmigaRuntimeKind {
         }
     }
 
+    /// Construct the selected fixed owner from a profile firmware set, with
+    /// explicit RAM and add-ons.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the firmware is missing or invalid, or the
+    /// configuration is not one the model's hardware allows.
+    pub fn from_firmware_with_config(
+        config: AmigaConfig,
+        firmware: &emu198x_shell::FirmwareSet<'_>,
+    ) -> Result<Self, emu198x_shell::MachineError> {
+        let model = config.model();
+        firmware.validate_for_profile(&crate::profile_for(model))?;
+        let firmware_id = crate::runtime::firmware_id_for_model(model);
+        let image = firmware.bytes(firmware_id).ok_or_else(|| {
+            emu198x_shell::MachineError::MissingFirmware {
+                id: firmware_id.to_owned(),
+            }
+        })?;
+        Self::with_config(config, image.to_vec())
+    }
+
     /// Construct with a zero-filled placeholder firmware. Useful for
     /// tests and verifier dry-runs.
     #[must_use]

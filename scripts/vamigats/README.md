@@ -49,8 +49,11 @@ citing a gain, or a smaller difference, as evidence, open the script's
   1 MB of chip RAM instead of 512K chip plus 512K slow. `A500_PLUS_1MB` runs as
   `a500-plus` and `A1200_2MB` as `a1200`. All use Kickstart 1.3, as the scripts
   specify.
-- **Skipped:** scripts that need a 68010 or keyboard, joystick or mouse input,
-  and scripts with no golden.
+- **68010:** scripts that set `cpu set revision 68010` run with `--cpu 68010`,
+  a 68010 in the 68000's socket. The photographs of these scripts are of an
+  A500 fitted the same way (`*_A500_ECS_68010.JPG`).
+- **Skipped:** scripts that need keyboard, joystick or mouse input, and scripts
+  with no golden.
 - **Colours:** compared as 12-bit Amiga values. The palette is identified from
   each golden alone: plain RGB, or vAmiga's older adjusted palette, under which
   $000, $111 and $222 all look black. AGA goldens use 24-bit colour and a

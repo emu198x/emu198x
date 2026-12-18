@@ -34,6 +34,9 @@ SCHEMES = {
     "A500_PLUS_1MB": "a500-plus",
     "A1200_2MB": "a1200",
 }
+# Processors `cpu set revision` may ask for that `--cpu` fits in the 68000's
+# socket.
+SOCKET_CPUS = ("68010",)
 IGNORED_COMMANDS = (
     "regression run",
     "screenshot save",
@@ -44,6 +47,7 @@ FIELDS = [
     "script",
     "scheme",
     "model",
+    "cpu",
     "status",
     "palette",
     "differing",
@@ -57,6 +61,7 @@ class Script:
     """What a RetroShell script asks for."""
 
     scheme: str = ""
+    cpu: str = ""
     seconds: float = 0.0
     cutout: tuple[int, int, int, int] = compare.FULL_CUTOUT
     ntsc: bool = False
@@ -77,7 +82,11 @@ def parse(path: Path) -> Script:
         elif low.startswith("wait"):
             script.seconds += float(words[1])
         elif low.startswith("cpu set revision"):
-            script.unsupported.append(f"cpu {words[3]}")
+            # Emu198x fits a 68010 in the 68000's socket, as owners did.
+            if words[3] in SOCKET_CPUS:
+                script.cpu = words[3]
+            else:
+                script.unsupported.append(f"cpu {words[3]}")
         elif low.startswith("mem set slow_ram 0"):
             script.no_slow_ram = True
         elif low.startswith("amiga set video_format ntsc"):
@@ -150,6 +159,7 @@ def run_one(path: Path, args: argparse.Namespace) -> dict[str, object]:
         "script": str(path.relative_to(args.suite)),
         "scheme": script.scheme,
         "model": model_for(script, args.ecs_model) or "",
+        "cpu": script.cpu,
     }
     golden_path = path.with_suffix(".raw")
     disks = sorted(path.parent.glob("*.adf"))
@@ -180,6 +190,8 @@ def run_one(path: Path, args: argparse.Namespace) -> dict[str, object]:
             "--screenshot",
             str(png),
         ]
+        if script.cpu:
+            command += ["--cpu", script.cpu]
         try:
             done = subprocess.run(
                 command, check=False, capture_output=True, timeout=600

@@ -716,6 +716,125 @@ fn blank_constructor_builds_every_ocs_shaped_pal_variant() {
 }
 
 #[test]
+fn a_68010_fits_the_68000_socket_and_survives_reset_and_restore() {
+    use motorola_68000::CpuModel;
+
+    let config = Model::A2000OcsPal.config().with_cpu_model(CpuModel::M68010);
+    assert_eq!(
+        config.cpu().clock_hz(),
+        Model::A2000OcsPal.config().cpu().clock_hz()
+    );
+    let mut runtime =
+        runtime_commodore_amiga::AmigaA2000CrRev6PalRuntime::with_config(config, dummy_kickstart())
+            .expect("a 68010 fits the A2000's 68000 socket");
+    assert_eq!(runtime.config(), config);
+    assert_eq!(runtime.machine().active_cpu().model(), CpuModel::M68010);
+    let clock = runtime.machine().cpu_clock();
+
+    for _ in 0..1000 {
+        runtime.machine_mut().tick();
+    }
+    runtime.reset(ResetKind::Hard);
+    assert_eq!(runtime.machine().active_cpu().model(), CpuModel::M68010);
+    assert_eq!(runtime.machine().cpu_clock(), clock);
+
+    // A save carries the processor: a stock A2000 restores into a 68010
+    // machine, and both then run alike.
+    for _ in 0..1000 {
+        runtime.machine_mut().tick();
+    }
+    let saved = runtime.snapshot().expect("snapshot");
+    let mut restored = runtime_commodore_amiga::AmigaA2000CrRev6PalRuntime::with_config(
+        Model::A2000OcsPal.config(),
+        dummy_kickstart(),
+    )
+    .expect("stock A2000");
+    restored.restore(&saved).expect("restore a 68010 save");
+    assert_eq!(restored.config(), config);
+    assert_eq!(restored.machine().active_cpu().model(), CpuModel::M68010);
+    for _ in 0..1000 {
+        runtime.machine_mut().tick();
+        restored.machine_mut().tick();
+    }
+    assert_eq!(
+        restored.snapshot().expect("snapshot"),
+        runtime.snapshot().expect("snapshot")
+    );
+}
+
+#[test]
+fn a_68010_fits_every_board_with_a_68000_socket() {
+    use motorola_68000::CpuModel;
+
+    for (model, firmware) in [
+        (Model::A1000OcsPal, dummy_a1000_bootstrap_rom()),
+        (Model::A1000OcsNtsc, dummy_a1000_bootstrap_rom()),
+        (Model::A500OcsPal, dummy_kickstart()),
+        (Model::A500OcsNtscA501, dummy_kickstart()),
+        (Model::A500OcsPalMaxed, dummy_kickstart()),
+        (Model::A2000OcsNtsc, dummy_kickstart()),
+    ] {
+        let config = model.config().with_cpu_model(CpuModel::M68010);
+        let runtime = runtime_commodore_amiga::AmigaRuntimeKind::with_config(config, firmware)
+            .unwrap_or_else(|error| panic!("{model:?} takes a 68010: {error:?}"));
+        assert_eq!(runtime.model(), model);
+    }
+}
+
+#[test]
+fn construction_rejects_a_processor_the_board_cannot_take() {
+    use motorola_68000::CpuModel;
+    use runtime_commodore_amiga::CpuConfig;
+
+    let a2000 = Model::A2000OcsPal.config();
+    let cases = [
+        // The A500+ and A600 runtimes don't offer the swap.
+        (
+            Model::A500PlusEcsPal
+                .config()
+                .with_cpu_model(CpuModel::M68010),
+            dummy_kickstart(),
+        ),
+        (
+            Model::A600EcsPal.config().with_cpu_model(CpuModel::M68010),
+            dummy_kickstart(),
+        ),
+        // The A1200's 68EC020 is not a 68000.
+        (
+            Model::A1200AgaPal.config().with_cpu_model(CpuModel::M68010),
+            dummy_kickstart(),
+        ),
+        // An accelerator has taken over from the motherboard socket.
+        (
+            Model::A500OcsPalGvpA530
+                .config()
+                .with_cpu_model(CpuModel::M68010),
+            dummy_kickstart(),
+        ),
+        // Only a 68010 fits the 68000 socket, and only at the board's clock.
+        (a2000.with_cpu_model(CpuModel::M68020), dummy_kickstart()),
+        (
+            runtime_commodore_amiga::AmigaConfig::new(
+                a2000.model(),
+                a2000.ram(),
+                CpuConfig::new(CpuModel::M68010, a2000.cpu().clock_hz() * 2),
+                None,
+            ),
+            dummy_kickstart(),
+        ),
+    ];
+    for (config, firmware) in cases {
+        let error = runtime_commodore_amiga::AmigaRuntimeKind::with_config(config, firmware)
+            .err()
+            .unwrap_or_else(|| panic!("{config:?} must be rejected"));
+        assert!(
+            matches!(error, MachineError::InvalidRequest { .. }),
+            "unexpected error for {config:?}: {error:?}"
+        );
+    }
+}
+
+#[test]
 fn a530_profile_builds_and_resets_the_configured_cpu_clock_and_board() {
     use motorola_68000::CpuModel;
     use runtime_commodore_amiga::{Accelerator, CpuConfig};

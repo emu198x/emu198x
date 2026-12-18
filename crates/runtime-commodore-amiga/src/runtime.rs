@@ -37,10 +37,12 @@ use crate::live_access::AmigaLiveAccess;
 use crate::snapshot;
 use crate::variants::AmigaMachine;
 use crate::{
-    Accelerator, AmigaConfig, ChipsetKind, ECS_AGA_CHIP_RAM_BYTES, FAT_AGNUS_CHIP_RAM_BYTES,
-    FATTER_AGNUS_CHIP_RAM_BYTES, KIB, Model, OCS_AGNUS_CHIP_RAM_BYTES, profile_for,
+    Accelerator, AmigaConfig, ChipsetKind, CpuConfig, ECS_AGA_CHIP_RAM_BYTES,
+    FAT_AGNUS_CHIP_RAM_BYTES, FATTER_AGNUS_CHIP_RAM_BYTES, KIB, Model, OCS_AGNUS_CHIP_RAM_BYTES,
+    profile_for,
 };
 use emu198x_shell::display::{Display, NTSC_ACTIVE_LINES, PAL_ACTIVE_LINES, PictureArea};
+use motorola_68000::CpuModel;
 
 pub(crate) const KICKSTART_ROM_ID: &str = "commodore-amiga-kickstart-rom";
 pub(crate) const A1000_BOOTSTRAP_ROM_ID: &str = "commodore-amiga-a1000-bootstrap-rom";
@@ -1240,7 +1242,11 @@ pub(crate) fn build_amiga_ocs<C: OcsConfiguration>(
     if let Some(Accelerator::GvpA530(board_config)) = config.accelerator() {
         OcsCore::<C>::with_gvp_a530_config(firmware_rom.to_vec(), config.ram(), board_config)
     } else {
-        OcsCore::<C>::with_ram_config(firmware_rom.to_vec(), config.ram())
+        let mut machine = OcsCore::<C>::with_ram_config(firmware_rom.to_vec(), config.ram());
+        if config.cpu().model() == CpuModel::M68010 {
+            machine.fit_mc68010();
+        }
+        machine
     }
 }
 fn validate_ocs_owner<C: OcsConfiguration>(model: Model) -> Result<(), MachineError> {
@@ -1284,9 +1290,10 @@ fn default_ocs_model<C: OcsConfiguration>() -> Model {
 
 /// Validate construction intent before a machine constructor can observe it.
 ///
-/// Custom RAM layouts remain supported. Processor and accelerator axes stay
-/// bound to the selected catalogue model so profile identity cannot silently
-/// describe different hardware.
+/// Custom RAM layouts remain supported. The processor and accelerator stay
+/// those of the selected catalogue model, so profile identity cannot silently
+/// describe different hardware, except for a processor that fits the
+/// model's own socket (see [`is_socket_replacement`]).
 pub(crate) fn validate_config(
     config: AmigaConfig,
     expected_chipset: ChipsetKind,
@@ -1327,6 +1334,11 @@ pub(crate) fn validate_config(
         });
     }
     let canonical = config.model().config();
+    if config.accelerator() == canonical.accelerator()
+        && is_socket_replacement(config.cpu(), canonical.cpu(), expected_chipset)
+    {
+        return Ok(());
+    }
     if config.cpu() != canonical.cpu() || config.accelerator() != canonical.accelerator() {
         return Err(MachineError::InvalidRequest {
             reason: format!(
@@ -1338,7 +1350,19 @@ pub(crate) fn validate_config(
     Ok(())
 }
 
-fn firmware_id_for_model(model: Model) -> &'static str {
+/// Whether `cpu` can replace the model's `stock` processor in its socket.
+///
+/// The MC68010 is pin-compatible with the MC68000 and runs from the same
+/// clock, and owners of the socketed A1000, A500 and A2000 fitted one in its
+/// place. The A500+ and A600 runtimes don't offer the swap yet.
+fn is_socket_replacement(cpu: CpuConfig, stock: CpuConfig, chipset: ChipsetKind) -> bool {
+    chipset == ChipsetKind::Ocs
+        && stock.model() == CpuModel::M68000
+        && cpu.model() == CpuModel::M68010
+        && cpu.clock_hz() == stock.clock_hz()
+}
+
+pub(crate) fn firmware_id_for_model(model: Model) -> &'static str {
     if model.is_a1000() {
         A1000_BOOTSTRAP_ROM_ID
     } else {

@@ -109,9 +109,17 @@ class ScriptTests(unittest.TestCase):
 
     def test_unsupported_commands_skip(self) -> None:
         script = self.parse(
-            "regression setup A500_OCS_1MB /tmp/k.rom\ncpu set revision 68010\nkeyboard press 40\n"
+            "regression setup A500_OCS_1MB /tmp/k.rom\ncpu set revision 68020\nkeyboard press 40\n"
         )
-        self.assertEqual(sorted(script.unsupported), ["cpu 68010", "input"])
+        self.assertEqual(sorted(script.unsupported), ["cpu 68020", "input"])
+
+    def test_68010_runs_in_the_68000_socket(self) -> None:
+        script = self.parse(
+            "regression setup A500_ECS_1MB /tmp/kick13.rom\ncpu set revision 68010\n"
+        )
+        self.assertEqual(script.unsupported, [])
+        self.assertEqual(script.cpu, "68010")
+        self.assertEqual(self.parse("regression setup A500_ECS_1MB /tmp/k.rom\n").cpu, "")
 
     def test_cutout(self) -> None:
         script = self.parse("screenshot set cutout x1=196 y1=36 x2=908 y2=314\n")

@@ -232,6 +232,18 @@ impl AmigaConfig {
         self.ram = ram;
         self
     }
+
+    /// Return this configuration with another processor in the
+    /// motherboard's socket, at the model's own clock.
+    ///
+    /// Only an MC68010 in place of an MC68000 is accepted when a machine
+    /// is built, and only on an A1000, A500 or A2000 without an
+    /// accelerator.
+    #[must_use]
+    pub const fn with_cpu_model(mut self, model: CpuModel) -> Self {
+        self.cpu = CpuConfig::new(model, self.cpu.clock_hz());
+        self
+    }
 }
 
 // ─── Hierarchical const aliases ─────────────────────────────────────
