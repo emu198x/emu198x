@@ -10,7 +10,7 @@ for(const name of (process.env.PLAYER_BROWSERS || 'chrome,webkit').split(',')) {
  const go=async system=>{await page.goto(base+'?system='+system);await control('begin').waitFor();};
  const running=()=>control('status').filter({hasText:'Running'}).waitFor({timeout:60000});
  try {
-  for(const family of ['nintendo-game-boy','nintendo-nes','atari-2600','atari-5200','atari-7800','sega-master-system','sega-game-gear','sega-sg-1000']) {
+  for(const family of ['nintendo-game-boy','nintendo-nes','atari-2600','atari-5200','atari-7800','sega-master-system','sega-game-gear','sega-sg-1000','sega-mega-drive']) {
    console.log(`${name}: demo ${family}`);await go(family);await control('run-example').click();await running();
    assert.equal(await control('controls-summary').isVisible(),true);
    await control('pause').click();
@@ -37,11 +37,11 @@ for(const name of (process.env.PLAYER_BROWSERS || 'chrome,webkit').split(',')) {
   const report=await control('report-text').inputValue();assert(report.includes('System: nintendo-game-boy'));assert(report.includes('Build: '));assert(!report.includes('.gb'));assert(!report.includes('http://'));
   await control('variant').selectOption('mgb');await page.reload();await control('begin').waitFor();assert.equal(await control('variant').inputValue(),'mgb');
   // Explicit lesson models take precedence over remembered system-page models.
-  await page.evaluate(()=>{const old=document.querySelector('emu198x-player');const player=document.createElement('emu198x-player');player.setAttribute('system','nintendo-game-boy');player.setAttribute('variant','dmg');player.setAttribute('src','/demos/nintendo-game-boy-logo.gb');old.replaceWith(player);});
+  await page.evaluate(()=>{const old=document.querySelector('emu198x-player');const player=document.createElement('emu198x-player');player.setAttribute('system','nintendo-game-boy');player.setAttribute('variant','dmg');player.setAttribute('src','/demos/nintendo-game-boy.gb');old.replaceWith(player);});
   await control('run-example').filter({hasText:'Run this lesson'}).waitFor();assert.equal(await control('variant').inputValue(),'dmg');await control('run-example').click();await running();
   // A missing example must show an actionable error and leave the worker alive.
-  await page.route('**/demos/nintendo-game-boy-logo.gb',route=>route.fulfill({status:404,body:'missing'}));
+  await page.route('**/demos/nintendo-game-boy.gb',route=>route.fulfill({status:404,body:'missing'}));
   await control('run-example').click();await control('status').filter({hasText:'could not be downloaded'}).waitFor();assert.equal(await control('pause').isEnabled(),true);
-  assert.deepEqual(errors,[]);console.log(`${name}: eight demos, preferences, remapped input, diagnostics, model precedence and failed-download recovery passed.`);
+  assert.deepEqual(errors,[]);console.log(`${name}: nine demos, preferences, remapped input, diagnostics, model precedence and failed-download recovery passed.`);
  }finally{await browser.close();}
 }
