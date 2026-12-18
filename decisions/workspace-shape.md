@@ -8,7 +8,8 @@ does every bus, board protocol and peripheral; **amended 2026-11-02**:
 families move now, with no shell gate; **amended 2026-12-01**: an extracted
 repository publishes one crate, and format adapters become features;
 **amended 2026-12-16**: the platform crates leave too, sharing one repository
-for now. Read
+for now; **amended 2026-12-18**: binaries move with their families. Read
+[§ Amendment 2026-12-18](#amendment-2026-12-18--binaries-move-with-their-families),
 [§ Amendment 2026-12-16](#amendment-2026-12-16--the-platform-crates-leave-too),
 [§ Amendment 2026-12-01](#amendment-2026-12-01--one-crate-per-extracted-repository),
 [§ Amendment 2026-11-02](#amendment-2026-11-02--families-move-now),
@@ -24,6 +25,35 @@ through Waves 2 / 3 (per the
 Companion to [`versioning-strategy.md`](versioning-strategy.md) —
 that record covers crate version management; this one covers
 workspace organisation.
+
+## Amendment 2026-12-18 — binaries move with their families
+
+**A family's emulator binary lives and releases in the family's repository.**
+§ Amendment 2026-11-02 kept binaries in the suite release until a shared
+family release workflow existed and had been proven on one family. Both
+are done: `binary-release.yml` in `198x-workflows` covers the five
+platforms, Apple signing and notarisation, source locks and Homebrew, and
+the Amstrad CPC's emulator has released from `emu198x/amstrad-cpc` since
+0.62.0 on 2026-12-17.
+
+- **Families already out send their binaries after them**, one at a time,
+  quiet ones first. A family still to move takes its binary in the same
+  extraction.
+- **Each binary continues from the suite's version**, so Homebrew sees an
+  upgrade, and the suite release drops it in the same change that the
+  family's first release ships.
+- **The registry records where each binary releases from**
+  (`release_repository` in `docs/status/systems.toml`). The site reads each
+  family's release from there, and its downloads page is the one list of
+  every download; a suite release's notes link to it.
+- **Steve agrees each family's first release** before it goes out.
+- **What stays here** is unchanged from § Amendment 2026-12-16: the hosts
+  that span families, which a suite release then builds alone.
+- **Every move:** no machine's test suite or accuracy corpus result changes,
+  and the family's release matches the suite's for the same source.
+
+The steps are in
+[`docs/plans/2026-12-09-family-binary-releases.md`](../docs/plans/2026-12-09-family-binary-releases.md).
 
 ## Amendment 2026-12-16 — the platform crates leave too
 
