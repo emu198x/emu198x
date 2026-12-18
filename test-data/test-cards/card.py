@@ -50,6 +50,10 @@ FONT = {
     "0": "01110 10001 10011 10101 11001 10001 01110",
     "1": "00100 01100 00100 00100 00100 00100 01110",
     "5": "11111 10000 11110 00001 00001 10001 01110",
+    "2": "01110 10001 00001 00010 00100 01000 11111",
+    "6": "00110 01000 10000 11110 10001 10001 01110",
+    "7": "11111 00001 00010 00100 01000 01000 01000",
+    "8": "01110 10001 10001 01110 10001 10001 01110",
     "B": "11110 10001 10001 11110 10001 10001 11110",
     "F": "11111 10000 10000 11110 10000 10000 10000",
     "K": "10001 10010 10100 11000 10100 10010 10001",
@@ -59,14 +63,19 @@ FONT = {
 }
 
 
-def wordmark(width: int) -> list[str]:
-    """The sampled wordmark of this width, one string a line."""
+def wordmark(width: int, height: int = 0) -> list[str]:
+    """The sampled wordmark of this size, one string a line.
+
+    With no height, the artwork keeps its shape. A height as well squeezes it
+    sideways, for pixels wider than they are tall.
+    """
+    size = f"{width}x{height}" if height else str(width)
     sections = (HERE / "wordmark.txt").read_text().split("\n[")
     for section in sections[1:]:
         head, _, body = section.partition("]\n")
-        if int(head) == width:
+        if head == size:
             return body.split()
-    raise ValueError(f"wordmark.txt has no {width}-pixel sample")
+    raise ValueError(f"wordmark.txt has no {size} sample")
 
 
 class Card(NamedTuple):
@@ -79,6 +88,8 @@ class Card(NamedTuple):
     greys: int
     row_height: int = 8
     column_width: int = 0  # in pixels; 0 divides the circle equally
+    mark_height: int = 0  # for a squeezed sample; 0 keeps the artwork's shape
+    grid: tuple[int, int] = (16, 16)  # its spacing, across and down, to look square
 
     @property
     def band_top(self) -> int:
@@ -104,7 +115,9 @@ class Card(NamedTuple):
                 return "white" if (x // 8 + y // 8) % 2 == 0 else "black"
             distance = math.hypot((x - centre_x) * self.pixel_aspect, y - centre_y)
             if distance > radius:
-                on_line = (x - width // 2) % 16 == 0 or (y - height // 2) % 16 == 0
+                across, down = self.grid
+                upright = (x - width // 2) % across == 0
+                on_line = upright or (y - height // 2) % down == 0
                 return "grid" if on_line else "hatch"
             if distance > radius - 2:
                 return "white"
@@ -124,7 +137,7 @@ class Card(NamedTuple):
             return "white" if x // thickness % 2 else "black"
 
         pixels = [[role(x, y) for x in range(width)] for y in range(height)]
-        mark = wordmark(self.mark)
+        mark = wordmark(self.mark, self.mark_height)
         mark_top = top + (self.band - len(mark) - 12) // 2
         for y, line in enumerate(mark, mark_top):
             for x, pixel in enumerate(line, (width - self.mark) // 2):
