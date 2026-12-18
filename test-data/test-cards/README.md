@@ -15,7 +15,11 @@ broadcast, with each part testing something:
 - **The lines** get narrower from right to left, down to single pixels.
 
 The wordmark is the Emu198x artwork, sampled once for each width in
-`wordmark.txt`. Don't redraw it.
+`wordmark.txt`. Don't redraw it. Each sample is the colour wordmark from the
+family's logo artwork, `emu-colour.svg`, rendered at that width with
+`rsvg-convert -w WIDTH emu-colour.svg`. A pixel is part of the wordmark where
+its alpha is at least 128: part of EMU where it is bluer than it is red, and of
+198x where not.
 
 | Image | Machines | How it shows the colours |
 |---|---|---|
