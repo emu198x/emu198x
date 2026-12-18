@@ -626,6 +626,277 @@ def nes() -> bytes:
 
 
 # --------------------------------------------------------------------------
+# Atari 7800
+# --------------------------------------------------------------------------
+
+# 160A pixels are 12/7 as wide as they are tall, so the wordmark is a sample
+# squeezed to match and the card is 160 wide.
+ATARI_7800 = Card(
+    160, 224, 12 / 7, mark=112, band=48, columns=8, greys=4,
+    row_height=10, column_width=12, mark_height=31, grid=(7, 12),
+)  # fmt: skip
+ATARI_7800_HUES = [4, 2, 14, 12, 11, 10, 8, 6]  # red round to violet
+ATARI_7800_NAMED = {
+    "black": 0x00, "hatch": 0x00, "grid": 0x0E, "white": 0x0E,
+    "emu": 0xAA, "198x": 0xFE,
+}  # fmt: skip
+ATARI_7800_GREYS = [0x00, 0x04, 0x0A, 0x0E]
+# Where atari-7800.s expects them.
+A7800_ABOVE = 8  # blank lines above the card
+A7800_MARIA = 0x5000  # display list list, display lists, then graphics
+A7800_LINES = 0x4800  # six tables of A7800_ABOVE + 224 bytes, 256 apart
+
+
+def atari_7800_colour(role: Role) -> int:
+    """GTIA's colour numbers: hue times 16, plus brightness times 2."""
+    match role:
+        case Bar(column, row):
+            return ATARI_7800_HUES[column] << 4 | row * 2
+        case Grey(step):
+            return ATARI_7800_GREYS[step]
+        case _:
+            return ATARI_7800_NAMED[role]
+
+
+def atari_7800() -> bytes:
+    """MARIA draws each line from objects of four pixels a byte, each object
+    with one of eight palettes of three colours over the background. The card
+    is cut into stretches, each a row of the chart or a part of the circle,
+    and each stretch takes four palettes, alternating halves of the eight. The
+    program writes the next stretch's half while this one is on the screen.
+    """
+    card = ATARI_7800
+    pixels = card.draw("ATARI 7800")
+    bytes_wide = card.width // 4
+    starts = [0, *range(8, card.band_top + 1, card.row_height)]
+    starts += [card.band_top + card.band, card.height - 40]
+    stretches = list(zip(starts, [*starts[1:], card.height]))
+
+    def colours(y: int, column: int) -> list[int]:
+        return [
+            atari_7800_colour(role) for role in pixels[y][column * 4 : column * 4 + 4]
+        ]
+
+    palettes: list[list[list[int]]] = []
+    for top, bottom in stretches:
+        wanted = [
+            frozenset(colours(y, column)) - {0}
+            for y in range(top, bottom)
+            for column in range(bytes_wide)
+        ]
+        chosen = pack((w for w in wanted if w), 3)
+        if len(chosen) > 4:
+            raise SystemExit(
+                f"the 7800 card needs {len(chosen)} palettes at line {top}"
+            )
+        palettes.append(
+            [(p + [0, 0, 0])[:3] for p in chosen + [[]] * (4 - len(chosen))]
+        )
+
+    # The display list list: blank lines, one zone a line of the card, then
+    # blank zones past the bottom of any screen.
+    empty = A7800_MARIA + 3 * (1 + card.height + 4)
+    lists = empty + 2
+    zones = [bytes([A7800_ABOVE - 1, empty >> 8, empty & 0xFF])]
+    graphics, displays = bytearray(), bytearray()
+    objects: list[list[tuple[int, int, int]]] = []  # palette, first byte, width
+    for y in range(card.height):
+        stretch = next(
+            n for n, (top, bottom) in enumerate(stretches) if top <= y < bottom
+        )
+        bank = palettes[stretch]
+        row, line, previous = [], [], None
+        for column in range(bytes_wide):
+            here = colours(y, column)
+            if not set(here) - {0}:
+                row.append(0)
+                previous = None
+                continue
+            fits = [n for n, p in enumerate(bank) if set(here) - {0} <= set(p)]
+            number = previous if previous in fits else fits[0]
+            palette = bank[number]
+            row.append(sum(
+                (palette.index(c) + 1 if c else 0) << (6 - 2 * at)
+                for at, c in enumerate(here)
+            ))  # fmt: skip
+            absolute = stretch % 2 * 4 + number
+            if number == previous and line[-1][2] < 31:
+                line[-1] = (absolute, line[-1][1], line[-1][2] + 1)
+            else:
+                line.append((absolute, column, 1))
+            previous = number
+        graphics += bytes(row)
+        objects.append(line)
+    size = sum(4 * len(line) + 2 for line in objects)
+    graphics_at = lists + size
+    for y, line in enumerate(objects):
+        zones.append(
+            bytes([0, (lists + len(displays)) >> 8, (lists + len(displays)) & 0xFF])
+        )
+        for palette, first, width in line:
+            at = graphics_at + y * bytes_wide + first
+            displays += bytes(
+                [at & 0xFF, palette << 5 | (-width & 0x1F), at >> 8, first * 4]
+            )
+        displays += bytes(2)
+    zones += [bytes([0x0F, empty >> 8, empty & 0xFF])] * 4
+    maria = b"".join(zones) + bytes(2) + displays + graphics
+    if A7800_MARIA + len(maria) > 0xFFFA:
+        raise SystemExit("the 7800 card does not fit its cartridge")
+
+    # Per line: up to three writes of a register and a value. The unused ones
+    # go to a byte of RAM.
+    lines = A7800_ABOVE + card.height
+    writes: list[list[tuple[int, int]]] = [[] for _ in range(lines)]
+    for number, (top, _) in enumerate(stretches[1:], 1):
+        if number < 2:
+            continue  # the first two halves are written in the vertical blank
+        registers = [
+            (0x20 + 4 * (number % 2 * 4 + p) + c + 1, value)
+            for p, palette in enumerate(palettes[number])
+            for c, value in enumerate(palette)
+        ]
+        start = A7800_ABOVE + stretches[number - 1][0] + 2
+        for at in range(0, len(registers), 3):
+            writes[start + at // 3] += registers[at : at + 3]
+    tables = bytearray(6 * 256)
+    for y, these in enumerate(writes):
+        if len(these) > 3:
+            raise SystemExit(f"the 7800 card writes too much at line {y}")
+        for slot, (register, value) in enumerate(
+            these + [(0x80, 0)] * (3 - len(these))
+        ):
+            tables[slot * 512 + y] = register
+            tables[slot * 512 + 256 + y] = value
+    first = bytes(
+        value for half in (0, 1) for palette in palettes[half] for value in palette
+    )
+    files = {"maria.bin": maria, "lines.bin": bytes(tables), "first.bin": first}
+    return assemble("atari-7800.s", files, "--dialect", "acme")
+
+
+# --------------------------------------------------------------------------
+# Atari 5200
+# --------------------------------------------------------------------------
+
+# Mode E's pixels are a colour clock wide, 12/7 as wide as they are tall, as on
+# the 7800. A line has four colours, so players draw the four middle columns.
+ATARI_5200 = Card(
+    160, 224, 12 / 7, mark=112, band=48, columns=6, greys=4,
+    row_height=10, column_width=16, mark_height=31, grid=(7, 12),
+)  # fmt: skip
+ATARI_5200_HUES = [4, 15, 12, 10, 8, 5]  # red round to magenta
+ATARI_5200_NAMED = {"emu": 0xAC, "198x": 0x2E}
+ATARI_5200_GREYS = [0x00, 0x04, 0x0A, 0x0E]
+# GTIA's colour registers, as the 5200 maps them.
+COLPM0, COLPF0, COLPF1, COLPF2 = 0xC012, 0xC016, 0xC017, 0xC018
+# Where atari-5200.s expects them.
+A5200_PLAYERS = 0x6400  # PMBASE $6000: four players of 256 lines
+A5200_SCREEN = 0x7000
+A5200_TOP = 16  # the scan line the card starts on
+
+
+def atari_5200() -> bytes:
+    """Mode E gives each pixel the background or one of three colours. The
+    first, COLPF0, is white; the outer columns of the chart take the other
+    two, which turn into the wordmark's colours and two of the greys further
+    down. Players behind the playfield draw the four middle columns. The
+    program counts lines and changes the colours between them.
+    """
+    card = ATARI_5200
+    pixels = card.draw("ATARI 5200")
+
+    def place(role: Role) -> tuple[int, int | None]:
+        """A role's playfield pixel, and the colour register that shows it."""
+        match role:
+            case Bar(0, _):
+                return 2, COLPF1
+            case Bar(5, _):
+                return 3, COLPF2
+            case Bar(column, _):
+                return 0, COLPM0 + column - 1
+            case "emu" | Grey(1):
+                return 2, COLPF1
+            case "198x" | Grey(2):
+                return 3, COLPF2
+            case "white" | "grid" | Grey(3):
+                return 1, None
+            case _:
+                return 0, None
+
+    def colour(role: Role) -> int:
+        match role:
+            case Bar(column, row):
+                return ATARI_5200_HUES[column] << 4 | row * 2
+            case Grey(step):
+                return ATARI_5200_GREYS[step]
+            case _:
+                return ATARI_5200_NAMED[role]
+
+    screen, players = bytearray(), bytearray(4 * 256)
+    starts: list[int] = []
+    registers = [COLPF1, COLPF2, *range(COLPM0, COLPM0 + 4)]
+    values = [dict.fromkeys(registers, 0)]
+    for y, row in enumerate(pixels):
+        wanted: dict[int, int] = {}
+        for role in row:
+            register = place(role)[1]
+            if register is not None and wanted.setdefault(
+                register, colour(role)
+            ) != colour(role):
+                raise SystemExit(f"the 5200 card wants two colours at line {y}")
+        values.append({**values[-1], **wanted})
+        if len(screen) % 0x1000 > 0x1000 - card.width // 4:
+            screen += bytes(-len(screen) % 0x1000)  # ANTIC wraps within 4 KB
+        starts.append(A5200_SCREEN + len(screen))
+        screen += bytes(
+            sum(
+                place(role)[0] << (6 - 2 * at) for at, role in enumerate(row[x : x + 4])
+            )
+            for x in range(0, card.width, 4)
+        )
+        for player in range(4):
+            left = 48 + 16 * player
+            players[player * 256 + A5200_TOP + y] = sum(
+                1 << (7 - bit)
+                for bit in range(8)
+                if Bar(player + 1, (y - 8) // card.row_height)
+                in row[left + 2 * bit : left + 2 * bit + 2]
+            )
+    values = values[1:]
+
+    # Line y's colours are written just after line y - 1 ends, three from
+    # registers and the rest with immediate loads.
+    kernel = []
+    for y in range(1, card.height):
+        changes = [(r, v) for r, v in values[y].items() if values[y - 1][r] != v]
+        held = list(zip("axy", changes[:3]))
+        kernel += [f"        ld{name} #${v:02X}" for name, (_, v) in held]
+        kernel.append("        sta WSYNC")
+        kernel += [f"        st{name} ${r:04X}" for name, (r, _) in held]
+        for register, value in changes[3:]:
+            kernel += [f"        lda #${value:02X}", f"        sta ${register:04X}"]
+    first = [
+        line
+        for register, value in values[0].items()
+        for line in (f"        lda #${value:02X}", f"        sta ${register:04X}")
+    ]
+    files = {
+        "first.a": "\n".join(first) + "\n",
+        "kernel.a": "\n".join(kernel) + "\n",
+        "lines.a": "".join(
+            f"        !byte $4E\n        !word ${at:04X}\n" for at in starts
+        ),
+        "players.bin": bytes(players),
+        "screen.bin": bytes(screen),
+    }
+    image = assemble("atari-5200.s", files, "--dialect", "acme")
+    if len(image) != 0x8000:
+        raise SystemExit(f"the 5200 card is {len(image)} bytes, not 32 KB")
+    return image
+
+
+# --------------------------------------------------------------------------
 # Super Nintendo
 # --------------------------------------------------------------------------
 
@@ -846,6 +1117,8 @@ CARDS: dict[str, tuple[Callable[[], bytes], list[tuple[Card, str]]]] = {
     "nintendo-snes.sfc": (snes, [(SNES, "SNES / SUPER FAMICOM")]),
     "nintendo-nes.nes": (nes, [(NES, "NES")]),
     "nintendo-game-boy.gb": (game_boy, [(GAME_BOY, "GAME BOY")]),
+    "atari-7800.bin": (atari_7800, [(ATARI_7800, "ATARI 7800")]),
+    "atari-5200.bin": (atari_5200, [(ATARI_5200, "ATARI 5200")]),
 }
 
 

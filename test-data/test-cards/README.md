@@ -14,12 +14,14 @@ broadcast, with each part testing something:
 - **The greys** step evenly, as many as the machine can make.
 - **The lines** get narrower from right to left, down to single pixels.
 
-The wordmark is the Emu198x artwork, sampled once for each width in
+The wordmark is the Emu198x artwork, sampled once for each size in
 `wordmark.txt`. Don't redraw it. Each sample is the colour wordmark from the
 family's logo artwork, `emu-colour.svg`, rendered at that width with
-`rsvg-convert -w WIDTH emu-colour.svg`. A pixel is part of the wordmark where
-its alpha is at least 128: part of EMU where it is bluer than it is red, and of
-198x where not.
+`rsvg-convert -w WIDTH emu-colour.svg`. A sample named with a height as well,
+such as `[112x31]`, is for pixels wider than they are tall: it is rendered with
+`-w WIDTH -h HEIGHT`, which squeezes the artwork sideways so that the machine
+stretches it back. A pixel is part of the wordmark where its alpha is at least
+128: part of EMU where it is bluer than it is red, and of 198x where not.
 
 | Image | Machines | How it shows the colours |
 |---|---|---|
@@ -32,6 +34,8 @@ its alpha is at least 128: part of EMU where it is bluer than it is red, and of
 | `snk-neo-geo.zip` | Neo Geo AES | A palette for every tile that wants one |
 | `nintendo-nes.nes` | NES | One of four palettes for each 16-pixel square |
 | `nintendo-game-boy.gb` | Game Boy, Game Boy Color and Advance | Greys, or eight palettes with half refilled for each row |
+| `atari-5200.bin` | Atari 5200 | Four colours a line, and players for the middle of the chart; colours change between lines |
+| `atari-7800.bin` | Atari 7800 | Eight palettes, half rewritten for each stretch of the card |
 
 ## Building them
 
@@ -66,3 +70,7 @@ and the Neo Geo 900, because their own ROMs run first.
 
 The Game Boy card carries no Nintendo logo, so where a Game Boy boot ROM is
 installed, start it with `--skip-boot-rom`.
+
+The Atari 5200 card starts through a BIOS: the machine's own, or the
+project's `test-data/synthetic-firmware/atari-5200-bios-handover.rom`, which
+only starts the cartridge.
