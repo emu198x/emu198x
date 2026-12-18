@@ -50,7 +50,7 @@ select; “None” means the catalogue has alternatives but no menu to choose th
 | [colecovision](../../crates/emu198x-colecovision/src/app.rs) | 2 | `--model` / `--region` | 2/2 | Region |
 | [commodore-pet](../../crates/emu198x-commodore-pet/src/app.rs) | 2 | `--model` / `--columns` | 2/2 | 40/80-column hardware profiles |
 | [commodore-vic-20](../../crates/emu198x-commodore-vic-20/src/app.rs) | 2 | `--model` / `--region` | 2/2 | Region; RAM expansion flags independent |
-| [dragon](../../crates/emu198x-dragon/src/app.rs) | 2 | `--model` | 2/2 | Dragon 32/64 |
+| [dragon](https://github.com/emu198x/dragon/blob/main/crates/emu198x-dragon/src/app.rs) | 2 | `--model` | 2/2 | Dragon 32/64 |
 | [game-boy](../../crates/emu198x-game-boy/src/app.rs) | 5 | `--model` | 5/5 | DMG0/DMG/MGB/SGB/SGB2 post-boot profiles |
 | [jupiter-ace](../../crates/emu198x-jupiter-ace/src/app.rs) | 3 | `--model` / `--ram-kb` | 3/3 | Stock 3 KiB / 16 KiB expansion / 48 KiB expansion |
 | [mattel-aquarius](../../crates/emu198x-mattel-aquarius/src/app.rs) | 1 | Single profile | — | RAM expansion independent |
