@@ -100,6 +100,37 @@ mod tests {
         assert_eq!(md.ports()[0].buttons, Buttons::default());
     }
 
+    /// A pad held with Mode as the console comes on answers as a three-button
+    /// pad: a host holds it in the input it gives the first frame.
+    #[test]
+    fn mode_held_as_the_console_comes_on_leaves_a_three_button_pad() {
+        use crate::{Device, MegaDriveRuntime};
+        use emu198x_shell::{AudioCapture, HostIo, MachineCore, NullFrameSink, NullTraceSink};
+        let first_frame = |held: &[InputEvent]| {
+            let mut runtime = MegaDriveRuntime::blank(Model::Genesis);
+            let mut rom = vec![0; 0x400];
+            rom[..4].copy_from_slice(&0x00ff_fe00u32.to_be_bytes());
+            rom[4..8].copy_from_slice(&0x200u32.to_be_bytes());
+            rom[0x200..0x202].copy_from_slice(&0x60feu16.to_be_bytes()); // bra.s to itself
+            runtime.insert_mega_drive_cartridge(rom);
+            runtime
+                .run_frame(&mut HostIo {
+                    input_events: held,
+                    frame_sink: &mut NullFrameSink,
+                    audio_sink: &mut AudioCapture::default(),
+                    trace_sink: &mut NullTraceSink,
+                })
+                .expect("first frame");
+            let ports = runtime.machine().expect("machine").ports();
+            [ports[0].device, ports[1].device]
+        };
+        assert_eq!(first_frame(&[]), [Device::SixButton, Device::SixButton]);
+        assert_eq!(
+            first_frame(&[button(1, "mode", true)]),
+            [Device::ThreeButton, Device::SixButton]
+        );
+    }
+
     #[test]
     fn a_release_clears_only_its_own_button() {
         let mut md = machine();

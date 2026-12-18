@@ -76,6 +76,8 @@ pub(super) fn specimen(model: Model, pbc: bool) -> MegaDriveRuntime {
     }
     let m = r.machine_mut().expect("machine");
     m.ports_mut()[0].device = crate::Device::SixButton;
+    // The frozen saves were made when the second port held a three-button pad.
+    m.ports_mut()[1].device = crate::Device::ThreeButton;
     m.ports_mut()[0].write_control(0x40);
     for value in [0x40, 0, 0x40, 0] {
         m.ports_mut()[0].write_data(value);

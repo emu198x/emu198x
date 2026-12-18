@@ -9,6 +9,10 @@
 //! reports `Mode X Y Z` in the low four bits, and after the fourth fall the
 //! four lines read high. The count resets if TH stays still for about
 //! 1.5 ms. Buttons are active low.
+//!
+//! A six-button pad held with Mode as it powers up turns its extra buttons
+//! off and answers as a three-button pad until the power goes, so games that
+//! read the pad too often still work (Sega Retro, "Six Button Control Pad").
 
 use serde::{Deserialize, Serialize};
 
@@ -94,6 +98,16 @@ impl Port {
         if before != after {
             self.idle_mclks = 0;
         }
+    }
+
+    /// The pad gets power. A six-button pad with Mode held becomes a
+    /// three-button pad, as the real one does, until the power goes.
+    pub fn power_up(&mut self) {
+        if self.device == Device::SixButton && self.buttons.mode {
+            self.device = Device::ThreeButton;
+        }
+        self.th_count = 0;
+        self.idle_mclks = 0;
     }
 
     /// Advance the six-button pad's idle timer by `mclks`.
@@ -211,6 +225,41 @@ mod tests {
             0x0F,
             "back to the D-pad after the timeout"
         );
+    }
+
+    /// Three TH cycles, then what the D-pad lines read on the third low.
+    fn third_low(port: &mut Port) -> u8 {
+        for _ in 0..3 {
+            port.write_data(0x40);
+            port.write_data(0x00);
+        }
+        port.read_data() & 0x0F
+    }
+
+    #[test]
+    fn mode_held_at_power_up_makes_a_six_button_pad_answer_as_three() {
+        let mut port = Port::new(Device::SixButton);
+        port.buttons.mode = true;
+        port.power_up();
+        port.buttons.mode = false;
+        port.write_data(0x40);
+        port.write_control(0x40);
+        assert_eq!(port.device, Device::ThreeButton);
+        assert_eq!(
+            third_low(&mut port),
+            0b11,
+            "no six-button mark: Down and Up released"
+        );
+    }
+
+    #[test]
+    fn a_six_button_pad_powered_without_mode_keeps_its_extra_buttons() {
+        let mut port = Port::new(Device::SixButton);
+        port.power_up();
+        port.write_data(0x40);
+        port.write_control(0x40);
+        assert_eq!(port.device, Device::SixButton);
+        assert_eq!(third_low(&mut port), 0, "the six-button mark");
     }
 
     #[test]
