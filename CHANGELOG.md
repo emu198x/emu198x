@@ -4,6 +4,24 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.65.0] - 2026-12-18
+
+
+### Added
+
+- *(amiga)* Fit a 68010 in the 68000's socket
+- Plug six-button pads into the Mega Drive, with Mode at power-up for three
+- Give each console a touch controller shaped like its own
+- Give the Mega Drive its six-button pad, with a three-button choice
+- Give the Atari 2600 its own test card
+
+
+### Fixed
+
+- Drop the Mode button from the Mega Drive touch pad
+- *(68010)* Take interrupts at the instruction an A500's 68010 does
+- Require the Atari 5200 BIOS
+
 ## [0.64.0] - 2026-12-18
 
 
