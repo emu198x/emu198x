@@ -23,7 +23,7 @@ const canvas = $('screen'), presenter = framePresenter(canvas);
 let worker, serial = 0, generation = 0, running = false, busy = false, last = 0;
 let audioContext, audioNode, gainNode, volume=0.7, persistence, sessionSeed, extras, exampleMedia;
 let mounted={};
-const pending = new Map(), held = new Map();
+const pending = new Map(), held = new Map(), steering = new Map();
 function status(message, error = false) { $('status').textContent = message; $('status').classList.toggle('error',error); $('error-help').hidden=!error; }
 // Disk drive ROMs, by the disks each drive reads. The C64's default model names
 // its 1541 ROM `drive`; the other models use the catalogue's names.
@@ -59,7 +59,7 @@ function send(events) {
   rpc('input',events).catch(error => { if(current === generation) { pause(); status(String(error),true); } });
 }
 function release() {
-  send([...held.values()].flat().map(([type,name])=>[type,name,false])); held.clear();
+  send([...held.values()].flat().map(([type,name])=>[type,name,false])); held.clear(); steering.clear();
   root.querySelectorAll('#pad button').forEach(button=>button.setAttribute('aria-pressed','false'));
 }
 const mouse = amigaMouse({canvas,button:$('capture-mouse'),hint:$('mouse-hint'),send,releaseKeys:release,framebufferSize:presenter.size,pixelAspectRatio:presenter.aspect,pictureBox:presenter.pictureBox});
@@ -248,14 +248,40 @@ canvas.addEventListener('contextmenu',event=>event.preventDefault());
 listen(window,'blur',()=>{ if(running) { pause(); status('Paused while the player is unfocused.'); } });
 listen(document,'visibilitychange',()=>{ if(document.hidden && running)pause(); });
 listen(window,'pagehide',stop);
+const padKey={up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRight',a:'KeyX',b:'KeyZ',c:'KeyC',d:'KeyV',start:'Enter',select:'ShiftRight'};
+// The cross is one control, as on the real pad: where the thumb rests picks one
+// direction or a diagonal, and rolling the thumb changes it without lifting.
+const dpad=root.querySelector('#pad .dpad');
+function directionsAt(event) {
+  const box=dpad.getBoundingClientRect();
+  const x=(event.clientX-box.left)/box.width-.5, y=(event.clientY-box.top)/box.height-.5;
+  if(Math.hypot(x,y)<.12)return [];
+  const sector=(Math.round(Math.atan2(y,x)/(Math.PI/4))+8)%8;
+  return [['right'],['right','down'],['down'],['down','left'],['left'],['left','up'],['up'],['up','right']][sector];
+}
+function steer(pointer,directions) {
+  const before=steering.get(pointer) ?? [];
+  if(before.join()===directions.join())return;
+  up(`pad-${pointer}`);
+  if(directions.length) { steering.set(pointer,directions); down(`pad-${pointer}`,directions.flatMap(direction=>controls(padKey[direction]))); }
+  else steering.delete(pointer);
+  const pressed=new Set([...steering.values()].flat());
+  for(const button of dpad.querySelectorAll('button'))button.setAttribute('aria-pressed',String(pressed.has(button.dataset.button)));
+}
+dpad.onpointerdown=event=>{ if(!running)return; event.preventDefault(); dpad.setPointerCapture(event.pointerId); steer(event.pointerId,directionsAt(event)); };
+dpad.onpointermove=event=>{ if(steering.has(event.pointerId) || dpad.hasPointerCapture(event.pointerId))steer(event.pointerId,directionsAt(event)); };
+dpad.onpointerup=dpad.onpointercancel=dpad.onlostpointercapture=event=>steer(event.pointerId,[]);
 for(const button of root.querySelectorAll('#pad button')) {
   button.setAttribute('aria-pressed','false');
-  button.onpointerdown=event=>{ if(!running)return; event.preventDefault(); button.setPointerCapture(event.pointerId); down(`pad-${event.pointerId}`,controls(({up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRight',a:'KeyX',b:'KeyZ',c:'KeyC',d:'KeyV',start:'Enter',select:'ShiftRight'})[button.dataset.button])); button.setAttribute('aria-pressed','true'); };
-  button.onpointerup=button.onpointercancel=button.onlostpointercapture=event=>{ up(`pad-${event.pointerId}`); button.setAttribute('aria-pressed','false'); };
-  button.onkeydown=event=>{ if(['Space','Enter'].includes(event.code)) { event.preventDefault(); down(`pad-key-${button.dataset.button}`,controls(({up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRight',a:'KeyX',b:'KeyZ',c:'KeyC',d:'KeyV',start:'Enter',select:'ShiftRight'})[button.dataset.button])); } };
+  button.onkeydown=event=>{ if(['Space','Enter'].includes(event.code)) { event.preventDefault(); down(`pad-key-${button.dataset.button}`,controls(padKey[button.dataset.button])); } };
   button.onkeyup=event=>{ if(['Space','Enter'].includes(event.code)) { event.preventDefault(); up(`pad-key-${button.dataset.button}`); } };
   button.onblur=()=>up(`pad-key-${button.dataset.button}`);
+  if(button.closest('.dpad'))continue;
+  button.onpointerdown=event=>{ if(!running)return; event.preventDefault(); button.setPointerCapture(event.pointerId); down(`pad-${event.pointerId}`,controls(padKey[button.dataset.button])); button.setAttribute('aria-pressed','true'); };
+  button.onpointerup=button.onpointercancel=button.onlostpointercapture=event=>{ up(`pad-${event.pointerId}`); button.setAttribute('aria-pressed','false'); };
 }
+// Which controller the on-screen pad copies. Everything else gets the NES pad's plain layout.
+const padShapes={'nintendo-nes':'nes','nintendo-game-boy':'game-boy','sega-mega-drive':'mega-drive','snk-neo-geo':'neo-geo','sega-master-system':'sega','sega-game-gear':'sega','sega-sg-1000':'sega','atari-2600':'joystick','atari-5200':'joystick','atari-7800':'joystick','coleco-colecovision':'joystick'};
 function firmwareInput(id,label,optional=false) {
   const wrapper=document.createElement('label'); wrapper.textContent=label;
   const input=document.createElement('input'); input.type='file'; input.id=id; input.accept='.rom,.bin'; input.required=!optional; input.dataset.label=label;
@@ -266,7 +292,7 @@ canvas.setAttribute('aria-label',`${system.name} screen. ${system.help}`);
 const sizes = {'game-boy':[160,144],nes:[256,240],spectrum:[352,296],c64:[416,312],amiga:[768,576]};
 [canvas.width,canvas.height]=sizes[system.kind] || [640,480];
 $('media').accept=fleet ? slot()?.accept || '' : system.media; $('media').required=cartridge;
-$('pad').hidden=!cartridge; $('firmware-settings').hidden=bundledFirmware || (fleet ? !variant.firmware.length : cartridge);
+$('pad').hidden=!cartridge; $('pad').dataset.pad=padShapes[system.family] ?? (system.kind==='game-boy'?'game-boy':'nes'); $('firmware-settings').hidden=bundledFirmware || (fleet ? !variant.firmware.length : cartridge);
 $('choose-media').hidden=cartridge || (fleet && !slots.length);
 $('begin').textContent=cartridge ? 'Choose a cartridge' : (fleet && !variant.firmware.length) || bundledFirmware ? 'Start' : 'Choose ROM files';
 $('choose-media').textContent=cartridge ? 'Change cartridge' : system.kind==='amiga' ? 'Choose disk' : 'Choose program or disk';
@@ -317,7 +343,11 @@ if(fleet) {
     for(const button of root.querySelectorAll('#pad .system-buttons button'))button.textContent=button.dataset.button==='start'?'Start':system.family==='sega-mega-drive'?'Mode':'Select';
   }
   else if(cartridge && !system.family.startsWith('nintendo-')) {
+    // Button 1 is on the left of these pads, where Nintendo puts B.
+    const actions=root.querySelector('#pad .actions'); actions.prepend(actions.querySelector('[data-button=a]'));
     for(const button of root.querySelectorAll('#pad .actions button'))button.textContent=button.dataset.button==='a'?'1':'2';
+    // The 2600's joystick has one button.
+    if(system.family==='atari-2600') { root.querySelector('#pad [data-button=a]').textContent='Fire'; root.querySelector('#pad [data-button=b]').hidden=true; }
     for(const button of root.querySelectorAll('#pad .system-buttons button'))button.textContent=button.dataset.button==='start'?(system.family.startsWith('sega-')?'Start / Pause':'Start / Reset'):'Select / Pause';
   }
 }

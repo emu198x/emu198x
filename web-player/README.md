@@ -70,7 +70,11 @@ in Chrome at 320, 390 and 1280 pixels in light and dark themes, including
 document overflow, control bounds and native keyboard selection. It needs no
 WASM build or firmware. It also mounts the player with a stub worker at 390 and
 1280 pixels to check the ROM file screen: what shows while a program waits,
-closing and reopening it, a refused ROM, and starting. `--negative` restores the old sizing constraints and
+closing and reopening it, a refused ROM, and starting. With touch emulated, it
+mounts each controller shape at 320 and 390 pixels (`check-pad.html`), checks
+that no button leaves the window, overlaps another or outgrows its label, and
+drives two fingers: one rolling round the cross, one on a face button, each
+letting go of only its own keys. `--negative` restores the old sizing constraints and
 must fail with document overflow. Set `CHROME_BIN` to select another Chrome
 executable; `PLAYER_LAYOUT_SCREENSHOTS` saves captures to an existing folder.
 
@@ -111,7 +115,11 @@ that every title or peripheral works.
   that runs the player to the edge of a phone.
 - Firmware/media come from file inputs and stay local. Open ROMs and AROS are
   accepted as user-selected inputs, with distinct compatibility expectations.
-- Computer input uses a physical keyboard. Console families also have touch buttons.
+- Computer input uses a physical keyboard. On a touch screen, console families
+  get a controller laid out like the machine's own (NES, Game Boy, Master
+  System, Mega Drive, Neo Geo, or a joystick for the Atari and ColecoVision
+  machines) just under the screen. Its cross follows the thumb, so it can
+  roll into diagonals without lifting.
 - The Joystick switch on the C64 and Amiga makes the arrow keys steer and Space
   fire in control port 2. On the Amiga it starts on and the keys still type. On
   the C64 it starts off and takes those keys over, because port 2 shares the

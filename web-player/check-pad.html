@@ -1,0 +1,40 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>On-screen controller regression</title>
+<style>body { margin: 0; padding: 16px; font: 16px Arial, sans-serif; }</style>
+<emu198x-player></emu198x-player>
+<script type="module">
+// The production player, mounted for a console, with a stub worker that keeps
+// every input it is sent. No WASM or cartridge is needed.
+import {mountPlayer} from './src/player.js';
+const host = document.querySelector('emu198x-player');
+window.inputs = [];
+window.Worker = class {
+  postMessage({id, command, args}) {
+    if (command === 'input') window.inputs.push(...args[0].map(([type, name, down]) => `${name}${down ? '+' : '-'}`));
+    const frame = {width: 2, height: 2, pixels: new Uint8ClampedArray(16), audio: new Float32Array()};
+    setTimeout(() => this.onmessage?.({data: {id, result: command === 'boot' ? {keymap: {}} : frame}}));
+  }
+  terminate() {}
+};
+// Mounting again on the same page replaces the console, so the touch checks
+// go through every pad without reloading.
+const css = fetch('./src/player.css').then(response => response.text());
+const template = fetch('./src/template.html').then(response => response.text());
+const root = host.attachShadow({mode: 'open'});
+window.mount = async family => {
+  window.player?.();
+  host.setAttribute('system', family);
+  root.innerHTML = await template;
+  const style = document.createElement('style');
+  style.textContent = await css;
+  root.prepend(style);
+  const variant = {id: family, name: family, firmware: [], slots: [{id: 'cart', kind: 'Cartridge', display_name: 'Cartridge', accept: '.bin'}]};
+  window.player = mountPlayer(root, {id: family, family, kind: 'fleet', console: true, name: family, model: family, media: '.bin', help: '', defaultVariant: family, variants: [variant]},
+    name => new URL(`./src/${name}`, location.href));
+  await window.player.loadMedia({name: 'game.bin', bytes: new Uint8Array(8)});
+  window.inputs.length = 0;
+};
+window.ready = window.mount(new URL(location.href).searchParams.get('family'));
+</script>
