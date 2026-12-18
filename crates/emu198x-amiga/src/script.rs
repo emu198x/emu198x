@@ -15,8 +15,8 @@
 
 use emu198x_shell::launch::{CommonCli, LaunchError, MachineApp};
 use emu198x_shell::{
-    BootArtifacts, FamilyRuntime, FirmwareImage, FirmwareSet, HeadlessScript, HeadlessSession,
-    MediaImage, MediaKind, MediaSet, ScriptObservation, boot_machine, read_firmware,
+    BootArtifacts, FirmwareImage, FirmwareSet, HeadlessScript, HeadlessSession, MediaImage,
+    MediaKind, MediaSet, ScriptObservation, boot_machine, read_firmware,
 };
 use runtime_commodore_amiga::{AmigaRuntimeKind, AmigaSessionQueryProvider};
 use serde::Serialize;
@@ -94,7 +94,7 @@ fn run_cli(cli: &Amiga, common: &CommonCli) -> Result<RunnerReport, LaunchError>
 
     let machine = boot_machine(
         &artifacts,
-        |images| AmigaRuntimeKind::from_firmware(model, images),
+        |images| AmigaRuntimeKind::from_firmware_with_config(cli.config(), images),
         || AmigaRuntimeKind::blank(model),
     )
     .map_err(|err| format!("machine construction failed: {err}"))?;

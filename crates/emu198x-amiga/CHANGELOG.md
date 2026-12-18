@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Add `--cpu 68010` to fit a 68010 in the 68000's socket on the A1000, A500 and
+  A2000
 - Add the `a500-gvp-a530` PAL research profile to CLI, UI, script, and MCP
   model selection
 

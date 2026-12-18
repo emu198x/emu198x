@@ -855,6 +855,29 @@ impl<C: Configuration> OcsCore<C> {
         }
     }
 
+    /// Fit an MC68010 in the motherboard's 68000 socket.
+    ///
+    /// The 68010 is pin-compatible with the 68000 and runs from the same
+    /// clock, so it was a common drop-in upgrade. Like the 68000, it starts
+    /// from the reset vectors.
+    ///
+    /// # Panics
+    ///
+    /// If an accelerator has taken over from the motherboard CPU.
+    pub fn fit_mc68010(&mut self) {
+        assert!(
+            self.gvp_a530.is_none(),
+            "the 68000 socket is not in use with an accelerator fitted"
+        );
+        let mut cpu = ActiveCpu::from_model(CpuModel::M68010)
+            .expect("MC68010 is a supported active Amiga CPU");
+        cpu.reset_to(
+            self.memory.read_long(0x000000),
+            self.memory.read_long(0x000004),
+        );
+        self.cpu = cpu;
+    }
+
     fn install_gvp_a530(&mut self, config: A530Config) {
         let mut cpu = ActiveCpu::from_model(CpuModel::M68EC030)
             .expect("MC68EC030 is a supported active Amiga CPU");

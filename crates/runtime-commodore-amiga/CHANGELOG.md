@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Accept an MC68010 in place of the MC68000 on the A1000, A500 and A2000, set
+  with `AmigaConfig::with_cpu_model`. Saves record it with the rest of the
+  configuration. Add `AmigaRuntimeKind::from_firmware_with_config`
+
 - Verify adjacent video fields and acknowledged guest labels in both HBLANK
   consumers; separate registered comparator agreement from counter-qualified
   UAE phase, and reject altered reference captures

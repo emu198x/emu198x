@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Add `fit_mc68010`, which puts an MC68010 in the motherboard's 68000 socket
+
 ### Changed
 
 - [breaking] Preserve the keyboard byte awaiting a host handshake in the raw

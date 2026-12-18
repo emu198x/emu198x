@@ -15,9 +15,10 @@ use emu198x_shell::mcp::ToolRegistry;
 use emu198x_shell::mcp_tools::register_tools_for;
 use emu198x_shell::{
     FirmwareOverrides, HeadlessSession, MachineCore, MediaImage, MediaKind, MediaSet,
-    build_variant, read_media_asset, resolve_firmware,
+    build_variant_with, read_media_asset, resolve_firmware,
 };
-use runtime_commodore_amiga::{AmigaRuntimeKind, AmigaSessionQueryProvider, Model};
+use motorola_68000::CpuModel;
+use runtime_commodore_amiga::{AmigaConfig, AmigaRuntimeKind, AmigaSessionQueryProvider, Model};
 use serde_json::{Map, Value};
 
 use crate::mcp::tools::register_amiga_tools;
@@ -36,6 +37,8 @@ const MAX_FLOPPY_DRIVES: usize = 4;
 #[derive(Debug, PartialEq, Eq)]
 pub struct Amiga {
     pub model: Model,
+    /// A processor in place of the model's own (`--cpu`).
+    pub cpu: Option<CpuModel>,
     pub rom_dir: Option<PathBuf>,
     pub kickstart: Option<PathBuf>,
     pub disk: Option<PathBuf>,
@@ -52,6 +55,7 @@ impl Default for Amiga {
     fn default() -> Self {
         Self {
             model: Model::A500OcsPal,
+            cpu: None,
             rom_dir: None,
             kickstart: None,
             disk: None,
@@ -65,6 +69,16 @@ impl Default for Amiga {
 }
 
 impl Amiga {
+    /// The machine the flags describe: the model, with `--cpu` in its
+    /// processor socket.
+    pub(crate) fn config(&self) -> AmigaConfig {
+        let config = self.model.config();
+        match self.cpu {
+            Some(cpu) => config.with_cpu_model(cpu),
+            None => config,
+        }
+    }
+
     /// What the firmware flags add to the convention: `--rom-dir` as the
     /// directory, `--kickstart` pinning the model's one ROM (Kickstart, or
     /// the A1000's bootstrap).
@@ -133,6 +147,9 @@ impl MachineApp for Amiga {
     --model MODEL        a1000 | a500 | a500-gvp-a530 | a500-a501 | a500-plus
                          | a500-maxed | a600 | a1200 | a2000 [default: a500]
                          Unsuffixed ids select PAL; append -ntsc for NTSC.
+    --cpu CPU            68000 | 68010: the processor in the 68000 socket
+                         [default: the model's own]. A 68010 fits the
+                         a1000, a500, a500-a501, a500-maxed and a2000.
     --disk PATH          insert one ADF image into DF0:
     --disk1 PATH         insert an ADF into DF1:, fitting that drive
     --disk2 PATH         insert an ADF into DF2:, fitting that drive
@@ -165,6 +182,18 @@ impl MachineApp for Amiga {
                         Model::VARIANT_IDS.join(", ")
                     ))
                 })?;
+            }
+            "--cpu" => {
+                let value = args.value(flag)?;
+                self.cpu = Some(match value.as_str() {
+                    "68000" => CpuModel::M68000,
+                    "68010" => CpuModel::M68010,
+                    _ => {
+                        return Err(LaunchError::Usage(format!(
+                            "--cpu expects 68000 or 68010, got {value}"
+                        )));
+                    }
+                });
             }
             "--disk" => self.disk = Some(args.path(flag)?),
             "--disk1" => self.external_disks[0] = Some(args.path(flag)?),
@@ -203,8 +232,13 @@ impl MachineApp for Amiga {
     /// ADFs `--disk` to `--disk3` name. Script mode boots for itself in
     /// `script.rs` so its media load is part of the session it reports on.
     fn build_runtime(&self) -> Result<AmigaRuntimeKind, LaunchError> {
-        let mut runtime = build_variant::<AmigaRuntimeKind>(self.model, &self.firmware_overrides())
-            .map_err(|err| err.to_string())?;
+        let config = self.config();
+        let mut runtime = build_variant_with::<AmigaRuntimeKind>(
+            self.model,
+            &self.firmware_overrides(),
+            |firmware| AmigaRuntimeKind::from_firmware_with_config(config, firmware),
+        )
+        .map_err(|err| err.to_string())?;
         self.load_disks(&mut runtime)?;
         Ok(runtime)
     }
@@ -221,8 +255,8 @@ impl MachineApp for Amiga {
             .next()
             .ok_or_else(|| LaunchError::Run("the model boots no ROM".to_owned()))?;
         let rom_bytes = std::fs::read(&rom_path).map_err(|err| err.to_string())?;
-        let mut runtime =
-            AmigaRuntimeKind::new(self.model, rom_bytes).map_err(|err| err.to_string())?;
+        let mut runtime = AmigaRuntimeKind::with_config(self.config(), rom_bytes)
+            .map_err(|err| err.to_string())?;
         self.load_disks(&mut runtime)?;
         Ok(runtime)
     }
@@ -307,6 +341,23 @@ mod tests {
         assert_eq!(common.screenshot, Some(PathBuf::from("frame.png")));
         assert_eq!(common.audio_capture, Some(PathBuf::from("audio.wav")));
         assert_eq!(mode, Mode::Script);
+    }
+
+    #[test]
+    fn cpu_flag_puts_a_68010_in_the_models_socket() {
+        let (app, _, _) = parsed(&["--model", "a2000", "--cpu", "68010"]);
+        assert_eq!(app.cpu, Some(CpuModel::M68010));
+        assert_eq!(app.config().cpu().model(), CpuModel::M68010);
+        assert_eq!(
+            app.config().cpu().clock_hz(),
+            Model::A2000OcsPal.config().cpu().clock_hz()
+        );
+
+        let (app, _, _) = parsed(&["--model", "a2000"]);
+        assert_eq!(app.config(), Model::A2000OcsPal.config());
+
+        let err = parse::<Amiga>(&args(&["--cpu", "68020"])).expect_err("rejects");
+        assert!(err.to_string().contains("--cpu expects 68000 or 68010"));
     }
 
     #[test]
