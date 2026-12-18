@@ -10,6 +10,11 @@
 //! Cargo feature; the shared launcher opens the window when no automation
 //! flag is given.
 //!
+//! The pads are six-button pads. As on the console, holding Mode (Right
+//! Shift) while the machine powers up turns the first pad into a
+//! three-button pad until the next power-up, for games that misbehave with
+//! six buttons: hold Right Shift while choosing Reset or another model.
+//!
 //! [`InputEvent::Key`]: emu198x_shell::InputEvent::Key
 
 use emu198x_shell::FamilyRuntime;
@@ -45,6 +50,20 @@ const MEGA_DRIVE_BUTTON_MAP: ButtonInputMap = ButtonInputMap::new(&[
 /// models cold-boots with the in-memory cartridge.
 pub struct MegaDriveSystem {
     model: Model,
+    /// Right Shift, the first pad's Mode, is down.
+    mode_held: bool,
+}
+
+impl MegaDriveSystem {
+    /// The machine has just been rebuilt and has not yet run: Mode held now
+    /// is held as it powers up.
+    fn power_up(&self, runtime: &mut MegaDriveRuntime) {
+        if self.mode_held
+            && let Some(machine) = runtime.machine_mut()
+        {
+            machine.ports_mut()[0].buttons.mode = true;
+        }
+    }
 }
 
 impl UiApp for MegaDrive {
@@ -53,6 +72,7 @@ impl UiApp for MegaDrive {
     fn ui_system(&self) -> MegaDriveSystem {
         MegaDriveSystem {
             model: self.model(),
+            mode_held: false,
         }
     }
 }
@@ -118,7 +138,21 @@ impl UiSystem for MegaDriveSystem {
                 }
             })?;
         self.model = model;
+        self.power_up(runtime);
         Ok(())
+    }
+
+    fn after_reset(&mut self, runtime: &mut Self::Runtime) -> Result<(), MachineError> {
+        self.power_up(runtime);
+        Ok(())
+    }
+
+    /// Notes Right Shift for [`Self::power_up`], and leaves it to reach the pad.
+    fn handle_key(&mut self, _runtime: &mut Self::Runtime, code: KeyCode, pressed: bool) -> bool {
+        if code == KeyCode::ShiftRight {
+            self.mode_held = pressed;
+        }
+        false
     }
 
     fn button_map(&self) -> &'static ButtonInputMap {
@@ -169,6 +203,7 @@ mod tests {
     fn menu_switch_keeps_the_cartridge_and_tracks_live_pacing() {
         let mut system = MegaDriveSystem {
             model: Model::Genesis,
+            mode_held: false,
         };
         assert_eq!(
             system
@@ -211,6 +246,7 @@ mod tests {
     fn pad_maps_and_six_button_keys() {
         let system = MegaDriveSystem {
             model: Model::Genesis,
+            mode_held: false,
         };
         assert_eq!(system.map_key(KeyCode::ArrowLeft), Some(HostControl::Left));
         assert_eq!(system.map_key(KeyCode::KeyZ), Some(HostControl::West));
@@ -218,5 +254,50 @@ mod tests {
         assert_eq!(system.map_key(KeyCode::Enter), Some(HostControl::Start));
         assert_eq!(system.map_keys(KeyCode::KeyS), Some(&["y"][..]));
         assert_eq!(system.map_keys(KeyCode::ShiftRight), Some(&["mode"][..]));
+    }
+
+    /// Right Shift held through a reset or a model switch is Mode held at
+    /// power-up: the first pad answers as a three-button pad until the next.
+    #[test]
+    fn right_shift_held_through_a_cold_boot_leaves_a_three_button_pad() {
+        use emu198x_shell::{AudioCapture, HostIo, NullFrameSink, NullTraceSink, ResetKind};
+        use runtime_sega_mega_drive::Device;
+        let first_pad = |runtime: &mut MegaDriveRuntime| {
+            runtime
+                .run_frame(&mut HostIo {
+                    input_events: &[],
+                    frame_sink: &mut NullFrameSink,
+                    audio_sink: &mut AudioCapture::default(),
+                    trace_sink: &mut NullTraceSink,
+                })
+                .expect("frame");
+            runtime.machine().expect("machine").ports()[0].device
+        };
+        let mut system = MegaDriveSystem {
+            model: Model::Genesis,
+            mode_held: false,
+        };
+        let mut runtime = MegaDriveRuntime::new(Model::Genesis, cart());
+        assert_eq!(first_pad(&mut runtime), Device::SixButton);
+
+        assert!(
+            !system.handle_key(&mut runtime, KeyCode::ShiftRight, true),
+            "Mode still reaches the pad"
+        );
+        runtime.reset(ResetKind::Hard);
+        system.after_reset(&mut runtime).expect("after reset");
+        assert_eq!(first_pad(&mut runtime), Device::ThreeButton);
+
+        system.handle_key(&mut runtime, KeyCode::ShiftRight, false);
+        system
+            .switch_variant(&mut runtime, Model::MegaDriveEurope.variant_id())
+            .expect("switch");
+        assert_eq!(first_pad(&mut runtime), Device::SixButton);
+
+        system.handle_key(&mut runtime, KeyCode::ShiftRight, true);
+        system
+            .switch_variant(&mut runtime, Model::Genesis.variant_id())
+            .expect("switch");
+        assert_eq!(first_pad(&mut runtime), Device::ThreeButton);
     }
 }

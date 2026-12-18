@@ -206,8 +206,10 @@ impl MegaDriveState {
             ym2612: Ym2612::new(Variant::Ym2612),
             psg: Sn76489::new(z80_hz, NoiseLfsr::Sega16),
             ports: [
-                io::Port::new(Device::ThreeButton),
-                io::Port::new(Device::ThreeButton),
+                // The six-button pad most players know; Mode held at power-up
+                // turns it into a three-button pad for games that need one.
+                io::Port::new(Device::SixButton),
+                io::Port::new(Device::SixButton),
                 io::Port::new(Device::None),
             ],
             region,
@@ -287,6 +289,12 @@ impl MegaDriveState {
 
     /// One master clock.
     pub fn tick(&mut self) {
+        if self.mclk == 0 {
+            // Power-up: each pad sees what is held as the console comes on.
+            for port in &mut self.ports {
+                port.power_up();
+            }
+        }
         self.vdp.tick();
         if let Some(address) = self.vdp.dma_read() {
             let word = self.read_dma_source(address);
