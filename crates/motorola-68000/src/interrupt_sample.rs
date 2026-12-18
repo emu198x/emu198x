@@ -1,17 +1,18 @@
 //! Where an instruction takes the interrupt level it compares with the mask.
 //!
 //! An instruction compares the level the input synchronizer held when its
-//! final prefetch began (MC68000 User's Manual 5.3). On a 68010 some
-//! instructions take it earlier: a set number of clocks before that prefetch.
-//! The CPU keeps the synchronized level of each recent clock so the final
-//! prefetch can latch the one from that many clocks back.
+//! final prefetch began (MC68000 User's Manual 5.3). Some instructions take
+//! it earlier: a set number of clocks before that prefetch, as a bus cycle
+//! or an internal step begins. The CPU keeps the synchronized level of each
+//! recent clock so the final prefetch can latch the one from that many clocks
+//! back.
 //!
-//! No Motorola document gives the 68010's sample points. They come from
-//! photographs of an A500 with a 68010 running vAmigaTS's `CPU/IPL` programs,
-//! where a raised level is taken straight after the instruction or one
-//! instruction later. vAmiga's 68010 core samples at the same points and
-//! draws the same pictures. With the 68000's sample point the 68010 takes
-//! those interrupts one instruction early.
+//! No Motorola document gives these sample points. They come from
+//! photographs of an A500, with a 68000 and with a 68010, running vAmigaTS's
+//! `CPU/IPL` programs, where a raised level is taken straight after the
+//! instruction or one instruction later. vAmiga's Moira core samples at the
+//! same points and draws the same pictures; where no program tests a form,
+//! the table follows Moira.
 
 use serde::{Deserialize, Serialize};
 
@@ -91,66 +92,95 @@ impl InterruptLevelHistory {
     }
 }
 
-/// How many clocks before its final prefetch a 68010 instruction takes the
+/// Whose sample points an instruction follows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SamplePoints {
+    Mc68000,
+    Mc68010,
+}
+
+/// How many clocks before its final prefetch an instruction takes the
 /// interrupt level; 0 for every instruction that takes it as the prefetch
-/// begins, as the 68000 does.
+/// begins.
+///
+/// Both CPUs:
+///
+/// - `ABCD`, `SBCD`, and byte and word `ADDX` and `SUBX`, between `-(An)`
+///   operands: 6, as the second operand's read begins.
+/// - `MOVEP` from memory to a register: 6, as the last byte's read begins.
+/// - `UNLK`: 4, during the second word of its pop.
+/// - `LINK`: 10, before its push.
+/// - `MOVE.L` from a register or an immediate to `d16(An)` or `d8(An,Xn)`: 4,
+///   during the second word of its write.
+///
+/// The 68000 only:
+///
+/// - `MOVE` to `(An)+`, and `MOVE.L` from a register or an immediate to
+///   `(An)`: 4, during the write, or the second word of a long's.
+/// - `CMPM`: 6, or 10 for a long, as the second operand's read begins.
+/// - `ADDX.L` and `SUBX.L` between `-(An)` operands: 4, during the low word's
+///   write.
+/// - `PEA` to an indexed address: 2.
+///
+/// The 68010 only:
 ///
 /// - `ADD`, `SUB`, `AND` and `OR` into a data register, and `ADDX` and `SUBX`
-///   between registers: 2 clocks, or 4 for a long, whose two idle clocks come
-///   first.
-/// - `CMP` into a data register and `CMPA`: 2.
+///   between registers: 2, or 4 for a long, whose two idle clocks come first.
+/// - `CMP` into a data register, `CMPA` and `CMPM`: 2.
 /// - `ADDA` and `SUBA`: 4 from a word, a register or an immediate, which add
 ///   two idle clocks after the sample, otherwise 2.
-/// - `CLR` to `(An)`, `(An)+` or `-(An)`: 4, before its write.
+/// - `CLR` to `(An)`, `(An)+` or `-(An)`: 4, during its write.
 /// - `MOVE` from a register or an immediate to `(An)` or `(An)+`: before its
-///   write, so 6, or 10 for a long.
-/// - `BSR`: 8, during its push.
-/// - `PEA` to an absolute address and `LINK`: 10, before the push.
+///   write, so 6, or 10 for a long. From memory to `(An)+`: 4, during it.
+/// - `BSR` and `JSR`: 8, during the second word of the push.
+/// - `PEA` to an absolute address: 10, before the push.
 ///
-/// The byte and word forms of the register arithmetic pass their programs
-/// with either sample point; the rest do not.
-pub(crate) const fn mc68010_lookback(opcode: u16) -> u8 {
+/// The byte and word forms of the 68010's register arithmetic, and its
+/// `CMPM`, pass their programs with either sample point; the rest do not.
+pub(crate) const fn lookback(opcode: u16, cpu: SamplePoints) -> u8 {
+    let mc68010 = matches!(cpu, SamplePoints::Mc68010);
     let opmode = (opcode >> 6) & 7;
     let mode = (opcode >> 3) & 7;
     let reg = opcode & 7;
     let register_or_immediate = mode <= 1 || (mode == 7 && reg == 4);
     match opcode & 0xF000 {
-        // ADD and SUB into Dn, ADDA and SUBA, ADDX and SUBX between registers.
-        0x9000 | 0xD000 => match opmode {
-            2 => 4,
-            0 | 1 => 2,
-            3 => 4,
-            7 if register_or_immediate => 4,
-            7 => 2,
-            4..=6 if opcode & 0x0038 == 0 => {
-                if opmode == 6 {
-                    4
-                } else {
-                    2
+        // MOVEP from memory to a register.
+        0x0000 if mode == 1 && matches!(opmode, 4 | 5) => 6,
+        0x1000 | 0x2000 | 0x3000 => {
+            let long = opcode & 0xF000 == 0x2000;
+            match opmode {
+                // (An) and (An)+ from a register or an immediate.
+                2 | 3 if mc68010 && register_or_immediate => {
+                    if long {
+                        10
+                    } else {
+                        6
+                    }
                 }
+                2 if long && register_or_immediate => 4,
+                3 => 4,
+                5 | 6 if long && register_or_immediate => 4,
+                _ => 0,
             }
-            _ => 0,
-        },
-        // OR and AND into Dn.
-        0x8000 | 0xC000 => match opmode {
-            2 => 4,
-            0 | 1 => 2,
-            _ => 0,
-        },
-        // CMP into Dn and CMPA.
-        0xB000 => match opmode {
-            0..=3 | 7 => 2,
-            _ => 0,
-        },
-        // MOVE from a register or an immediate to (An) or (An)+.
-        0x1000 | 0x2000 | 0x3000 if register_or_immediate && matches!(opmode, 2 | 3) => {
-            if opcode & 0xF000 == 0x2000 { 10 } else { 6 }
         }
         0x4000 => {
-            if opcode & 0xFFFE == 0x4878 || opcode & 0xFFF8 == 0x4E50 {
-                // PEA (xxx).W or (xxx).L, and LINK.
+            if opcode & 0xFFF8 == 0x4E50 {
+                // LINK.
                 10
-            } else if opcode & 0xFF00 == 0x4200 && opmode != 3 && mode >= 2 && mode <= 4 {
+            } else if opcode & 0xFFF8 == 0x4E58 {
+                // UNLK.
+                4
+            } else if opcode & 0xFFFE == 0x4878 {
+                // PEA (xxx).W or (xxx).L.
+                if mc68010 { 10 } else { 0 }
+            } else if opcode & 0xFFF8 == 0x4870 || opcode == 0x487B {
+                // PEA d8(An,Xn) or d8(PC,Xn).
+                if mc68010 { 0 } else { 2 }
+            } else if mc68010 && opcode & 0xFFC0 == 0x4E80 {
+                // JSR.
+                8
+            } else if mc68010 && opcode & 0xFF00 == 0x4200 && opmode != 3 && mode >= 2 && mode <= 4
+            {
                 // CLR (An), (An)+ or -(An).
                 4
             } else {
@@ -158,7 +188,45 @@ pub(crate) const fn mc68010_lookback(opcode: u16) -> u8 {
             }
         }
         // BSR.
-        0x6000 if opcode & 0x0F00 == 0x0100 => 8,
+        0x6000 if mc68010 && opcode & 0x0F00 == 0x0100 => 8,
+        // OR and AND into Dn; SBCD and ABCD.
+        0x8000 | 0xC000 => match opmode {
+            2 if mc68010 => 4,
+            0 | 1 if mc68010 => 2,
+            4 if mode == 1 => 6,
+            _ => 0,
+        },
+        // ADD and SUB into Dn, ADDA and SUBA, ADDX and SUBX.
+        0x9000 | 0xD000 => match opmode {
+            2 | 3 if mc68010 => 4,
+            0 | 1 if mc68010 => 2,
+            7 if mc68010 && register_or_immediate => 4,
+            7 if mc68010 => 2,
+            4..=6 if mode == 0 && mc68010 => {
+                if opmode == 6 {
+                    4
+                } else {
+                    2
+                }
+            }
+            4 | 5 if mode == 1 => 6,
+            6 if mode == 1 && !mc68010 => 4,
+            _ => 0,
+        },
+        // CMP into Dn and CMPA; CMPM.
+        0xB000 => match opmode {
+            0..=3 | 7 if mc68010 => 2,
+            4..=6 if mode == 1 => {
+                if mc68010 {
+                    2
+                } else if opmode == 6 {
+                    10
+                } else {
+                    6
+                }
+            }
+            _ => 0,
+        },
         _ => 0,
     }
 }
@@ -192,34 +260,67 @@ mod tests {
     }
 
     #[test]
-    fn the_68010_table_matches_the_instruction_forms() {
-        // CMPA.W D4,A4; ADD.L D4,D5; ADD.W D4,D5; ADDA.W D4,A4; ADDA.L (A4),A4.
-        assert_eq!(mc68010_lookback(0xB8C4), 2);
-        assert_eq!(mc68010_lookback(0xDA84), 4);
-        assert_eq!(mc68010_lookback(0xDA44), 2);
-        assert_eq!(mc68010_lookback(0xD8C4), 4);
-        assert_eq!(mc68010_lookback(0xD9D4), 2);
-        // ADDX.L D4,D5 and ADDX.L -(A4),-(A5); ADD.W D5,(A4).
-        assert_eq!(mc68010_lookback(0xDB84), 4);
-        assert_eq!(mc68010_lookback(0xDB8C), 0);
-        assert_eq!(mc68010_lookback(0xDB54), 0);
-        // MOVE.W D4,(A5); MOVE.L D4,(A5)+; MOVE.W (A4),(A5); MOVEA.W D4,A5.
-        assert_eq!(mc68010_lookback(0x3A84), 6);
-        assert_eq!(mc68010_lookback(0x2AC4), 10);
-        assert_eq!(mc68010_lookback(0x3A94), 0);
-        assert_eq!(mc68010_lookback(0x3A44), 0);
-        // PEA (xxx).W, PEA (A4), LINK A6, CLR.W (A4), CLR.W D4, BSR, BRA.
-        assert_eq!(mc68010_lookback(0x4878), 10);
-        assert_eq!(mc68010_lookback(0x4854), 0);
-        assert_eq!(mc68010_lookback(0x4E56), 10);
-        assert_eq!(mc68010_lookback(0x4254), 4);
-        assert_eq!(mc68010_lookback(0x4244), 0);
-        assert_eq!(mc68010_lookback(0x6100), 8);
-        assert_eq!(mc68010_lookback(0x6000), 0);
-        // EOR.W D4,D5 and CMPM.W (A4)+,(A5)+; MULU and ABCD.
-        assert_eq!(mc68010_lookback(0xB945), 0);
-        assert_eq!(mc68010_lookback(0xBB4C), 0);
-        assert_eq!(mc68010_lookback(0xCAC4), 0);
-        assert_eq!(mc68010_lookback(0xCB04), 0);
+    fn the_tables_match_the_instruction_forms() {
+        use SamplePoints::{Mc68000, Mc68010};
+        let cases: &[(u16, u8, u8, &str)] = &[
+            (0xB8C4, 0, 2, "CMPA.W D4,A4"),
+            (0xDA84, 0, 4, "ADD.L D4,D5"),
+            (0xDA44, 0, 2, "ADD.W D4,D5"),
+            (0xD8C4, 0, 4, "ADDA.W D4,A4"),
+            (0xD9D4, 0, 2, "ADDA.L (A4),A4"),
+            (0xDB84, 0, 4, "ADDX.L D4,D5"),
+            (0xDB4C, 6, 6, "ADDX.W -(A4),-(A5)"),
+            (0xDB8C, 4, 0, "ADDX.L -(A4),-(A5)"),
+            (0x9B0C, 6, 6, "SUBX.B -(A4),-(A5)"),
+            (0xCB0C, 6, 6, "ABCD -(A4),-(A5)"),
+            (0x8B0C, 6, 6, "SBCD -(A4),-(A5)"),
+            (0xCB04, 0, 0, "ABCD D4,D5"),
+            (0xDB54, 0, 0, "ADD.W D5,(A4)"),
+            (0x3A84, 0, 6, "MOVE.W D4,(A5)"),
+            (0x2A84, 4, 10, "MOVE.L D4,(A5)"),
+            (0x2ABC, 4, 10, "MOVE.L #imm,(A5)"),
+            (0x2A94, 0, 0, "MOVE.L (A4),(A5)"),
+            (0x2AC4, 4, 10, "MOVE.L D4,(A5)+"),
+            (0x1AD4, 4, 4, "MOVE.B (A4),(A5)+"),
+            (0x2B44, 4, 4, "MOVE.L D4,d16(A5)"),
+            (0x2B84, 4, 4, "MOVE.L D4,d8(A5,Xn)"),
+            (0x3B44, 0, 0, "MOVE.W D4,d16(A5)"),
+            (0x2B54, 0, 0, "MOVE.L (A4),d16(A5)"),
+            (0x3A94, 0, 0, "MOVE.W (A4),(A5)"),
+            (0x3A44, 0, 0, "MOVEA.W D4,A5"),
+            (0x090C, 6, 6, "MOVEP.W d16(A4),D4"),
+            (0x094C, 6, 6, "MOVEP.L d16(A4),D4"),
+            (0x098C, 0, 0, "MOVEP.W D4,d16(A4)"),
+            (0x0904, 0, 0, "BTST D4,D4"),
+            (0xBB4C, 6, 2, "CMPM.W (A4)+,(A5)+"),
+            (0xBB8C, 10, 2, "CMPM.L (A4)+,(A5)+"),
+            (0xB945, 0, 0, "EOR.W D4,D5"),
+            (0x4878, 0, 10, "PEA $2000.W"),
+            (0x4874, 2, 0, "PEA d8(A4,Xn)"),
+            (0x4854, 0, 0, "PEA (A4)"),
+            (0x4E56, 10, 10, "LINK A6"),
+            (0x4E5E, 4, 4, "UNLK A6"),
+            (0x4E94, 0, 8, "JSR (A4)"),
+            (0x4254, 0, 4, "CLR.W (A4)"),
+            (0x4244, 0, 0, "CLR.W D4"),
+            (0x6100, 0, 8, "BSR"),
+            (0x6000, 0, 0, "BRA"),
+            (0xCAC4, 0, 0, "MULU"),
+            (0x4E71, 0, 0, "NOP"),
+        ];
+        let wrong: Vec<_> = cases
+            .iter()
+            .filter(|&&(opcode, m68000, m68010, _)| {
+                (lookback(opcode, Mc68000), lookback(opcode, Mc68010)) != (m68000, m68010)
+            })
+            .map(|&(opcode, _, _, name)| {
+                format!(
+                    "{name}: {} and {}",
+                    lookback(opcode, Mc68000),
+                    lookback(opcode, Mc68010)
+                )
+            })
+            .collect();
+        assert!(wrong.is_empty(), "{wrong:#?}");
     }
 }

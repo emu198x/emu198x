@@ -16,11 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Take an interrupt where an A500's MC68010 does. CMP, CMPA, ADDA, CLR to
-  memory, MOVE from a register to memory, PEA, LINK, BSR and register
-  arithmetic take the interrupt level 2 to 10 clocks before their final
-  prefetch, where the MC68000 takes it as that prefetch begins. They had taken
-  interrupts one instruction early
+- Take an interrupt where an A500's MC68010 does. CMP, CMPA, CMPM, ADDA, CLR
+  to memory, MOVE to memory, MOVEP from memory, PEA, LINK, UNLK, BSR, JSR,
+  register arithmetic, and ABCD, SBCD, ADDX and SUBX between `-(An)` operands
+  take the interrupt level 2 to 10 clocks before their final prefetch. They
+  had taken interrupts one instruction early
+- Write both words of `ADDX.L` and `SUBX.L` between `-(An)` operands before
+  the final prefetch, as the MC68010 does. They used the MC68000's order
 - Give each instruction the MC68010's own time and bus cycles. Every
   instruction had taken the MC68000's. Five groups follow photographs of a real
   MC68010 where Motorola's manual differs

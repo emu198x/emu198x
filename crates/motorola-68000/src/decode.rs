@@ -35,6 +35,7 @@ use crate::cpu::{
     TAG_RTR_READ_PC_HI, TAG_RTR_READ_PC_LO, TAG_RTS_PC_HI, TAG_RTS_PC_LO, TAG_SR_REFETCH,
     TAG_STOP_WAIT, TAG_UNLK_POP_HI, TAG_UNLK_POP_LO, TAG_WRITEBACK,
 };
+use crate::interrupt_sample::SamplePoints;
 use crate::microcode::MicroOp;
 
 impl Cpu68000 {
@@ -207,7 +208,9 @@ impl Cpu68000 {
         let opcode = self.ir;
         self.interrupt_history
             .set_lookback(if self.mc68010_timing() {
-                crate::interrupt_sample::mc68010_lookback(opcode)
+                crate::interrupt_sample::lookback(opcode, SamplePoints::Mc68010)
+            } else if self.mc68000_timing() {
+                crate::interrupt_sample::lookback(opcode, SamplePoints::Mc68000)
             } else {
                 0
             });
@@ -2788,7 +2791,12 @@ impl Cpu68000 {
                 self.data = result;
 
                 self.followup_tag = TAG_ADDX_WRITE;
-                if self.mc68000_timing() && self.size == Size::Long {
+                if self.mc68010_timing() && self.size == Size::Long {
+                    // The 68010 writes both words, high first, before its
+                    // final prefetch. Photographs of an A500 with one show
+                    // the later prefetch (vAmigaTS `CPU/IPL` ADDX3l).
+                    self.queue_write_ops(self.size);
+                } else if self.mc68000_timing() && self.size == Size::Long {
                     // Low word, final prefetch, high word (SingleStepTests).
                     self.micro_ops.push(MicroOp::WriteLongLo);
                     self.micro_ops.push(MicroOp::PrefetchAhead);

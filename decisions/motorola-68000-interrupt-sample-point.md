@@ -10,9 +10,9 @@ amendment, which delayed register writes only; see
 Amended 2026-12-17: STOP runs in four-clock passes and samples once in each,
 where it used to compare on every clock; see
 [STOP is a loop](#stop-is-a-loop).
-Amended 2026-12-18: some 68010 instructions take the level from up to ten
-clocks before their final prefetch; see
-[The 68010 takes some levels early](#the-68010-takes-some-levels-early).
+Amended 2026-12-18: some instructions take the level from up to ten clocks
+before their final prefetch, on the 68010 first and then on the 68000 too;
+see [Some instructions take the level early](#some-instructions-take-the-level-early).
 
 ## Question
 
@@ -132,7 +132,10 @@ promotion queues, so it came after that check. The check now runs at the
 promoted instruction's Execute, after the prefetch, where trace is already
 taken; the interrupt stacks the promoted instruction's address. With that,
 the most recent prefetch at the boundary is the final prefetch for every
-form, with no per-form exceptions. The level-7 transition is detected on the synchronized level.
+form, with no per-form exceptions. Which level that prefetch latches does
+vary by form; see
+[Some instructions take the level early](#some-instructions-take-the-level-early).
+The level-7 transition is detected on the synchronized level.
 
 **Step 2.** `sampled_ipl` is the synchronizer: the pins are sampled as each
 clock ends and the level is valid internally on the next.
@@ -239,47 +242,78 @@ are in [motorola-68010-acknowledged-interrupt-vector.md](motorola-68010-acknowle
 The 68020 and later compare the level on every clock, as before. I have no
 measurement of them.
 
-### The 68010 takes some levels early
+### Some instructions take the level early
 
-Most 68010 instructions take the level their final prefetch begins with, as
-the 68000 does. Some take the level from up to ten clocks before it. No
-Motorola document says where the 68010 samples. The evidence is Dirk
-Hoffmann's photographs of an A500 ECS fitted with a 68010 running vAmigaTS
-`CPU/IPL`, and vAmiga's 68010 core, which samples at the same points and whose
-reference images match those photographs.
+Most instructions take the level their final prefetch begins with. Some take
+the level from up to ten clocks before it, and the 68000 and 68010 differ in
+which. No Motorola document says where either samples. The evidence is Dirk
+Hoffmann's photographs of an A500 ECS, with its 68000 and fitted with a
+68010, running vAmigaTS `CPU/IPL`, and vAmiga's Moira core, which samples at
+the same points and whose reference images match those photographs.
 
 To find each point, I traced vAmiga, built so that it reproduces the reference
 images byte for byte, beside Emu198x, in the band where each program's request
-lands. The two make the same bus cycles at the same times. vAmiga's 68000
-samples two clocks into a prefetch, which is where Emu198x's synchronizer
-delivers the level that prefetch latches. Its 68010 samples as the prefetch
-starts, or at an internal step before it. The difference gives these times:
+lands. The two make the same bus cycles at the same times. Moira samples
+either inside a bus cycle, two clocks after it starts, or as a bus cycle or an
+internal step begins. A sample inside the final prefetch is the level that
+prefetch latches in Emu198x. Each time below is how much earlier vAmiga
+samples, in clocks before the final prefetch:
 
-| Instruction | Clocks before the final prefetch |
-|---|---:|
-| `ADD`, `SUB`, `AND` or `OR` into a data register; `ADDX` or `SUBX` between registers | 2, or 4 for a long |
-| `CMP` into a data register, `CMPA` | 2 |
-| `ADDA.W`, `SUBA.W` | 4 |
-| `ADDA.L`, `SUBA.L` | 4 from a register or an immediate, 2 from memory |
-| `CLR` to `(An)`, `(An)+` or `-(An)` | 4 |
-| `MOVE` from a register or an immediate to `(An)` or `(An)+` | 6, or 10 for a long |
-| `BSR` | 8 |
-| `PEA` to an absolute address, `LINK` | 10 |
+| Instruction | 68000 | 68010 |
+|---|---:|---:|
+| `ABCD`, `SBCD`; `ADDX`, `SUBX` byte or word; all between `-(An)` operands | 6 | 6 |
+| `ADDX.L`, `SUBX.L` between `-(An)` operands | 4 | 0 |
+| `MOVEP` from memory to a register | 6 | 6 |
+| `UNLK` | 4 | 4 |
+| `LINK` | 10 | 10 |
+| `MOVE` from a register or an immediate to `(An)` | 4 for a long | 6, or 10 for a long |
+| `MOVE` from a register or an immediate to `(An)+` | 4 | 6, or 10 for a long |
+| `MOVE` from memory to `(An)+` | 4 | 4 |
+| `MOVE.L` from a register or an immediate to `d16(An)` or `d8(An,Xn)` | 4 | 4 |
+| `CMPM` | 6, or 10 for a long | 2 |
+| `PEA` to an indexed address | 2 | 0 |
+| `PEA` to an absolute address | 0 | 10 |
+| `ADD`, `SUB`, `AND` or `OR` into a data register; `ADDX` or `SUBX` between registers | 0 | 2, or 4 for a long |
+| `CMP` into a data register, `CMPA` | 0 | 2 |
+| `ADDA.W`, `SUBA.W` | 0 | 4 |
+| `ADDA.L`, `SUBA.L` | 0 | 4 from a register or an immediate, 2 from memory |
+| `CLR` to `(An)`, `(An)+` or `-(An)` | 0 | 4 |
+| `BSR`, `JSR` | 0 | 8 |
 
-The byte and word forms of the register arithmetic draw the same pictures with
-either sample point. They take vAmiga's, because nothing tells them apart.
+Where no program tests a form, such as `SBCD`, `SUBX` or `PEA` relative to
+the PC, the table follows the code Moira shares with the tested one. The byte
+and word forms of the 68010's register arithmetic, and its `CMPM`, draw the
+same pictures with either sample point. They take vAmiga's, because nothing
+tells them apart.
 
-The core keeps the synchronized level of the last ten clocks, and each 68010
+`ADDX.L` and `SUBX.L` between `-(An)` operands also differ in their bus
+cycles. The 68000 writes the low word, makes its final prefetch, then writes
+the high word (SingleStepTests). The 68010 writes both words, high first,
+before its final prefetch. vAmiga does this, and the `ADDX3l` photograph
+shows the later prefetch: with the 68000's order, Emu198x took the interrupt
+one band of the program early.
+
+Moira also samples after the final prefetch in a few forms that write after
+it, such as `ADDI` to memory and `MOVE` from SR. The look-back cannot express
+that, and no program fails there, so they take the level their final prefetch
+begins with.
+
+The core keeps the synchronized level of the last ten clocks, and each
 instruction sets how far back its final prefetch looks when it is decoded.
 Exception processing looks back no clocks, so a handler's first instruction
-starts from the level its prefetches begin with. The 68000 and the 68020 and
-later never look back.
+starts from the level its prefetches begin with. The 68020 and later never
+look back.
 
-Of the 234 68010 programs in `CPU/IPL` and `CPU/IPL2`, 32 more now match and
-none stops matching. All 32 agree with their photographs, which I read by
-their colour bands and checked by eye where the bands were unclear. The 20
-that still fail, among them `ABCD`, `ADDX` through `-(An)`, `JSR`, `MOVEP`,
-`TAS` and `UNLK`, stay open in #2828.
+Of the 218 68000 programs in `CPU/IPL` and `CPU/IPL2`, 207 match. Of the
+234 68010 programs, 230 match. Every one that these sample points brought in
+and that has a photograph for its CPU agrees with it, read by its colour bands
+or by eye where the bands are unclear. `ABCD` has no photograph for either
+CPU, nor `ADDX3b`, `ADDX3l` and `ADDX3w` for the 68000; those rest on vAmiga
+and on the forms the photographs do cover. The rest stay open
+in #2828: `ANDCCR`, `BKPT1`, `moveRgRg` and `TAS2` on both CPUs, and `CHK1`,
+`CHK1b`, `ILLEGAL1`, `DIVS` and `DIVU` on the 68000. In `CHK` and `ILLEGAL`
+the 68000 takes the level later than Emu198x does, so they are about
+exception timing rather than a sample point.
 
 ### Superseded: a delay for register writes only
 
