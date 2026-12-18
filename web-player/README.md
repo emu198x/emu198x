@@ -269,7 +269,8 @@ selectable text instead.
 Nine display demos are bundled, for the Game Boy, NES, Atari 2600, Atari 5200,
 Atari 7800, Master System, Game Gear, SG-1000 and Mega Drive. These are small
 project-owned programs, not commercial games or operating-system firmware. All
-nine show the Emu198x test card.
+nine show the Emu198x test card. The Atari 5200's runs only once the visitor
+supplies the 5200 BIOS, which the machine always runs first.
 
 `demos.json` is the explicit distribution allowlist. `stage-demos.mjs` copies
 only those binaries, their build scripts and assembly sources, provenance and
