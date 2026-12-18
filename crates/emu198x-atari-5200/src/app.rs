@@ -25,7 +25,7 @@ impl MachineApp for Atari5200 {
         "    --board ID      required: ca018087, ca020108 or ca021374\n    --cart PATH     Atari 5200 cartridge ROM (required; a bare PATH is accepted too)
     --bios PATH     Atari 5200 BIOS ROM (2 KB); default
                     ~/.emu198x/roms/atari-5200/bios.rom or 5200.rom (or set EMU198X_A5200_BIOS)
-    --rom PATH|ID=PATH pin the optional BIOS (firmware ID: atari-5200-bios)
+    --rom PATH|ID=PATH pin the BIOS (firmware ID: atari-5200-bios)
     --rom-dir DIR   BIOS directory (or set EMU198X_A5200_ROM_DIR)
     --region MODE   ntsc (the only standard the 5200 shipped in) [default: ntsc]";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
@@ -105,13 +105,7 @@ impl MachineApp for Atari5200 {
                 "provide a cartridge with --cart PATH".to_owned(),
             ));
         }
-        let runtime = self.build_mcp_runtime()?;
-        if !runtime.bios_loaded() {
-            eprintln!(
-                "warning: no 5200 BIOS found; pass --bios PATH or stage bios.rom / 5200.rom in the BIOS directory"
-            );
-        }
-        Ok(runtime)
+        self.build_mcp_runtime()
     }
 
     /// BIOS lookup is shared with normal launch; MCP may wait for a cartridge.

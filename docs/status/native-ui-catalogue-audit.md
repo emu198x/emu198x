@@ -426,8 +426,8 @@ expose native selectors.
 `--bios` and `EMU198X_A5200_BIOS` remain available alongside shared
 `--rom PATH|ID=PATH`, `--rom-dir` and `EMU198X_A5200_ROM_DIR`. The firmware id is
 `atari-5200-bios`; directory lookup tries `bios.rom` before `5200.rom`. An explicit
-missing file is an error in every mode. Absent conventional BIOS remains optional,
-including with no HOME or ROM directory, and the existing permissive BIOS-size
+missing file is an error in every mode, and so is no BIOS at all: a real 5200
+always runs its BIOS (runtime 0.53.4). The existing permissive BIOS-size
 handling is unchanged. Reports expose live `bios_loaded` state.
 
 MCP now loads available BIOS firmware, which it previously ignored, and accepts

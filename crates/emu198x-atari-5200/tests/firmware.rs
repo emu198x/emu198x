@@ -128,36 +128,35 @@ fn scripts_load_bios_and_cartridge_and_retain_both_across_reset() {
 }
 
 #[test]
-fn optional_bios_needs_no_home_or_directory() {
+fn every_launch_mode_requires_the_bios() {
+    // A real 5200 always runs its BIOS, so the emulator won't start without
+    // one: without it the CPU's reset vector comes from the middle of the
+    // cartridge.
     let fixture = Fixture::new();
-    let report = output(
+    let failures = [
         fixture
             .script(json!([]))
             .env_clear()
             .arg(fixture.0.join("game.rom")),
-    );
-    assert_eq!(report["cart_loaded"], true);
-    assert_eq!(report["bios_loaded"], false);
-    assert!(
+        fixture.command().env_clear().arg("--mcp"),
         fixture
             .command()
             .env_clear()
-            .arg("--mcp")
-            .output()
-            .expect("blank MCP")
-            .status
-            .success()
-    );
-    assert!(
-        !fixture
-            .command()
-            .env_clear()
-            .arg("--headless")
-            .output()
-            .expect("cart required")
-            .status
-            .success()
-    );
+            .env("EMU198X_A5200_BIOS", fixture.0.join("absent.rom"))
+            .args(["--headless", "--frames", "1"])
+            .arg(fixture.0.join("game.rom")),
+    ]
+    .map(|command| command.output().expect("launch atari-5200"));
+    for output in failures {
+        assert!(!output.status.success());
+        assert!(
+            String::from_utf8_lossy(&output.stderr).starts_with("error: "),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+    let report = output(fixture.script(json!([])).arg(fixture.0.join("game.rom")));
+    assert_eq!(report["bios_loaded"], true);
 }
 
 #[test]
