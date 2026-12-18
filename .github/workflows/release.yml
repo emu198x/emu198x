@@ -65,6 +65,10 @@ jobs:
       # The Apple secrets belong to the organisation. One this repository can't
       # read arrives empty, and the release would be unsigned; this stops it.
       require-release-secrets: true
+      # The notes keep the changes and link to the site's downloads page, which
+      # lists every emulator's files, including those released from a family's
+      # own repository. cargo-dist's per-binary install sections ran to 64 KB.
+      downloads-url: https://emu198x.github.io/downloads/
       # Every archive includes target/gtk-window/libexec; on Linux this puts
       # the published GTK window in it, elsewhere it stays empty. $TARGETS is the
       # target triple dist is building. See scripts/build-gtk-window.sh.
