@@ -2,8 +2,8 @@
 
 **Status: agreed with Steve on 2026-12-09.** Steps 1 to 4 are done: the CPC's
 first release from `emu198x/amstrad-cpc`, 0.62.0, was published, signed and
-notarised on 2026-12-17, and Homebrew upgrades to it. The index release in row
-6 is still to settle. Step 5 is next.
+notarised on 2026-12-17, and Homebrew upgrades to it. Row 6 settled on
+2026-12-18: the site's downloads page is the list. Step 5 is next.
 
 `workspace-shape.md` (§ Amendment 2026-11-02) keeps each family's binary in
 the suite release until a shared family release workflow exists in
@@ -32,7 +32,7 @@ the trigger, the version and the scripts.
 | 3 | The binary takes the suite's version, and `maintain-release.yml` tags one `v*` for everything. Family repositories version each crate with release-plz. | The binary keeps `publish = false` and gets its own version in the family repository, released by release-plz with a tag of its own (`emu198x-amstrad-cpc-vX.Y.Z`), as Asm198x's binary is. Library crates there keep `git_tag_enable = false`, so only the binary's tag starts a release. |
 | 4 | The six Apple secrets are repository secrets on `emu198x/emu198x`. `HOMEBREW_TAP_TOKEN` is already an organisation secret, but limited to selected repositories. `198x-workflows` is in a personal account, so a caller can't `inherit` any of them. | The six Apple secrets become organisation secrets on `emu198x`, limited to selected repositories, and each family repository is added to them and to the tap token as it moves. The caller passes each by name. |
 | 5 | The formula `emu198x-amstrad-cpc.rb` is already in `emu198x/homebrew-tap`, written by suite releases. | The binary's first family version is above the suite's at the time, so the formula never goes backwards. The same change that adds the binary to the family removes it from this workspace, so only one repository ever writes the formula. |
-| 6 | The site's download matrix and the installer journeys read the suite release's manifest, and a suite release is the one page that lists every download. | This repository keeps publishing an index release. Its notes link each binary's latest release, and its manifest lists every binary with the repository and tag its archives come from, so the site and the journeys keep one thing to read. |
+| 6 | The site's download matrix and the installer journeys read the suite release's manifest, and a suite release is the one page that lists every download. | The site's downloads page is the one list. It reads each family's release from the repository the registry names (`release_repository` in `docs/status/systems.toml`), and the journeys pin exact archive URLs, so nothing needs an index manifest. A suite release's notes link to that page in place of cargo-dist's install sections (`downloads-url`). |
 | 7 | `test_source_lock.py` and `test_release_homebrew.py` parse `release.yml` by job name. | They move with the scripts and test the reusable workflow's text instead. |
 
 ## Steps
@@ -76,15 +76,14 @@ Each is its own pull request, and each leaves releases working.
 - That repository gains the dist settings for one binary and a caller of
   `binary-release.yml`. Its nightly takes back the binary's half of
   `cpc-fixtures`.
-- Here, the binary leaves the workspace, the registry records where it
-  releases from, and the suite release becomes an index: it still builds
-  and publishes the binaries that remain, and lists the CPC's from its own
-  repository.
+- Here, the binary leaves the workspace and the registry records where it
+  releases from. The suite release still builds and publishes the binaries
+  that remain.
 - **Verified by:** the binary's tests give the same named results in the
   family repository as here; a release there publishes five archives with
   receipts, signed and notarised on macOS; `brew upgrade emu198x-amstrad-cpc`
-  takes the new version on macOS and Linux; the next suite release lists
-  the CPC's archives, and the site's download links for the CPC resolve.
+  takes the new version on macOS and Linux; and the site's download links
+  for the CPC resolve.
 
 ### 5. Amend the decision, then every family
 
@@ -97,8 +96,8 @@ Each is its own pull request, and each leaves releases working.
 
 The hosts that span families:
 `emu198x-apple`, `emu198x-fleet-web`, `emu198x-catalogue` and the web
-players. A suite release then builds those alone, and indexes every
-family's emulator.
+players. A suite release then builds those alone, and its notes link to
+the downloads page for every family's emulator.
 
 ## Decided
 
@@ -108,5 +107,7 @@ family's emulator.
   can't read arrives empty and the release would be unsigned.
 - **Each binary continues from the suite's version**, so Homebrew sees an
   upgrade and no formula's version is handled by hand.
-- **The suite keeps publishing an index release**, so there is still one
-  page that lists every download.
+- **The downloads page lists every download**, not a suite release
+  (changed on 2026-12-18 from an index release). A list in release notes
+  would go stale whenever a family released, and the site already reads each
+  family's own release.
