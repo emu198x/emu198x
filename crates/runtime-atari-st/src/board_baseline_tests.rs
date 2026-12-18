@@ -107,8 +107,17 @@ type Field = (u64, CapturedFrame, Vec<u32>);
 /// A save in the version-1 layout, without the 68000's prefetch latch.
 fn in_v1_layout(save: impl FnOnce() -> Vec<u8>) -> Vec<u8> {
     let mut bytes = motorola_68000::snapshot_layout::with_layout_before_prefetch_latch(save);
-    assert_eq!(bytes[0], 2, "current writer");
+    assert_eq!(bytes[0], 3, "current writer");
     bytes[0] = 1;
+    bytes
+}
+
+/// A save in the version-2 layout, without the 68000's interrupt level
+/// history: the bytes the re-captured fingerprints were taken from.
+fn in_v2_layout(save: impl FnOnce() -> Vec<u8>) -> Vec<u8> {
+    let mut bytes = motorola_68000::snapshot_layout::with_layout_before_interrupt_history(save);
+    assert_eq!(bytes[0], 3, "current writer");
+    bytes[0] = 2;
     bytes
 }
 
@@ -131,8 +140,10 @@ fn original_v1_states_and_first_three_native_fields_remain_exact() {
             let mut live = specimen(model, monitor);
             let saved = live.snapshot().expect("save");
             let saved_v1 = in_v1_layout(|| live.snapshot().expect("save, v1 layout"));
+            let saved_v2 = in_v2_layout(|| live.snapshot().expect("save, v2 layout"));
             let output = continuation(&mut live);
             let final_v1 = in_v1_layout(|| live.snapshot().expect("final, v1 layout"));
+            let final_v2 = in_v2_layout(|| live.snapshot().expect("final, v2 layout"));
             if let Some(dir) = std::env::var_os("EMU198X_ST_CAPTURE") {
                 use std::io::Write;
                 let dir = PathBuf::from(dir);
@@ -164,16 +175,16 @@ fn original_v1_states_and_first_three_native_fields_remain_exact() {
                 postcard::from_bytes(&expected).expect("original fields");
 
             // Direct path: the specimen was built on this engine.
-            let (fields, final_save): (Vec<Field>, Vec<u8>) =
+            let (fields, _): (Vec<Field>, Vec<u8>) =
                 postcard::from_bytes(&output).expect("direct fields");
             assert!(
                 fields == expected_fields,
                 "{name}: direct pixels, sample bits and clocks"
             );
-            recaptured.check(&format!("{name}.state"), &saved, &saved_v1, &original);
+            recaptured.check(&format!("{name}.state"), &saved_v2, &saved_v1, &original);
             recaptured.check(
                 &format!("{name}.final"),
-                &final_save,
+                &final_v2,
                 &final_v1,
                 &expected_final,
             );
@@ -181,22 +192,23 @@ fn original_v1_states_and_first_three_native_fields_remain_exact() {
             // Restored path: the original v1 state migrates byte-exactly.
             let mut restored = AtariStRuntime::new(model, common::tos()).expect("restoring TOS");
             restored.restore(&original).expect("restore");
-            assert_eq!(restored.snapshot().expect("current save")[0], 2);
+            assert_eq!(restored.snapshot().expect("current save")[0], 3);
             assert!(
                 in_v1_layout(|| restored.snapshot().expect("reencoded")) == original,
                 "{name}: reencoded state"
             );
             let output = continuation(&mut restored);
-            let (fields, final_save): (Vec<Field>, Vec<u8>) =
+            let (fields, _): (Vec<Field>, Vec<u8>) =
                 postcard::from_bytes(&output).expect("restored fields");
             assert!(
                 fields == expected_fields,
                 "{name}: first-frame pixels, sample bits and clocks"
             );
             let final_v1 = in_v1_layout(|| restored.snapshot().expect("final, v1 layout"));
+            let final_v2 = in_v2_layout(|| restored.snapshot().expect("final, v2 layout"));
             recaptured.check(
                 &format!("{name}.restored-final"),
-                &final_save,
+                &final_v2,
                 &final_v1,
                 &expected_final,
             );
@@ -237,7 +249,8 @@ fn restored_disks_and_monitor_survive_reset_and_monitor_replacement() {
 /// picture, sample and clock stays exact (the tests check those first). A
 /// save that differs from its original in the older layout must be listed in
 /// `interrupt-sample-point.txt` beside the originals, as `<case> <length>
-/// <FNV-1a 64>` of its complete current bytes. A save that still matches must
+/// <FNV-1a 64>` of its complete bytes in the version-2 layout, before the
+/// interrupt level history joined it. A save that still matches must
 /// not be listed. See
 /// `decisions/motorola-68000-interrupt-sample-point.md`.
 struct Recaptured {
@@ -304,6 +317,22 @@ impl Recaptured {
         assert!(
             unused.is_empty(),
             "re-captured saves without a case: {unused:?}"
+        );
+    }
+}
+
+/// A version-2 save, made before the 68000 saved its interrupt level history,
+/// still loads, and every byte it held is kept.
+#[test]
+fn a_version_2_save_loads_without_the_interrupt_level_history() {
+    for model in Model::ALL {
+        let live = specimen(model, Monitor::Colour);
+        let legacy = in_v2_layout(|| live.snapshot().expect("save"));
+        let mut restored = AtariStRuntime::new(model, common::tos()).expect("TOS");
+        restored.restore(&legacy).expect("version-2 restore");
+        assert!(
+            in_v2_layout(|| restored.snapshot().expect("resave")) == legacy,
+            "every saved byte survives the migration"
         );
     }
 }

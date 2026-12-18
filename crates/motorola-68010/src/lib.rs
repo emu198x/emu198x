@@ -15,6 +15,8 @@
 //!   handling.
 //! - Device, autovector, uninitialized and spurious interrupt
 //!   responses with one consistent stacked vector offset.
+//! - The 68010's interrupt sample points: some instructions take the
+//!   level from up to ten clocks before their final prefetch.
 //!
 //! The control-register storage and exception continuations live on
 //! the shared core. The wrapper re-installs its skipped function hooks

@@ -17,9 +17,14 @@ use crate::runtime::MegaDriveRuntime;
 /// interrupt latch. Version 2 is read through the CPU's earlier layout and
 /// restores with no latched level. The machine serialises positionally, so
 /// any change to its layout needs a bump here.
-const SNAPSHOT_VERSION: u16 = 3;
+///
+/// Version 4 adds the 68000's interrupt level history. Version 3 is read
+/// through the layout before it and restores with an empty history.
+const SNAPSHOT_VERSION: u16 = 4;
 /// The last version saved before the 68000's prefetch interrupt latch.
 const BEFORE_PREFETCH_LATCH: u16 = 2;
+/// The last version saved before the 68000's interrupt level history.
+const BEFORE_INTERRUPT_HISTORY: u16 = 3;
 
 /// Borrowing envelope used during encode — avoids cloning the live machine.
 #[derive(Serialize)]
@@ -57,18 +62,25 @@ pub(crate) fn decode(runtime: &mut MegaDriveRuntime, bytes: &[u8]) -> Result<(),
             reason: format!("decode failed: {reason}"),
         }
     })?;
-    if version != SNAPSHOT_VERSION && version != BEFORE_PREFETCH_LATCH {
+    if !matches!(
+        version,
+        BEFORE_PREFETCH_LATCH | BEFORE_INTERRUPT_HISTORY | SNAPSHOT_VERSION
+    ) {
         return Err(MachineError::InvalidSnapshot {
             reason: format!(
-                "unsupported snapshot version {version}; expected {BEFORE_PREFETCH_LATCH} or {SNAPSHOT_VERSION}"
+                "unsupported snapshot version {version}; expected {BEFORE_PREFETCH_LATCH} to {SNAPSHOT_VERSION}"
             ),
         });
     }
     let decode = || postcard::from_bytes::<MegaDriveSnapshotV1>(bytes);
-    let snapshot = if version == BEFORE_PREFETCH_LATCH {
-        motorola_68000::snapshot_layout::with_layout_before_prefetch_latch(decode)
-    } else {
-        decode()
+    let snapshot = match version {
+        BEFORE_PREFETCH_LATCH => {
+            motorola_68000::snapshot_layout::with_layout_before_prefetch_latch(decode)
+        }
+        BEFORE_INTERRUPT_HISTORY => {
+            motorola_68000::snapshot_layout::with_layout_before_interrupt_history(decode)
+        }
+        _ => decode(),
     }
     .map_err(|reason| MachineError::InvalidSnapshot {
         reason: format!("decode failed: {reason}"),

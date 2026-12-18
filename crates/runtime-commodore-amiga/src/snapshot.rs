@@ -23,6 +23,7 @@ use common_commodore_amiga::c1_sync::{C1BusSync, EnvelopeCarriesC1Sync};
 use common_commodore_amiga::paula_ipl::PaulaIplStage;
 use emu198x_peripheral_commodore_amiga_floppy::MAX_DRIVES;
 use motorola_68000::bus::BusStatus;
+use motorola_68000::interrupt_sample::InterruptLevelHistory;
 
 // Version 50 retains Copper's historical BFD-blocked reason and the complete
 // Agnus service-stage owner, the Copper word read in the first fetch cell,
@@ -79,7 +80,12 @@ use motorola_68000::bus::BusStatus;
 // saves restore with none in flight: their INTREQ already shows them.
 // Version 77 appends what the 8372A and Alice bitplane run logic remembers
 // from the last three CCKs. Older saves take the current settings.
-const SNAPSHOT_VERSION: u32 = 77;
+// Version 78 appends the 68000's interrupt level history: the level of each
+// of the last ten clocks, and how far back the current instruction takes
+// it. Older saves restore with an empty history.
+const SNAPSHOT_VERSION: u32 = 78;
+/// The version that first appended the display gate delay.
+const DISPLAY_GATE_TAIL: u32 = 77;
 /// The version that first appended the blitter interrupts in flight.
 const BLITTER_INTERRUPT_TAIL: u32 = 76;
 /// The version that first appended the sprite-enable history.
@@ -158,6 +164,11 @@ impl BShiftTail {
             )
         })
     }
+}
+
+/// The interrupt level history as the tail stores it.
+fn interrupt_history_parts(history: InterruptLevelHistory) -> (u32, u8) {
+    (history.levels(), history.lookback())
 }
 
 /// Run `f` with the machine payload in its version-68 layout, which leaves
@@ -240,6 +251,7 @@ pub(crate) fn encode<M: AmigaMachine>(runtime: &AmigaRuntime<M>) -> Result<Vec<u
             sprite_enable,
             M::snapshot_blitter_interrupt_stage(&envelope.machine),
             M::snapshot_display_gate_delay(&envelope.machine),
+            interrupt_history_parts(M::snapshot_interrupt_level_history(&envelope.machine)),
         ))
     })
     .map_err(|reason| MachineError::InvalidSnapshot {
@@ -300,9 +312,30 @@ pub(crate) fn decode<M: AmigaMachine>(
     let mut sprite_enable = None;
     let mut blitter_interrupt = BlitterInterruptStage::default();
     let mut display_gate_delay = None;
+    let mut interrupt_history = None;
     let (mut envelope, tail, ersy_beam_readback, copper_pending_jump, b_shift) =
         in_body_layout(|| match version {
             SNAPSHOT_VERSION => postcard::from_bytes::<(
+                SnapshotEnvelopeV68<M>,
+                EnvelopeTail,
+                Option<[u16; 2]>,
+                Option<u8>,
+                BShiftTail,
+                [bool; 2],
+                BlitterInterruptStage,
+                u8,
+                (u32, u8),
+            )>(bytes)
+            .map(
+                |(envelope, tail, readback, jump, b_shift, history, interrupt, delay, levels)| {
+                    sprite_enable = Some(history);
+                    blitter_interrupt = interrupt;
+                    display_gate_delay = Some(delay);
+                    interrupt_history = Some(levels);
+                    (envelope, tail, readback, jump, b_shift)
+                },
+            ),
+            DISPLAY_GATE_TAIL => postcard::from_bytes::<(
                 SnapshotEnvelopeV68<M>,
                 EnvelopeTail,
                 Option<[u16; 2]>,
@@ -472,6 +505,11 @@ pub(crate) fn decode<M: AmigaMachine>(
     M::restore_snapshot_display_gate_delay(&mut envelope.machine, display_gate_delay)
         .map_err(|reason| MachineError::InvalidSnapshot { reason })?;
     M::set_snapshot_blitter_interrupt_stage(&mut envelope.machine, blitter_interrupt);
+    if let Some((levels, lookback)) = interrupt_history {
+        let history = InterruptLevelHistory::new(levels, lookback)
+            .map_err(|reason| MachineError::InvalidSnapshot { reason })?;
+        M::restore_snapshot_interrupt_level_history(&mut envelope.machine, history);
+    }
     let mut candidate_machine = M::build(runtime.firmware_rom(), envelope.config);
     candidate_machine
         .restore_snapshot_state(envelope.machine)
@@ -584,6 +622,7 @@ mod tests {
                 [false; 2],
                 BlitterInterruptStage::default(),
                 0_u8,
+                (0_u32, 0_u8),
             ))
         })
         .expect("encode internal envelope")
@@ -914,6 +953,64 @@ mod tests {
     }
 
     #[test]
+    fn the_interrupt_level_history_survives_and_v77_restores_an_empty_one() {
+        let history = |runtime: &AmigaA500PlusPalRuntime| {
+            runtime.machine().snapshot_state().interrupt_level_history()
+        };
+        let source = AmigaA500PlusPalRuntime::blank();
+        let saved = encode(&source).expect("encode source");
+        let (envelope, tail): (
+            SnapshotEnvelopeV68<machine_commodore_amiga_a500_plus_pal::AmigaA500Plus>,
+            EnvelopeTail,
+        ) = in_body_layout(|| postcard::from_bytes(&saved)).expect("decode internal envelope");
+        let seal = |version: u32, levels: Option<(u32, u8)>| {
+            let mut envelope = in_body_layout(|| {
+                postcard::from_bytes::<
+                    SnapshotEnvelopeV68<machine_commodore_amiga_a500_plus_pal::AmigaA500Plus>,
+                >(&postcard::to_allocvec(&envelope).expect("copy"))
+            })
+            .expect("copy envelope");
+            envelope.version = version;
+            let head = (
+                &envelope,
+                tail,
+                Option::<[u16; 2]>::None,
+                Option::<u8>::None,
+                BShiftTail::default(),
+                [false; 2],
+                BlitterInterruptStage::default(),
+                0_u8,
+            );
+            in_body_layout(|| match levels {
+                Some(levels) => postcard::to_allocvec(&(
+                    head.0, head.1, head.2, head.3, head.4, head.5, head.6, head.7, levels,
+                )),
+                None => postcard::to_allocvec(&head),
+            })
+            .expect("encode")
+        };
+
+        // Levels 1 to 7 over the last seven clocks, looking back six.
+        let levels = 0o1234567;
+        let mut restored = AmigaA500PlusPalRuntime::blank();
+        decode(&mut restored, &seal(SNAPSHOT_VERSION, Some((levels, 6)))).expect("restore");
+        assert_eq!(
+            history(&restored),
+            InterruptLevelHistory::new(levels, 6).expect("valid")
+        );
+        let resaved = encode(&restored).expect("encode restored");
+        let mut again = AmigaA500PlusPalRuntime::blank();
+        decode(&mut again, &resaved).expect("restore again");
+        assert_eq!(history(&again), history(&restored));
+
+        decode(&mut restored, &seal(DISPLAY_GATE_TAIL, None)).expect("restore v77");
+        assert_eq!(history(&restored), InterruptLevelHistory::default());
+
+        assert!(decode(&mut restored, &seal(SNAPSHOT_VERSION, Some((1 << 30, 0)))).is_err());
+        assert!(decode(&mut restored, &seal(SNAPSHOT_VERSION, Some((0, 11)))).is_err());
+    }
+
+    #[test]
     fn the_display_gate_delay_survives_and_v76_takes_the_current_settings() {
         use machine_commodore_amiga_a500_plus_pal::AmigaA500Plus;
 
@@ -954,8 +1051,21 @@ mod tests {
         decode(&mut restored, &v76).expect("restore v76");
         assert_eq!(bplen(&restored), 0b11, "the current setting");
 
-        let mut invalid = saved;
-        *invalid.last_mut().expect("the delay is the last byte") = 0x40;
+        envelope.version = SNAPSHOT_VERSION;
+        let invalid = in_body_layout(|| {
+            postcard::to_allocvec(&(
+                &envelope,
+                tail,
+                Option::<[u16; 2]>::None,
+                Option::<u8>::None,
+                BShiftTail::default(),
+                [false; 2],
+                BlitterInterruptStage::default(),
+                0x40_u8,
+                (0_u32, 0_u8),
+            ))
+        })
+        .expect("encode an invalid delay");
         assert!(decode(&mut restored, &invalid).is_err());
     }
 

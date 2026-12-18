@@ -28,7 +28,8 @@ restored path, and the original states still restore and re-encode
 byte-exactly in the v1 layout.
 
 The originals here are not regenerated. `interrupt-sample-point.txt` lists each
-changed save as `<case> <length> <FNV-1a 64>` of its complete current bytes:
+changed save as `<case> <length> <FNV-1a 64>` of its complete bytes in the
+version-2 layout, before the 68000's interrupt level history joined it:
 `.state` is the freshly built specimen's save, `.final` the save after the
 direct continuation and `.restored-final` the save after the restored one. A
 save not listed must still match its original in the v1 layout, and a

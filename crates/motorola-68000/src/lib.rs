@@ -34,6 +34,7 @@ pub mod disasm;
 pub mod ea;
 pub mod execute;
 pub mod icache;
+pub mod interrupt_sample;
 mod loop_mode;
 pub mod snapshot_layout;
 

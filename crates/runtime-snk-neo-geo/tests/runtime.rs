@@ -331,7 +331,7 @@ fn snapshot_round_trip_preserves_live_state() {
 fn version_1_snapshot_loads_through_the_earlier_cpu_layout() {
     let mut runtime = loaded();
     run_to(&mut runtime, 3 * FRAME + 1234);
-    assert_eq!(runtime.snapshot().expect("snapshot")[0], 2);
+    assert_eq!(runtime.snapshot().expect("snapshot")[0], 3);
     let mut legacy = motorola_68000::snapshot_layout::with_layout_before_prefetch_latch(|| {
         runtime
             .snapshot()
@@ -342,11 +342,38 @@ fn version_1_snapshot_loads_through_the_earlier_cpu_layout() {
     let mut restored = loaded();
     restored.restore(&legacy).expect("version-1 restore");
     assert_eq!(restored.time(), runtime.time());
-    assert_eq!(restored.snapshot().expect("snapshot")[0], 2);
+    assert_eq!(restored.snapshot().expect("snapshot")[0], 3);
     let mut resaved = motorola_68000::snapshot_layout::with_layout_before_prefetch_latch(|| {
         restored.snapshot().expect("resave in the version-1 layout")
     });
     resaved[0] = 1;
+    assert_eq!(resaved, legacy, "every saved byte survives the migration");
+    run_to(&mut restored, 9 * FRAME);
+    assert!(ram_word(&restored, RAM + 2) >= 7);
+}
+
+/// A version-2 save, made before the 68000 saved its interrupt level history,
+/// still loads: the CPU comes back with an empty history, and every other
+/// byte is kept.
+#[test]
+fn version_2_snapshot_loads_without_the_interrupt_level_history() {
+    let mut runtime = loaded();
+    run_to(&mut runtime, 3 * FRAME + 1234);
+    let mut legacy = motorola_68000::snapshot_layout::with_layout_before_interrupt_history(|| {
+        runtime
+            .snapshot()
+            .expect("snapshot in the version-2 layout")
+    });
+    assert_eq!(legacy[0], 3);
+    legacy[0] = 2;
+
+    let mut restored = loaded();
+    restored.restore(&legacy).expect("version-2 restore");
+    assert_eq!(restored.time(), runtime.time());
+    let mut resaved = motorola_68000::snapshot_layout::with_layout_before_interrupt_history(|| {
+        restored.snapshot().expect("resave in the version-2 layout")
+    });
+    resaved[0] = 2;
     assert_eq!(resaved, legacy, "every saved byte survives the migration");
     run_to(&mut restored, 9 * FRAME);
     assert!(ram_word(&restored, RAM + 2) >= 7);

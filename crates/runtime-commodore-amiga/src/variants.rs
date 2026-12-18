@@ -147,6 +147,18 @@ pub trait AmigaMachine {
         delay: Option<u8>,
     ) -> Result<(), String>;
 
+    /// The 68000's interrupt level history, stored in the runtime envelope.
+    fn snapshot_interrupt_level_history(
+        state: &Self::Snapshot,
+    ) -> motorola_68000::interrupt_sample::InterruptLevelHistory;
+
+    /// Install that history. A save before version 78 keeps the empty one
+    /// its machine payload decodes with.
+    fn restore_snapshot_interrupt_level_history(
+        state: &mut Self::Snapshot,
+        history: motorola_68000::interrupt_sample::InterruptLevelHistory,
+    );
+
     /// Blitter interrupts between Agnus and INTREQ, stored in the runtime
     /// envelope.
     fn snapshot_blitter_interrupt_stage(
@@ -1518,6 +1530,19 @@ impl<C: OcsConfiguration> AmigaMachine for OcsCore<C> {
         state.restore_display_gate_delay(delay)
     }
 
+    fn snapshot_interrupt_level_history(
+        state: &Self::Snapshot,
+    ) -> motorola_68000::interrupt_sample::InterruptLevelHistory {
+        state.interrupt_level_history()
+    }
+
+    fn restore_snapshot_interrupt_level_history(
+        state: &mut Self::Snapshot,
+        history: motorola_68000::interrupt_sample::InterruptLevelHistory,
+    ) {
+        state.restore_interrupt_level_history(history);
+    }
+
     fn snapshot_blitter_interrupt_stage(
         state: &Self::Snapshot,
     ) -> common_commodore_amiga::BlitterInterruptStage {
@@ -1864,6 +1889,19 @@ impl<C: EcsConfiguration> AmigaMachine for EcsCore<C> {
         delay: Option<u8>,
     ) -> Result<(), String> {
         state.restore_display_gate_delay(delay)
+    }
+
+    fn snapshot_interrupt_level_history(
+        state: &Self::Snapshot,
+    ) -> motorola_68000::interrupt_sample::InterruptLevelHistory {
+        state.interrupt_level_history()
+    }
+
+    fn restore_snapshot_interrupt_level_history(
+        state: &mut Self::Snapshot,
+        history: motorola_68000::interrupt_sample::InterruptLevelHistory,
+    ) {
+        state.restore_interrupt_level_history(history);
     }
 
     fn snapshot_blitter_interrupt_stage(
@@ -2227,6 +2265,19 @@ impl<C: A1200Configuration> AmigaMachine for A1200Core<C> {
         delay: Option<u8>,
     ) -> Result<(), String> {
         state.restore_display_gate_delay(delay)
+    }
+
+    fn snapshot_interrupt_level_history(
+        state: &Self::Snapshot,
+    ) -> motorola_68000::interrupt_sample::InterruptLevelHistory {
+        state.interrupt_level_history()
+    }
+
+    fn restore_snapshot_interrupt_level_history(
+        state: &mut Self::Snapshot,
+        history: motorola_68000::interrupt_sample::InterruptLevelHistory,
+    ) {
+        state.restore_interrupt_level_history(history);
     }
 
     fn snapshot_blitter_interrupt_stage(

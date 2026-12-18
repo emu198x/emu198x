@@ -10,6 +10,9 @@ amendment, which delayed register writes only; see
 Amended 2026-12-17: STOP runs in four-clock passes and samples once in each,
 where it used to compare on every clock; see
 [STOP is a loop](#stop-is-a-loop).
+Amended 2026-12-18: some 68010 instructions take the level from up to ten
+clocks before their final prefetch; see
+[The 68010 takes some levels early](#the-68010-takes-some-levels-early).
 
 ## Question
 
@@ -236,6 +239,48 @@ are in [motorola-68010-acknowledged-interrupt-vector.md](motorola-68010-acknowle
 The 68020 and later compare the level on every clock, as before. I have no
 measurement of them.
 
+### The 68010 takes some levels early
+
+Most 68010 instructions take the level their final prefetch begins with, as
+the 68000 does. Some take the level from up to ten clocks before it. No
+Motorola document says where the 68010 samples. The evidence is Dirk
+Hoffmann's photographs of an A500 ECS fitted with a 68010 running vAmigaTS
+`CPU/IPL`, and vAmiga's 68010 core, which samples at the same points and whose
+reference images match those photographs.
+
+To find each point, I traced vAmiga, built so that it reproduces the reference
+images byte for byte, beside Emu198x, in the band where each program's request
+lands. The two make the same bus cycles at the same times. vAmiga's 68000
+samples two clocks into a prefetch, which is where Emu198x's synchronizer
+delivers the level that prefetch latches. Its 68010 samples as the prefetch
+starts, or at an internal step before it. The difference gives these times:
+
+| Instruction | Clocks before the final prefetch |
+|---|---:|
+| `ADD`, `SUB`, `AND` or `OR` into a data register; `ADDX` or `SUBX` between registers | 2, or 4 for a long |
+| `CMP` into a data register, `CMPA` | 2 |
+| `ADDA.W`, `SUBA.W` | 4 |
+| `ADDA.L`, `SUBA.L` | 4 from a register or an immediate, 2 from memory |
+| `CLR` to `(An)`, `(An)+` or `-(An)` | 4 |
+| `MOVE` from a register or an immediate to `(An)` or `(An)+` | 6, or 10 for a long |
+| `BSR` | 8 |
+| `PEA` to an absolute address, `LINK` | 10 |
+
+The byte and word forms of the register arithmetic draw the same pictures with
+either sample point. They take vAmiga's, because nothing tells them apart.
+
+The core keeps the synchronized level of the last ten clocks, and each 68010
+instruction sets how far back its final prefetch looks when it is decoded.
+Exception processing looks back no clocks, so a handler's first instruction
+starts from the level its prefetches begin with. The 68000 and the 68020 and
+later never look back.
+
+Of the 234 68010 programs in `CPU/IPL` and `CPU/IPL2`, 32 more now match and
+none stops matching. All 32 agree with their photographs, which I read by
+their colour bands and checked by eye where the bands were unclear. The 20
+that still fail, among them `ABCD`, `ADDX` through `-(An)`, `JSR`, `MOVEP`,
+`TAS` and `UNLK`, stay open in #2828.
+
 ### Superseded: a delay for register writes only
 
 The 2026-12-07 version delayed register writes by four ticks and passed
@@ -258,5 +303,8 @@ advances to 70 and saves the latched level and Paula's stage (its levels in
 flight and the hold after a register write) after the version 69 data. Older
 versions still load; see the amendment in
 [savestate-live-machine-serde.md](savestate-live-machine-serde.md). Version 74
-drops the hold after a register write, which nothing uses now.
+drops the hold after a register write, which nothing uses now. The 68010's
+earlier sample points add the CPU's interrupt level history: the Atari ST
+envelope advances to 3, the Mega Drive to 4, the Neo Geo to 3 and the Amiga
+to 78.
 

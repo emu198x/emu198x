@@ -43,22 +43,43 @@ pub type Field = (u64, [u8; 32], Vec<Packet>);
 /// Compare a final save with a frozen hash of it, whole. A hash frozen at the
 /// current version is checked as it is. Version 75 appends
 /// two bytes of sprite-enable history, version 76 one of blitter interrupts
-/// in flight and version 77 one of bitplane gate delay, so a hash frozen at
-/// version 74 is checked against the same save without them.
+/// in flight, version 77 one of bitplane gate delay and version 78 the 68000's
+/// interrupt level history. So a hash frozen at version 77 is checked against
+/// the same save without the history, and one frozen at version 74 against it
+/// without all four.
 pub fn matches_final_save(current: &[u8], expected: [u8; 32]) -> bool {
-    let Some((body, _since_v74)) = current
-        .strip_prefix(&[77])
-        .and_then(|rest| rest.split_last_chunk::<4>())
-    else {
-        return false;
-    };
-    let v74: [u8; 32] = Sha256::new()
-        .chain_update([74])
-        .chain_update(body)
-        .finalize()
-        .into();
     let whole: [u8; 32] = Sha256::digest(current).into();
-    whole == expected || v74 == expected
+    let Some(v77_body) = current
+        .strip_prefix(&[78])
+        .and_then(without_interrupt_history)
+    else {
+        return whole == expected;
+    };
+    let Some((v74_body, _v75_to_v77)) = v77_body.split_last_chunk::<4>() else {
+        return whole == expected;
+    };
+    let frozen_at = |version: u8, body: &[u8]| -> [u8; 32] {
+        Sha256::new()
+            .chain_update([version])
+            .chain_update(body)
+            .finalize()
+            .into()
+    };
+    whole == expected || frozen_at(77, v77_body) == expected || frozen_at(74, v74_body) == expected
+}
+
+/// Version 78 ends with the interrupt level history: its levels as a postcard
+/// varint of one to five bytes, then one byte of look-back. Every varint byte
+/// but the last sets its top bit, and the gate delay byte before them never
+/// does, so the history can be found from the end.
+fn without_interrupt_history(save: &[u8]) -> Option<&[u8]> {
+    let (_lookback, rest) = save.split_last()?;
+    let (last, rest) = rest.split_last()?;
+    if *last >= 0x80 {
+        return None;
+    }
+    let continued = rest.iter().rev().take_while(|byte| **byte >= 0x80).count();
+    (continued <= 4).then(|| &rest[..rest.len() - continued])
 }
 
 pub fn decode(output: &[u8]) -> (Vec<Field>, [u8; 32]) {
