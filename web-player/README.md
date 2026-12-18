@@ -74,7 +74,8 @@ closing and reopening it, a refused ROM, and starting. With touch emulated, it
 mounts each controller shape at 320 and 390 pixels (`check-pad.html`), checks
 that no button leaves the window, overlaps another or outgrows its label, and
 drives two fingers: one rolling round the cross, one on a face button, each
-letting go of only its own keys. `--negative` restores the old sizing constraints and
+letting go of only its own keys. For the Mega Drive it checks both pads, and
+that only the three-button choice holds Mode through the first frame. `--negative` restores the old sizing constraints and
 must fail with document overflow. Set `CHROME_BIN` to select another Chrome
 executable; `PLAYER_LAYOUT_SCREENSHOTS` saves captures to an existing folder.
 
@@ -120,6 +121,11 @@ that every title or peripheral works.
   System, Mega Drive, Neo Geo, or a joystick for the Atari and ColecoVision
   machines) just under the screen. Its cross follows the thumb, so it can
   roll into diagonals without lifting.
+- The Mega Drive has the six-button pad: X, Y and Z are A, S and D by default,
+  and Mode is Right Shift. Preferences offer the three-button pad instead, for
+  games that misbehave with six buttons. Choosing it makes the player hold
+  Mode through the first frame after power-up, as a player would on the
+  console, so the pad answers as a three-button pad until the next restart.
 - The Joystick switch on the C64 and Amiga makes the arrow keys steer and Space
   fire in control port 2. On the Amiga it starts on and the keys still type. On
   the C64 it starts off and takes those keys over, because port 2 shares the

@@ -68,10 +68,11 @@ sms.canvas.dispatchEvent(new window.KeyboardEvent('keydown',{code:'Enter'}));
 assert.deepEqual(smsWorker.calls.at(-1).args[0],[['key','pause',true]]);
 sms.cleanup();
 // The Mega Drive needs no BIOS (TMSS is not modelled), so a cartridge boots
-// at once; its pad has three face buttons and a real Start.
+// at once; its pad is the six-button one, A B C under X Y Z, with Start and Mode.
 const md=mount('sega-mega-drive');
 assert(md.$('firmware-settings').hidden);assert(!md.root.querySelector('#pad [data-button=c]').hidden);
-assert.deepEqual([...md.root.querySelectorAll('#pad .actions button')].filter(button=>!button.hidden).map(button=>button.dataset.button),['a','b','c']);
+assert.deepEqual([...md.root.querySelectorAll('#pad .actions button')].filter(button=>!button.hidden).map(button=>button.dataset.button),['a','b','c','x','y','z']);
+assert(!md.root.querySelector('#pad [data-button=select]').hidden && !md.$('pad-type-label').hidden);
 assert.equal(md.$('media').accept,'.md,.gen,.bin,.smd,.sms');
 file(md.$('media'),'game.md');await md.$('media').onchange();
 const mdWorker=workers.at(-1);
