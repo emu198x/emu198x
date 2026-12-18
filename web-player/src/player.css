@@ -81,6 +81,11 @@ a { color: inherit; text-underline-offset: .15em; }
 #pad:is([data-pad=mega-drive], [data-pad=neo-geo]) .actions button:nth-child(1) { margin-top: 1.5rem; }
 #pad:is([data-pad=mega-drive], [data-pad=neo-geo]) .actions button:nth-child(2) { margin-top: .5rem; }
 #pad:is([data-pad=mega-drive], [data-pad=neo-geo]) .actions button:nth-child(4) { margin-top: -.75rem; }
+/* The six-button Mega Drive pad: X Y Z, a little smaller, in a row above A B C. */
+#pad[data-pad=mega-drive-6] .actions { display: grid; grid-template-columns: repeat(3, 50px); justify-items: center; align-items: center; gap: .4rem .5rem; }
+#pad[data-pad=mega-drive-6] .actions button { width: 50px; height: 50px; }
+#pad[data-pad=mega-drive-6] .actions :is([data-button=x], [data-button=y], [data-button=z]) { width: 42px; height: 42px; grid-row: 1; }
+#pad[data-pad=mega-drive-6] .actions :is([data-button=a], [data-button=b], [data-button=c]) { grid-row: 2; }
 /* A joystick: a round base and a knob, with the four directions still there for keys. */
 #pad:is([data-pad=joystick], [data-pad=neo-geo]) .dpad { border: 1px solid var(--line); border-radius: 50%; }
 #pad:is([data-pad=joystick], [data-pad=neo-geo]) .dpad::before { grid-area: 2 / 2; margin: 6px; border: 1px solid var(--line); border-radius: 50%; }
@@ -93,10 +98,12 @@ a { color: inherit; text-underline-offset: .15em; }
   .dpad { grid-template: repeat(3, 40px) / repeat(3, 40px); width: 120px; height: 120px; }
   .actions button { width: 52px; height: 52px; }
   #pad[data-pad=mega-drive] .actions button { width: 46px; height: 46px; }
+  #pad[data-pad=mega-drive-6] .actions { grid-template-columns: repeat(3, 46px); }
+  #pad[data-pad=mega-drive-6] .actions :is([data-button=a], [data-button=b], [data-button=c]) { width: 46px; height: 46px; }
 }
 /* On a phone three or four face buttons leave no room between: the system buttons go beneath. */
 @media (max-width: 480px) {
-  #pad:is([data-pad=mega-drive], [data-pad=neo-geo]) { grid-template-columns: auto auto; grid-template-areas: 'dpad actions' 'system system'; justify-content: space-between; row-gap: .5rem; }
+  #pad:is([data-pad=mega-drive], [data-pad=mega-drive-6], [data-pad=neo-geo]) { grid-template-columns: auto auto; grid-template-areas: 'dpad actions' 'system system'; justify-content: space-between; row-gap: .5rem; }
 }
 /* On a phone the Neo Geo's four buttons don't fit one row: C and D above A and B. */
 @media (max-width: 480px) {

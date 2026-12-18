@@ -10,8 +10,10 @@
 import {mountPlayer} from './src/player.js';
 const host = document.querySelector('emu198x-player');
 window.inputs = [];
+window.commands = [];
 window.Worker = class {
   postMessage({id, command, args}) {
+    window.commands.push(command === 'input' ? args[0].map(([, name, down]) => `${name}${down ? '+' : '-'}`).join(' ') : command);
     if (command === 'input') window.inputs.push(...args[0].map(([type, name, down]) => `${name}${down ? '+' : '-'}`));
     const frame = {width: 2, height: 2, pixels: new Uint8ClampedArray(16), audio: new Float32Array()};
     setTimeout(() => this.onmessage?.({data: {id, result: command === 'boot' ? {keymap: {}} : frame}}));
@@ -23,8 +25,10 @@ window.Worker = class {
 const css = fetch('./src/player.css').then(response => response.text());
 const template = fetch('./src/template.html').then(response => response.text());
 const root = host.attachShadow({mode: 'open'});
-window.mount = async family => {
+window.mount = async (family, preferences = {}) => {
   window.player?.();
+  localStorage.setItem(`emu198x-preferences-v1/${family}`, JSON.stringify(preferences));
+  window.commands.length = 0;
   host.setAttribute('system', family);
   root.innerHTML = await template;
   const style = document.createElement('style');
@@ -36,5 +40,6 @@ window.mount = async family => {
   await window.player.loadMedia({name: 'game.bin', bytes: new Uint8Array(8)});
   window.inputs.length = 0;
 };
-window.ready = window.mount(new URL(location.href).searchParams.get('family'));
+const search = new URL(location.href).searchParams;
+window.ready = window.mount(search.get('family'), JSON.parse(search.get('preferences') || '{}'));
 </script>

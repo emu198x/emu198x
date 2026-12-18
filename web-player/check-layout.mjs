@@ -238,7 +238,8 @@ try {
   // On a touch screen each console gets a pad shaped like its own, just under
   // the screen, with no button off the edge or on top of another.
   const pads = [['nintendo-nes', 'nes', ['B', 'A'], ['Select', 'Start']], ['nintendo-game-boy', 'game-boy', ['B', 'A'], ['Select', 'Start']],
-    ['sega-master-system', 'sega', ['1', '2'], ['Pause']], ['sega-mega-drive', 'mega-drive', ['A', 'B', 'C'], ['Start']],
+    ['sega-master-system', 'sega', ['1', '2'], ['Pause']], ['sega-mega-drive', 'mega-drive-6', ['A', 'B', 'C', 'X', 'Y', 'Z'], ['Mode', 'Start']],
+    ['sega-mega-drive', 'mega-drive', ['A', 'B', 'C'], ['Start'], {padType: 'three'}],
     ['snk-neo-geo', 'neo-geo', ['A', 'B', 'C', 'D'], ['Select', 'Start']], ['atari-2600', 'joystick', ['Fire'], ['Select', 'Reset']]];
   await call('Emulation.setTouchEmulationEnabled', {enabled: true, maxTouchPoints: 5});
   const padLayout = () => evaluate(`(() => {
@@ -262,9 +263,9 @@ try {
     }
     throw new Error('The pad did not stop moving');
   };
-  const openPad = async (family, width) => {
+  const openPad = async (family, width, preferences = {}) => {
     await call('Emulation.setDeviceMetricsOverride', {width, height: 800, deviceScaleFactor: 1, mobile: true});
-    const url = `http://127.0.0.1:${server.address().port}/web-player/check-pad.html?family=${family}&width=${width}`;
+    const url = `http://127.0.0.1:${server.address().port}/web-player/check-pad.html?family=${family}&width=${width}&preferences=${encodeURIComponent(JSON.stringify(preferences))}`;
     await call('Page.navigate', {url});
     let ready = false;
     for (let attempt = 0; attempt < 100 && !ready; attempt++) {
@@ -280,8 +281,8 @@ try {
   await openPad(pads[0][0], 390);
   const touch = (type, points) => call('Input.dispatchTouchEvent', {type, touchPoints: points});
   const inputs = async () => (await evaluate('window.inputs.splice(0)')).sort();
-  for (const [family, , faces] of pads) {
-    await evaluate(`window.mount(${JSON.stringify(family)})`);
+  for (const [family, , faces, , preferences = {}] of pads) {
+    await evaluate(`window.mount(${JSON.stringify(family)}, ${JSON.stringify(preferences)})`);
     const {dpad, buttons} = await settledPad(), face = buttons.find(button => button.label === faces[0]);
     const at = (x, y) => ({x: dpad.left + dpad.width * x, y: dpad.top + dpad.height * y});
     const thumb = {x: face.left + face.width / 2, y: face.top + face.height / 2, id: 2};
@@ -298,8 +299,8 @@ try {
     assert.deepEqual(await inputs(), ['left-'], `${family}: lifting the first thumb lets go of the direction`);
     receipts.push({family, touch: 'passed'});
   }
-  for (const [family, shape, faces, system] of pads) for (const width of [320, 390]) {
-    await openPad(family, width);
+  for (const [family, shape, faces, system, preferences = {}] of pads) for (const width of [320, 390]) {
+    await openPad(family, width, preferences);
     const layout = await settledPad();
     assert.equal(layout.shape, shape, `${family}: pad shape`);
     assert(layout.shown, `${family}: the pad shows on a touch screen`);
@@ -316,8 +317,13 @@ try {
       assert(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top, `${family}/${width}: ${a.label} and ${b.label} overlap`);
     if (process.env.PLAYER_LAYOUT_SCREENSHOTS) {
       const {data} = await call('Page.captureScreenshot');
-      await writeFile(path.join(process.env.PLAYER_LAYOUT_SCREENSHOTS, `pad-${family}-${width}.png`), Buffer.from(data, 'base64'));
+      await writeFile(path.join(process.env.PLAYER_LAYOUT_SCREENSHOTS, `pad-${shape}-${width}.png`), Buffer.from(data, 'base64'));
     }
+    // Only the three-button choice holds Mode through the first frame, the pad's power-up.
+    const commands = await evaluate('window.commands');
+    const powerUp = commands.slice(commands.indexOf('boot') + 1, commands.indexOf('boot') + 4);
+    if (preferences.padType === 'three') assert.deepEqual(powerUp, ['mode+', 'step', 'mode-'], `${family}: three-button power-up`);
+    else assert(!commands.includes('step'), `${family}: no held Mode at power-up, ${commands}`);
     receipts.push({family, width, pad: shape, layout: 'passed'});
   }
   console.log(JSON.stringify({status: 'PASS', receipts}, null, 2));

@@ -140,6 +140,14 @@ async function startMachine(propagateErrors = false) {
     await persistence.remember(roms);
     keymap=boot?.keymap || {};
     if (current !== generation) return;
+    // A six-button pad held with Mode as it powers up answers as a three-button
+    // pad: hold Mode for the first frame, as a player would.
+    if (extras.threeButton()) {
+      await rpc('input',[['button','mode',true]]); const first=await rpc('step'); await rpc('input',[['button','mode',false]]);
+      if (current !== generation) return;
+      draw(first);
+    }
+    showPad();
     $('pause').disabled = false; $('pause').hidden = $('start').hidden = false; $('standby').hidden = true; $('choose-media').hidden = fleet && !slots.length;
     askForRoms(false); $('start').textContent = 'Restart'; resume(); persistence.started(); status('Running'+audioWarning); return true;
   } catch(error) { if(current === generation) { stop(); $('standby').hidden=false; status(String(error),true); } if(propagateErrors)throw error; }
@@ -248,7 +256,7 @@ canvas.addEventListener('contextmenu',event=>event.preventDefault());
 listen(window,'blur',()=>{ if(running) { pause(); status('Paused while the player is unfocused.'); } });
 listen(document,'visibilitychange',()=>{ if(document.hidden && running)pause(); });
 listen(window,'pagehide',stop);
-const padKey={up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRight',a:'KeyX',b:'KeyZ',c:'KeyC',d:'KeyV',start:'Enter',select:'ShiftRight'};
+const padKey={up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRight',a:'KeyX',b:'KeyZ',c:'KeyC',d:'KeyV',x:'KeyA',y:'KeyS',z:'KeyD',start:'Enter',select:'ShiftRight'};
 // The cross is one control, as on the real pad: where the thumb rests picks one
 // direction or a diagonal, and rolling the thumb changes it without lifting.
 const dpad=root.querySelector('#pad .dpad');
@@ -281,7 +289,7 @@ for(const button of root.querySelectorAll('#pad button')) {
   button.onpointerup=button.onpointercancel=button.onlostpointercapture=event=>{ up(`pad-${event.pointerId}`); button.setAttribute('aria-pressed','false'); };
 }
 // Which controller the on-screen pad copies. Everything else gets the NES pad's plain layout.
-const padShapes={'nintendo-nes':'nes','nintendo-game-boy':'game-boy','sega-mega-drive':'mega-drive','snk-neo-geo':'neo-geo','sega-master-system':'sega','sega-game-gear':'sega','sega-sg-1000':'sega','atari-2600':'joystick','atari-5200':'joystick','atari-7800':'joystick','coleco-colecovision':'joystick'};
+const padShapes={'nintendo-nes':'nes','nintendo-game-boy':'game-boy','sega-mega-drive':'mega-drive-6','snk-neo-geo':'neo-geo','sega-master-system':'sega','sega-game-gear':'sega','sega-sg-1000':'sega','atari-2600':'joystick','atari-5200':'joystick','atari-7800':'joystick','coleco-colecovision':'joystick'};
 function firmwareInput(id,label,optional=false) {
   const wrapper=document.createElement('label'); wrapper.textContent=label;
   const input=document.createElement('input'); input.type='file'; input.id=id; input.accept='.rom,.bin'; input.required=!optional; input.dataset.label=label;
@@ -449,7 +457,15 @@ async function loadMedia({name,bytes}) {
  exampleMedia={name,format,slot:target?(target.id==='snapshot'?format:target.id):undefined,bytes:bytes.slice(),autorun:format==='prg' && system.family==='commodore-c64' && bytes[0]===1 && bytes[1]===8?'run':undefined};
  return Boolean(await startMachine(true));
 }
+// The Mega Drive's touch pad is the one the console powered up with.
+function showPad() {
+  if(system.family!=='sega-mega-drive')return;
+  const three=extras.threeButton();
+  $('pad').dataset.pad=three?'mega-drive':'mega-drive-6';
+  for(const name of ['x','y','z','select'])root.querySelector(`#pad [data-button=${name}]`).hidden=three;
+}
 extras=playerExtras({root,system,model:variant?.id || system.model,asset,pause,release,setDisplay:value=>presenter.setSharp(value!=='smooth'),setScale:value=>presenter.setIntegerScale(value!=='fill'),setVolume:value=>{volume=value;if(gainNode)gainNode.gain.value=value;},loadExample});
+showPad();
 
 const destroy = () => {
   disposed=true; extras.destroy(); persistence.destroy(); stop(); mouse.destroy(); presenter.destroy(); listeners.abort(); cancelAnimationFrame(animation);

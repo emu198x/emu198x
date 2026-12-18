@@ -10,7 +10,7 @@
   <div id="pad" hidden aria-label="Controller" data-pad="nes">
     <div class="dpad" role="group" aria-label="Direction"><button type="button" data-button="up" aria-label="Up"></button><button type="button" data-button="left" aria-label="Left"></button><button type="button" data-button="right" aria-label="Right"></button><button type="button" data-button="down" aria-label="Down"></button></div>
     <div class="system-buttons"><button type="button" data-button="select">Select</button><button type="button" data-button="start">Start</button></div>
-    <div class="actions"><button type="button" data-button="b">B</button><button type="button" data-button="a">A</button><button type="button" data-button="c" hidden>C</button><button type="button" data-button="d" hidden>D</button></div>
+    <div class="actions"><button type="button" data-button="b">B</button><button type="button" data-button="a">A</button><button type="button" data-button="c" hidden>C</button><button type="button" data-button="d" hidden>D</button><button type="button" data-button="x" hidden>X</button><button type="button" data-button="y" hidden>Y</button><button type="button" data-button="z" hidden>Z</button></div>
   </div>
   <div class="toolbar" aria-label="Player controls">
     <input id="media" type="file" hidden>
@@ -67,6 +67,7 @@
  <label>Volume <input id="volume" type="range" min="0" max="100" step="1"> <output id="volume-value"></output></label>
  <label>Display <select id="display"><option value="pixel">Sharp pixels</option><option value="smooth">Smooth</option></select></label>
  <label>Scale <select id="scale"><option value="integer">Whole steps</option><option value="fill">Fill</option></select></label>
+ <label id="pad-type-label" hidden>Controller <select id="pad-type"><option value="six">Six-button pad</option><option value="three">Three-button pad</option></select></label>
  <div id="input-settings" hidden><p>Select a control, then press its new key. Escape cancels. Changing a key pauses the machine; press Resume to continue.</p><div id="key-bindings"></div></div>
  <p>Preferences are remembered on this device for this site.</p><p id="preferences-status" role="status"></p>
 </details>
