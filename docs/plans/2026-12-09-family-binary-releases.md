@@ -5,7 +5,8 @@ first release from `emu198x/amstrad-cpc`, 0.62.0, was published, signed and
 notarised on 2026-12-17, and Homebrew upgrades to it. Row 6 settled on
 2026-12-18: the site's downloads page is the list. Step 5 is under way: the
 decision is amended, and the Dragon was the first family to send its binary
-after, releasing 0.66.0 from `emu198x/dragon` on 2026-12-18.
+after, releasing 0.66.0 from `emu198x/dragon` on 2026-12-18. The Tandy CoCo
+followed, releasing 0.67.0 from `emu198x/tandy-coco` on 2026-12-19.
 
 `workspace-shape.md` (§ Amendment 2026-11-02) keeps each family's binary in
 the suite release until a shared family release workflow exists in

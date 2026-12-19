@@ -4184,28 +4184,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "emu198x-tandy-coco"
-version = "0.66.1"
-dependencies = [
- "emu198x-app-icon",
- "emu198x-common-tandy-coco",
- "emu198x-motorola-vdg-6847",
- "emu198x-runtime-tandy-coco",
- "emu198x-shell",
- "emu198x-test-skip",
- "emu198x-ui",
- "format198x-dragon-data-dragon-bin",
- "format198x-dragon-data-dragon-cas",
- "format198x-dragon-data-dragon-disk",
- "format198x-dragon-data-dragon-pak",
- "png",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "zip",
-]
-
-[[package]]
 name = "emu198x-tape-playback"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
