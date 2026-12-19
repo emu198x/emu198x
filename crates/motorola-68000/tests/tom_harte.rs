@@ -1304,6 +1304,18 @@ fn run_recording(cpu: &mut Cpu68000, mem: &mut SparseMem) -> Option<Vec<BusToken
 }
 
 /// The clocks a token sequence spans.
+/// Whether `ours` is `corpus` with its last two tokens, a prefetch then six
+/// idle clocks, swapped: CHK within its bounds idling before its prefetch.
+fn chk_prefetch_last(ours: &[BusToken], corpus: &[BusToken]) -> bool {
+    let n = ours.len();
+    n >= 2
+        && corpus.len() == n
+        && ours[..n - 2] == corpus[..n - 2]
+        && ours[n - 2] == BusToken::Idle(6)
+        && corpus[n - 1] == BusToken::Idle(6)
+        && ours[n - 1] == corpus[n - 2]
+}
+
 fn token_clocks(tokens: &[BusToken]) -> u64 {
     tokens
         .iter()
@@ -1486,20 +1498,26 @@ fn harte_bus_sequence_report() {
 /// they fall inside the instruction. Rows where the core takes an address
 /// error are left out; they have their own comparison above.
 ///
-/// Two families are known corpus errors, counted and pinned rather than
-/// matched. In both, MAME's microcoded 68000 (SingleStepTests/m68000) and
-/// vAmiga's Moira agree with the core and with the MC68000 User's Manual:
+/// Three families are known corpus errors, counted and pinned rather than
+/// matched. In each, MAME's microcoded 68000 (SingleStepTests/m68000) and
+/// vAmiga's Moira agree with the core:
 ///
 /// - ADDQ/SUBQ.L to An: the corpus has 6 clocks; MAME, Moira and the
 ///   manual have 8.
 /// - DIVS whose quotient overflows 16 signed bits without the early
 ///   overflow check catching it: the corpus has 16 or 18 clocks plus the
 ///   operand; MAME and Moira run the full division (about 130).
+/// - CHK within its bounds: the corpus makes the final prefetch before the
+///   six internal clocks; MAME, Moira and fx68k, which is built from the
+///   68000's microcode, make it after them. Photographs of an A500 running
+///   vAmigaTS's `CPU/IPL` CHK programs show the interrupt level sampled
+///   that late.
 #[test]
 #[ignore = "FIXTURE: needs the SingleStepTests 680x0 corpus; see fixture_root"]
 fn harte_bus_sequences() {
     const EXPECTED_ADDQ_AN_LONG: usize = 731;
     const EXPECTED_DIVS_LATE_OVERFLOW: usize = 1_265;
+    const EXPECTED_CHK_IN_BOUNDS: usize = 676;
     let root = fixture_root();
     let mut files: Vec<PathBuf> = std::fs::read_dir(&root)
         .expect("fixture directory")
@@ -1508,7 +1526,8 @@ fn harte_bus_sequences() {
         .filter(|p| p.to_string_lossy().ends_with(".json.gz"))
         .collect();
     files.sort();
-    let (mut compared, mut addq_an_long, mut divs_late_overflow) = (0usize, 0usize, 0usize);
+    let (mut compared, mut addq_an_long, mut divs_late_overflow, mut chk_in_bounds) =
+        (0usize, 0usize, 0usize, 0usize);
     let mut failures = Vec::new();
     for path in files {
         let tests = load_fixture(&path).expect("fixture");
@@ -1540,6 +1559,11 @@ fn harte_bus_sequences() {
                 addq_an_long += 1;
             } else if opcode & 0xF1C0 == 0x81C0 && final_v && corpus < 40 && ours > 100 {
                 divs_late_overflow += 1;
+            } else if opcode & 0xF1C0 == 0x4180
+                && ours == corpus
+                && chk_prefetch_last(&actual, &expected)
+            {
+                chk_in_bounds += 1;
             } else if failures.len() < 20 {
                 failures.push(format!(
                     "{}: ours {}, corpus {}",
@@ -1551,7 +1575,7 @@ fn harte_bus_sequences() {
         }
     }
     println!(
-        "compared {compared}; ADDQ/SUBQ.L An {addq_an_long}; DIVS late overflow {divs_late_overflow}"
+        "compared {compared}; ADDQ/SUBQ.L An {addq_an_long}; DIVS late overflow {divs_late_overflow}; CHK in bounds {chk_in_bounds}"
     );
     assert!(compared > 800_000, "too few rows compared: {compared}");
     assert!(
@@ -1566,5 +1590,9 @@ fn harte_bus_sequences() {
     assert_eq!(
         divs_late_overflow, EXPECTED_DIVS_LATE_OVERFLOW,
         "DIVS late-overflow divergence changed"
+    );
+    assert_eq!(
+        chk_in_bounds, EXPECTED_CHK_IN_BOUNDS,
+        "CHK in-bounds divergence changed"
     );
 }

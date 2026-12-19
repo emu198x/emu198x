@@ -43,6 +43,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Take the interrupt level where the MC68000's own microcode does, as fx68k
+  runs it: two clocks later than before in ABCD, SBCD, ADDX and SUBX between
+  `-(An)` operands, CMPM, LINK and MOVEP from memory
+- Spend CHK's six internal clocks before its final prefetch when Dn is within
+  its bounds, as MAME, fx68k and Moira do. It had made the prefetch first,
+  as SingleStepTests do, and taken interrupts one instruction early
 - Take an interrupt where an A500's MC68000 does. ABCD, SBCD, ADDX and SUBX
   between `-(An)` operands, CMPM, LINK, UNLK, MOVEP from memory, PEA to an
   indexed address, and MOVE to `(An)+`, or a long from a register to `(An)`,

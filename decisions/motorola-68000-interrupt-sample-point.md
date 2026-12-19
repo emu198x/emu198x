@@ -13,6 +13,9 @@ where it used to compare on every clock; see
 Amended 2026-12-18: some instructions take the level from up to ten clocks
 before their final prefetch, on the 68010 first and then on the 68000 too;
 see [Some instructions take the level early](#some-instructions-take-the-level-early).
+Amended 2026-12-19: the 68000's sample points come from fx68k, a core built
+from the 68000's microcode, and `CHK` within its bounds prefetches after its
+internal clocks; see the same section.
 
 ## Question
 
@@ -245,32 +248,49 @@ measurement of them.
 ### Some instructions take the level early
 
 Most instructions take the level their final prefetch begins with. Some take
-the level from up to ten clocks before it, and the 68000 and 68010 differ in
-which. No Motorola document says where either samples. The evidence is Dirk
-Hoffmann's photographs of an A500 ECS, with its 68000 and fitted with a
-68010, running vAmigaTS `CPU/IPL`, and vAmiga's Moira core, which samples at
-the same points and whose reference images match those photographs.
+it from up to ten clocks before, and the 68000 and 68010 differ in which. No
+Motorola document says where either samples.
 
-To find each point, I traced vAmiga, built so that it reproduces the reference
-images byte for byte, beside Emu198x, in the band where each program's request
-lands. The two make the same bus cycles at the same times. Moira samples
-either inside a bus cycle, two clocks after it starts, or as a bus cycle or an
-internal step begins. A sample inside the final prefetch is the level that
-prefetch latches in Emu198x. Each time below is how much earlier vAmiga
-samples, in clocks before the final prefetch:
+A real 68000 latches a pending interrupt in an instruction's last
+microinstruction: fx68k, Jorge Cwik's 68000 core built from the chip's
+microcode and nanocode, copies its pending-interrupt flag when the
+microinstruction that loads IR from IRC runs. Most instructions spend that
+microinstruction starting their final prefetch, which is why the prefetch is
+the usual sample point. The ones that finish their work around the prefetch
+take the level at another time.
+
+**The 68000.** I ran fx68k under Verilator against 1,398 instruction forms,
+every instruction in every addressing mode and size that runs straight
+through, and compared with Emu198x on the same program. For each form the
+probe finds the last clock at which raising the level still gets the
+interrupt taken straight after the instruction, and the clock its final
+prefetch begins. The two cores agree on both for 1,392 forms. The table's
+68000 column is fx68k's. Dirk Hoffmann's photographs of an A500 ECS running
+vAmigaTS `CPU/IPL` agree with every form they test, at their resolution of
+four clocks.
+
+**The 68010.** fx68k is a 68000. The 68010's times come from photographs of
+the same A500 fitted with a 68010 and from vAmiga's Moira core, whose
+reference images match them. I traced vAmiga, built so that it reproduces the
+reference images byte for byte, beside Emu198x in the band where each
+program's request lands. For the forms the 68000 shares, that method gave
+values two clocks above fx68k's wherever Moira polls as a bus cycle begins,
+and the photographs could not tell the two apart. The 68010's values for
+those forms (`ABCD`, `SBCD`, `ADDX`, `SUBX`, `MOVEP` and `LINK`) may carry the
+same two clocks.
 
 | Instruction | 68000 | 68010 |
 |---|---:|---:|
-| `ABCD`, `SBCD`; `ADDX`, `SUBX` byte or word; all between `-(An)` operands | 6 | 6 |
+| `ABCD`, `SBCD`; `ADDX`, `SUBX` byte or word; all between `-(An)` operands | 4 | 6 |
 | `ADDX.L`, `SUBX.L` between `-(An)` operands | 4 | 0 |
-| `MOVEP` from memory to a register | 6 | 6 |
+| `MOVEP` from memory to a register | 4 | 6 |
 | `UNLK` | 4 | 4 |
-| `LINK` | 10 | 10 |
+| `LINK` | 8 | 10 |
 | `MOVE` from a register or an immediate to `(An)` | 4 for a long | 6, or 10 for a long |
 | `MOVE` from a register or an immediate to `(An)+` | 4 | 6, or 10 for a long |
 | `MOVE` from memory to `(An)+` | 4 | 4 |
 | `MOVE.L` from a register or an immediate to `d16(An)` or `d8(An,Xn)` | 4 | 4 |
-| `CMPM` | 6, or 10 for a long | 2 |
+| `CMPM` | 4, or 8 for a long | 2 |
 | `PEA` to an indexed address | 2 | 0 |
 | `PEA` to an absolute address | 0 | 10 |
 | `ADD`, `SUB`, `AND` or `OR` into a data register; `ADDX` or `SUBX` between registers | 0 | 2, or 4 for a long |
@@ -280,23 +300,30 @@ samples, in clocks before the final prefetch:
 | `CLR` to `(An)`, `(An)+` or `-(An)` | 0 | 4 |
 | `BSR`, `JSR` | 0 | 8 |
 
-Where no program tests a form, such as `SBCD`, `SUBX` or `PEA` relative to
-the PC, the table follows the code Moira shares with the tested one. The byte
-and word forms of the 68010's register arithmetic, and its `CMPM`, draw the
-same pictures with either sample point. They take vAmiga's, because nothing
-tells them apart.
+Where no program tests a 68010 form, such as `SBCD`, `SUBX` or `PEA` relative
+to the PC, the table follows the code Moira shares with the tested one. The
+byte and word forms of the 68010's register arithmetic, and its `CMPM`, draw
+the same pictures with either sample point. They take vAmiga's, because
+nothing tells them apart.
 
 `ADDX.L` and `SUBX.L` between `-(An)` operands also differ in their bus
 cycles. The 68000 writes the low word, makes its final prefetch, then writes
 the high word (SingleStepTests). The 68010 writes both words, high first,
 before its final prefetch. vAmiga does this, and the `ADDX3l` photograph
-shows the later prefetch: with the 68000's order, Emu198x took the interrupt
-one band of the program early.
+shows the later prefetch.
 
-Moira also samples after the final prefetch in a few forms that write after
-it, such as `ADDI` to memory and `MOVE` from SR. The look-back cannot express
-that, and no program fails there, so they take the level their final prefetch
-begins with.
+`CHK` within its bounds makes its final prefetch after its six internal
+clocks on the 68000, and samples there. fx68k, MAME's microcoded 68000 and
+Moira agree, and so do the `CHK1`, `CHK1b` and `ILLEGAL1` photographs;
+SingleStepTests put the prefetch first, and their bus-order comparison pins
+those rows as a corpus error. The 68010 prefetches first.
+
+`MOVEM` from `(An)+` to registers is the one form where fx68k and Emu198x
+still disagree. fx68k takes the level as the first register's read begins,
+four clocks plus one read per register before the final prefetch; Moira, and
+Emu198x, take it at the prefetch. No photograph tests the form, and the look-
+back would need far more than ten clocks of history, so it stays open in
+#2828.
 
 The core keeps the synchronized level of the last ten clocks, and each
 instruction sets how far back its final prefetch looks when it is decoded.
@@ -304,16 +331,11 @@ Exception processing looks back no clocks, so a handler's first instruction
 starts from the level its prefetches begin with. The 68020 and later never
 look back.
 
-Of the 218 68000 programs in `CPU/IPL` and `CPU/IPL2`, 207 match. Of the
-234 68010 programs, 230 match. Every one that these sample points brought in
-and that has a photograph for its CPU agrees with it, read by its colour bands
-or by eye where the bands are unclear. `ABCD` has no photograph for either
-CPU, nor `ADDX3b`, `ADDX3l` and `ADDX3w` for the 68000; those rest on vAmiga
-and on the forms the photographs do cover. The rest stay open
-in #2828: `ANDCCR`, `BKPT1`, `moveRgRg` and `TAS2` on both CPUs, and `CHK1`,
-`CHK1b`, `ILLEGAL1`, `DIVS` and `DIVU` on the 68000. In `CHK` and `ILLEGAL`
-the 68000 takes the level later than Emu198x does, so they are about
-exception timing rather than a sample point.
+Of the 218 68000 programs in `CPU/IPL` and `CPU/IPL2`, 210 match. The four
+`DIVS` and `DIVU` programs that do not are vAmiga's errors: their photographs
+show what Emu198x draws, and vAmiga's reference images do not. Of the 234
+68010 programs, 230 match. `ANDCCR`, `BKPT1`, `moveRgRg` and `TAS2` fail on
+both CPUs and stay open in #2828.
 
 ### Superseded: a delay for register writes only
 

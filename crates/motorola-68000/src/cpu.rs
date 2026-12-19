@@ -1823,12 +1823,17 @@ impl Cpu68000 {
     /// the instruction is internal clocks, nothing can queue more work, so
     /// the prefetch goes first.
     fn place_final_prefetch(&mut self) {
-        // Bcc not taken, DIVU/DIVS and RESET spend their clocks before the
-        // final prefetch, as an indexed LEA or PEA spends its last two.
+        // Bcc not taken, DIVU/DIVS, CHK within its bounds and RESET spend
+        // their clocks before the final prefetch, as an indexed LEA or PEA
+        // spends its last two. For CHK, MAME's microcoded 68000, fx68k and
+        // Moira agree, and photographs of an A500 running vAmigaTS's
+        // `CPU/IPL` CHK programs show the later prefetch; SingleStepTests
+        // put the prefetch first.
         let opcode = self.ir;
         let mc68010 = self.mc68010_timing();
         let clocks_first = opcode & 0xF000 == 0x6000
             || opcode & 0xF0C0 == 0x80C0 && !mc68010
+            || opcode & 0xF1C0 == 0x4180 && !mc68010
             || opcode == 0x4E70
             || opcode & 0xF1C0 == 0x41C0
             || opcode & 0xFFC0 == 0x4840
