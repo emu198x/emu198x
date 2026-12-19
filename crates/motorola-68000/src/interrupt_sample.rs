@@ -7,12 +7,14 @@
 //! recent clock so the final prefetch can latch the one from that many clocks
 //! back.
 //!
-//! No Motorola document gives these sample points. They come from
-//! photographs of an A500, with a 68000 and with a 68010, running vAmigaTS's
-//! `CPU/IPL` programs, where a raised level is taken straight after the
-//! instruction or one instruction later. vAmiga's Moira core samples at the
-//! same points and draws the same pictures; where no program tests a form,
-//! the table follows Moira.
+//! No Motorola document gives these sample points. A real 68000 latches a
+//! pending interrupt in an instruction's last microinstruction, which most
+//! instructions spend starting their final prefetch. The 68000's times come
+//! from fx68k, a core built from the 68000's microcode, run against every
+//! instruction form; photographs of an A500 running vAmigaTS's `CPU/IPL`
+//! programs agree with them. The 68010's come from photographs of an A500
+//! fitted with one and from vAmiga's Moira core, which draws the same
+//! pictures; where no program tests a form, they follow Moira.
 
 use serde::{Deserialize, Serialize};
 
@@ -106,10 +108,10 @@ pub(crate) enum SamplePoints {
 /// Both CPUs:
 ///
 /// - `ABCD`, `SBCD`, and byte and word `ADDX` and `SUBX`, between `-(An)`
-///   operands: 6, as the second operand's read begins.
-/// - `MOVEP` from memory to a register: 6, as the last byte's read begins.
+///   operands: 4 on the 68000, 6 on the 68010.
+/// - `MOVEP` from memory to a register: 4 on the 68000, 6 on the 68010.
 /// - `UNLK`: 4, during the second word of its pop.
-/// - `LINK`: 10, before its push.
+/// - `LINK`: 8 on the 68000, 10 on the 68010.
 /// - `MOVE.L` from a register or an immediate to `d16(An)` or `d8(An,Xn)`: 4,
 ///   during the second word of its write.
 ///
@@ -117,7 +119,7 @@ pub(crate) enum SamplePoints {
 ///
 /// - `MOVE` to `(An)+`, and `MOVE.L` from a register or an immediate to
 ///   `(An)`: 4, during the write, or the second word of a long's.
-/// - `CMPM`: 6, or 10 for a long, as the second operand's read begins.
+/// - `CMPM`: 4, or 8 for a long.
 /// - `ADDX.L` and `SUBX.L` between `-(An)` operands: 4, during the low word's
 ///   write.
 /// - `PEA` to an indexed address: 2.
@@ -145,7 +147,13 @@ pub(crate) const fn lookback(opcode: u16, cpu: SamplePoints) -> u8 {
     let register_or_immediate = mode <= 1 || (mode == 7 && reg == 4);
     match opcode & 0xF000 {
         // MOVEP from memory to a register.
-        0x0000 if mode == 1 && matches!(opmode, 4 | 5) => 6,
+        0x0000 if mode == 1 && matches!(opmode, 4 | 5) => {
+            if mc68010 {
+                6
+            } else {
+                4
+            }
+        }
         0x1000 | 0x2000 | 0x3000 => {
             let long = opcode & 0xF000 == 0x2000;
             match opmode {
@@ -166,7 +174,7 @@ pub(crate) const fn lookback(opcode: u16, cpu: SamplePoints) -> u8 {
         0x4000 => {
             if opcode & 0xFFF8 == 0x4E50 {
                 // LINK.
-                10
+                if mc68010 { 10 } else { 8 }
             } else if opcode & 0xFFF8 == 0x4E58 {
                 // UNLK.
                 4
@@ -193,7 +201,13 @@ pub(crate) const fn lookback(opcode: u16, cpu: SamplePoints) -> u8 {
         0x8000 | 0xC000 => match opmode {
             2 if mc68010 => 4,
             0 | 1 if mc68010 => 2,
-            4 if mode == 1 => 6,
+            4 if mode == 1 => {
+                if mc68010 {
+                    6
+                } else {
+                    4
+                }
+            }
             _ => 0,
         },
         // ADD and SUB into Dn, ADDA and SUBA, ADDX and SUBX.
@@ -209,7 +223,13 @@ pub(crate) const fn lookback(opcode: u16, cpu: SamplePoints) -> u8 {
                     2
                 }
             }
-            4 | 5 if mode == 1 => 6,
+            4 | 5 if mode == 1 => {
+                if mc68010 {
+                    6
+                } else {
+                    4
+                }
+            }
             6 if mode == 1 && !mc68010 => 4,
             _ => 0,
         },
@@ -220,9 +240,9 @@ pub(crate) const fn lookback(opcode: u16, cpu: SamplePoints) -> u8 {
                 if mc68010 {
                     2
                 } else if opmode == 6 {
-                    10
+                    8
                 } else {
-                    6
+                    4
                 }
             }
             _ => 0,
@@ -269,11 +289,11 @@ mod tests {
             (0xD8C4, 0, 4, "ADDA.W D4,A4"),
             (0xD9D4, 0, 2, "ADDA.L (A4),A4"),
             (0xDB84, 0, 4, "ADDX.L D4,D5"),
-            (0xDB4C, 6, 6, "ADDX.W -(A4),-(A5)"),
+            (0xDB4C, 4, 6, "ADDX.W -(A4),-(A5)"),
             (0xDB8C, 4, 0, "ADDX.L -(A4),-(A5)"),
-            (0x9B0C, 6, 6, "SUBX.B -(A4),-(A5)"),
-            (0xCB0C, 6, 6, "ABCD -(A4),-(A5)"),
-            (0x8B0C, 6, 6, "SBCD -(A4),-(A5)"),
+            (0x9B0C, 4, 6, "SUBX.B -(A4),-(A5)"),
+            (0xCB0C, 4, 6, "ABCD -(A4),-(A5)"),
+            (0x8B0C, 4, 6, "SBCD -(A4),-(A5)"),
             (0xCB04, 0, 0, "ABCD D4,D5"),
             (0xDB54, 0, 0, "ADD.W D5,(A4)"),
             (0x3A84, 0, 6, "MOVE.W D4,(A5)"),
@@ -288,17 +308,17 @@ mod tests {
             (0x2B54, 0, 0, "MOVE.L (A4),d16(A5)"),
             (0x3A94, 0, 0, "MOVE.W (A4),(A5)"),
             (0x3A44, 0, 0, "MOVEA.W D4,A5"),
-            (0x090C, 6, 6, "MOVEP.W d16(A4),D4"),
-            (0x094C, 6, 6, "MOVEP.L d16(A4),D4"),
+            (0x090C, 4, 6, "MOVEP.W d16(A4),D4"),
+            (0x094C, 4, 6, "MOVEP.L d16(A4),D4"),
             (0x098C, 0, 0, "MOVEP.W D4,d16(A4)"),
             (0x0904, 0, 0, "BTST D4,D4"),
-            (0xBB4C, 6, 2, "CMPM.W (A4)+,(A5)+"),
-            (0xBB8C, 10, 2, "CMPM.L (A4)+,(A5)+"),
+            (0xBB4C, 4, 2, "CMPM.W (A4)+,(A5)+"),
+            (0xBB8C, 8, 2, "CMPM.L (A4)+,(A5)+"),
             (0xB945, 0, 0, "EOR.W D4,D5"),
             (0x4878, 0, 10, "PEA $2000.W"),
             (0x4874, 2, 0, "PEA d8(A4,Xn)"),
             (0x4854, 0, 0, "PEA (A4)"),
-            (0x4E56, 10, 10, "LINK A6"),
+            (0x4E56, 8, 10, "LINK A6"),
             (0x4E5E, 4, 4, "UNLK A6"),
             (0x4E94, 0, 8, "JSR (A4)"),
             (0x4254, 0, 4, "CLR.W (A4)"),
