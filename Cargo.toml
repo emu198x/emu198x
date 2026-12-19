@@ -6,7 +6,6 @@ members = [
     "crates/emu198x-c64",
     "crates/emu198x-amiga",
     "crates/emu198x-catalogue",
-    "crates/emu198x-tandy-coco",
     "crates/emu198x-game-boy",
     "crates/emu198x-web",
     "crates/emu198x-commodore-web",
