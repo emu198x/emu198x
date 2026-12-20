@@ -3991,8 +3991,7 @@ dependencies = [
 [[package]]
 name = "emu198x-shell"
 version = "0.44.11"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c069697f86f3777d131a5f73c1801d60a965fadb5445d85e7f9334f6a502eab1"
+source = "git+https://github.com/emu198x/platform?branch=fix%2Fheadless-screen-off#2f918fe73adf2156f03925bd6f55419eb5919200"
 dependencies = [
  "cpal",
  "debug198x",
