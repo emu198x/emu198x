@@ -323,7 +323,7 @@ dependencies = [
 
 [[package]]
 name = "common-atari-st"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-atari-st-glue-mmu",
  "emu198x-atari-st-shifter",
@@ -341,7 +341,7 @@ dependencies = [
 
 [[package]]
 name = "common-commodore-amiga"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-commodore-agnus-ocs",
  "emu198x-commodore-denise-aga",
@@ -363,7 +363,7 @@ dependencies = [
 
 [[package]]
 name = "common-commodore-amiga-aga"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "common-commodore-amiga",
  "emu198x-commodore-agnus-aga",
@@ -390,7 +390,7 @@ dependencies = [
 
 [[package]]
 name = "common-commodore-amiga-ecs"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "common-commodore-amiga",
  "emu198x-commodore-agnus-ecs",
@@ -412,7 +412,7 @@ dependencies = [
 
 [[package]]
 name = "common-commodore-amiga-ocs"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "common-commodore-amiga",
  "emu198x-commodore-agnus-ecs",
@@ -435,7 +435,7 @@ dependencies = [
 
 [[package]]
 name = "common-sega-mega-drive"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-sega-315-5313",
  "emu198x-ti-sn76489",
@@ -717,7 +717,7 @@ checksum = "edd0f118536f44f5ccd48bcb8b111bdc3de888b58c74639dfb034a357d0f206d"
 
 [[package]]
 name = "emu198x-acorn-atom"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-machine-acorn-atom",
@@ -731,7 +731,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-acorn-bbc-micro"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-runtime-acorn-bbc-micro",
@@ -743,7 +743,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-acorn-electron"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-machine-acorn-electron",
@@ -756,7 +756,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-amiga"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-mos-cia-8520",
@@ -803,7 +803,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-apple"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-apple",
  "emu198x-fleet-web",
@@ -820,7 +820,7 @@ checksum = "fa4f7d213ddf30e3379a353aca9769b8885e772dc395dadfcd9aaf9ebc1d983f"
 
 [[package]]
 name = "emu198x-apple-ii"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-runtime-apple-ii",
  "emu198x-shell",
@@ -830,7 +830,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-atari-2600"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-atari-tia",
@@ -844,7 +844,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-atari-5200"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-atari-gtia",
@@ -857,7 +857,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-atari-7800"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-atari-maria",
@@ -871,7 +871,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-atari-800xl"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-atari-gtia",
@@ -935,7 +935,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-atari-st"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-shell",
@@ -980,7 +980,7 @@ checksum = "47655193f66d0286491d3f3d8e7155c1e3c01451d3b924aae70bbea5896c3af5"
 
 [[package]]
 name = "emu198x-c64"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-common-commodore-c64",
@@ -995,7 +995,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-catalogue"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-common-commodore-c64",
  "emu198x-common-sinclair-zx-spectrum",
@@ -1021,7 +1021,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-colecovision"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-runtime-coleco-colecovision",
@@ -1131,7 +1131,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-commodore-pet"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-runtime-commodore-pet",
@@ -1143,7 +1143,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-commodore-vic-20"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-mos-vic-i",
@@ -1156,7 +1156,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-commodore-web"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "common-commodore-amiga-ocs",
  "emu198x-pointer",
@@ -1676,7 +1676,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-fleet-web"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-fleet-web",
  "emu198x-pointer",
@@ -1726,7 +1726,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-game-boy"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-common-nintendo-game-boy",
@@ -1739,7 +1739,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-game-boy-web"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-runtime-nintendo-game-boy",
  "emu198x-shell",
@@ -1777,7 +1777,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-jupiter-ace"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-machine-jupiter-ace",
@@ -2833,7 +2833,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-mattel-aquarius"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-machine-mattel-aquarius",
@@ -2846,7 +2846,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-memotech-mtx"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-machine-memotech-mtx",
@@ -3015,7 +3015,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-msx"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-runtime-msx",
@@ -3059,7 +3059,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-nes"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-common-nintendo-nes",
@@ -3073,7 +3073,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-nes-web"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-runtime-nintendo-nes",
  "emu198x-shell",
@@ -3145,7 +3145,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-oric-atmos"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-machine-oric-atmos",
@@ -3929,7 +3929,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-sega-game-gear"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-machine-sega-master-system",
@@ -3942,7 +3942,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-sega-master-system"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-machine-sega-master-system",
@@ -3956,7 +3956,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-sega-mega-drive"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-shell",
@@ -3967,7 +3967,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-sega-sg-1000"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-common-sega-sg-1000",
@@ -4039,7 +4039,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-sinclair-zx80"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-machine-sinclair-zx80",
@@ -4052,7 +4052,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-sinclair-zx81"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-machine-sinclair-zx81",
@@ -4071,7 +4071,7 @@ checksum = "6d1a8392cbe3494edbe10b6d8a0ee0d2f79a99999d85d15138d0015867bba3ac"
 
 [[package]]
 name = "emu198x-snes"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-runtime-nintendo-snes",
@@ -4091,7 +4091,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-snk-neo-geo"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-shell",
@@ -4124,7 +4124,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-sord-m5"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-runtime-sord-m5",
@@ -4138,7 +4138,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-spectravideo-svi-328"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-runtime-spectravideo-svi-328",
@@ -4151,7 +4151,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-spectrum"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-common-sinclair-zx-spectrum",
@@ -4168,7 +4168,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-spectrum-web"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-common-sinclair-zx-spectrum",
  "emu198x-runtime-sinclair-zx-spectrum",
@@ -4197,7 +4197,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-tatung-einstein"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-app-icon",
  "emu198x-machine-tatung-einstein",
@@ -4278,7 +4278,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-web"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-runtime-sinclair-zx-spectrum",
  "emu198x-shell",
@@ -4459,7 +4459,7 @@ checksum = "aa9a19cbb55df58761df49b23516a86d432839add4af60fc256da840f66ed35b"
 
 [[package]]
 name = "format-snk-neo-geo-romset"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "format198x-snk-neo-geo-romset",
  "thiserror 2.0.21",
@@ -4904,7 +4904,7 @@ dependencies = [
 
 [[package]]
 name = "gvp-a530"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-commodore-amiga-autoconfig",
  "motorola-68k-common",
@@ -5201,133 +5201,133 @@ checksum = "dae608c151f68243f2b000364e1f7b186d9c29845f7d2d85bd31b9ad77ad552b"
 
 [[package]]
 name = "machine-atari-1040st-ntsc"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "common-atari-st",
 ]
 
 [[package]]
 name = "machine-atari-1040st-pal"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "common-atari-st",
 ]
 
 [[package]]
 name = "machine-atari-520st-ntsc"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "common-atari-st",
 ]
 
 [[package]]
 name = "machine-atari-520st-pal"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "common-atari-st",
 ]
 
 [[package]]
 name = "machine-commodore-amiga-a1000-ntsc"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "common-commodore-amiga-ocs",
 ]
 
 [[package]]
 name = "machine-commodore-amiga-a1000-pal"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "common-commodore-amiga-ocs",
 ]
 
 [[package]]
 name = "machine-commodore-amiga-a1200-ntsc"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "common-commodore-amiga-aga",
 ]
 
 [[package]]
 name = "machine-commodore-amiga-a1200-pal"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "common-commodore-amiga-aga",
 ]
 
 [[package]]
 name = "machine-commodore-amiga-a2000cr-rev6-ntsc"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "common-commodore-amiga-ocs",
 ]
 
 [[package]]
 name = "machine-commodore-amiga-a2000cr-rev6-pal"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "common-commodore-amiga-ocs",
 ]
 
 [[package]]
 name = "machine-commodore-amiga-a500-plus-ntsc"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "common-commodore-amiga-ecs",
 ]
 
 [[package]]
 name = "machine-commodore-amiga-a500-plus-pal"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "common-commodore-amiga-ecs",
 ]
 
 [[package]]
 name = "machine-commodore-amiga-a500-rev5-ntsc"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "common-commodore-amiga-ocs",
 ]
 
 [[package]]
 name = "machine-commodore-amiga-a500-rev5-pal"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "common-commodore-amiga-ocs",
 ]
 
 [[package]]
 name = "machine-commodore-amiga-a500-rev6a-ntsc"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "common-commodore-amiga-ocs",
 ]
 
 [[package]]
 name = "machine-commodore-amiga-a500-rev6a-pal"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "common-commodore-amiga-ocs",
 ]
 
 [[package]]
 name = "machine-commodore-amiga-a600-ntsc"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "common-commodore-amiga-ecs",
 ]
 
 [[package]]
 name = "machine-commodore-amiga-a600-pal"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "common-commodore-amiga-ecs",
 ]
 
 [[package]]
 name = "machine-sega-genesis"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "common-sega-mega-drive",
  "postcard",
@@ -5335,7 +5335,7 @@ dependencies = [
 
 [[package]]
 name = "machine-sega-mega-drive-europe"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "common-sega-mega-drive",
  "postcard",
@@ -5343,7 +5343,7 @@ dependencies = [
 
 [[package]]
 name = "machine-sega-mega-drive-japan"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "common-sega-mega-drive",
  "postcard",
@@ -5351,7 +5351,7 @@ dependencies = [
 
 [[package]]
 name = "machine-snk-neo-geo"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-snk-lspc2",
  "emu198x-yamaha-ym2610",
@@ -5424,7 +5424,7 @@ dependencies = [
 
 [[package]]
 name = "motorola-68000"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "flate2",
  "isa198x-disasm",
@@ -5436,7 +5436,7 @@ dependencies = [
 
 [[package]]
 name = "motorola-68010"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-test-skip",
  "flate2",
@@ -5449,7 +5449,7 @@ dependencies = [
 
 [[package]]
 name = "motorola-68020"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-test-skip",
  "flate2",
@@ -5464,7 +5464,7 @@ dependencies = [
 
 [[package]]
 name = "motorola-68030"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-test-skip",
  "motorola-68000",
@@ -5477,7 +5477,7 @@ dependencies = [
 
 [[package]]
 name = "motorola-68040"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-test-skip",
  "motorola-68000",
@@ -5491,7 +5491,7 @@ dependencies = [
 
 [[package]]
 name = "motorola-68k-common"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "serde",
 ]
@@ -6371,7 +6371,7 @@ dependencies = [
 
 [[package]]
 name = "runtime-atari-st"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "common-atari-st",
  "emu198x-shell",
@@ -6388,7 +6388,7 @@ dependencies = [
 
 [[package]]
 name = "runtime-commodore-amiga"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "common-commodore-amiga",
  "common-commodore-amiga-aga",
@@ -6430,7 +6430,7 @@ dependencies = [
 
 [[package]]
 name = "runtime-sega-mega-drive"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "common-sega-mega-drive",
  "emu198x-shell",
@@ -6445,7 +6445,7 @@ dependencies = [
 
 [[package]]
 name = "runtime-snk-neo-geo"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "emu198x-shell",
  "format-snk-neo-geo-romset",
@@ -6949,7 +6949,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "video-validation"
-version = "0.67.2"
+version = "0.67.3"
 dependencies = [
  "bytemuck",
  "emu198x-native-video",

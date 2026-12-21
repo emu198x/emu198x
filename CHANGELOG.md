@@ -4,6 +4,13 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.67.3] - 2026-12-21
+
+
+### Fixed
+
+- *(web)* Present the CoCo in its 262-line NTSC frame
+
 ## [0.67.2] - 2026-12-21
 
 
