@@ -129,6 +129,17 @@ with its LCD disabled), it returns `StopReason::NoFrame` and does not emit a
 completed-frame packet. The advanced clock/audio/input state is retained. A safety
 timeout is not a video event. This operation does not add serialized state.
 
+The headless session may retry a progressing `NoFrame` attempt without spending
+a requested field. It stops on the 120th consecutive miss, on a non-advancing
+attempt, or on any other non-target stop. Only a validated completed field
+resets the consecutive-miss limit and counts towards the requested number.
+Both traced and ordinary requests use the same loop and deliver all actual
+input/audio/trace effects. Its bound is a host policy, not a raster clock;
+there is no nominal-time fallback, synthetic field or serialized retry state.
+A one-field runtime request and UI frame stepping remain single attempts.
+Headless boot and query waits poll after each bounded attempt, preserving
+their existing observation cadence and attempt budget.
+
 Headless `frames_run` counts these completed native requests in the session;
 a runtime's restored/lifetime counter remains available as
 `machine_frame_counter`. Time-window packets and debugger redraws do not inflate
