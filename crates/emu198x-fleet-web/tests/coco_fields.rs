@@ -1,4 +1,4 @@
-//! The browser presents one completed CoCo field per step.
+//! The browser presents one completed NTSC CoCo field per step.
 
 use emu198x_fleet_web::Fleet;
 
@@ -24,7 +24,15 @@ fn coco_steps_follow_the_video_field() {
                 (fields * field_ticks).to_string(),
                 "{variant}, field {fields}"
             );
-            assert!(!fleet.pixels().expect("field pixels").is_empty());
+            assert_eq!(
+                (
+                    fleet.width().expect("width"),
+                    fleet.height().expect("height")
+                ),
+                (744, 262),
+                "{variant}, field {fields}"
+            );
+            assert_eq!(fleet.pixels().expect("field pixels").len(), 744 * 262 * 4);
         }
     }
 }

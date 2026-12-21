@@ -1627,9 +1627,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-tandy-coco"
-version = "0.54.0"
+version = "0.54.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cf5a8820d8fbea745964db420edfaf191c345190255a72cbfb6418b6da773ee0"
+checksum = "d5de754a598ebabdc2d96020632dcf92d2890021809287b62dcffef676964e3a"
 dependencies = [
  "emu198x-motorola-6809",
  "emu198x-motorola-pia-6821",
@@ -2740,18 +2740,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-tandy-coco-1"
-version = "0.53.4"
+version = "0.53.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7240b043c62ada44c3b80f0192ea0dda88157343f4dcef6b21e47ed3bcda3c1f"
+checksum = "b51815228f4f5ce5b681d1ff21baf43f1bcdc72e5d3d236c69b0c86e6084a66b"
 dependencies = [
  "emu198x-common-tandy-coco",
 ]
 
 [[package]]
 name = "emu198x-machine-tandy-coco-2"
-version = "0.53.4"
+version = "0.53.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "beb46c7f9a8f9ceb43e5e554d05c6327c750a177c9606ec4f4ef2faa62af1cdc"
+checksum = "dc741c2c0e26192f768866683d26b6707f47a7db66709f2b6129a105c8055f8e"
 dependencies = [
  "emu198x-common-tandy-coco",
 ]
@@ -3006,9 +3006,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-motorola-vdg-6847"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2bf91f981e703856fc885158411def6ffce4004a0c9e4991fe7cd37a5caf81b4"
+checksum = "f5429ebf148245c6337fca814ae0abafa9c6f5d503554eebe5fd3795253e4602"
 dependencies = [
  "serde",
 ]
@@ -3863,9 +3863,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-tandy-coco"
-version = "0.54.0"
+version = "0.54.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c84a76582186ae0abbd4630cb1fa1f50731beb80c9028dceb67ad1f354bac1a7"
+checksum = "cfcc229c0ec0fdea05b3ae0f413adb549f96744cafdcef3ffd4eebb394911ff0"
 dependencies = [
  "emu198x-common-tandy-coco",
  "emu198x-machine-tandy-coco-1",
