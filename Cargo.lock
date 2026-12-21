@@ -3909,9 +3909,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-sega-315-5124"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "693da1308b675dda1a55d138bd54795816b1ff93915dd91a50ce40cb1439f1ce"
+checksum = "05a7a5f7c2d4261c9accef936ac10909b4610b07a3bcb6f4e270c383d7f8413e"
 dependencies = [
  "serde",
  "serde-big-array",
