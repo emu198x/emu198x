@@ -228,7 +228,8 @@ fn mcp_waits_for_guest_readiness_across_an_lcd_off_interval() {
         &["--rom", cartridge.to_str().expect("path")],
         &[
             call(1, "query_cpu", json!({})),
-            call(2, "run_frames", json!({"frames": 30})),
+            // Stop inside the LCD-off interval so the memory wait observes the write.
+            call(2, "run_frames", json!({"frames": 2})),
             call(3, "query", json!({"path": "run.last.stop_reason"})),
             call(4, "memory_read", json!({"addr": 0xc000, "len": 1})),
             call(
