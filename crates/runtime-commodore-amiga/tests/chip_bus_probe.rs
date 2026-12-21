@@ -227,6 +227,49 @@ fn count(model: Model, rom_bytes: usize, mode: Mode, target: u32, enable_icache:
     panic!("{model:?} {}: probe did not finish", mode.name);
 }
 
+/// Amiga Fingerprint passes in eight frames for each mode in [`MODES`].
+/// FS-UAE 3.2.35 cycle-exact and vAmiga 4.4.0, stock 512K A500 with
+/// Kickstart 1.3 (issue #2460). These are emulator comparisons. We have
+/// no corresponding measurements from a stock board.
+const FS_UAE_A500_PAL: [u32; 12] = [
+    33380, 33376, 32576, 32521, 32521, 32442, 29108, 27244, 32521, 32443, 27356, 18441,
+];
+const FS_UAE_A500_NTSC: [u32; 12] = [
+    28047, 28043, 27242, 27189, 27189, 27111, 23777, 21913, 27242, 27189, 22043, 13108,
+];
+
+/// The references start each run at a different beam position, after
+/// Kickstart, so a count may land one pass either side.
+const REFERENCE_PASS_TOLERANCE: u32 = 1;
+
+/// Check the whole display-mode matrix, including DMA off. Even with
+/// four or fewer lowres planes, some 68000 instructions miss a memory
+/// slot (Commodore, *Amiga Hardware Reference Manual*, 1989, chapter 6).
+fn a500_counts_match_references(model: Model, references: [u32; 12]) {
+    let counts: Vec<u32> = MODES
+        .iter()
+        .map(|mode| count(model, 512 * 1024, *mode, CHIP_CODE, false))
+        .collect();
+    eprintln!("{model:?}: {counts:?}");
+    for ((mode, count), reference) in MODES.iter().zip(&counts).zip(references) {
+        assert!(
+            count.abs_diff(reference) <= REFERENCE_PASS_TOLERANCE,
+            "{model:?} {}: {count} passes against FS-UAE and vAmiga's {reference}",
+            mode.name
+        );
+    }
+}
+
+#[test]
+fn a500_pal_display_dma_costs_match_fs_uae_and_vamiga() {
+    a500_counts_match_references(Model::A500OcsPal, FS_UAE_A500_PAL);
+}
+
+#[test]
+fn a500_ntsc_display_dma_costs_match_fs_uae_and_vamiga() {
+    a500_counts_match_references(Model::A500OcsNtsc, FS_UAE_A500_NTSC);
+}
+
 #[test]
 fn a500_slow_ram_code_contends_with_dma_like_chip_ram_code() {
     let mut rows = Vec::new();
