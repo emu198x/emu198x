@@ -228,24 +228,29 @@ fn mcp_waits_for_guest_readiness_across_an_lcd_off_interval() {
         &["--rom", cartridge.to_str().expect("path")],
         &[
             call(1, "query_cpu", json!({})),
+            call(2, "run_frames", json!({"frames": 1})),
             // Stop inside the LCD-off interval so the memory wait observes the write.
-            call(2, "run_frames", json!({"frames": 2})),
-            call(3, "query", json!({"path": "run.last.stop_reason"})),
-            call(4, "memory_read", json!({"addr": 0xc000, "len": 1})),
             call(
-                5,
+                3,
+                "wait_for_query_contains",
+                json!({"path": "run.last.stop_reason", "needle": "no_frame", "max_frames": 1}),
+            ),
+            call(4, "query", json!({"path": "run.last.stop_reason"})),
+            call(5, "memory_read", json!({"addr": 0xc000, "len": 1})),
+            call(
+                6,
                 "run_until_mem_change",
                 json!({"addrs": [0xc000], "max_steps": 100_000}),
             ),
-            call(6, "run_frames", json!({"frames": 2})),
+            call(7, "run_frames", json!({"frames": 2})),
         ],
     );
     assert_eq!(tool_body(&responses[0])["registers"]["pc"], "$0100");
-    assert_eq!(tool_body(&responses[2])["result"]["value"], "no_frame");
-    assert_eq!(tool_body(&responses[3])["bytes"], json!([0]));
-    let ready = tool_body(&responses[4]);
+    assert_eq!(tool_body(&responses[3])["result"]["value"], "no_frame");
+    assert_eq!(tool_body(&responses[4])["bytes"], json!([0]));
+    let ready = tool_body(&responses[5]);
     assert_eq!(ready["changed"], true);
     assert_eq!(ready["changed_addr"], 0xc000);
     assert_eq!(ready["new"], 0x91);
-    assert_eq!(tool_body(&responses[5])["stop_reason"], "ReachedTarget");
+    assert_eq!(tool_body(&responses[6])["stop_reason"], "ReachedTarget");
 }
