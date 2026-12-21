@@ -223,12 +223,31 @@ fn mcp_waits_for_guest_readiness_across_an_lcd_off_interval() {
     rom[0x150..0x150 + program.len()].copy_from_slice(&program);
     std::fs::write(&cartridge, rom).expect("startup program");
 
+    // With the new shell a longer uninterrupted run crosses the same
+    // interval, turns the LCD back on and writes the readiness sentinel.
+    let uninterrupted = mcp(
+        &mut fixture.command(),
+        &["--rom", cartridge.to_str().expect("path")],
+        &[
+            call(1, "run_frames", json!({"frames": 30})),
+            call(2, "query", json!({"path": "run.last.stop_reason"})),
+            call(3, "memory_read", json!({"addr": 0xc000, "len": 1})),
+        ],
+    );
+    assert_eq!(tool_body(&uninterrupted[0])["stop_reason"], "ReachedTarget");
+    assert_eq!(
+        tool_body(&uninterrupted[1])["result"]["value"],
+        "reached_target"
+    );
+    assert_eq!(tool_body(&uninterrupted[2])["bytes"], json!([0x91]));
+
     let responses = mcp(
         &mut fixture.command(),
         &["--rom", cartridge.to_str().expect("path")],
         &[
             call(1, "query_cpu", json!({})),
-            call(2, "run_frames", json!({"frames": 30})),
+            // Stop inside the LCD-off interval so the memory wait observes the write.
+            call(2, "run_frames", json!({"frames": 2})),
             call(3, "query", json!({"path": "run.last.stop_reason"})),
             call(4, "memory_read", json!({"addr": 0xc000, "len": 1})),
             call(
