@@ -56,6 +56,7 @@ pub struct WebMachine<R: FamilyRuntime, Q = NoAdditionalQueries> {
     audio: WebAudioOutput,
     pacer: Pacer,
     frame_ticks: u64,
+    step_to_frame_boundary: bool,
     pending_input: Vec<InputEvent>,
     query_provider: Q,
     last_run_result: Option<RunResult>,
@@ -72,6 +73,16 @@ impl<R: FamilyRuntime> WebMachine<R> {
     pub fn new(runtime: R) -> Self {
         Self::new_with_query_provider(runtime, NoAdditionalQueries)
     }
+
+    /// Steps by the runtime's video boundary using its `run_frame` implementation.
+    /// The runtime's nominal frame duration still drives wall-clock pacing.
+    #[must_use]
+    pub fn new_with_frame_boundaries(runtime: R) -> Self {
+        Self {
+            step_to_frame_boundary: true,
+            ..Self::new(runtime)
+        }
+    }
 }
 
 impl<R: FamilyRuntime, Q: SessionQueryProvider<R>> WebMachine<R, Q> {
@@ -86,6 +97,7 @@ impl<R: FamilyRuntime, Q: SessionQueryProvider<R>> WebMachine<R, Q> {
             audio: WebAudioOutput::new(DEFAULT_AUDIO_RATE, 1, DEFAULT_AUDIO_CAPACITY),
             pacer: Pacer::new(frame_ms),
             frame_ticks,
+            step_to_frame_boundary: false,
             pending_input: Vec::new(),
             query_provider,
             last_run_result: None,
@@ -117,8 +129,6 @@ impl<R: FamilyRuntime, Q: SessionQueryProvider<R>> WebMachine<R, Q> {
     ///
     /// Returns [`MachineError`] if the machine rejects the run.
     pub fn run_one_frame(&mut self) -> Result<(), MachineError> {
-        let target = MachineTime::new(self.runtime.time().get().saturating_add(self.frame_ticks));
-
         let mut trace = NullTraceSink;
         let mut host = HostIo {
             input_events: &self.pending_input,
@@ -126,7 +136,13 @@ impl<R: FamilyRuntime, Q: SessionQueryProvider<R>> WebMachine<R, Q> {
             audio_sink: &mut self.audio,
             trace_sink: &mut trace,
         };
-        let result = self.runtime.run_until(target, &mut host)?;
+        let result = if self.step_to_frame_boundary {
+            self.runtime.run_frame(&mut host)?
+        } else {
+            let target =
+                MachineTime::new(self.runtime.time().get().saturating_add(self.frame_ticks));
+            self.runtime.run_until(target, &mut host)?
+        };
         self.last_run_result = Some(result);
 
         // Drained after the run, not before: the events belong to the frame
