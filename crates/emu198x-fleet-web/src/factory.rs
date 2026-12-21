@@ -122,7 +122,16 @@ pub(super) fn create(
             build::<emu198x_runtime_spectravideo_svi_328::Svi328Runtime>(variant, firmware)
         }
         #[cfg(feature = "tandy-coco")]
-        "tandy-coco" => build::<emu198x_runtime_tandy_coco::CocoRuntime>(variant, firmware),
+        "tandy-coco" => {
+            use emu198x_runtime_tandy_coco::CocoRuntime as R;
+            let model =
+                R::model_from_id(variant).ok_or_else(|| format!("unknown variant: {variant}"))?;
+            let runtime = R::from_firmware(model, firmware).map_err(|e| e.to_string())?;
+            // The nominal cycle budget can stop the display mid-scanline.
+            Ok(Box::new(RuntimeHost {
+                web: WebMachine::new_with_frame_boundaries(runtime),
+            }))
+        }
         #[cfg(feature = "tatung-einstein")]
         "tatung-einstein" => {
             build::<emu198x_runtime_tatung_einstein::EinsteinRuntime>(variant, firmware)
