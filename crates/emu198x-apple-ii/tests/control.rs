@@ -181,12 +181,38 @@ fn waits_and_missing_firmware_fail_and_capture_is_a_real_png() {
     );
     for mode in ["--headless", "--mcp"] {
         let out = Command::new(env!("CARGO_BIN_EXE_emu198x-apple-ii"))
-            .arg(mode)
+            .args([mode, "--rom-dir"])
+            .arg(&f.dir)
             .output()
             .expect("missing firmware");
         assert!(!out.status.success());
         assert!(String::from_utf8_lossy(&out.stderr).contains("apple-ii-rom"));
     }
+}
+#[test]
+fn firmware_is_found_by_name_in_the_rom_directory() {
+    let f = Fixture::authored();
+    fs::rename(f.dir.join("rom"), f.dir.join("original-e000.rom")).expect("ROM");
+    fs::rename(f.dir.join("glyphs"), f.dir.join("characters-64.bin")).expect("glyphs");
+    let png = f.dir.join("named.png");
+    let run = |flags: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_emu198x-apple-ii"))
+            .env("EMU198X_APPLE_II_ROM_DIR", &f.dir)
+            .args(["--headless", "--frames", "2", "--screenshot"])
+            .arg(&png)
+            .args(flags)
+            .output()
+            .expect("launch")
+    };
+    let out = run(&[]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(png.is_file());
+    // A flag still replaces one image, so a missing file is an error.
+    assert!(!run(&["--rom", "no-such-file.rom"]).status.success());
 }
 #[test]
 #[ignore = "FIXTURE: external original firmware; set EMU198X_APPLE_II_ROM and EMU198X_APPLE_II_CHARS"]

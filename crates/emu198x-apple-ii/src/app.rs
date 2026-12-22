@@ -1,13 +1,14 @@
 //! Firmware flags and board construction; the shared launcher owns control.
-use emu198x_runtime_apple_ii::{AppleIIQueries, AppleIIRuntime, profiles};
+use emu198x_runtime_apple_ii::profiles::{self, Model};
+use emu198x_runtime_apple_ii::{AppleIIQueries, AppleIIRuntime};
 use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
-use emu198x_shell::{FirmwareImage, FirmwareSet, MediaKind, MediaSlot};
+use emu198x_shell::{FirmwareOverrides, MediaKind, MediaSlot, build_variant};
 use serde_json::{Map, Value};
 use std::path::PathBuf;
 
 #[derive(Default)]
 pub struct AppleII {
-    firmware: [Option<PathBuf>; 4],
+    firmware: FirmwareOverrides,
     disks: [Option<PathBuf>; 2],
 }
 impl MachineApp for AppleII {
@@ -16,13 +17,17 @@ impl MachineApp for AppleII {
     const BIN_NAME: &'static str = "emu198x-apple-ii";
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
     const MACHINE_OPTIONS: &'static str =
-        "    --rom PATH         original E000-FFFF Monitor/Integer BASIC ROM (8192 bytes)
-    --characters PATH  normalized 64-glyph character bitmap (512 bytes)
-    --p5 PATH          optional slot-6 Disk II bootstrap PROM (256 bytes)
-    --p6 PATH          optional Disk II sequencer PROM (256 bytes; requires P5)
+        "    --rom PATH         original E000-FFFF Monitor/Integer BASIC ROM (8192 bytes);
+                       default ~/.emu198x/roms/apple-ii/original-e000.rom
+    --characters PATH  normalized 64-glyph character bitmap (512 bytes);
+                       default characters-64.bin in the same directory
+    --p5 PATH          optional slot-6 Disk II bootstrap PROM (256 bytes);
+                       used when disk-ii-p5.bin is there
+    --p6 PATH          optional Disk II sequencer PROM (256 bytes; requires P5);
+                       used when disk-ii-p6.bin is there
+    --rom-dir DIR      firmware directory (or set EMU198X_APPLE_II_ROM_DIR)
     --disk PATH        drive 1 WOZ image (read-only)
     --disk-2 PATH      drive 2 WOZ image (read-only)
-    Explicit firmware is required in window, script and MCP modes.
     Writable work copies use the shared load_media operation.";
     const CONTROLS: &'static str =
         "    Host-layout typing encodes the original keyboard; letters become uppercase.
@@ -32,16 +37,27 @@ impl MachineApp for AppleII {
     ASCII letters become uppercase; Ctrl+B enters Integer BASIC from Monitor.
     RESET preserves RAM/media; save states are not available.";
     fn parse_flag(&mut self, flag: &str, args: &mut Args) -> Result<bool, LaunchError> {
-        let target = match flag {
-            "--rom" => &mut self.firmware[0],
-            "--characters" => &mut self.firmware[1],
-            "--p5" => &mut self.firmware[2],
-            "--p6" => &mut self.firmware[3],
-            "--disk" => &mut self.disks[0],
-            "--disk-2" => &mut self.disks[1],
+        let image = match flag {
+            "--rom" => 0,
+            "--characters" => 1,
+            "--p5" => 2,
+            "--p6" => 3,
+            "--rom-dir" => {
+                self.firmware.dir = Some(args.path(flag)?);
+                return Ok(true);
+            }
+            "--disk" => {
+                self.disks[0] = Some(args.path(flag)?);
+                return Ok(true);
+            }
+            "--disk-2" => {
+                self.disks[1] = Some(args.path(flag)?);
+                return Ok(true);
+            }
             _ => return Ok(false),
         };
-        *target = Some(args.path(flag)?);
+        self.firmware
+            .pin(profiles::FIRMWARE[image], args.path(flag)?);
         Ok(true)
     }
     fn frame_ticks(&self) -> u64 {
@@ -51,20 +67,8 @@ impl MachineApp for AppleII {
         AppleIIQueries
     }
     fn build_runtime(&self) -> Result<AppleIIRuntime, LaunchError> {
-        let mut bytes = Vec::new();
-        for (i, path) in self.firmware.iter().enumerate() {
-            if let Some(path) = path {
-                bytes.push((
-                    profiles::FIRMWARE[i],
-                    read_rom(path, profiles::FIRMWARE[i])?,
-                ));
-            }
-        }
-        let mut set = FirmwareSet::new();
-        for (id, data) in &bytes {
-            set.push(FirmwareImage::new(*id, data));
-        }
-        AppleIIRuntime::from_firmware(&set).map_err(|e| LaunchError::Run(e.to_string()))
+        build_variant::<AppleIIRuntime>(Model::default(), &self.firmware)
+            .map_err(|err| LaunchError::Run(err.to_string()))
     }
     fn startup_media(&self) -> Result<Vec<(String, MediaKind, Vec<u8>)>, LaunchError> {
         let mut images = Vec::new();
