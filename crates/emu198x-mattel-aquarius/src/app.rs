@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use emu198x_runtime_mattel_aquarius::{AquariusRuntime, AquariusSessionQueryProvider, Model};
-use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
+use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
 use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant, build_variant_or_blank};
 use serde_json::{Map, Value};
 
@@ -36,7 +36,8 @@ impl MachineApp for Aquarius {
                     (or set EMU198X_AQUARIUS_CHAR)
     --rom ID=PATH   pin mattel-aquarius-rom or mattel-aquarius-char-rom (repeatable)
     --rom-dir DIR   firmware directory (or set EMU198X_AQUARIUS_ROM_DIR)
-    --cart PATH     cartridge ROM (mapped at $E000-$FFFF, up to 8 KB)
+    --cart PATH     cartridge ROM (mapped at $E000-$FFFF, up to 8 KB),
+                    or a .zip of one
     --expansion-kb N
                     RAM expansion in KiB (0..=32) [default: 0]";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
@@ -108,7 +109,7 @@ impl MachineApp for Aquarius {
         Ok(vec![(
             "cartridge-1".to_owned(),
             MediaKind::Cartridge,
-            read_rom(path, "--cart")?,
+            read_media(path, MediaKind::Cartridge, "--cart")?,
         )])
     }
 

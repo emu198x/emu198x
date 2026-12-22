@@ -3,8 +3,8 @@
 use std::path::PathBuf;
 
 use emu198x_runtime_sega_game_gear::{Model, SmsRuntime, SmsSessionQueryProvider};
-use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
-use emu198x_shell::{FirmwareOverrides, build_variant};
+use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
+use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant};
 use serde_json::{Map, Value};
 
 /// The machine configuration the flags build up.
@@ -31,7 +31,8 @@ impl MachineApp for GameGear {
     const BIN_NAME: &'static str = "emu198x-sega-game-gear";
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
     const MACHINE_OPTIONS: &'static str =
-        "    --cart PATH     cartridge ROM (required; a bare PATH is accepted too)
+        "    --cart PATH     cartridge ROM, or a .zip of one (required; a bare
+                    PATH is accepted too)
     --model ID      canonical model id or full profile id (alias: --variant)
     --variant KIND  game-gear [default: game-gear]";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
@@ -78,7 +79,7 @@ impl MachineApp for GameGear {
                 "provide a cartridge with --cart PATH".to_owned(),
             ));
         };
-        let cart = read_rom(cart_path, "--cart")?;
+        let cart = read_media(cart_path, MediaKind::Cartridge, "--cart")?;
         let mut runtime = build_variant::<SmsRuntime>(self.model, &FirmwareOverrides::none())
             .map_err(|err| LaunchError::Run(err.to_string()))?;
         runtime.insert_cartridge(cart);

@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use emu198x_runtime_atari_5200::{Atari5200Runtime, Atari5200SessionQueryProvider, Model};
-use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
+use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
 use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant};
 use serde_json::{Map, Value};
 
@@ -22,7 +22,8 @@ impl MachineApp for Atari5200 {
     const BIN_NAME: &'static str = "emu198x-atari-5200";
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
     const MACHINE_OPTIONS: &'static str =
-        "    --board ID      required: ca018087, ca020108 or ca021374\n    --cart PATH     Atari 5200 cartridge ROM (required; a bare PATH is accepted too)
+        "    --board ID      required: ca018087, ca020108 or ca021374\n    --cart PATH     Atari 5200 cartridge ROM, or a .zip of one (required;
+                    a bare PATH is accepted too)
     --bios PATH     Atari 5200 BIOS ROM (2 KB); default
                     ~/.emu198x/roms/atari-5200/bios.rom or 5200.rom (or set EMU198X_A5200_BIOS)
     --rom PATH|ID=PATH pin the BIOS (firmware ID: atari-5200-bios)
@@ -122,7 +123,7 @@ impl MachineApp for Atari5200 {
         Ok(vec![(
             "cartridge-1".to_owned(),
             MediaKind::Cartridge,
-            read_rom(path, "--cart")?,
+            read_media(path, MediaKind::Cartridge, "--cart")?,
         )])
     }
 

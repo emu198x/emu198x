@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 
 use emu198x_runtime_nintendo_snes::cartridge::destination;
 use emu198x_runtime_nintendo_snes::{Model, SnesRuntime, SnesSessionQueryProvider};
-use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
-use emu198x_shell::{FirmwareOverrides, build_variant};
+use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
+use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant};
 use serde_json::{Map, Value};
 
 /// The model when neither the flags nor the cartridge choose one.
@@ -34,7 +34,7 @@ impl Snes {
         self.model.unwrap_or_else(|| {
             self.cart
                 .as_deref()
-                .and_then(|path| std::fs::read(path).ok())
+                .and_then(|path| read_media(path, MediaKind::Cartridge, "--cart").ok())
                 .and_then(|image| destination(&image))
                 .map_or(DEFAULT_MODEL, |(code, pal)| {
                     Model::for_destination(code, pal)
@@ -51,7 +51,7 @@ impl MachineApp for Snes {
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
     const MACHINE_OPTIONS: &'static str =
         "    --cart PATH     cartridge image, .sfc or .smc with or without a
-                    copier header (required; a bare PATH is accepted too)
+                    copier header, or a .zip of one (required; a bare PATH is accepted too)
     --model ID      snes-ntsc | snes-pal | super-famicom, or a full
                     profile id (alias: --variant) [default: the
                     cartridge header's destination, else snes-ntsc]";
@@ -97,7 +97,7 @@ impl MachineApp for Snes {
     }
 
     fn build_runtime(&self) -> Result<SnesRuntime, LaunchError> {
-        let cart = read_rom(self.cart_path()?, "--cart")?;
+        let cart = read_media(self.cart_path()?, MediaKind::Cartridge, "--cart")?;
         let mut runtime = build_variant::<SnesRuntime>(self.model(), &FirmwareOverrides::none())
             .map_err(|err| LaunchError::Run(err.to_string()))?;
         runtime

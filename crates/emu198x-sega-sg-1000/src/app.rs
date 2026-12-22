@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use emu198x_runtime_sega_sg_1000::{Model, Sg1000Runtime, Sg1000SessionQueryProvider};
-use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
+use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
 use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant};
 use serde_json::{Map, Value};
 
@@ -30,7 +30,8 @@ impl MachineApp for Sg1000 {
     const BIN_NAME: &'static str = "emu198x-sega-sg-1000";
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
     const MACHINE_OPTIONS: &'static str =
-        "    --cart PATH     cartridge ROM (required; a bare PATH is accepted too)
+        "    --cart PATH     cartridge ROM, or a .zip of one (required; a bare
+                    PATH is accepted too)
     --model ID      sega-sg-1000-ntsc | sega-sg-1000-pal | sega-sg-1000-ii-ntsc
     --region MODE   ntsc | pal [default: ntsc]; last selector wins";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
@@ -104,7 +105,7 @@ impl MachineApp for Sg1000 {
         Ok(vec![(
             "cartridge-1".to_owned(),
             MediaKind::Cartridge,
-            read_rom(path, "--cart")?,
+            read_media(path, MediaKind::Cartridge, "--cart")?,
         )])
     }
 

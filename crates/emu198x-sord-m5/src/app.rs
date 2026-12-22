@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use emu198x_runtime_sord_m5::{M5Runtime, M5SessionQueryProvider, Model};
-use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
+use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
 use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant, build_variant_or_blank};
 use serde_json::{Map, Value};
 
@@ -36,7 +36,7 @@ impl MachineApp for SordM5 {
                     firmware ID: sord-m5-rom
     --model ID      sord-m5-ntsc | sord-m5-pal
     --region MODE   ntsc | pal [default: ntsc]; last selector wins
-    --cart PATH     cartridge ROM (optional)";
+    --cart PATH     cartridge ROM, or a .zip of one (optional)";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
     Cmd/Ctrl+Shift+R  hard reset
     Cmd/Ctrl+P      pause / resume
@@ -107,7 +107,7 @@ impl MachineApp for SordM5 {
         Ok(vec![(
             "cartridge-1".to_owned(),
             MediaKind::Cartridge,
-            read_rom(path, "--cart")?,
+            read_media(path, MediaKind::Cartridge, "--cart")?,
         )])
     }
 
