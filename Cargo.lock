@@ -3355,9 +3355,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-apple-ii"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "60a1ca5151239c851fc92457515193886642efdda1b3b28c6c614a27315d9b1e"
+checksum = "473d2ee2e54a383a8151a09b598ea1aa938c9b8db0e501915191cbe5d9de02c0"
 dependencies = [
  "emu198x-apple-disk-ii",
  "emu198x-machine-apple-ii-rev0-ntsc",

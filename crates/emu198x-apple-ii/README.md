@@ -13,6 +13,11 @@ cargo run --release -p emu198x-apple-ii -- \
   --rom /path/original-e000.rom --characters /path/characters-64.bin
 ```
 
+Or keep them in `~/.emu198x/roms/apple-ii` as `original-e000.rom` and
+`characters-64.bin`, and leave the flags off. `--rom-dir` or
+`EMU198X_APPLE_II_ROM_DIR` names another directory, and a flag still replaces
+any one image. `disk-ii-p5.bin` and `disk-ii-p6.bin` are used when both are there.
+
 This opens the native colour window. Type using the host keyboard layout;
 letters become uppercase and shifted punctuation keeps its host meaning.
 Left Alt/Option holds Apple Ctrl: Left Alt+B, then Return enters Integer BASIC.
@@ -35,8 +40,8 @@ cargo run -p emu198x-apple-ii -- \
 ```
 
 The example waits for Monitor, enters Integer BASIC, runs a program and waits
-for `42`. `--frames 0` leaves execution to the script. For live control, use the
-same firmware flags with `--mcp`; tools include typing, queries, exact ticks,
+for `42`. `--frames 0` leaves execution to the script. For live control, use
+`--mcp`; tools include typing, queries, exact ticks,
 frames, bounded waits, RAM/CPU inspection, stepping, captures and media export.
 `--no-default-features` builds the headless binary without the UI dependency.
 
