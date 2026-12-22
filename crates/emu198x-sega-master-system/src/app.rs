@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 
 use emu198x_runtime_sega_master_system::{Model, SmsRuntime, SmsSessionQueryProvider};
 use emu198x_shell::HeadlessSession;
-use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
-use emu198x_shell::{FirmwareOverrides, build_variant};
+use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
+use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant};
 use serde_json::{Map, Value};
 
 /// The machine configuration the flags build up.
@@ -42,7 +42,8 @@ impl MachineApp for MasterSystem {
     const BIN_NAME: &'static str = "emu198x-sega-master-system";
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
     const MACHINE_OPTIONS: &'static str =
-        "    --cart PATH     cartridge ROM (required; a bare PATH is accepted too)
+        "    --cart PATH     cartridge ROM, or a .zip of one (required; a bare
+                    PATH is accepted too)
     --model ID      canonical model id or full profile id (alias: --variant)
     --variant KIND  sms-ntsc | sms-japan-ntsc | sms-pal | sms1-ntsc | sms1-pal [default: sms-ntsc]
                     sms1 selects the early 315-5124 VDP";
@@ -88,7 +89,7 @@ impl MachineApp for MasterSystem {
     /// one is there.
     fn build_runtime(&self) -> Result<SmsRuntime, LaunchError> {
         let cart_path = self.cart_path()?;
-        let cart = read_rom(cart_path, "--cart")?;
+        let cart = read_media(cart_path, MediaKind::Cartridge, "--cart")?;
         let mut runtime = build_variant::<SmsRuntime>(self.model, &FirmwareOverrides::none())
             .map_err(|err| LaunchError::Run(err.to_string()))?;
         runtime.insert_cartridge(cart);

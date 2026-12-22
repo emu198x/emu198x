@@ -11,8 +11,8 @@ use std::path::PathBuf;
 use emu198x_runtime_msx::{
     BIOS_FIRMWARE_ID, MapperType, Model, MsxRuntime, MsxSessionQueryProvider, SUB_ROM_FIRMWARE_ID,
 };
-use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
-use emu198x_shell::{FirmwareOverrides, build_variant, build_variant_or_blank};
+use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
+use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant, build_variant_or_blank};
 use serde_json::{Map, Value};
 
 /// The machine configuration the flags build up.
@@ -42,10 +42,16 @@ impl Default for Msx {
 impl Msx {
     fn install_cartridges(&self, runtime: &mut MsxRuntime) -> Result<(), LaunchError> {
         if let Some(path) = &self.cart {
-            runtime.insert_cartridge1(read_rom(path, "--cart")?, self.mapper);
+            runtime.insert_cartridge1(
+                read_media(path, MediaKind::Cartridge, "--cart")?,
+                self.mapper,
+            );
         }
         if let Some(path) = &self.cart2 {
-            runtime.insert_cartridge2(read_rom(path, "--cart2")?, self.mapper2);
+            runtime.insert_cartridge2(
+                read_media(path, MediaKind::Cartridge, "--cart2")?,
+                self.mapper2,
+            );
         }
         Ok(())
     }
@@ -85,10 +91,10 @@ impl MachineApp for Msx {
                     yamaha-cx5m | mitsubishi-ml-fx1 | sony-hb-10 |
                     philips-vg-8235 | sony-hb-f1 | panasonic-fs-a1
                     [default: sony-hb-10p]
-    --cart PATH     cartridge ROM (slot 1)
+    --cart PATH     cartridge ROM (slot 1), or a .zip of one
     --mapper KIND   cartridge mapper: plain | konami | konami-scc | ascii8 |
                     ascii16 | fm-pac | sound-cartridge [default: plain]
-    --cart2 PATH    cartridge ROM (slot 2)
+    --cart2 PATH    cartridge ROM (slot 2), or a .zip of one
     --mapper2 KIND  slot-2 mapper [default: plain]
     --region MODE   retired; select a named board with --model";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)

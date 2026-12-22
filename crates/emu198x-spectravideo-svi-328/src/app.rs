@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use emu198x_runtime_spectravideo_svi_328::{Model, Svi328Runtime, Svi328SessionQueryProvider};
-use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
+use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
 use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant, build_variant_or_blank};
 use serde_json::{Map, Value};
 
@@ -36,7 +36,7 @@ impl MachineApp for Svi328 {
                     firmware ID: spectravideo-svi-328-rom
     --model ID      spectravideo-svi-328-ntsc | spectravideo-svi-328-pal
     --region MODE   ntsc | pal [default: ntsc]; last selector wins
-    --cart PATH     cartridge ROM (up to 16 KB at $8000-$BFFF)
+    --cart PATH     cartridge ROM (up to 16 KB at $8000-$BFFF), or a .zip of one
     --bios PATH     legacy alias for the system firmware path";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
     Cmd/Ctrl+Shift+R  hard reset
@@ -114,7 +114,7 @@ impl MachineApp for Svi328 {
         Ok(vec![(
             "cartridge-1".to_owned(),
             MediaKind::Cartridge,
-            read_rom(path, "--cart")?,
+            read_media(path, MediaKind::Cartridge, "--cart")?,
         )])
     }
 

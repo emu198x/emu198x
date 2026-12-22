@@ -3,8 +3,8 @@
 
 use std::path::{Path, PathBuf};
 
-use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
-use emu198x_shell::{FirmwareOverrides, build_variant};
+use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
+use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant, read_media_asset};
 use runtime_sega_mega_drive::cartridge::{header_model, normalise};
 use runtime_sega_mega_drive::{MegaDriveRuntime, MegaDriveSessionQueryProvider, Model};
 use serde_json::{Map, Value};
@@ -32,15 +32,21 @@ impl MegaDrive {
     }
 
     /// Whether the cartridge goes in through the Power Base Converter by
-    /// the user's say: the flag, or a `.sms` file. Without either, the
-    /// runtime still reads a Master System header.
+    /// the user's say: the flag, or a `.sms` file, zipped or not. Without
+    /// either, the runtime still reads a Master System header.
     pub fn forces_power_base(&self) -> bool {
-        self.power_base
-            || self
-                .cart
-                .as_deref()
-                .and_then(Path::extension)
+        let is_sms = |path: &Path| {
+            path.extension()
                 .is_some_and(|ext| ext.eq_ignore_ascii_case("sms"))
+        };
+        self.power_base
+            || self.cart.as_deref().is_some_and(|path| {
+                is_sms(path)
+                    || read_media_asset(path, MediaKind::Cartridge)
+                        .ok()
+                        .and_then(|loaded| loaded.archive_member)
+                        .is_some_and(|member| is_sms(Path::new(&member)))
+            })
     }
 
     /// The model to run: the one asked for, else the one the cartridge's
@@ -50,7 +56,7 @@ impl MegaDrive {
         self.model.unwrap_or_else(|| {
             self.cart
                 .as_deref()
-                .and_then(|path| std::fs::read(path).ok())
+                .and_then(|path| read_media(path, MediaKind::Cartridge, "--cart").ok())
                 .and_then(|image| header_model(&normalise(image)))
                 .unwrap_or(DEFAULT_MODEL)
         })
@@ -65,8 +71,8 @@ impl MachineApp for MegaDrive {
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
     const MACHINE_OPTIONS: &'static str =
         "    --cart PATH     cartridge image, raw (.bin/.md/.gen) or .smd, or a
-                    Master System .sms through the Power Base Converter
-                    (required; a bare PATH is accepted too)
+                    Master System .sms through the Power Base Converter,
+                    or a .zip of any of these (required; a bare PATH is accepted too)
     --power-base    run the cartridge as a Master System one, whatever
                     its file name or headers say
     --model ID      mega-drive-japan | genesis | mega-drive-europe, or a
@@ -114,7 +120,7 @@ impl MachineApp for MegaDrive {
     }
 
     fn build_runtime(&self) -> Result<MegaDriveRuntime, LaunchError> {
-        let cart = read_rom(self.cart_path()?, "--cart")?;
+        let cart = read_media(self.cart_path()?, MediaKind::Cartridge, "--cart")?;
         let mut runtime =
             build_variant::<MegaDriveRuntime>(self.model(), &FirmwareOverrides::none())
                 .map_err(|err| LaunchError::Run(err.to_string()))?;
@@ -238,6 +244,24 @@ mod tests {
         app.model = Some(Model::MegaDriveJapan);
         assert_eq!(app.model(), Model::MegaDriveJapan);
         std::fs::remove_file(path).expect("temporary cartridge should be removable");
+    }
+
+    /// Both choices come from the cartridge in the zip, not from the zip. The
+    /// two archives hold authored bytes, not games.
+    #[test]
+    fn a_zipped_cartridge_is_read_for_its_header_and_its_kind() {
+        let app = |name: &str| MegaDrive {
+            cart: Some(
+                Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("tests/data")
+                    .join(name),
+            ),
+            ..MegaDrive::default()
+        };
+        let european = app("european-header.zip");
+        assert_eq!(european.model(), Model::MegaDriveEurope);
+        assert!(!european.forces_power_base());
+        assert!(app("master-system.zip").forces_power_base());
     }
 
     #[test]

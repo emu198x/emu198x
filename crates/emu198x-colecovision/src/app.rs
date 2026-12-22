@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use emu198x_runtime_coleco_colecovision::{CvRuntime, CvSessionQueryProvider, Model};
-use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
+use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
 use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant, build_variant_or_blank};
 use serde_json::{Map, Value};
 
@@ -37,8 +37,9 @@ impl MachineApp for ColecoVision {
                     (or set EMU198X_COLECO_BIOS)
     --rom PATH|ID=PATH BIOS pin (ID: colecovision-bios)
     --rom-dir DIR   BIOS directory (or set EMU198X_COLECO_ROM_DIR)
-    --cart PATH     cartridge ROM image (optional — BIOS shows the splash;
-                    a bare PATH is accepted too)
+    --cart PATH     cartridge ROM image, or a .zip of one
+                    (optional — BIOS shows the splash; a bare PATH is
+                    accepted too)
     --model ID      coleco-colecovision-ntsc | coleco-colecovision-pal
     --region MODE   ntsc | pal [default: ntsc]; last selector wins";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
@@ -123,7 +124,7 @@ impl MachineApp for ColecoVision {
         Ok(vec![(
             "cartridge-1".to_owned(),
             MediaKind::Cartridge,
-            read_rom(path, "--cart")?,
+            read_media(path, MediaKind::Cartridge, "--cart")?,
         )])
     }
 

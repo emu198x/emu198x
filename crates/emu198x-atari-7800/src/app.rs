@@ -3,8 +3,8 @@
 use std::path::PathBuf;
 
 use emu198x_runtime_atari_7800::{Atari7800Runtime, Atari7800SessionQueryProvider, Model};
-use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
-use emu198x_shell::{FirmwareOverrides, build_variant};
+use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
+use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant};
 use serde_json::{Map, Value};
 
 /// The machine configuration the flags build up.
@@ -22,8 +22,8 @@ impl MachineApp for Atari7800 {
     const BIN_NAME: &'static str = "emu198x-atari-7800";
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
     const MACHINE_OPTIONS: &'static str =
-        "    --cart PATH     Atari 7800 cartridge ROM (.a78 / .bin) (required; a bare
-                    PATH is accepted too)
+        "    --cart PATH     Atari 7800 cartridge ROM (.a78 / .bin), or a .zip
+                    of one (required; a bare PATH is accepted too)
     --model ID      atari-7800-ntsc | atari-7800-pal
     --region MODE   ntsc | pal [default: ntsc]";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
@@ -91,7 +91,7 @@ impl MachineApp for Atari7800 {
             .map_err(|err| LaunchError::Run(err.to_string()))?;
         if let Some(path) = &self.cart {
             runtime
-                .insert_cartridge(read_rom(path, "--cart")?)
+                .insert_cartridge(read_media(path, MediaKind::Cartridge, "--cart")?)
                 .map_err(|err| LaunchError::Run(err.to_string()))?;
         }
         Ok(runtime)

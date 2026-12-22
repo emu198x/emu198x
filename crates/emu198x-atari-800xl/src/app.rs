@@ -4,7 +4,7 @@ use emu198x_runtime_atari_800xl::{
     Atari800xlRuntime, Atari800xlSessionQueryProvider, BASIC_FIRMWARE_ID, CartridgeKind, Model,
     OS_FIRMWARE_ID,
 };
-use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
+use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
 use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant, read_media_asset};
 use serde_json::{Map, Value};
 use std::path::PathBuf;
@@ -51,7 +51,10 @@ impl Atari800xl {
             .map_err(|err| LaunchError::Run(err.to_string()))?;
         if let Some(path) = &self.cart {
             runtime
-                .insert_cartridge_as(Some(read_rom(path, "--cart")?), self.cart_type)
+                .insert_cartridge_as(
+                    Some(read_media(path, MediaKind::Cartridge, "--cart")?),
+                    self.cart_type,
+                )
                 .map_err(|err| LaunchError::Run(err.to_string()))?;
         }
         Ok(runtime)
@@ -72,7 +75,8 @@ impl MachineApp for Atari800xl {
     --rom-dir DIR   firmware directory (or EMU198X_A800XL_ROM_DIR)
     --model ID      atari-800xl-ntsc | atari-800xl-pal
     --cart PATH     cartridge image (flat, XEGS, MegaCart or OSS; .car headers honoured,
-                    known headerless OSS dumps identified by CRC32)
+                    known headerless OSS dumps identified by CRC32), or
+                    a .zip of one
     --cart-type KIND  banking scheme for a --cart image that does not say:
                     standard | oss-m091 | oss-043m | oss-034m | oss-8k | xegs | mega
     --disk PATH     ATR disk image for D1: (a .zip holding one .atr works too)
