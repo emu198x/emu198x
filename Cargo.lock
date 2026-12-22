@@ -1122,9 +1122,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-commodore-paula-8364"
-version = "0.7.2"
+version = "0.7.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f527ca5c6c3250344fba63fc90fd8c493f8eb887ac6db6dfd02a903e4c114667"
+checksum = "817109df169d19715408da1dd680a5fa09c2b633763b2e1b399c3aa88f075776"
 dependencies = [
  "serde",
 ]
@@ -1382,9 +1382,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-dragon"
-version = "0.54.0"
+version = "0.54.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9a8297ada0ea7d55a18e226b04b054a200ec3572122d8d35b45796fc12937934"
+checksum = "d2c55716ea3f3e0c8459add8e3f282f35d202ac40814baccf0b3bd7892ce1123"
 dependencies = [
  "emu198x-mos-acia-6551",
  "emu198x-motorola-6809",
@@ -2170,18 +2170,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-dragon-32"
-version = "0.53.4"
+version = "0.53.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "924f42a9d7358883d99566dc6fb44f8d23cb5025d7538c30dab4a5cd2e97c648"
+checksum = "da335c9a919a38ebba3c4cb40bfdc4fe2606a238f864bcd79e88b10d5f3b5661"
 dependencies = [
  "emu198x-common-dragon",
 ]
 
 [[package]]
 name = "emu198x-machine-dragon-64"
-version = "0.53.4"
+version = "0.53.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1ad03d1ffa23adae34e28b76f5f193e352127f08ee6f5863c33989d9bec41ad5"
+checksum = "d2e4ec69ae1f8c1a47196d331a309ea73adecfa2b8ad6a718ea795cd622187b6"
 dependencies = [
  "emu198x-common-dragon",
 ]
@@ -3522,9 +3522,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-dragon"
-version = "0.54.0"
+version = "0.54.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "22c05bb886bd9fd8837bb7474db25fe1372f85cfe9f6554787a8c4215da7970c"
+checksum = "c187dd9234d42bb984732efb1a8bc50e35bd0d7c92926588534efc30451186c7"
 dependencies = [
  "emu198x-common-dragon",
  "emu198x-machine-dragon-32",
@@ -3681,9 +3681,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-sega-game-gear"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cbaaf043f4bce275b5b96553ffe93b456b5bbf2f7bf6a9e386755e02948aca40"
+checksum = "e50e7a57446e62bc95559b799294cb8232ff79bb178517f272c7d5794026a213"
 dependencies = [
  "emu198x-machine-sega-master-system",
  "emu198x-runtime-sega-master-system-class",
@@ -3692,9 +3692,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-sega-master-system"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2f5d0daada9d9da1618289a48889ea30fe5c6683eb4ee9730a7327eb86224334"
+checksum = "cb5d8eef4b9f5b70114c1e40a245dd984c30389766d79452bb59e22ad5d77043"
 dependencies = [
  "emu198x-machine-sega-master-system",
  "emu198x-runtime-sega-master-system-class",
@@ -3703,9 +3703,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-sega-master-system-class"
-version = "0.53.3"
+version = "0.53.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "24c832c5036df5ce5888d439efca154f7ad4d5a5aec7521550aceb62ba158706"
+checksum = "019c69bf916c6cdf928c2e3cd0fcfe735887aa8f54d64d8802821f0eb8673724"
 dependencies = [
  "emu198x-common-sega-master-system",
  "emu198x-machine-sega-game-gear",
@@ -4389,7 +4389,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6495,7 +6495,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -7436,7 +7436,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
