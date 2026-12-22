@@ -26,7 +26,7 @@ use emu198x_shell::mcp_tools::register_tools_for;
 use emu198x_shell::{
     BootArtifacts, ControlCommand, FamilyRuntime, FirmwareImage, FirmwareOverrides, FirmwareSet,
     HeadlessSession, MediaImage, MediaKind, MediaSet, MediaTransportAction, MediaTransportCommand,
-    boot_machine, read_firmware_asset, read_media_asset, read_program_asset, resolve_firmware,
+    boot_machine, read_firmware, read_media_asset, read_program_asset,
 };
 use serde_json::{Map, Value};
 
@@ -630,8 +630,8 @@ impl C64 {
             ));
         }
         let overrides = self.firmware_overrides();
-        let resolved = match resolve_firmware::<C64RuntimeKind>(self.model, &overrides) {
-            Ok(resolved) => resolved,
+        let images = match read_firmware::<C64RuntimeKind>(self.model, &overrides) {
+            Ok(images) => images,
             Err(
                 emu198x_shell::FirmwareResolveError::NoRomDir { .. }
                 | emu198x_shell::FirmwareResolveError::HomeUnset
@@ -641,22 +641,10 @@ impl C64 {
             }
             Err(err) => return Err(LaunchError::Run(err.to_string())),
         };
-        resolved
+        Ok(images
             .into_iter()
-            .map(|(id, path)| {
-                read_firmware_asset(&path)
-                    .map(|loaded| LoadedFirmware {
-                        id,
-                        bytes: loaded.bytes,
-                    })
-                    .map_err(|err| {
-                        LaunchError::Run(format!(
-                            "failed to read firmware {id} from {}: {err}",
-                            path.display()
-                        ))
-                    })
-            })
-            .collect()
+            .map(|(id, bytes)| LoadedFirmware { id, bytes })
+            .collect())
     }
 }
 

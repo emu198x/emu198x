@@ -3087,6 +3087,10 @@ impl emu198x_shell::FamilyRuntime for AmigaRuntimeKind {
     fn firmware_sources(model: Model) -> Vec<emu198x_shell::FirmwareSource> {
         model.firmware_sources()
     }
+
+    fn known_firmware(model: Model) -> &'static [emu198x_shell::KnownFirmware] {
+        crate::known_firmware::known_firmware(model)
+    }
 }
 
 impl emu198x_shell::MachineCore for AmigaRuntimeKind {

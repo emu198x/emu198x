@@ -277,6 +277,9 @@ impl emu198x_shell::FamilyRuntime for AtariStRuntime {
     fn firmware_sources(model: Model) -> Vec<emu198x_shell::FirmwareSource> {
         model.firmware_sources()
     }
+    fn known_firmware(model: Model) -> &'static [emu198x_shell::KnownFirmware] {
+        crate::known_firmware::known_firmware(model)
+    }
     fn from_firmware(model: Model, firmware: &FirmwareSet<'_>) -> Result<Self, MachineError> {
         firmware.validate_for_profile(&profile_for(model))?;
         let tos = firmware

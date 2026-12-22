@@ -10,6 +10,7 @@
 
 mod debug;
 mod input;
+mod known_firmware;
 mod pointer;
 mod profiles;
 mod queries;

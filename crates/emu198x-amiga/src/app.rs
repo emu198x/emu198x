@@ -15,7 +15,7 @@ use emu198x_shell::mcp::ToolRegistry;
 use emu198x_shell::mcp_tools::register_tools_for;
 use emu198x_shell::{
     FirmwareOverrides, HeadlessSession, MachineCore, MediaImage, MediaKind, MediaSet,
-    build_variant_with, read_media_asset, resolve_firmware,
+    build_variant_with, read_firmware, read_media_asset,
 };
 use motorola_68000::CpuModel;
 use runtime_commodore_amiga::{AmigaConfig, AmigaRuntimeKind, AmigaSessionQueryProvider, Model};
@@ -263,13 +263,12 @@ impl MachineApp for Amiga {
     /// `--disk3` name; the `insert_media` / `set_machine` tools change them
     /// at runtime.
     fn build_mcp_runtime(&self) -> Result<AmigaRuntimeKind, LaunchError> {
-        let resolved = resolve_firmware::<AmigaRuntimeKind>(self.model, &self.firmware_overrides())
+        let firmware = read_firmware::<AmigaRuntimeKind>(self.model, &self.firmware_overrides())
             .map_err(|err| LaunchError::Run(format!("Kickstart ROM not found: {err}")))?;
-        let (_, rom_path) = resolved
+        let (_, rom_bytes) = firmware
             .into_iter()
             .next()
             .ok_or_else(|| LaunchError::Run("the model boots no ROM".to_owned()))?;
-        let rom_bytes = std::fs::read(&rom_path).map_err(|err| err.to_string())?;
         let mut runtime = AmigaRuntimeKind::with_config(self.config(), rom_bytes)
             .map_err(|err| err.to_string())?;
         self.load_disks(&mut runtime)?;
