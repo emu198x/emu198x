@@ -6,6 +6,7 @@ mod cpu_trace;
 mod debug;
 mod drive_sounds;
 mod input;
+mod known_firmware;
 mod live_access;
 mod pointer;
 mod profiles;
