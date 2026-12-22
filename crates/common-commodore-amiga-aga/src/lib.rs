@@ -28,7 +28,8 @@ pub use copper::Copper;
 pub use denise::{Denise, FB_HEIGHT, FB_WIDTH};
 pub use emu198x_commodore_amiga_autoconfig::{AutoconfigBoard, AutoconfigState};
 pub use emu198x_commodore_gary::{ChipSelect, Gary};
-pub use emu198x_commodore_gayle::{Gayle, GayleDiagnosticSnapshot};
+use emu198x_commodore_gayle::{AGA_GAYLE_ID_PORT, GayleRegisterState};
+pub use emu198x_commodore_gayle::{Gayle, GayleDiagnosticSnapshot, IdeGeometry, InvalidIdeImage};
 use emu198x_commodore_paula_8364::bits::{
     POTGOR_BTN_PORT0_MIDDLE, POTGOR_BTN_PORT0_RIGHT, POTGOR_BTN_PORT1_MIDDLE,
     POTGOR_BTN_PORT1_RIGHT,
@@ -232,8 +233,7 @@ pub struct A1200Core<C: Configuration> {
     denise: Denise,
     /// Gayle gate array — IDE task-file decode at `$DA0000-$DA3FFF`,
     /// Gayle control registers at `$DA8000-$DABFFF`, PCMCIA slot
-    /// routing. Stage A: no IDE drive, no PCMCIA card; KS 3.x reads
-    /// `$7F` from STATUS and `$FF` from the other IDE registers.
+    /// routing.
     gayle: Gayle,
     tick_count: u64,
     /// Sub-CCK phase: 0 at the first tick of a CCK (fetch/reload
@@ -402,7 +402,7 @@ pub struct AmigaA1200Snapshot {
     agnus: AgnusAga,
     copper: Copper,
     denise: Denise,
-    gayle: Gayle,
+    gayle: GayleRegisterState,
     tick_count: u64,
     cck_phase: u8,
     prev_vertb_level: bool,
@@ -856,6 +856,23 @@ impl<C: Configuration> A1200Core<C> {
     #[must_use]
     pub const fn gayle_diagnostic_snapshot(&self) -> GayleDiagnosticSnapshot {
         self.gayle.diagnostic_snapshot()
+    }
+
+    /// Attach a raw image to device 0 of the internal IDE bus.
+    pub fn attach_read_only_ide(
+        &mut self,
+        bytes: Vec<u8>,
+        geometry: IdeGeometry,
+    ) -> Result<(), InvalidIdeImage> {
+        self.gayle.attach_read_only_ide(bytes, geometry)
+    }
+
+    /// Move mounted IDE media to a freshly rebuilt board, resetting its task file.
+    pub fn remount_ide_from(&mut self, previous: &mut Self) {
+        if previous.gayle.has_ide() {
+            self.gayle = std::mem::take(&mut previous.gayle);
+            self.gayle.reset();
+        }
     }
 
     /// Read-only memory access (for tests inspecting OVL state etc.).
@@ -1364,7 +1381,7 @@ impl<C: Configuration> A1200Core<C> {
             self.dispatch_custom_write(offset, val);
             return;
         }
-        if (0x00DA_0000..0x00DC_0000).contains(&addr24) {
+        if self.selects_gayle(addr24) {
             self.gayle.write_word(addr24, val);
             return;
         }
@@ -1678,8 +1695,8 @@ impl<C: Configuration> A1200Core<C> {
             // purposes a byte write just writes the byte value.
             let word = u16::from(val) << 8 | u16::from(val);
             self.dispatch_custom_write(offset, word);
-        } else if (0x00DA_0000..0x00DC_0000).contains(&(addr & 0xFF_FFFF)) {
-            self.gayle.write(addr, val);
+        } else if self.selects_gayle(addr & 0xFF_FFFF) {
+            self.gayle.write(addr & 0xFF_FFFF, val);
         } else if self.gary.decode(addr) == ChipSelect::Rtc {
             self.rtc.write_byte(addr, val);
         } else {
@@ -1869,8 +1886,8 @@ impl<C: Configuration> A1200Core<C> {
         if let Some(reg) = cia::decode_cia_b(addr24) {
             return u16::from(self.cia_b.peek(reg));
         }
-        if (0x00DA_0000..0x00DC_0000).contains(&addr24) {
-            return self.gayle.read_word(addr24);
+        if self.selects_gayle(addr24) {
+            return self.gayle.peek_bus_word(addr24);
         }
         // Zorro-II autoconfig probe window.
         if (AUTOCONFIG_BASE..AUTOCONFIG_TOP).contains(&addr24) {
@@ -2026,20 +2043,24 @@ impl<C: Configuration> A1200Core<C> {
         Some(BusResponse::WriteAck)
     }
 
+    fn selects_gayle(&self, addr: u32) -> bool {
+        (0x00DA_0000..0x00DC_0000).contains(&addr)
+            || (addr == AGA_GAYLE_ID_PORT && self.gayle.has_ide())
+    }
+
     /// Gayle gate array window at `$DA0000-$DBFFFF`. IDE task-file
-    /// registers at `$DA0000-$DA3FFF` (Stage A: no drive — STATUS
-    /// reads $7F, others $FF) and the four Gayle control registers
-    /// at `$DA8000-$DABFFF`. Returns `None` for addresses outside
-    /// the Gayle window so subsequent dispatchers can claim them.
+    /// registers at `$DA0000-$DA3FFF` and the four Gayle control registers
+    /// at `$DA8000-$DABFFF`. A mounted drive also enables the
+    /// identification probe used by Kickstart at `$DE1000`.
     fn dispatch_gayle(&mut self, tx: &BusTransaction) -> Option<BusResponse> {
-        if !(0x00DA_0000..0x00DC_0000).contains(&tx.addr) {
+        if !self.selects_gayle(tx.addr) {
             return None;
         }
         Some(if tx.is_read {
             if tx.is_word {
-                BusResponse::Word(self.gayle.read_word(tx.addr))
+                BusResponse::Word(self.gayle.read_bus_word(tx.addr))
             } else {
-                BusResponse::Byte(self.gayle.read(tx.addr))
+                BusResponse::Byte(self.gayle.read_bus(tx.addr))
             }
         } else {
             if tx.is_word {
@@ -2347,7 +2368,7 @@ impl<C: Configuration> A1200Core<C> {
             agnus: self.agnus.clone(),
             copper: self.copper.clone(),
             denise: self.denise.clone(),
-            gayle: self.gayle.clone(),
+            gayle: self.gayle.register_state(),
             tick_count: self.tick_count,
             cck_phase: self.cck_phase,
             prev_vertb_level: self.prev_vertb_level,
@@ -2398,7 +2419,7 @@ impl<C: Configuration> A1200Core<C> {
         self.agnus = snap.agnus;
         self.copper = snap.copper;
         self.denise = snap.denise;
-        self.gayle = snap.gayle;
+        self.gayle = Gayle::from_register_state(snap.gayle);
         self.tick_count = snap.tick_count;
         self.cck_phase = snap.cck_phase;
         self.prev_vertb_level = snap.prev_vertb_level;
@@ -2540,6 +2561,9 @@ impl<C: Configuration> AmigaDriver for A1200Core<C> {
         self.paula.write_intena(0x7FFF);
         self.paula.write_intreq(0x7FFF);
         self.paula.write_adkcon(0x7FFF);
+        if self.gayle.has_ide() {
+            self.gayle.reset();
+        }
         if let Some(board) = self.autoconfig.as_mut() {
             board.reset();
         }
@@ -2804,6 +2828,14 @@ impl<C: Configuration> AmigaDriver for A1200Core<C> {
     }
 
     fn end_paula_ipl_tick(&mut self) {
+        if self.gayle.has_ide() {
+            // The task file completes on a board clock event. Gayle's INT2*
+            // shares Paula's PORTS input with CIA-A (A1200 service schematics).
+            self.gayle.service_ide();
+            if self.gayle.int2_pending() {
+                self.paula.raise(IntSource::Ports);
+            }
+        }
         let level = self.paula.compute_ipl();
         self.paula_ipl.end_system_tick(level);
     }
@@ -3083,6 +3115,75 @@ mod bus_plan_dispatch_tests {
             amiga.gayle_diagnostic_snapshot().registers.card_status,
             0x5A,
         );
+    }
+
+    #[test]
+    fn gayle_data_and_interrupt_reach_the_a1200_bus() {
+        let mut amiga = AmigaA1200::new(vec![0; 512 * 1024]);
+        amiga
+            .attach_read_only_ide(
+                vec![0; 512],
+                IdeGeometry {
+                    cylinders: 1,
+                    heads: 1,
+                    sectors: 1,
+                },
+            )
+            .expect("one sector");
+        let mut bus = |addr, is_read, is_word, data| {
+            amiga.dispatch_gayle(&BusTransaction {
+                addr,
+                is_read,
+                is_word,
+                data,
+            })
+        };
+        assert!(matches!(
+            bus(0xDAA000, false, false, 0x80),
+            Some(BusResponse::WriteAck)
+        ));
+        assert!(matches!(
+            bus(0xDA001C, false, false, 0xEC),
+            Some(BusResponse::WriteAck)
+        ));
+        assert!(matches!(
+            bus(0xDA1018, true, false, 0),
+            Some(BusResponse::Byte(0x80))
+        ));
+
+        amiga.end_paula_ipl_tick();
+        assert_eq!(amiga.intreq() & 0x0008, 0x0008);
+        assert_eq!(amiga.read_word(0xDA0000), 0x4000);
+        assert!(amiga.gayle.ide_irq_pending());
+
+        let mut bus = |addr, is_read, is_word, data| {
+            amiga.dispatch_gayle(&BusTransaction {
+                addr,
+                is_read,
+                is_word,
+                data,
+            })
+        };
+        assert!(matches!(
+            bus(0xDA001C, true, false, 0),
+            Some(BusResponse::Byte(0x58))
+        ));
+        assert!(matches!(
+            bus(0xDA0000, true, true, 0),
+            Some(BusResponse::Word(0x4000))
+        ));
+        assert!(matches!(
+            bus(0xDA0002, true, true, 0),
+            Some(BusResponse::Word(0x0100))
+        ));
+        assert!(matches!(
+            bus(0xDA9000, false, false, 0x7c),
+            Some(BusResponse::WriteAck)
+        ));
+        assert!(!amiga.gayle.ide_irq_pending());
+        amiga.paula.write_intreq(0x0008);
+        amiga.end_paula_ipl_tick();
+        assert_eq!(amiga.intreq() & 0x0008, 0);
     }
 
     #[test]
