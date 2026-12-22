@@ -32,6 +32,7 @@ locally; the workflow uses the same env-var contract.
 | Game Boy Blargg `cpu_instrs` | `emu198x-runtime-nintendo-game-boy` · `phase2_verification` | `EMU198X_GB_BLARGG_ROOT` | github.com/retrio/gb-test-roms at `c240dd7`, the 11 individual ROMs ([checksums](https://github.com/emu198x/nintendo-game-boy/blob/main/test-data/game-boy-cpu-instrs.sha256)) | No licence stated: **maintainer decision, private store only** | no |
 | Game Boy Mooneye acceptance | `emu198x-common-nintendo-game-boy` · `mooneye_dmg_acceptance_suite_passes` | `EMU198X_GB_MOONEYE_ROOT` | github.com/Gekkio/mooneye-test-suite at `8d742b9d55`, as built in c-sp/game-boy-test-roms v7.0 ([checksums](https://github.com/emu198x/nintendo-game-boy/blob/main/test-data/game-boy-mooneye.sha256)) | MIT | no |
 | Game Boy Mealybug DMG PPU | `emu198x-common-nintendo-game-boy` · `mealybug_dmg_ppu_gate` | `EMU198X_GB_MEALYBUG_ROOT` (`ppu/`) | github.com/mattcurrie/mealybug-tearoom-tests: ROMs as built in c-sp/game-boy-test-roms v7.0, reference pictures at `70e88fb` ([checksums](https://github.com/emu198x/nintendo-game-boy/blob/main/test-data/game-boy-mealybug.sha256)) | MIT | no |
+| Game Boy SameSuite | `emu198x-common-nintendo-game-boy` · `same_suite_passes_are_the_recorded_ones` | `EMU198X_GB_SAME_SUITE_ROOT` | github.com/LIJI32/SameSuite, as built in c-sp/game-boy-test-roms v7.0, without its Super Game Boy ROMs ([results and checksums](https://github.com/emu198x/nintendo-game-boy/blob/main/test-data/game-boy-same-suite.md)) | X11 | no |
 | Amiga accuracy fixtures | `runtime-commodore-amiga` · Test Kit video and programmable blanking gates | `EMU198X_AMIGA_TEST_KIT_V121_ADF`, `EMU198X_AMIGA_KICKSTART_{13,204,31_A1200}_ROM` | retained official Kickstart 1.3/2.04/3.1 dumps and upstream Amiga Test Kit v1.21; identities pinned by the registered reference manifests | Kickstart: **maintainer decision, private store only**; Test Kit: upstream licence and README included | official firmware; free AROS remains an additional lane |
 | Amiga boot goldens | `runtime-commodore-amiga` · `golden_matrix` | existing `~/.emu198x/{roms,media}/commodore-amiga/` layout | seven unchanged firmware/Workbench images pinned by `commodore/amiga/closure-assets-v1.json` | **maintainer decision, private store only** | A1000 bootstrap, Kickstart 1.3 and A1200 3.1; canonical A1000 Kickstart 1.2 disk included |
 | AltirraOS (800XL) | `emu198x-machine-atari-800xl` · `altirraos_boot` | `EMU198X_ROMS_ROOT` (joins `atari-800xl/`) | Avery Lee's XL/XE OS + Altirra BASIC, via atari800's vendored copy | all-permissive notice of its own — **not** the emulator's GPLv2; notice ships beside the ROMs | is firmware — a reimplemented Atari OS, not Atari's |
@@ -568,7 +569,7 @@ machine works without them, and it is what public CI and readers can use.
   `fuse-z80`, `lorenz-6502` (the Lorenz tarball includes the KERNAL),
   `z80test`, `spectrum-system-tests`, `zx-spectrum-tests`, `cpc-fixtures`,
   `vic20-survey`, `game-boy-blargg`, `game-boy-cpu-instrs`, `game-boy-mooneye`,
-  `game-boy-mealybug`.
+  `game-boy-mealybug`, `game-boy-same-suite`.
 
   Two carry firmware as well as cases: `z80test` ships the free
   (Amstrad-permissioned) 48K ROM the exerciser boots on, and
