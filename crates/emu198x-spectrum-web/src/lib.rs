@@ -9,12 +9,13 @@
 
 use emu198x_common_sinclair_zx_spectrum::snapshot::Snapshot;
 use emu198x_runtime_sinclair_zx_spectrum::{
-    DEFAULT_TAPE_AUTOLOAD_SLOT, SpectrumLiveAccess, SpectrumRuntimeKind,
-    SpectrumSessionQueryProvider, autoload_basic_tape,
+    DEFAULT_TAPE_AUTOLOAD_SLOT, LoadBasicError, Model, SpectrumLiveAccess, SpectrumRuntimeKind,
+    SpectrumSessionQueryProvider, autoload_basic_tape, load_basic_program_on_model_with_writer,
+    tap_key,
 };
 use emu198x_shell::{
-    ControlCommand, MachineTime, MediaTransportAction, MediaTransportCommand, ResetKind,
-    SessionDriver,
+    ControlCommand, FamilyRuntime, FirmwareImage, FirmwareSet, MachineTime, MediaTransportAction,
+    MediaTransportCommand, ResetKind, SessionDriver, SessionError,
 };
 use emu198x_web::WebMachine;
 
@@ -45,6 +46,123 @@ pub const BUNDLED_ROM: &[u8] = include_bytes!(env!("EMU198X_SPECTRUM_48K_ROM"));
 /// The browser's Spectrum: the generic host layer over the family runtime,
 /// answering the Spectrum's own query paths (`boot.detected` among them).
 pub type SpectrumWebMachine = WebMachine<SpectrumRuntimeKind, SpectrumSessionQueryProvider>;
+
+/// The models a page can build, by the id it names them with.
+///
+/// The ids are the native application's own `--model` ids. The 48K is the
+/// Issue 3 board the package has always built.
+pub const MODELS: [Model; 7] = [
+    Model::SpectrumIssue3Ram48kPal,
+    Model::Spectrum128KPal,
+    Model::SpectrumPlus2,
+    Model::SpectrumPlus2A,
+    Model::SpectrumPlus2B,
+    Model::SpectrumPlus3,
+    Model::Pentagon128,
+];
+
+/// One ROM page.
+const ROM_PAGE: usize = 0x4000;
+
+/// Builds the model `id` names from `rom`: its 16 KB ROM pages in order,
+/// joined into one image. That is one page for the 48K, two for the 128K and
+/// +2, and four for the +2A, +2B and +3. The Pentagon has two, and takes a
+/// TR-DOS ROM as an optional third.
+///
+/// # Errors
+///
+/// Returns a message for an id not in [`MODELS`] or an image of the wrong size.
+pub fn build_model(id: &str, rom: &[u8]) -> Result<(Model, SpectrumRuntimeKind), String> {
+    let model = MODELS
+        .into_iter()
+        .find(|model| model.variant_id() == id)
+        .ok_or_else(|| {
+            let known = MODELS.map(Model::variant_id).join(", ");
+            format!("unknown model {id:?}; expected one of {known}")
+        })?;
+    let sources = model.firmware_sources();
+    let full = sources.len() * ROM_PAGE;
+    let least = sources.iter().filter(|source| !source.optional).count() * ROM_PAGE;
+    if rom.len() != full && rom.len() != least {
+        return Err(format!(
+            "{} needs a {least}-byte ROM image, its 16 KB pages in order; got {} bytes",
+            model.display_name(),
+            rom.len()
+        ));
+    }
+    let mut firmware = FirmwareSet::new();
+    for (source, page) in sources.iter().zip(rom.chunks(ROM_PAGE)) {
+        firmware.push(FirmwareImage::new(source.id, page));
+    }
+    let runtime = SpectrumRuntimeKind::from_firmware(model, &firmware)
+        .map_err(|error| format!("building the {}: {error}", model.display_name()))?;
+    Ok((model, runtime))
+}
+
+/// Reads `length` bytes from `address` in a 16 KB RAM bank, whether or not
+/// the bank is paged in.
+///
+/// # Errors
+///
+/// Returns a message on a machine without banks, for a bank it does not have,
+/// or for a range that runs past the end of the bank.
+pub fn read_bank(
+    machine: &SpectrumWebMachine,
+    bank: u8,
+    address: u32,
+    length: u32,
+) -> Result<Vec<u8>, String> {
+    if address > 0x4000 || length > 0x4000 - address {
+        return Err("The range must fit within one bank, 0..16384.".to_owned());
+    }
+    let read = |offset| machine.runtime().read_ram_bank(bank, offset);
+    if read(0).is_none() {
+        return Err(format!("This machine has no RAM bank {bank}."));
+    }
+    Ok((address..address + length)
+        .filter_map(|offset| read(offset as u16))
+        .collect())
+}
+
+/// Installs a tokenised BASIC program in the editor `model` starts from.
+///
+/// # Errors
+///
+/// Returns the loader's boot and prompt errors.
+pub fn install_basic(
+    machine: &mut SpectrumWebMachine,
+    model: Model,
+    program: &format198x_sinclair_zx_spectrum_bas::BasicProgram,
+    run: bool,
+) -> Result<(), LoadBasicError> {
+    load_basic_program_on_model_with_writer(
+        machine,
+        model,
+        program,
+        run,
+        400,
+        |host, addr, byte| host.runtime_mut().write_basic_byte(addr, byte),
+    )
+    .map(drop)
+}
+
+/// Types RUN, without ENTER: one key on the 48K, the whole word on the
+/// machines whose editor spells keywords out.
+///
+/// # Errors
+///
+/// Returns the machine's error if it cannot run.
+pub fn type_run(machine: &mut SpectrumWebMachine, model: Model) -> Result<(), SessionError> {
+    let keys: &[&str] = if model.has_native_editor() {
+        &["r", "u", "n"]
+    } else {
+        &["r"]
+    };
+    for key in keys {
+        tap_key(machine, key)?;
+    }
+    Ok(())
+}
 
 /// Loads the tape in `tape-1` the way a person would from power-on: boot,
 /// type `LOAD ""`, press play. Returns the frames spent waiting for boot.

@@ -11,25 +11,23 @@
 //! is the one a lesson page can afford.
 
 use emu198x_runtime_sinclair_zx_spectrum::{
-    Model, SpectrumLiveAccess, SpectrumRuntimeKind, SpectrumSessionQueryProvider,
-    load_basic_program_with_writer, tap_key,
+    Model, SpectrumLiveAccess, SpectrumRuntimeKind, SpectrumSessionQueryProvider, tap_key,
 };
-use emu198x_shell::{
-    DebugPrimitives, FamilyRuntime, FirmwareImage, FirmwareSet, MediaKind, SessionDriver,
-};
+use emu198x_shell::{DebugPrimitives, MediaKind, SessionDriver};
 use emu198x_web::WebMachine;
 use wasm_bindgen::{Clamped, prelude::*};
 use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement, ImageData};
 
 use crate::{parse_snapshot, spectrum_key_name};
 
-/// Firmware id the 48K runtime expects for its ROM image.
-const ROM_ID: &str = "sinclair-zx-spectrum-48k-rom";
+/// The machine built when a page does not name one.
+const DEFAULT_MODEL: Model = Model::SpectrumIssue3Ram48kPal;
 
 /// A ZX Spectrum with optional canvas presentation.
 #[wasm_bindgen]
 pub struct Spectrum {
     machine: WebMachine<SpectrumRuntimeKind, SpectrumSessionQueryProvider>,
+    model: Model,
     presentation: Option<CanvasPresentation>,
     trace_screen_writes: Option<(u16, u16)>,
     routine_stop: Option<u16>,
@@ -71,9 +69,29 @@ impl Spectrum {
     ///
     /// Returns a JavaScript error if the ROM is not a valid 48K image or the
     /// canvas has no 2-D context.
-    #[allow(clippy::unused_async)]
     pub async fn create(canvas: HtmlCanvasElement, rom: Vec<u8>) -> Result<Spectrum, JsError> {
-        let mut spectrum = Self::create_headless(rom)?;
+        Self::create_model(canvas, DEFAULT_MODEL.variant_id(), rom).await
+    }
+
+    /// Builds the model `id` names, attached to `canvas`.
+    ///
+    /// The ids are `spectrum_issue3_48k` (the 48K `create` builds),
+    /// `spectrum_128k`, `spectrum_plus2`, `spectrum_plus2a`,
+    /// `spectrum_plus2b`, `spectrum_plus3` and `pentagon_128`. `rom` is the
+    /// machine's 16 KB ROM pages in order, joined into one image.
+    ///
+    /// # Errors
+    ///
+    /// Returns a JavaScript error for an unknown id, a ROM image of the wrong
+    /// size, or a canvas with no 2-D context.
+    #[allow(clippy::unused_async)]
+    #[wasm_bindgen(js_name = createModel)]
+    pub async fn create_model(
+        canvas: HtmlCanvasElement,
+        id: &str,
+        rom: Vec<u8>,
+    ) -> Result<Spectrum, JsError> {
+        let mut spectrum = Self::create_headless_model(id, rom)?;
 
         let context = canvas
             .get_context("2d")
@@ -96,15 +114,24 @@ impl Spectrum {
     /// Returns an error if the supplied firmware cannot build a 48K machine.
     #[wasm_bindgen(js_name = createHeadless)]
     pub fn create_headless(rom: Vec<u8>) -> Result<Spectrum, JsError> {
-        let mut firmware = FirmwareSet::new();
-        firmware.push(FirmwareImage::new(ROM_ID, &rom));
-        let mut runtime =
-            SpectrumRuntimeKind::from_firmware(Model::SpectrumIssue3Ram48kPal, &firmware)
-                .map_err(|error| JsError::new(&format!("building the 48K: {error}")))?;
+        Self::create_headless_model(DEFAULT_MODEL.variant_id(), rom)
+    }
+
+    /// Builds the model `id` names without a canvas, for a Web Worker. Takes
+    /// the same ids and ROM image as [`createModel`](Self::create_model).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for an unknown id or a ROM image of the wrong size.
+    #[wasm_bindgen(js_name = createHeadlessModel)]
+    pub fn create_headless_model(id: &str, rom: Vec<u8>) -> Result<Spectrum, JsError> {
+        let (model, mut runtime) =
+            crate::build_model(id, &rom).map_err(|error| JsError::new(&error))?;
         runtime.start_instruction_observation();
 
         Ok(Spectrum {
             machine: WebMachine::new_with_query_provider(runtime, SpectrumSessionQueryProvider),
+            model,
             presentation: None,
             trace_screen_writes: None,
             routine_stop: None,
@@ -330,7 +357,7 @@ impl Spectrum {
     }
 
     /// Installs a numbered BASIC listing directly into RAM and asks the ROM
-    /// to RUN it. Call on a fresh 48K; no tape is mounted or played.
+    /// to RUN it. Call on a fresh machine; no tape is mounted or played.
     ///
     /// # Errors
     /// Returns conversion, boot or editor-prompt errors.
@@ -338,18 +365,12 @@ impl Spectrum {
     pub fn run_basic(&mut self, source: &str) -> Result<(), JsError> {
         let program = format198x_sinclair_zx_spectrum_bas::tokenise_listing(source)
             .map_err(|error| JsError::new(&error.to_string()))?;
-        load_basic_program_with_writer(
-            &mut self.machine,
-            &program,
-            true,
-            400,
-            |host, addr, byte| host.runtime_mut().write_byte(addr, byte),
-        )
-        .map_err(|error| JsError::new(&error.to_string()))?;
+        crate::install_basic(&mut self.machine, self.model, &program, true)
+            .map_err(|error| JsError::new(&error.to_string()))?;
         Ok(())
     }
 
-    /// Installs machine code in a fresh 48K and calls it through the ROM's
+    /// Installs machine code in a fresh machine and calls it through the ROM's
     /// RANDOMIZE USR, with CLEAR reserving its RAM and a valid return stack.
     ///
     /// # Errors
@@ -361,21 +382,16 @@ impl Spectrum {
             .map_err(|error| JsError::new(&error))?;
         let program = format198x_sinclair_zx_spectrum_bas::tokenise_listing(&source)
             .map_err(|error| JsError::new(&error.to_string()))?;
-        load_basic_program_with_writer(
-            &mut self.machine,
-            &program,
-            false,
-            400,
-            |host, addr, byte| host.runtime_mut().write_byte(addr, byte),
-        )
-        .map_err(|error| JsError::new(&error.to_string()))?;
+        crate::install_basic(&mut self.machine, self.model, &program, false)
+            .map_err(|error| JsError::new(&error.to_string()))?;
         for (i, byte) in bytes.iter().enumerate() {
             self.machine
                 .runtime_mut()
-                .write_byte((origin as usize + i) as u16, *byte);
+                .write_basic_byte((origin as usize + i) as u16, *byte);
         }
         if let Some(stop) = self.routine_stop {
-            tap_key(&mut self.machine, "r").map_err(|error| JsError::new(&error.to_string()))?;
+            crate::type_run(&mut self.machine, self.model)
+                .map_err(|error| JsError::new(&error.to_string()))?;
             self.machine.queue_key("Enter", true);
             self.machine
                 .apply_pending_input()
@@ -452,7 +468,7 @@ impl Spectrum {
                 .start_memory_write_watch(address, length)
                 .map_err(JsError::new)?;
         }
-        tap_key(&mut self.machine, "r")
+        crate::type_run(&mut self.machine, self.model)
             .and_then(|()| tap_key(&mut self.machine, "enter"))
             .map_err(|error| JsError::new(&error.to_string()))?;
         self.machine
@@ -622,6 +638,19 @@ impl Spectrum {
         Ok((address..address + length)
             .map(|addr| self.machine.runtime().read_byte(addr as u16))
             .collect())
+    }
+
+    /// Reads a 16 KB RAM bank, whether or not it is paged in. `address` is
+    /// counted from the start of the bank. The latches themselves are
+    /// `query('paging.port_7ffd')`, `query('paging.port_1ffd')` and
+    /// `query('paging.locked')`.
+    ///
+    /// # Errors
+    /// Rejects a 48K, a bank the machine does not have, and ranges extending
+    /// beyond the bank.
+    #[wasm_bindgen(js_name = readBank)]
+    pub fn read_bank(&self, bank: u8, address: u32, length: u32) -> Result<Vec<u8>, JsError> {
+        crate::read_bank(&self.machine, bank, address, length).map_err(|error| JsError::new(&error))
     }
 
     #[wasm_bindgen(js_name = mediaSlots)]

@@ -1,10 +1,12 @@
 # @emu198x/zx-spectrum
 
-A cycle-accurate ZX Spectrum 48K for the browser. The same emulator core as the
+A cycle-accurate ZX Spectrum for the browser: the 48K by default, or a 128K,
++2, +2A, +2B, +3 or Pentagon 128 on ROMs you supply. The same emulator core as the
 native Emu198x application, compiled to WebAssembly — its output is checked
 pixel-for-pixel against the native build on every change.
 
-The 48K ROM travels inside the package, so a page needs no firmware of its own.
+The 48K ROM travels inside the package, so a page that uses the 48K needs no
+firmware of its own.
 
 ## Install
 
@@ -44,6 +46,8 @@ the browser will blur the pixels.
 |---|---|
 | `Spectrum.createBundled(canvas)` | Build a 48K on the ROM in this package. |
 | `Spectrum.create(canvas, rom)` | Build a 48K on a ROM you supply. |
+| `Spectrum.createModel(canvas, model, rom)` | Build another model on ROMs you supply. See [Choosing a model](#choosing-a-model). |
+| `readBank(bank, address, length)` | Read a 16 KB RAM bank, whether or not it is paged in. |
 | `tick(elapsedMs)` | Run elapsed real time and draw. Returns frames run. |
 | `loadSnapshot(bytes, format)` | Load a `.sna` or `.z80` snapshot. |
 | `load(slot, kind, bytes)` | Load media — for example a tape into `tape-1`. |
@@ -61,7 +65,7 @@ the browser will blur the pixels.
 | `mediaSlots()` | Slot names this machine accepts. |
 | `resize(width, height)` | Tell it the canvas changed size. |
 
-`createBundled` and `create` are async because the API keeps room for a GPU
+`createBundled`, `create` and `createModel` are async because the API keeps room for a GPU
 renderer, which needs an adapter.
 
 Keys are mapped from `KeyboardEvent.code`, the physical key, so a learner on an
@@ -69,6 +73,33 @@ AZERTY or Dvorak layout presses the key that sits where the Spectrum's does.
 Shift reaches `CapsShift`; Control and Alt reach `SymbolShift`. Cursor keys
 expand to the chord the hardware actually uses — the Spectrum has no cursor
 keys, and `Up` is `CapsShift`+`7`.
+
+## Choosing a model
+
+`createModel(canvas, model, rom)` and `createHeadlessModel(model, rom)` build
+the model you name. `rom` is that machine's 16 KB ROM pages in order, joined
+into one image. Only the 48K's ROM is in the package.
+
+| Model | `rom` |
+|---|---|
+| `spectrum_issue3_48k` | 16 KB. The machine `create` builds. |
+| `spectrum_128k`, `spectrum_plus2` | 32 KB |
+| `pentagon_128` | 32 KB, or 48 KB with a TR-DOS ROM last |
+| `spectrum_plus2a`, `spectrum_plus2b`, `spectrum_plus3` | 64 KB |
+
+`runBasic` and `runCode` work on all of them except the Pentagon. On the
+others they start the program from 128 BASIC or +3 BASIC. Anything they place
+at `$C000` or above goes in bank 0, which is the bank BASIC runs with.
+
+To check what a paging program did:
+
+- `query('paging.port_7ffd')` is the value the `$7FFD` latch holds, and
+  `query('paging.port_1ffd')` the same for `$1FFD` on the +2A, +2B and +3. A
+  write made while paging is locked never reaches the latch.
+- `query('paging.locked')` says whether paging is locked until a reset.
+- `readBank(3, 0, 16)` reads the first 16 bytes of bank 3, whatever is at
+  `$C000`.
+- `query('ay')` returns the sound chip's registers.
 
 ## ROM copyright
 
