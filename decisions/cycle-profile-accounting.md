@@ -341,7 +341,7 @@ omit `static_comparison`, preserving the prior report shape.
 Use Asm198x with `--listing-json` support (fixture generated with 0.0.57):
 
 ```sh
-asm198x --dialect pasmo --listing-json=test-data/sinclair/zx-spectrum/routine-profile/calls.listing.json test-data/sinclair/zx-spectrum/routine-profile/calls.asm -o /tmp/calls.bin
+asm198x --dialect pasmonext --cpu z80 --listing-json=test-data/sinclair/zx-spectrum/routine-profile/calls.listing.json test-data/sinclair/zx-spectrum/routine-profile/calls.asm -o /tmp/calls.bin
 cmp /tmp/calls.bin test-data/sinclair/zx-spectrum/routine-profile/calls.bin
 cargo test -p runtime-sinclair-zx-spectrum --test routine_cycle_profile asm_listing_compares_execution_weighted_exclusive_costs_in_script_and_mcp
 ```

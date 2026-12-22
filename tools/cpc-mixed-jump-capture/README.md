@@ -16,7 +16,7 @@ interrupts enabled on entry, as in the normal BASIC environment.
 The assembly and BASIC loader describe the same bytes. To rebuild:
 
 ```sh
-asm198x --dialect pasmo jp-nop.asm -o jp-nop.bin
+asm198x --dialect pasmonext --cpu z80 jp-nop.asm -o jp-nop.bin
 ```
 
 ## Capture

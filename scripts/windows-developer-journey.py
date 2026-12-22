@@ -297,8 +297,8 @@ def main() -> None:
         asm = binaries['asm198x']
         run('basic', [binaries['build198x'], 'basic', str(source / 'loader.bas'), '--machine', 'sinclair-zx-spectrum', '-o', str(build / 'meteor.tap'), '--name', 'meteor'], args.work)
         for name, filename in [('screen', 'screen.asm'), ('storm', 'meteor-storm.asm')]:
-            run(name, [asm, '--dialect', 'pasmo', '--cpu', 'z80', '--tap', str(source / filename), '-o', name], build)
-        run('raw-code', [asm, '--dialect', 'pasmo', '--cpu', 'z80', '--sym=storm.sym', str(source / 'meteor-storm.asm'), '-o', 'program.bin'], build)
+            run(name, [asm, '--dialect', 'pasmonext', '--cpu', 'z80', '--tap', str(source / filename), '-o', name], build)
+        run('raw-code', [asm, '--dialect', 'pasmonext', '--cpu', 'z80', '--sym=storm.sym', str(source / 'meteor-storm.asm'), '-o', 'program.bin'], build)
         symbols = {m[1]: int(m[2], 16) for line in (build / 'storm.sym').read_text(encoding='utf-8').splitlines() if (m := re.fullmatch(r'(\w+) = \$([0-9a-fA-F]+)', line))}
         code = (build / 'program.bin').read_bytes()
         data = b''.join((build / name).read_bytes() for name in ['meteor.tap', 'screen', 'storm'])
@@ -344,7 +344,7 @@ def main() -> None:
             raise ValueError('Source-debug session differs from retained task')
         session = debug / 'session.json'
         session.write_bytes(session_bytes)
-        run('debug-asm', [asm, '--dialect', 'pasmo', '--cpu', 'z80', '--tapbas', '--debug', '--message-format=json', 'first-program.asm', '-o', 'first-program.tap'], debug)
+        run('debug-asm', [asm, '--dialect', 'pasmonext', '--cpu', 'z80', '--tapbas', '--debug', '--message-format=json', 'first-program.asm', '-o', 'first-program.tap'], debug)
         observed = json.loads(run('debug-runtime', [binaries['emu198x-spectrum'], '--machine', 'spectrum_issue3_48k', '--rom', str(args.firmware), '--script', str(session)], debug, timeout=120))
         check_source_debug(debug, observed)
         bad = copy.deepcopy(observed)
