@@ -76,13 +76,14 @@ numerically greater than VSTOP is therefore event history, not a circular
 range that is automatically active near the top of the field.
 
 When VSTOP or revision-specific hard force-off closes an active
-original-Agnus DDF run before an ordinary or fixed terminal endpoint has
-been requested, it sets the existing current-line run-abort latch. The
-observed DDFSTRT remains the frozen display-phase origin, but it owns no
-further bitplane slots. A later VSTART can reopen vertical eligibility but
-cannot resume that stale run. A genuinely later DDFSTRT comparator may
-replace the old origin and establish a fresh run when DMA, vertical
-eligibility and the horizontal hard-start permission all admit it.
+original-Agnus DDF run before a terminal endpoint has been requested,
+it sets the current-line run-abort latch. The observed DDFSTRT remains
+the display-phase origin. The connected DMA sequencer owns retirement
+of the active unit and its remaining requests. The board uses that
+sequencer's slot plan through reservation, address and service.
+A later VSTART can reopen vertical eligibility. Original Agnus needs a
+new DDFSTRT match to start another run, with DMA and the hard-start
+gate both enabled.
 
 The enhanced-chipset wrappers serialize the shared inner OCS field because
 it is part of the nested postcard layout, but do not consume it. Fat Agnus,
@@ -92,6 +93,24 @@ Tests observe current-line writes after an eight-CCK settling interval and
 future DDF activity eight CCKs after its comparator. This bounds the
 eventual state without claiming zero write latency or an exact trigger
 cell.
+
+## Connected low-resolution fetch tail
+
+The pinned vAmigaTS `onoff1` program by Dirk W. Hoffmann writes
+`DIWSTOP` after Copper WAIT `$8671/$FFFE`. The PAL A500 OCS, A500 ECS,
+and A1200 photographs constrain the visible end of that run. The
+photographs do not expose the internal slot or memory-service clock.
+
+In the ROM-free board test based on that write, the vertical latch closes
+at Agnus `hpos=$76` when observed at board CCK phase 1. The single DMA
+plan reserves plane 1 at `$79`, samples its address at `$7A`, services
+memory and queues the payload at `$7B`, and delivers the word at `$7C`.
+These are the emulator's stage coordinates. The earlier `$77` estimate in
+issue #2753 is not used as a stage timestamp. The final service advances
+the plane pointer by one word with no terminal modulo, and there is no
+following request. A close already active on line entry admits no unit.
+The 8372A control reopens its DDF gate and starts a fresh run, whose final
+word applies the normal modulo.
 
 ## Save-state compatibility
 
@@ -125,7 +144,7 @@ and
 This decision does not define:
 
 - exact `DIWSTRT` or `DIWSTOP` write latency;
-- the final in-flight bitplane fetch or exact pixel cutoff;
+- the exact pixel cutoff and fetch tails in other fetch modes;
 - whether already-fetched or manually written BPLDAT remains visible after
   vertical close;
 - vertical close after a terminal fetch endpoint is already pending;
