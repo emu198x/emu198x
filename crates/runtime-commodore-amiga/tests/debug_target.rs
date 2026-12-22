@@ -58,6 +58,25 @@ fn debug_surface_works_on_68000() {
     assert!(ticks > 0, "stepping consumed cycles");
 }
 
+/// The 68000 keeps the high byte of a word at the lower address, so a scripted
+/// word lands as the program would read it.
+#[test]
+fn poke_word_is_big_endian() {
+    for model in [Model::A500OcsPal, Model::A500PlusEcsPal, Model::A1200AgaPal] {
+        let mut runtime = AmigaRuntimeKind::blank(model);
+        let dbg = runtime.debug_target_mut().expect("debug target");
+        // CIA-A port A bit 0 low takes the ROM overlay off chip RAM.
+        dbg.poke(0x00BF_E201, 0x03);
+        dbg.poke(0x00BF_E001, 0x00);
+        dbg.poke_word(0x0001_0010, 0x1234);
+        assert_eq!(
+            (dbg.peek(0x0001_0010), dbg.peek(0x0001_0011)),
+            (0x12, 0x34),
+            "{model:?}"
+        );
+    }
+}
+
 #[test]
 fn debug_step_on_multi_edge_cpu_crosses_exactly_one_boundary() {
     let mut runtime = AmigaRuntimeKind::blank(Model::A1200AgaPal);
