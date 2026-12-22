@@ -30,6 +30,7 @@ pub use denise::{Denise, DeniseEcs, FB_HEIGHT, FB_WIDTH};
 pub use emu198x_commodore_amiga_autoconfig::{AutoconfigBoard, AutoconfigState};
 pub use emu198x_commodore_denise_ecs::DeniseEcsBlankingStages;
 pub use emu198x_commodore_gary::{ChipSelect, Gary};
+use emu198x_commodore_gayle::GayleRegisterState;
 pub use emu198x_commodore_gayle::{Gayle, GayleDiagnosticSnapshot};
 use emu198x_commodore_paula_8364::bits::{
     POTGOR_BTN_PORT0_MIDDLE, POTGOR_BTN_PORT0_RIGHT, POTGOR_BTN_PORT1_MIDDLE,
@@ -402,7 +403,7 @@ pub struct AmigaEcsSnapshot {
     agnus: AgnusEcs,
     copper: Copper,
     denise: Denise,
-    gayle: Option<Gayle>,
+    gayle: Option<GayleRegisterState>,
     tick_count: u64,
     cck_phase: u8,
     prev_vertb_level: bool,
@@ -2285,7 +2286,7 @@ impl<C: Configuration> EcsCore<C> {
             agnus: self.agnus.clone(),
             copper: self.copper.clone(),
             denise: self.denise.clone(),
-            gayle: self.gayle.clone(),
+            gayle: self.gayle.as_ref().map(Gayle::register_state),
             tick_count: self.tick_count,
             cck_phase: self.cck_phase,
             prev_vertb_level: self.prev_vertb_level,
@@ -2338,7 +2339,7 @@ impl<C: Configuration> EcsCore<C> {
         self.agnus = snap.agnus;
         self.copper = snap.copper;
         self.denise = snap.denise;
-        self.gayle = snap.gayle;
+        self.gayle = snap.gayle.map(Gayle::from_register_state);
         self.tick_count = snap.tick_count;
         self.cck_phase = snap.cck_phase;
         self.prev_vertb_level = snap.prev_vertb_level;

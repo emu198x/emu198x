@@ -211,6 +211,11 @@ pub trait AmigaMachine {
         *self = Self::build(firmware, config);
     }
 
+    /// Whether the machine has IDE media outside the saved-state layout.
+    fn has_ide_media(&self) -> bool {
+        false
+    }
+
     /// Advance the machine by one tick (master / 4 = half-CCK).
     fn tick(&mut self);
 
@@ -2312,6 +2317,16 @@ impl<C: A1200Configuration> AmigaMachine for A1200Core<C> {
         crate::runtime::build_amiga_a1200(config, firmware)
     }
 
+    fn has_ide_media(&self) -> bool {
+        self.gayle_diagnostic_snapshot().ide.drive_attached
+    }
+
+    fn rebuild(&mut self, firmware: &[u8], config: AmigaConfig) {
+        let mut rebuilt = Self::build(firmware, config);
+        rebuilt.remount_ide_from(self);
+        *self = rebuilt;
+    }
+
     fn tick(&mut self) {
         A1200Core::<C>::tick(self);
     }
@@ -2555,6 +2570,33 @@ pub enum AmigaRuntimeKind {
 }
 
 impl AmigaRuntimeKind {
+    /// Mount the 2 MiB read-only IDE data-disk profile on a PAL A1200.
+    pub fn mount_read_only_hdf(
+        &mut self,
+        image: Vec<u8>,
+    ) -> Result<(), emu198x_shell::MachineError> {
+        let Self::AgaPal(runtime) = self else {
+            return Err(emu198x_shell::MachineError::InvalidMedia {
+                slot: "ide-0".into(),
+                reason: "read-only HDF requires a PAL A1200".into(),
+            });
+        };
+        // This is the Build198x qualification geometry. The ROM reads the RDB
+        // and mounts the filesystem through the same ATA port as user data.
+        let geometry = common_commodore_amiga_aga::IdeGeometry {
+            cylinders: 128,
+            heads: 1,
+            sectors: 32,
+        };
+        runtime
+            .machine_mut()
+            .attach_read_only_ide(image, geometry)
+            .map_err(|_| emu198x_shell::MachineError::InvalidMedia {
+                slot: "ide-0".into(),
+                reason: "expected a 2 MiB raw HDF (128 cylinders, 1 head, 32 sectors)".into(),
+            })
+    }
+
     /// This runtime's save in the version-68 layout; see
     /// [`AmigaRuntime::snapshot_in_v68_layout`].
     #[doc(hidden)]

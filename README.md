@@ -181,6 +181,13 @@ cargo run --release -p emu198x-msx -- --bios ~/.emu198x/roms/microsoft-msx/msx.r
 cargo run --release -p emu198x-atari-800xl -- --mcp
 ```
 
+To use a read-only IDE data disk while booting a PAL A1200 from Workbench,
+add `--hdf qualify.hdf` to the Amiga command above. The supported raw HDF
+profile is 2 MiB with 128 cylinders, 1 head and 32 sectors per track. Use
+the [Build198x qualification recipe](https://github.com/build198x/build198x/blob/main/docs/amiga-hdf.md)
+to create the image. AmigaOS mounts the partition through Gayle and rejects
+writes. Save and load state require restarting without the HDF attached.
+
 ## ROMs and software
 
 Emu198x does not ship commercial firmware, ROMs, disks, tapes, or cartridges. Provide your own lawful dumps or licensed copies. Legal availability varies by platform:

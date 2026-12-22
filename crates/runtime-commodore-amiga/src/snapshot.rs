@@ -208,9 +208,20 @@ struct SnapshotEnvelopeV68<M: AmigaMachine> {
     audio_filter_history: crate::audio_filter::AudioFilterHistory,
 }
 
+// Gayle's serialized layout predates the ATA device and media.
+fn check_ide<M: AmigaMachine>(runtime: &AmigaRuntime<M>) -> Result<(), MachineError> {
+    if runtime.machine().has_ide_media() {
+        return Err(MachineError::InvalidSnapshot {
+            reason: "save states are unavailable while a read-only HDF is mounted".into(),
+        });
+    }
+    Ok(())
+}
+
 /// Encode a runtime as postcard bytes. Caller-side error type is
 /// [`MachineError::InvalidSnapshot`] with the postcard reason.
 pub(crate) fn encode<M: AmigaMachine>(runtime: &AmigaRuntime<M>) -> Result<Vec<u8>, MachineError> {
+    check_ide(runtime)?;
     let mut floppy_bytes: [Option<Vec<u8>>; MAX_DRIVES] = Default::default();
     let mut floppy_writable = [false; MAX_DRIVES];
     for unit in 0..MAX_DRIVES {
@@ -290,6 +301,7 @@ pub(crate) fn decode<M: AmigaMachine>(
     runtime: &mut AmigaRuntime<M>,
     bytes: &[u8],
 ) -> Result<(), MachineError> {
+    check_ide(runtime)?;
     // Read the leading version varint before deserializing the versioned
     // machine payload. A schema change can otherwise fail inside postcard
     // before the explicit version check gets a chance to explain it.
@@ -634,6 +646,29 @@ mod tests {
 
     use super::*;
     use crate::{AmigaA500PlusPalRuntime, AmigaA1200PalRuntime, AmigaLiveAccess, Model};
+
+    #[test]
+    fn mounted_pal_a1200_hdf_survives_hard_reset_and_rejects_save_states() {
+        use crate::AmigaRuntimeKind;
+        use emu198x_shell::{MachineCore, ResetKind};
+
+        let mut runtime = AmigaRuntimeKind::blank(Model::A1200AgaPal);
+        let old_state = runtime.snapshot().expect("unmounted snapshot");
+        runtime
+            .mount_read_only_hdf(vec![0; 2 * 1024 * 1024])
+            .expect("valid HDF size");
+
+        for error in [
+            runtime.snapshot().expect_err("mounted save"),
+            runtime.restore(&old_state).expect_err("mounted restore"),
+        ] {
+            assert!(
+                matches!(error, MachineError::InvalidSnapshot { reason } if reason.contains("while a read-only HDF is mounted"))
+            );
+        }
+        runtime.reset(ResetKind::Hard);
+        assert!(runtime.snapshot().is_err());
+    }
 
     #[test]
     fn all_denise_variants_restore_pending_strobe_and_half_cck_counter_commit() {
