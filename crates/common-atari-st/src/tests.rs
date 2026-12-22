@@ -97,6 +97,16 @@ fn supervisor_io_and_bus_errors_follow_the_stf_map() {
     );
     assert_eq!(machine.read(0xFF_FA00, false, true), None, "MFP even byte");
 
+    // TOS 1.02's search for the Mega ST's clock: no fault, and no clock.
+    machine
+        .write(0xFF_FC3B, false, 9, true)
+        .expect("absent clock");
+    machine
+        .write(0xFF_FC25, false, 0x0A, true)
+        .expect("absent clock");
+    let read_back = machine.read(0xFF_FC25, false, true).expect("absent clock");
+    assert_ne!(read_back & 0x0F, 0x0A, "nothing holds the pattern");
+
     machine
         .write(0xFF_8240, true, 0x0777, true)
         .expect("palette");

@@ -874,6 +874,7 @@ impl AtariSt {
                 // The ACIAs answer on the high byte lane.
                 return Some(u16::from(value) << 8 | 0xFF);
             }
+            0xFF_FC20..=0xFF_FC3F => return Some(0xFFFF), // no clock; see `io_write`
             _ => {}
         }
         // The GLUE/MMU's byte registers and the void ones around them. A
@@ -970,6 +971,11 @@ impl AtariSt {
                 }
                 return Some(());
             }
+            // The Mega ST's clock, which these machines lack. The access still
+            // completes: TOS 1.02 looks for the clock by writing a pattern
+            // here and reading it back, with no bus-error handler in place
+            // ($FC4C0C in the UK ROM).
+            0xFF_FC20..=0xFF_FC3F => return Some(()),
             _ => {}
         }
         let lanes: &[(u16, u8)] = if is_word {
