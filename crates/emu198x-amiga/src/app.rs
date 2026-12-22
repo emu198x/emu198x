@@ -43,6 +43,7 @@ pub struct Amiga {
     pub kickstart: Option<PathBuf>,
     pub disk: Option<PathBuf>,
     pub hdf: Option<PathBuf>,
+    pub hdf_writable: bool,
     /// Disks for DF1 to DF3 (`--disk1` to `--disk3`); each fits its drive.
     pub external_disks: [Option<PathBuf>; 3],
     /// Drives to fit, DF0 included, whether or not they hold a disk.
@@ -61,6 +62,7 @@ impl Default for Amiga {
             kickstart: None,
             disk: None,
             hdf: None,
+            hdf_writable: false,
             external_disks: [None, None, None],
             drives: None,
             drive_sounds: false,
@@ -116,14 +118,23 @@ impl Amiga {
     }
 
     pub(crate) fn load_hdf(&self, runtime: &mut AmigaRuntimeKind) -> Result<(), LaunchError> {
-        if let Some(path) = &self.hdf {
-            let bytes = std::fs::read(path)
-                .map_err(|err| format!("failed to read HDF {}: {err}", path.display()))?;
-            runtime
-                .mount_read_only_hdf(bytes)
-                .map_err(|err| err.to_string())?;
+        let Some(path) = &self.hdf else {
+            return if self.hdf_writable {
+                Err(LaunchError::Usage(
+                    "--hdf-writable requires --hdf PATH".into(),
+                ))
+            } else {
+                Ok(())
+            };
+        };
+        let bytes = std::fs::read(path)
+            .map_err(|err| format!("failed to read HDF {}: {err}", path.display()))?;
+        if self.hdf_writable {
+            runtime.mount_writable_hdf(bytes)
+        } else {
+            runtime.mount_read_only_hdf(bytes)
         }
-        Ok(())
+        .map_err(|err| err.to_string().into())
     }
 
     /// Every disk named on the command line, with the slot it goes in.
@@ -167,7 +178,8 @@ impl MachineApp for Amiga {
     --disk1 PATH         insert an ADF into DF1:, fitting that drive
     --disk2 PATH         insert an ADF into DF2:, fitting that drive
     --disk3 PATH         insert an ADF into DF3:, fitting that drive
-    --hdf PATH           attach a read-only 2 MiB raw HDF on the PAL A1200
+    --hdf PATH           attach a 2 MiB raw HDF on the PAL A1200
+    --hdf-writable       allow guest IDE writes in memory (requires --hdf)
     --drives N           fit N drives, DF0 included, even if empty (1-4)
     --drive-sounds       mix mechanical floppy sounds into playback and captures
     --wait-for-boot N    run up to N frames until boot.detected is true (headless)
@@ -211,6 +223,7 @@ impl MachineApp for Amiga {
             }
             "--disk" => self.disk = Some(args.path(flag)?),
             "--hdf" => self.hdf = Some(args.path(flag)?),
+            "--hdf-writable" => self.hdf_writable = true,
             "--disk1" => self.external_disks[0] = Some(args.path(flag)?),
             "--disk2" => self.external_disks[1] = Some(args.path(flag)?),
             "--disk3" => self.external_disks[2] = Some(args.path(flag)?),

@@ -676,6 +676,18 @@ pub fn profile_for(model: Model) -> MachineProfile {
     // is the unit `native_frame_ticks` counts, so it is the rate the
     // recording-fps derivation needs. See the `profile_for` doc comment.
     let tick_hz = cck_hz.saturating_mul(2);
+    let mut capabilities = CapabilitySet::with_all([
+        known_capability(emu198x_shell::capability::ids::AUDIO_OUTPUT),
+        known_capability("keyboard-input"),
+        known_capability("memory-watch"),
+        known_capability("scripted-input"),
+        known_capability("variant-switch"),
+    ]);
+    if model == Model::A1200AgaPal {
+        capabilities.insert(known_capability(
+            emu198x_shell::capability::ids::MEDIA_EXPORT,
+        ));
+    }
     MachineProfile {
         machine_id: match model {
             Model::A500PlusEcsPal => MachineId::from("commodore-amiga-a500-plus-pal"),
@@ -733,13 +745,7 @@ pub fn profile_for(model: Model) -> MachineProfile {
                 )
             })
             .collect(),
-        capabilities: CapabilitySet::with_all([
-            known_capability(emu198x_shell::capability::ids::AUDIO_OUTPUT),
-            known_capability("keyboard-input"),
-            known_capability("memory-watch"),
-            known_capability("scripted-input"),
-            known_capability("variant-switch"),
-        ]),
+        capabilities,
     }
 }
 
