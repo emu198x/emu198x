@@ -50,6 +50,10 @@ impl DebugPrimitives for AmigaRuntimeKind {
         self.poke_byte(addr, value);
     }
 
+    fn dbg_poke_word(&mut self, addr: u32, value: u16) {
+        self.poke_word(addr, value);
+    }
+
     fn dbg_cpu_state(&self) -> Value {
         // Full 68k register file + exception state pushed down from the
         // old bespoke `query_cpu` MCP tool (#456): individual D0-D7 /

@@ -32,6 +32,10 @@ impl DebugPrimitives for NeoGeoRuntime {
         self.update_rgba_framebuffer();
     }
 
+    fn dbg_poke_word(&mut self, addr: u32, value: u16) {
+        self.dbg_poke_bytes(addr, &value.to_be_bytes());
+    }
+
     fn dbg_cpu_state(&self) -> Value {
         let Some(m) = self.machine.as_ref() else {
             return json!({});
@@ -130,5 +134,13 @@ mod tests {
         rt.poke(0x10_0010, 0x99);
         assert_eq!(rt.peek(0x10_0010), 0x99);
         assert_eq!(rt.peek(0xFF10_0010), 0x99, "the bus is 24 bits");
+    }
+
+    /// The 68000 keeps the high byte of a word at the lower address.
+    #[test]
+    fn poke_word_is_big_endian() {
+        let mut rt = runtime_with_program(&[0x60FE]);
+        rt.poke_word(0x10_0010, 0x1234);
+        assert_eq!((rt.peek(0x10_0010), rt.peek(0x10_0010 + 1)), (0x12, 0x34));
     }
 }
