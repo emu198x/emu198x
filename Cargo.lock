@@ -1113,9 +1113,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-commodore-gayle"
-version = "0.1.4"
+version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4d40d79cfb226aef233de8513f6b9061ca24c98be68250f56e5defb1c330cb86"
+checksum = "0123b2c3e6d3013b10ed6d93d55888f20b0676f948b8faa78b9282550e576ca3"
 dependencies = [
  "serde",
 ]

@@ -29,7 +29,9 @@ pub use denise::{Denise, FB_HEIGHT, FB_WIDTH};
 pub use emu198x_commodore_amiga_autoconfig::{AutoconfigBoard, AutoconfigState};
 pub use emu198x_commodore_gary::{ChipSelect, Gary};
 use emu198x_commodore_gayle::{AGA_GAYLE_ID_PORT, GayleRegisterState};
-pub use emu198x_commodore_gayle::{Gayle, GayleDiagnosticSnapshot, IdeGeometry, InvalidIdeImage};
+pub use emu198x_commodore_gayle::{
+    Gayle, GayleDiagnosticSnapshot, GayleIdeState, IdeGeometry, InvalidIdeImage,
+};
 use emu198x_commodore_paula_8364::bits::{
     POTGOR_BTN_PORT0_MIDDLE, POTGOR_BTN_PORT0_RIGHT, POTGOR_BTN_PORT1_MIDDLE,
     POTGOR_BTN_PORT1_RIGHT,
@@ -865,6 +867,32 @@ impl<C: Configuration> A1200Core<C> {
         geometry: IdeGeometry,
     ) -> Result<(), InvalidIdeImage> {
         self.gayle.attach_read_only_ide(bytes, geometry)
+    }
+
+    /// Attach an image whose guest writes stay in memory.
+    pub fn attach_writable_ide(
+        &mut self,
+        bytes: Vec<u8>,
+        geometry: IdeGeometry,
+    ) -> Result<(), InvalidIdeImage> {
+        self.gayle.attach_writable_ide(bytes, geometry)
+    }
+
+    /// Export committed bytes from a writable image with no write in flight.
+    #[must_use]
+    pub fn export_writable_ide(&self) -> Option<&[u8]> {
+        self.gayle.export_writable_ide()
+    }
+
+    /// Capture the IDE transport and media independently of the board snapshot.
+    #[must_use]
+    pub fn ide_snapshot(&self) -> Option<GayleIdeState> {
+        self.gayle.ide_state()
+    }
+
+    /// Restore the IDE transport and media after restoring the board registers.
+    pub fn restore_ide_snapshot(&mut self, state: GayleIdeState) -> Result<(), InvalidIdeImage> {
+        self.gayle.restore_ide_state(Some(state))
     }
 
     /// Move mounted IDE media to a freshly rebuilt board, resetting its task file.

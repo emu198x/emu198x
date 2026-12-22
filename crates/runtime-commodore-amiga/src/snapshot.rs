@@ -15,12 +15,13 @@
 use emu198x_shell::{MachineError, MachineTime};
 use serde::{Deserialize, Serialize};
 
-use crate::AmigaConfig;
 use crate::runtime::AmigaRuntime;
-use crate::variants::AmigaMachine;
+use crate::variants::{AmigaMachine, HDF_GEOMETRY};
+use crate::{AmigaConfig, Model};
 use common_commodore_amiga::BlitterInterruptStage;
 use common_commodore_amiga::c1_sync::{C1BusSync, EnvelopeCarriesC1Sync};
 use common_commodore_amiga::paula_ipl::PaulaIplStage;
+use emu198x_commodore_gayle::GayleIdeState;
 use emu198x_peripheral_commodore_amiga_floppy::MAX_DRIVES;
 use motorola_68000::bus::BusStatus;
 use motorola_68000::interrupt_sample::InterruptLevelHistory;
@@ -83,7 +84,10 @@ use motorola_68000::interrupt_sample::InterruptLevelHistory;
 // Version 78 appends the 68000's interrupt level history: the level of each
 // of the last ten clocks, and how far back the current instruction takes
 // it. Older saves restore with an empty history.
-const SNAPSHOT_VERSION: u32 = 78;
+// Version 79 appends Gayle's IDE image and task file when a disk is mounted.
+// With an empty IDE slot we still write the version-78 layout.
+const SNAPSHOT_VERSION: u32 = 79;
+const INTERRUPT_HISTORY_TAIL: u32 = 78;
 /// The version that first appended the display gate delay.
 const DISPLAY_GATE_TAIL: u32 = 77;
 /// The version that first appended the blitter interrupts in flight.
@@ -208,11 +212,10 @@ struct SnapshotEnvelopeV68<M: AmigaMachine> {
     audio_filter_history: crate::audio_filter::AudioFilterHistory,
 }
 
-// Gayle's serialized layout predates the ATA device and media.
-fn check_ide<M: AmigaMachine>(runtime: &AmigaRuntime<M>) -> Result<(), MachineError> {
-    if runtime.machine().has_ide_media() {
+fn validate_hdf_profile(model: Model, ide: &GayleIdeState) -> Result<(), MachineError> {
+    if model != Model::A1200AgaPal || ide.geometry() != HDF_GEOMETRY {
         return Err(MachineError::InvalidSnapshot {
-            reason: "save states are unavailable while a read-only HDF is mounted".into(),
+            reason: "HDF state requires the 2 MiB PAL A1200 IDE profile".into(),
         });
     }
     Ok(())
@@ -221,14 +224,21 @@ fn check_ide<M: AmigaMachine>(runtime: &AmigaRuntime<M>) -> Result<(), MachineEr
 /// Encode a runtime as postcard bytes. Caller-side error type is
 /// [`MachineError::InvalidSnapshot`] with the postcard reason.
 pub(crate) fn encode<M: AmigaMachine>(runtime: &AmigaRuntime<M>) -> Result<Vec<u8>, MachineError> {
-    check_ide(runtime)?;
+    let ide = runtime.machine().ide_snapshot();
+    if let Some(ide) = &ide {
+        validate_hdf_profile(runtime.model(), ide)?;
+    }
     let mut floppy_bytes: [Option<Vec<u8>>; MAX_DRIVES] = Default::default();
     let mut floppy_writable = [false; MAX_DRIVES];
     for unit in 0..MAX_DRIVES {
         (floppy_bytes[unit], floppy_writable[unit]) = runtime.floppy_media(unit);
     }
     let envelope = SnapshotEnvelopeV68::<M> {
-        version: SNAPSHOT_VERSION,
+        version: if ide.is_some() {
+            SNAPSHOT_VERSION
+        } else {
+            INTERRUPT_HISTORY_TAIL
+        },
         config: runtime.config(),
         time: runtime.time_value(),
         machine: runtime.machine().snapshot_state(),
@@ -253,7 +263,7 @@ pub(crate) fn encode<M: AmigaMachine>(runtime: &AmigaRuntime<M>) -> Result<Vec<u
     let b_shift = BShiftTail::from_latch(M::snapshot_blitter_b_shift_latch(&envelope.machine));
     let sprite_enable = M::snapshot_sprite_enable_history(&envelope.machine);
     in_body_layout(|| {
-        postcard::to_allocvec(&(
+        let bytes = postcard::to_allocvec(&(
             &envelope,
             tail,
             ersy_beam_readback,
@@ -263,7 +273,11 @@ pub(crate) fn encode<M: AmigaMachine>(runtime: &AmigaRuntime<M>) -> Result<Vec<u
             M::snapshot_blitter_interrupt_stage(&envelope.machine),
             M::snapshot_display_gate_delay(&envelope.machine),
             interrupt_history_parts(M::snapshot_interrupt_level_history(&envelope.machine)),
-        ))
+        ))?;
+        match ide {
+            Some(ide) => postcard::to_extend(&ide, bytes),
+            None => Ok(bytes),
+        }
     })
     .map_err(|reason| MachineError::InvalidSnapshot {
         reason: reason.to_string(),
@@ -301,7 +315,6 @@ pub(crate) fn decode<M: AmigaMachine>(
     runtime: &mut AmigaRuntime<M>,
     bytes: &[u8],
 ) -> Result<(), MachineError> {
-    check_ide(runtime)?;
     // Read the leading version varint before deserializing the versioned
     // machine payload. A schema change can otherwise fail inside postcard
     // before the explicit version check gets a chance to explain it.
@@ -325,28 +338,37 @@ pub(crate) fn decode<M: AmigaMachine>(
     let mut blitter_interrupt = BlitterInterruptStage::default();
     let mut display_gate_delay = None;
     let mut interrupt_history = None;
+    let mut ide = None;
     let (mut envelope, tail, ersy_beam_readback, copper_pending_jump, b_shift) =
         in_body_layout(|| match version {
-            SNAPSHOT_VERSION => postcard::from_bytes::<(
-                SnapshotEnvelopeV68<M>,
-                EnvelopeTail,
-                Option<[u16; 2]>,
-                Option<u8>,
-                BShiftTail,
-                [bool; 2],
-                BlitterInterruptStage,
-                u8,
-                (u32, u8),
-            )>(bytes)
-            .map(
-                |(envelope, tail, readback, jump, b_shift, history, interrupt, delay, levels)| {
-                    sprite_enable = Some(history);
-                    blitter_interrupt = interrupt;
-                    display_gate_delay = Some(delay);
-                    interrupt_history = Some(levels);
-                    (envelope, tail, readback, jump, b_shift)
-                },
-            ),
+            SNAPSHOT_VERSION | INTERRUPT_HISTORY_TAIL => {
+                let (
+                    (envelope, tail, readback, jump, b_shift, history, interrupt, delay, levels),
+                    rest,
+                ) = postcard::take_from_bytes::<(
+                    SnapshotEnvelopeV68<M>,
+                    EnvelopeTail,
+                    Option<[u16; 2]>,
+                    Option<u8>,
+                    BShiftTail,
+                    [bool; 2],
+                    BlitterInterruptStage,
+                    u8,
+                    (u32, u8),
+                )>(bytes)?;
+                if version == SNAPSHOT_VERSION {
+                    let (state, trailing) = postcard::take_from_bytes::<GayleIdeState>(rest)?;
+                    if !trailing.is_empty() {
+                        return Err(postcard::Error::DeserializeBadEncoding);
+                    }
+                    ide = Some(state);
+                }
+                sprite_enable = Some(history);
+                blitter_interrupt = interrupt;
+                display_gate_delay = Some(delay);
+                interrupt_history = Some(levels);
+                Ok((envelope, tail, readback, jump, b_shift))
+            }
             DISPLAY_GATE_TAIL => postcard::from_bytes::<(
                 SnapshotEnvelopeV68<M>,
                 EnvelopeTail,
@@ -528,6 +550,12 @@ pub(crate) fn decode<M: AmigaMachine>(
         .map_err(|reason| MachineError::InvalidSnapshot {
             reason: format!("machine state does not match Amiga configuration: {reason}"),
         })?;
+    if let Some(ide) = ide {
+        validate_hdf_profile(envelope.config.model(), &ide)?;
+        candidate_machine
+            .restore_ide_snapshot(ide)
+            .map_err(|reason| MachineError::InvalidSnapshot { reason })?;
+    }
     let expected_framebuffer_pixels =
         (M::CHIPSET_FB_WIDTH as usize).saturating_mul(M::CHIPSET_FB_HEIGHT as usize);
     validate_framebuffer_pixels(
@@ -648,26 +676,83 @@ mod tests {
     use crate::{AmigaA500PlusPalRuntime, AmigaA1200PalRuntime, AmigaLiveAccess, Model};
 
     #[test]
-    fn mounted_pal_a1200_hdf_survives_hard_reset_and_rejects_save_states() {
+    fn mounted_pal_a1200_hdf_survives_reset_and_restores_on_a_fresh_machine() {
         use crate::AmigaRuntimeKind;
         use emu198x_shell::{MachineCore, ResetKind};
 
         let mut runtime = AmigaRuntimeKind::blank(Model::A1200AgaPal);
         let old_state = runtime.snapshot().expect("unmounted snapshot");
+        assert_eq!(old_state[0], INTERRUPT_HISTORY_TAIL as u8);
         runtime
             .mount_read_only_hdf(vec![0; 2 * 1024 * 1024])
             .expect("valid HDF size");
-
-        for error in [
-            runtime.snapshot().expect_err("mounted save"),
-            runtime.restore(&old_state).expect_err("mounted restore"),
-        ] {
-            assert!(
-                matches!(error, MachineError::InvalidSnapshot { reason } if reason.contains("while a read-only HDF is mounted"))
-            );
-        }
         runtime.reset(ResetKind::Hard);
-        assert!(runtime.snapshot().is_err());
+        let saved = runtime.snapshot().expect("mounted snapshot");
+        assert_eq!(saved[0], SNAPSHOT_VERSION as u8);
+
+        let mut restored = AmigaRuntimeKind::blank(Model::A1200AgaPal);
+        restored.restore(&saved).expect("restore mounted disk");
+        assert_eq!(restored.snapshot().expect("resave"), saved);
+        assert!(restored.export_media("ide-0", "hdf").is_err());
+        restored
+            .restore(&old_state)
+            .expect("restore legacy no-disk state");
+        assert_eq!(restored.snapshot().expect("legacy layout"), old_state);
+    }
+
+    #[test]
+    fn hdf_snapshot_restores_committed_sectors_and_a_partial_ata_write() {
+        use crate::AmigaRuntimeKind;
+        use emu198x_shell::{MachineCore, ResetKind};
+
+        const DATA: u32 = 0x00da_0000;
+        const SECTOR: u32 = 0x00da_000c;
+        const STATUS: u32 = 0x00da_001c;
+
+        let mut source = AmigaRuntimeKind::blank(Model::A1200AgaPal);
+        source
+            .mount_writable_hdf(vec![0; 2 * 1024 * 1024])
+            .expect("mount");
+        let AmigaRuntimeKind::AgaPal(source) = &mut source else {
+            unreachable!("PAL A1200");
+        };
+        source.machine_mut().poke_byte(STATUS, 0x30);
+        source.tick_traced();
+        for _ in 0..256 {
+            source.machine_mut().poke_word(DATA, 0x1234);
+        }
+        source.tick_traced();
+        source.machine_mut().poke_byte(0x00da_0008, 1);
+        source.machine_mut().poke_byte(SECTOR, 2);
+        source.machine_mut().poke_byte(STATUS, 0x30);
+        source.tick_traced();
+        source.machine_mut().poke_word(DATA, 0xabcd);
+        assert!(source.export_media("ide-0", "hdf").is_err());
+        let saved = source.snapshot().expect("partial write snapshot");
+
+        let mut restored = AmigaA1200PalRuntime::blank();
+        let unmounted = restored.snapshot().expect("empty drive");
+        assert!(restored.restore(&saved[..saved.len() - 1]).is_err());
+        assert_eq!(
+            restored.snapshot().expect("failed restore is atomic"),
+            unmounted
+        );
+        restored.restore(&saved).expect("restore partial ATA write");
+        assert_eq!(restored.snapshot().expect("resave partial write"), saved);
+        for _ in 1..256 {
+            restored.machine_mut().poke_word(DATA, 0x5678);
+        }
+        assert!(restored.export_media("ide-0", "hdf").is_err());
+        restored.tick_traced();
+        restored.reset(ResetKind::Hard);
+        let bytes = restored
+            .export_media("ide-0", "hdf")
+            .expect("completed image");
+        assert_eq!(&bytes[..512], &[0x12, 0x34].repeat(256));
+        assert_eq!(&bytes[512..516], &[0xab, 0xcd, 0x56, 0x78]);
+        assert_eq!(&bytes[516..1024], &[0x56, 0x78].repeat(254));
+        assert!(restored.export_media("floppy-0", "hdf").is_err());
+        assert!(restored.export_media("ide-0", "adf").is_err());
     }
 
     #[test]
@@ -1028,7 +1113,11 @@ mod tests {
         // Levels 1 to 7 over the last seven clocks, looking back six.
         let levels = 0o1234567;
         let mut restored = AmigaA500PlusPalRuntime::blank();
-        decode(&mut restored, &seal(SNAPSHOT_VERSION, Some((levels, 6)))).expect("restore");
+        decode(
+            &mut restored,
+            &seal(INTERRUPT_HISTORY_TAIL, Some((levels, 6))),
+        )
+        .expect("restore");
         assert_eq!(
             history(&restored),
             InterruptLevelHistory::new(levels, 6).expect("valid")
@@ -1041,8 +1130,14 @@ mod tests {
         decode(&mut restored, &seal(DISPLAY_GATE_TAIL, None)).expect("restore v77");
         assert_eq!(history(&restored), InterruptLevelHistory::default());
 
-        assert!(decode(&mut restored, &seal(SNAPSHOT_VERSION, Some((1 << 30, 0)))).is_err());
-        assert!(decode(&mut restored, &seal(SNAPSHOT_VERSION, Some((0, 11)))).is_err());
+        assert!(
+            decode(
+                &mut restored,
+                &seal(INTERRUPT_HISTORY_TAIL, Some((1 << 30, 0)))
+            )
+            .is_err()
+        );
+        assert!(decode(&mut restored, &seal(INTERRUPT_HISTORY_TAIL, Some((0, 11)))).is_err());
     }
 
     #[test]

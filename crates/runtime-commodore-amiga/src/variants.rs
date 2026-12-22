@@ -29,6 +29,8 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+use emu198x_commodore_gayle::{GayleIdeState, IdeGeometry};
+
 use crate::live_access::AmigaLiveAccess;
 use crate::queries::{aga_snapshot, chip_field, is_chip, resolve_chip_query};
 use crate::{
@@ -214,6 +216,21 @@ pub trait AmigaMachine {
     /// Whether the machine has IDE media outside the saved-state layout.
     fn has_ide_media(&self) -> bool {
         false
+    }
+
+    /// Capture the mounted drive's media and task file.
+    fn ide_snapshot(&self) -> Option<GayleIdeState> {
+        None
+    }
+
+    /// Restore an IDE device on a fresh board candidate.
+    fn restore_ide_snapshot(&mut self, _state: GayleIdeState) -> Result<(), String> {
+        Err("the board has no attachable IDE device".into())
+    }
+
+    /// Borrow the writable IDE image when no write is in flight.
+    fn export_writable_ide(&self) -> Option<&[u8]> {
+        None
     }
 
     /// Advance the machine by one tick (master / 4 = half-CCK).
@@ -2321,6 +2338,19 @@ impl<C: A1200Configuration> AmigaMachine for A1200Core<C> {
         self.gayle_diagnostic_snapshot().ide.drive_attached
     }
 
+    fn ide_snapshot(&self) -> Option<GayleIdeState> {
+        A1200Core::<C>::ide_snapshot(self)
+    }
+
+    fn restore_ide_snapshot(&mut self, state: GayleIdeState) -> Result<(), String> {
+        A1200Core::<C>::restore_ide_snapshot(self, state)
+            .map_err(|_| "invalid Gayle IDE state".into())
+    }
+
+    fn export_writable_ide(&self) -> Option<&[u8]> {
+        A1200Core::<C>::export_writable_ide(self)
+    }
+
     fn rebuild(&mut self, firmware: &[u8], config: AmigaConfig) {
         let mut rebuilt = Self::build(firmware, config);
         rebuilt.remount_ide_from(self);
@@ -2569,32 +2599,54 @@ pub enum AmigaRuntimeKind {
     AgaNtsc(AmigaA1200NtscRuntime),
 }
 
+pub(crate) const HDF_SLOT: &str = "ide-0";
+
+// Build198x's 2 MiB qualification geometry. Kickstart reads RDB and FFS
+// through the same ATA ports as any guest data.
+pub(crate) const HDF_GEOMETRY: IdeGeometry = IdeGeometry {
+    cylinders: 128,
+    heads: 1,
+    sectors: 32,
+};
+
 impl AmigaRuntimeKind {
-    /// Mount the 2 MiB read-only IDE data-disk profile on a PAL A1200.
+    /// Mount the 2 MiB read-only IDE profile on a PAL A1200.
     pub fn mount_read_only_hdf(
         &mut self,
         image: Vec<u8>,
     ) -> Result<(), emu198x_shell::MachineError> {
+        self.mount_hdf(image, false)
+    }
+
+    /// Mount a PAL A1200 HDF with guest writes enabled in memory.
+    pub fn mount_writable_hdf(
+        &mut self,
+        image: Vec<u8>,
+    ) -> Result<(), emu198x_shell::MachineError> {
+        self.mount_hdf(image, true)
+    }
+
+    fn mount_hdf(
+        &mut self,
+        image: Vec<u8>,
+        writable: bool,
+    ) -> Result<(), emu198x_shell::MachineError> {
         let Self::AgaPal(runtime) = self else {
             return Err(emu198x_shell::MachineError::InvalidMedia {
-                slot: "ide-0".into(),
-                reason: "read-only HDF requires a PAL A1200".into(),
+                slot: HDF_SLOT.into(),
+                reason: "HDF requires a PAL A1200".into(),
             });
         };
-        // This is the Build198x qualification geometry. The ROM reads the RDB
-        // and mounts the filesystem through the same ATA port as user data.
-        let geometry = common_commodore_amiga_aga::IdeGeometry {
-            cylinders: 128,
-            heads: 1,
-            sectors: 32,
-        };
-        runtime
-            .machine_mut()
-            .attach_read_only_ide(image, geometry)
-            .map_err(|_| emu198x_shell::MachineError::InvalidMedia {
-                slot: "ide-0".into(),
-                reason: "expected a 2 MiB raw HDF (128 cylinders, 1 head, 32 sectors)".into(),
-            })
+        let machine = runtime.machine_mut();
+        if writable {
+            machine.attach_writable_ide(image, HDF_GEOMETRY)
+        } else {
+            machine.attach_read_only_ide(image, HDF_GEOMETRY)
+        }
+        .map_err(|_| emu198x_shell::MachineError::InvalidMedia {
+            slot: HDF_SLOT.into(),
+            reason: "expected a 2 MiB raw HDF (128 cylinders, 1 head, 32 sectors)".into(),
+        })
     }
 
     /// This runtime's save in the version-68 layout; see
@@ -3180,6 +3232,19 @@ impl emu198x_shell::MachineCore for AmigaRuntimeKind {
             Self::A600Ntsc(rt) => rt.load_media(media),
             Self::AgaPal(rt) => rt.load_media(media),
             Self::AgaNtsc(rt) => rt.load_media(media),
+        }
+    }
+
+    fn export_media(
+        &self,
+        slot: &str,
+        format: &str,
+    ) -> Result<Vec<u8>, emu198x_shell::MachineError> {
+        match self {
+            Self::AgaPal(runtime) => runtime.export_media(slot, format),
+            _ => Err(emu198x_shell::MachineError::UnsupportedOperation {
+                operation: "export_media",
+            }),
         }
     }
 

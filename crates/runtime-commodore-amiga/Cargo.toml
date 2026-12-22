@@ -20,7 +20,7 @@ emu198x-commodore-agnus-ocs = "0.2.3"
 emu198x-commodore-denise-aga = "0.1.9"
 emu198x-commodore-denise-ocs = "0.1.8"
 emu198x-commodore-gary = "0.1.1"
-emu198x-commodore-gayle = "0.1.1"
+emu198x-commodore-gayle = "0.1.5"
 common-commodore-amiga = { path = "../common-commodore-amiga", version = "0.67.0" }
 emu198x-shell = { workspace = true }
 gvp-a530 = { path = "../gvp-a530", version = "0.67.0" }

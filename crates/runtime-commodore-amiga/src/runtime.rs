@@ -706,6 +706,24 @@ impl<M: AmigaMachine + AmigaLiveAccess> MachineCore for AmigaRuntime<M> {
         Ok(())
     }
 
+    fn export_media(&self, slot: &str, format: &str) -> Result<Vec<u8>, MachineError> {
+        if self.model() != Model::A1200AgaPal || format != "hdf" {
+            return Err(MachineError::UnsupportedOperation {
+                operation: "export_media: HDF export requires the PAL A1200 and hdf format",
+            });
+        }
+        if slot != crate::variants::HDF_SLOT {
+            return Err(MachineError::UnknownMediaSlot { slot: slot.into() });
+        }
+        self.machine
+            .export_writable_ide()
+            .map(<[u8]>::to_vec)
+            .ok_or_else(|| MachineError::InvalidMedia {
+                slot: slot.into(),
+                reason: "HDF export requires a writable image with no ATA write in flight".into(),
+            })
+    }
+
     fn eject_media(&mut self, slot: &str) -> Result<(), MachineError> {
         let unit = floppy_unit(slot)?;
         self.machine.eject_floppy(unit);

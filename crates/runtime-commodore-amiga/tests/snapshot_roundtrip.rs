@@ -4588,8 +4588,8 @@ fn ecs_snapshot_restore_preserves_model_specific_gayle_composition() -> Result<(
 /// Take a real snapshot, hand-patch the leading postcard varint version
 /// field back to 65, and confirm the version-mismatch arm fires with a
 /// human-readable reason naming the snapshot version. The first byte
-/// of the envelope is the postcard varint encoding of `version`; for
-/// `SNAPSHOT_VERSION = 78` that byte is `0x4E`.
+/// of the envelope is the postcard varint encoding of `version`. The
+/// diskless A500 still writes version 78, encoded as `0x4E`.
 /// Replacing it with another single-byte value keeps the envelope
 /// length stable and lands us inside the explicit version-mismatch
 /// branch instead of the postcard-parse-error branch above.
@@ -4602,7 +4602,7 @@ fn restore_rejects_mismatched_snapshot_version() -> Result<(), Box<dyn Error>> {
     let mut bytes = runtime.snapshot()?;
     assert_eq!(
         bytes[0], 78,
-        "postcard varint for SNAPSHOT_VERSION = 78 should be 0x4E"
+        "the diskless A500 should still write snapshot version 78"
     );
     bytes[0] = 65;
 
@@ -4617,7 +4617,7 @@ fn restore_rejects_mismatched_snapshot_version() -> Result<(), Box<dyn Error>> {
         matches!(
             err,
             MachineError::InvalidSnapshot { ref reason }
-                if reason == "unsupported snapshot version 65; expected 66 to 78"
+                if reason == "unsupported snapshot version 65; expected 66 to 79"
         ),
         "expected version-mismatch reason, got {err:?}"
     );
