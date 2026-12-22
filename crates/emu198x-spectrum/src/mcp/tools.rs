@@ -301,6 +301,8 @@ mod tests {
             ScriptStep::RunUntilPc {
                 addr: 0x1234,
                 max_steps: None,
+                when: None,
+                skip: None,
             }
         );
     }
