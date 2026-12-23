@@ -74,7 +74,8 @@ pub mod io;
 pub mod power_base;
 
 pub use emu198x_sega_315_5313::Vdp;
-use emu198x_ti_sn76489::{NoiseLfsr, Sn76489};
+use emu198x_ti_sn76489::NoiseLfsr;
+pub use emu198x_ti_sn76489::Sn76489;
 use emu198x_yamaha_ym2612::{Variant, Ym2612};
 use emu198x_zilog_z80::BusOp;
 pub use emu198x_zilog_z80::Z80;

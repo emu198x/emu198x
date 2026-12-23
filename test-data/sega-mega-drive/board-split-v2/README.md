@@ -59,3 +59,12 @@ listed save must not. Run the board baseline test with
 `EMU198X_SAMPLE_POINT_CAPTURE` set to print the line for a changed save.
 
 Re-captured: `genesis-native` (final, restored-final, state); `mega-drive-europe-native` (final, restored-final, state); `mega-drive-japan-native` (final, restored-final, state).
+
+## Sound samples left out of the comparison
+
+The sound chip used to keep every sample each of its channels had made since
+power-on, though nothing in the machine reads them. `emu198x-ti-sn76489` 0.1.2
+keeps only the newest. The test now empties those samples on both sides before
+it compares saves, and the lengths and fingerprints in
+`interrupt-sample-point.txt` were taken again that way. They came out the same
+with 0.1.1 and 0.1.2, so nothing else in a save changed.

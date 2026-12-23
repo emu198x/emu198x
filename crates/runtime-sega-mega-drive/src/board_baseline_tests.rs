@@ -155,6 +155,25 @@ fn in_v3_layout(save: impl FnOnce() -> Vec<u8>) -> Vec<u8> {
     bytes
 }
 
+/// Empties the PSG's per-channel samples, which nothing in the machine reads.
+/// The originals hold every one since power-on; `emu198x-ti-sn76489` 0.1.2
+/// keeps only the newest, so they are left out of the comparison.
+fn drop_channel_samples(r: &mut MegaDriveRuntime) {
+    let _ = r
+        .machine_mut()
+        .expect("machine")
+        .psg_mut()
+        .take_channel_buffers();
+}
+
+/// An original version-2 save without those samples.
+fn without_channel_samples(model: Model, save: &[u8]) -> Vec<u8> {
+    let mut r = MegaDriveRuntime::blank(model);
+    r.restore(save).expect("original save");
+    drop_channel_samples(&mut r);
+    in_v2_layout(|| r.snapshot().expect("snapshot, v2 layout"))
+}
+
 #[test]
 fn original_market_boards_keep_v2_bytes_pixels_clocks_and_stereo_samples() {
     let mut recaptured = Recaptured::open(&root());
@@ -184,10 +203,12 @@ fn original_market_boards_keep_v2_bytes_pixels_clocks_and_stereo_samples() {
                 if pbc { "pbc" } else { "native" }
             );
             let mut r = specimen(model, pbc);
+            drop_channel_samples(&mut r);
             let state = r.snapshot().expect("snapshot");
             let state_v2 = in_v2_layout(|| r.snapshot().expect("snapshot, v2 layout"));
             let state_v3 = in_v3_layout(|| r.snapshot().expect("snapshot, v3 layout"));
             let out = output(&mut r);
+            drop_channel_samples(&mut r);
             let final_v2 = in_v2_layout(|| r.snapshot().expect("final, v2 layout"));
             let final_v3 = in_v3_layout(|| r.snapshot().expect("final, v3 layout"));
             if let Some(dir) = std::env::var_os("EMU198X_MEGA_DRIVE_CAPTURE") {
@@ -211,6 +232,8 @@ fn original_market_boards_keep_v2_bytes_pixels_clocks_and_stereo_samples() {
                 std::fs::read(root().join(format!("{name}.output"))).expect("original output");
             let (expected_fields, expected_final): (Vec<Field>, Vec<u8>) =
                 postcard::from_bytes(&expected).expect("original fields");
+            let expected_state = without_channel_samples(model, &saved);
+            let expected_final = without_channel_samples(model, &expected_final);
 
             // Direct path: the specimen was built on this engine.
             let (fields, _): (Vec<Field>, Vec<u8>) =
@@ -219,7 +242,12 @@ fn original_market_boards_keep_v2_bytes_pixels_clocks_and_stereo_samples() {
                 fields == expected_fields,
                 "{name}: pixels, clocks and stereo samples"
             );
-            recaptured.check(&format!("{name}.state"), &state_v3, &state_v2, &saved);
+            recaptured.check(
+                &format!("{name}.state"),
+                &state_v3,
+                &state_v2,
+                &expected_state,
+            );
             recaptured.check(
                 &format!("{name}.final"),
                 &final_v3,
@@ -242,6 +270,7 @@ fn original_market_boards_keep_v2_bytes_pixels_clocks_and_stereo_samples() {
                 fields == expected_fields,
                 "{name}: restored pixels, clocks and stereo samples"
             );
+            drop_channel_samples(&mut restored);
             let final_v2 = in_v2_layout(|| restored.snapshot().expect("final, v2 layout"));
             let final_v3 = in_v3_layout(|| restored.snapshot().expect("final, v3 layout"));
             recaptured.check(

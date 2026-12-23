@@ -1,6 +1,6 @@
 //! Closed dispatch over three fixed physical boards.
 use crate::Model;
-use common_sega_mega_drive::{Buttons, Cpu68000, MegaDriveState, Region, Vdp, Z80, io};
+use common_sega_mega_drive::{Buttons, Cpu68000, MegaDriveState, Region, Sn76489, Vdp, Z80, io};
 /// The concrete board held by the family runtime.
 pub enum MegaDrive {
     Japan(machine_sega_mega_drive_japan::MegaDrive),
@@ -80,6 +80,10 @@ impl MegaDrive {
     /// Access the selected board’s hardware.
     pub fn ports_mut(&mut self) -> &mut [io::Port; 3] {
         dispatch!(self,m=>m.ports_mut())
+    }
+    /// Access the selected board’s hardware.
+    pub fn psg_mut(&mut self) -> &mut Sn76489 {
+        dispatch!(self,m=>m.psg_mut())
     }
     /// Access the selected board’s hardware.
     pub fn region(&self) -> Region {
