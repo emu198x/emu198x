@@ -11,6 +11,9 @@ struct Emu198xSpectrumApp: App {
         Window("Emu198x Spectrum", id: "spectrum") {
             ContentView(opener: opener)
         }
+        // The first window shows a Spectrum's picture at 2×, under a title
+        // bar of 32 points.
+        .defaultSize(width: 743, height: 624)
         .commands {
             SpectrumCommands(opener: opener, session: opener.session)
             HelpCommands()
@@ -30,6 +33,9 @@ struct Emu198xSpectrumApp: App {
 struct SpectrumCommands: Commands {
     @Bindable var opener: GameOpener
     let session: MachineSession
+    /// The shared catalogue's words for a window scale.
+    private static let scaleLabel =
+        (try? CommandCatalogue.load().first { $0.id == "view.scale" }?.label) ?? "Window Scale {}×"
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
@@ -76,6 +82,14 @@ struct SpectrumCommands: Commands {
                 .keyboardShortcut("i")
             Toggle("Integer Scale", isOn: Binding(
                 get: { session.integerScale }, set: { session.integerScale = $0 }))
+            Divider()
+            ForEach(PictureFit.windowScales, id: \.self) { scale in
+                Toggle(Self.scaleLabel.replacing("{}", with: "\(scale)"), isOn: Binding(
+                    get: { opener.windowScale.current == scale },
+                    set: { _ in opener.windowScale.set(scale) }))
+                    .disabled(session.loop == nil || !opener.windowScale.available.contains(scale))
+            }
+            Divider()
         }
     }
 }

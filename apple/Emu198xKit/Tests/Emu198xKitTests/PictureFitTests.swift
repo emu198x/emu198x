@@ -35,6 +35,19 @@ struct PictureFitTests {
         }
     }
 
+    /// A window sized for a scale shows the picture at that scale, on
+    /// ordinary and Retina displays.
+    @Test(arguments: PictureFit.windowScales, [1.0, 2.0])
+    func aWindowSizedForAScaleShowsIt(scale: Int, backing: Double) {
+        for (width, height, aspect) in [(352.0, 296.0, 1.054_945_1), (416, 312, 0.936_898_05), (256, 240, 1.142_860_4)] {
+            let size = PictureFit.windowSize(
+                source: CGSize(width: width, height: height), pixelAspect: aspect, scale: scale)
+            #expect(size.width - width * aspect * Double(scale) < 1)
+            let shown = area(size.width * backing, size.height * backing, source: (width, height), aspect: aspect)
+            #expect(shown.height == CGFloat(height * Double(scale) * backing))
+        }
+    }
+
     @Test func belowOneTimesAnIntegerScaleFallsBackToAFractionalFit() {
         #expect(area(80, 80, source: (160, 144)) == CGRect(x: 0, y: 4, width: 80, height: 72))
     }

@@ -38,6 +38,9 @@ struct HelpView: View {
                 Text("2. Press J, which types LOAD. Then hold Control and press P twice, for the two quote marks.")
                 Text("3. Press Return, then choose **Machine > Play Tape**.")
             }
+            Section("Picture size") {
+                Text("Pick a size from **Window Scale** in the View menu, or drag the edge of the window. **View > Integer Scale** keeps every pixel the same size, with a black border around the picture. Turn it off to fill the window.")
+            }
             Section("Save your place") {
                 Text("**File > Save State** keeps the whole machine as it is now. **File > Load State** goes back to it.")
             }

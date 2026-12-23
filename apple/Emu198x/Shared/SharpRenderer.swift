@@ -21,6 +21,8 @@ final class SharpRenderer: NSObject, MTKViewDelegate {
     private let sampler: MTLSamplerState
     private var texture: MTLTexture?
     private var sequence = 0
+    /// Called when the machine's frame size is first known, or changes.
+    var frameSizeChanged: (() -> Void)?
 
     init?(view: MTKView, frames: FrameSlot, pixelAspect: Float, integerScale: Bool) {
         guard let device = view.device,
@@ -111,6 +113,7 @@ final class SharpRenderer: NSObject, MTKViewDelegate {
                 pixelFormat: .rgba8Unorm, width: frame.width, height: frame.height,
                 mipmapped: false)
             texture = device?.makeTexture(descriptor: descriptor)
+            frameSizeChanged?()
         }
         frame.pixels.withUnsafeBytes { bytes in
             guard let base = bytes.baseAddress else { return }

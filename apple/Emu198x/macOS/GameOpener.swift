@@ -7,6 +7,7 @@ import Observation
 @MainActor @Observable
 final class GameOpener {
     let session = MachineSession()
+    let windowScale = WindowScale()
     /// Why the last file was not the ROM, while the app still needs one.
     private(set) var romProblem: SpectrumFile.Problem?
     /// The program to start once the ROM arrives.

@@ -15,7 +15,8 @@ struct ContentView: View {
         VStack(spacing: 0) {
             if let loop = session.loop {
                 ScreenView(loop: loop, pixelAspect: session.pixelAspect,
-                           integerScale: session.integerScale, session: session)
+                           integerScale: session.integerScale, session: session,
+                           windowScale: opener.windowScale)
                 if opener.showsControls, let guide = opener.guide {
                     ControlsBar(guide: guide, isLoading: session.isLoading) { opener.showsControls = false }
                 }
