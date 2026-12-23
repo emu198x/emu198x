@@ -62,6 +62,20 @@ impl UiSystem for JupiterAceSystem {
         Duration::from_secs_f64(1.0 / PAL_FRAME_HZ)
     }
 
+    fn tape_export_filter(&self) -> Option<(&'static str, &'static str)> {
+        Some(("Jupiter Ace tape recording", "tap"))
+    }
+
+    fn export_tape(&self, runtime: &Self::Runtime) -> Result<Vec<u8>, String> {
+        if runtime.recorded_files() == 0 {
+            return Err(
+                "No complete tape recording is available. Type SAVE and a name, and wait for OK before exporting."
+                    .to_owned(),
+            );
+        }
+        runtime.recorded_tape()
+    }
+
     fn tape_playing(&self, runtime: &Self::Runtime) -> bool {
         runtime
             .machine()
@@ -176,6 +190,20 @@ mod tests {
             Some(Model::Ace3k.variant_id())
         );
         assert_eq!(system.frame_ticks(&runtime), runtime.native_frame_ticks());
+    }
+
+    #[test]
+    fn tape_export_asks_for_a_save_first() {
+        let system = JupiterAceSystem {
+            model: Model::Ace3k,
+        };
+        assert_eq!(system.tape_export_filter().map(|f| f.1), Some("tap"));
+        let runtime = JupiterAceRuntime::blank(Model::Ace3k);
+        assert!(
+            system
+                .export_tape(&runtime)
+                .is_err_and(|error| error.contains("SAVE"))
+        );
     }
 
     #[test]
