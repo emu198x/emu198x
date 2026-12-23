@@ -15,6 +15,7 @@ final class AudioOutput {
     /// Interleaved scratch for one render call, allocated once so the audio
     /// thread never allocates.
     private let scratch = UnsafeMutableBufferPointer<Float>.allocate(capacity: 8_192)
+    private var deviceChanges: (any NSObjectProtocol)?
 
     init() {
         #if os(tvOS)
@@ -44,9 +45,19 @@ final class AudioOutput {
         }
         engine.attach(node)
         engine.connect(node, to: engine.mainMixerNode, format: format)
+        // The engine stops itself when the output device or its format
+        // changes, as when headphones connect, and stays stopped.
+        deviceChanges = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
+        ) { [source] change in
+            guard let engine = change.object as? AVAudioEngine,
+                  source.withLock({ $0 != nil }) else { return }
+            Self.start(engine)
+        }
     }
 
     deinit {
+        if let deviceChanges { NotificationCenter.default.removeObserver(deviceChanges) }
         engine.stop()
         scratch.deallocate()
     }
@@ -55,7 +66,18 @@ final class AudioOutput {
     func play(_ ring: AudioRing?) {
         source.withLock { $0 = ring }
         if ring != nil && !engine.isRunning {
-            try? engine.start()
+            Self.start(engine)
+        }
+    }
+
+    private static func start(_ engine: AVAudioEngine) {
+        // Take the current device's format, which may not be the last one's.
+        engine.connect(engine.mainMixerNode, to: engine.outputNode, format: nil)
+        do {
+            try engine.start()
+        } catch {
+            Logger(subsystem: "io.github.emu198x", category: "audio")
+                .error("Cannot start sound: \(error)")
         }
     }
 }
