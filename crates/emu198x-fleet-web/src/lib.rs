@@ -449,6 +449,55 @@ pub const fn bundled_spectrum_rom() -> Option<&'static [u8]> {
     None
 }
 
+/// One ROM a machine boots from.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FoundFirmware {
+    /// The firmware id.
+    pub id: String,
+    /// The name the desktop hosts look for first under `~/.emu198x/roms`.
+    pub name: String,
+    pub bytes: Vec<u8>,
+    /// Whether it is a published dump.
+    pub known: bool,
+}
+
+/// The ROMs a Spectrum boots from, found in `dir` as the desktop hosts find
+/// them: by name, or by being a published dump, loose or in a zip.
+///
+/// # Errors
+///
+/// An unknown variant, a ROM that is missing, or one of the wrong size.
+#[cfg(all(feature = "sinclair-zx-spectrum", not(target_arch = "wasm32")))]
+pub fn find_spectrum_firmware(
+    variant: &str,
+    dir: &std::path::Path,
+) -> Result<Vec<FoundFirmware>, String> {
+    use emu198x_runtime_sinclair_zx_spectrum::SpectrumRuntimeKind as Spectrum;
+    let model =
+        Spectrum::model_from_id(variant).ok_or_else(|| format!("unknown Spectrum: {variant}"))?;
+    let mut overrides = emu198x_shell::FirmwareOverrides::none();
+    overrides.dir = Some(dir.to_path_buf());
+    let sources = Spectrum::firmware_sources(model);
+    let found = emu198x_shell::load_firmware::<Spectrum>(model, &overrides)
+        .map_err(|error| error.to_string())?;
+    Ok(found
+        .into_iter()
+        .map(|image| FoundFirmware {
+            id: image.id.into(),
+            name: sources
+                .iter()
+                .find(|source| source.id == image.id)
+                .and_then(|source| source.candidates.first())
+                .copied()
+                .unwrap_or_default()
+                .into(),
+            known: image.known.is_some(),
+            bytes: image.bytes,
+        })
+        .collect())
+}
+
 /// Media given before boot.
 enum PendingMedia {
     Image(Vec<u8>),
