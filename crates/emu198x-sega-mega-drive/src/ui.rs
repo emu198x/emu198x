@@ -26,46 +26,49 @@ use emu198x_ui::launch::UiApp;
 use emu198x_ui::{
     ButtonInputMap, ButtonTarget, HostControl, KeyCode, PlayerInputMap, UiSystem, VariantInfo,
 };
-use runtime_sega_mega_drive::{MegaDriveRuntime, Model};
+use runtime_sega_mega_drive::{InputDevices, MegaDriveRuntime, Model};
 
 use crate::app::MegaDrive;
 
 const DEFAULT_SCALE: u32 = 3;
 
-/// Player-1 pad. The names are the ones `runtime-sega-mega-drive`'s input
-/// mapping takes; A B C sit in a row, so the host's west, south and east
+/// The pad `player` holds. The names are the ones `runtime-sega-mega-drive`'s
+/// input mapping takes; A B C sit in a row, so the host's west, south and east
 /// buttons take them.
-const MEGA_DRIVE_BUTTON_MAP: ButtonInputMap = ButtonInputMap::new(&[
-    (HostControl::Up, ButtonTarget::new(1, "up")),
-    (HostControl::Down, ButtonTarget::new(1, "down")),
-    (HostControl::Left, ButtonTarget::new(1, "left")),
-    (HostControl::Right, ButtonTarget::new(1, "right")),
-    (HostControl::West, ButtonTarget::new(1, "a")),
-    (HostControl::South, ButtonTarget::new(1, "b")),
-    (HostControl::East, ButtonTarget::new(1, "c")),
-    (HostControl::North, ButtonTarget::new(1, "x")),
-    (HostControl::Start, ButtonTarget::new(1, "start")),
-    (HostControl::Select, ButtonTarget::new(1, "mode")),
-]);
+const fn pad(player: u8) -> [(HostControl, ButtonTarget); 10] {
+    [
+        (HostControl::Up, ButtonTarget::new(player, "up")),
+        (HostControl::Down, ButtonTarget::new(player, "down")),
+        (HostControl::Left, ButtonTarget::new(player, "left")),
+        (HostControl::Right, ButtonTarget::new(player, "right")),
+        (HostControl::West, ButtonTarget::new(player, "a")),
+        (HostControl::South, ButtonTarget::new(player, "b")),
+        (HostControl::East, ButtonTarget::new(player, "c")),
+        (HostControl::North, ButtonTarget::new(player, "x")),
+        (HostControl::Start, ButtonTarget::new(player, "start")),
+        (HostControl::Select, ButtonTarget::new(player, "mode")),
+    ]
+}
 
-/// The second player.
-const SECOND_PLAYER_MAP: ButtonInputMap = ButtonInputMap::new(&[
-    (HostControl::Up, ButtonTarget::new(2, "up")),
-    (HostControl::Down, ButtonTarget::new(2, "down")),
-    (HostControl::Left, ButtonTarget::new(2, "left")),
-    (HostControl::Right, ButtonTarget::new(2, "right")),
-    (HostControl::West, ButtonTarget::new(2, "a")),
-    (HostControl::South, ButtonTarget::new(2, "b")),
-    (HostControl::East, ButtonTarget::new(2, "c")),
-    (HostControl::North, ButtonTarget::new(2, "x")),
-    (HostControl::Start, ButtonTarget::new(2, "start")),
-    (HostControl::Select, ButtonTarget::new(2, "mode")),
-]);
+const MEGA_DRIVE_BUTTON_MAP: ButtonInputMap = ButtonInputMap::new(&const { pad(1) });
+const PLAYER_2_MAP: ButtonInputMap = ButtonInputMap::new(&const { pad(2) });
+const PLAYER_3_MAP: ButtonInputMap = ButtonInputMap::new(&const { pad(3) });
+const PLAYER_4_MAP: ButtonInputMap = ButtonInputMap::new(&const { pad(4) });
+const PLAYER_5_MAP: ButtonInputMap = ButtonInputMap::new(&const { pad(5) });
+
+/// Players 2 to 5. How many there are depends on what is plugged in.
+static OTHER_PLAYERS: [PlayerInputMap<'static>; 4] = [
+    PlayerInputMap::digital(&PLAYER_2_MAP),
+    PlayerInputMap::digital(&PLAYER_3_MAP),
+    PlayerInputMap::digital(&PLAYER_4_MAP),
+    PlayerInputMap::digital(&PLAYER_5_MAP),
+];
 
 /// The Mega Drive as a [`UiSystem`] for the shared harness. Switching
 /// models cold-boots with the in-memory cartridge.
 pub struct MegaDriveSystem {
     model: Model,
+    input_devices: InputDevices,
     /// Right Shift, the first pad's Mode, is down.
     mode_held: bool,
 }
@@ -76,8 +79,10 @@ impl MegaDriveSystem {
     fn power_up(&self, runtime: &mut MegaDriveRuntime) {
         if self.mode_held
             && let Some(machine) = runtime.machine_mut()
+            && let Some(mut buttons) = machine.buttons(0)
         {
-            machine.ports_mut()[0].buttons.mode = true;
+            buttons.mode = true;
+            machine.set_buttons(0, buttons);
         }
     }
 }
@@ -88,6 +93,7 @@ impl UiApp for MegaDrive {
     fn ui_system(&self) -> MegaDriveSystem {
         MegaDriveSystem {
             model: self.model(),
+            input_devices: self.input_devices,
             mode_held: false,
         }
     }
@@ -176,7 +182,11 @@ impl UiSystem for MegaDriveSystem {
     }
 
     fn other_players(&self) -> &'static [PlayerInputMap<'static>] {
-        const { &[PlayerInputMap::digital(&SECOND_PLAYER_MAP)] }
+        match self.input_devices {
+            InputDevices::Controllers => &OTHER_PLAYERS[..1],
+            InputDevices::FourWayPlay => &OTHER_PLAYERS[..3],
+            InputDevices::TeamPlayer | InputDevices::TeamPlayerPort1 => &OTHER_PLAYERS,
+        }
     }
 
     fn map_key(&self, code: KeyCode) -> Option<HostControl> {
@@ -220,9 +230,33 @@ mod tests {
     }
 
     #[test]
+    fn each_player_has_a_pad() {
+        for (input_devices, players) in [
+            (InputDevices::Controllers, &[2][..]),
+            (InputDevices::FourWayPlay, &[2, 3, 4]),
+            (InputDevices::TeamPlayer, &[2, 3, 4, 5]),
+            (InputDevices::TeamPlayerPort1, &[2, 3, 4, 5]),
+        ] {
+            let app = MegaDrive {
+                input_devices,
+                ..MegaDrive::default()
+            };
+            let found: Vec<_> = app
+                .ui_system()
+                .other_players()
+                .iter()
+                .map(|player| player.buttons.target(HostControl::South).expect("B"))
+                .collect();
+            let expected: Vec<_> = players.iter().map(|&p| ButtonTarget::new(p, "b")).collect();
+            assert_eq!(found, expected, "{input_devices:?}");
+        }
+    }
+
+    #[test]
     fn menu_switch_keeps_the_cartridge_and_tracks_live_pacing() {
         let mut system = MegaDriveSystem {
             model: Model::Genesis,
+            input_devices: InputDevices::Controllers,
             mode_held: false,
         };
         assert_eq!(
@@ -266,6 +300,7 @@ mod tests {
     fn pad_maps_and_six_button_keys() {
         let system = MegaDriveSystem {
             model: Model::Genesis,
+            input_devices: InputDevices::Controllers,
             mode_held: false,
         };
         assert_eq!(system.map_key(KeyCode::ArrowLeft), Some(HostControl::Left));
@@ -295,6 +330,7 @@ mod tests {
         };
         let mut system = MegaDriveSystem {
             model: Model::Genesis,
+            input_devices: InputDevices::Controllers,
             mode_held: false,
         };
         let mut runtime = MegaDriveRuntime::new(Model::Genesis, cart());

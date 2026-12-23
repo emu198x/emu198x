@@ -1,6 +1,8 @@
 //! Closed dispatch over three fixed physical boards.
 use crate::Model;
-use common_sega_mega_drive::{Buttons, Cpu68000, MegaDriveState, Region, Sn76489, Vdp, Z80, io};
+use common_sega_mega_drive::{
+    Adapter, Buttons, Cpu68000, InputDevices, MegaDriveState, Region, Sn76489, Vdp, Z80, io,
+};
 /// The concrete board held by the family runtime.
 pub enum MegaDrive {
     Japan(machine_sega_mega_drive_japan::MegaDrive),
@@ -158,8 +160,20 @@ impl MegaDrive {
         dispatch!(self,m=>m.z80_in_reset())
     }
     /// Delegate to the selected fixed owner.
-    pub fn set_buttons(&mut self, port: usize, buttons: Buttons) {
-        dispatch!(self,m=>m.set_buttons(port,buttons))
+    pub fn set_buttons(&mut self, player: usize, buttons: Buttons) {
+        dispatch!(self,m=>m.set_buttons(player,buttons))
+    }
+    /// Delegate to the selected fixed owner.
+    pub fn buttons(&self, player: usize) -> Option<Buttons> {
+        dispatch!(self,m=>m.buttons(player))
+    }
+    /// Delegate to the selected fixed owner.
+    pub fn set_input_devices(&mut self, devices: InputDevices) {
+        dispatch!(self,m=>m.set_input_devices(devices))
+    }
+    /// The adapter in the controller ports, if any.
+    pub fn adapter(&self) -> Option<&Adapter> {
+        dispatch!(self,m=>m.adapter())
     }
     /// Delegate to the selected fixed owner.
     pub fn finish_restore(&mut self) {

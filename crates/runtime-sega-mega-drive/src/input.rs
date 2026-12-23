@@ -13,7 +13,8 @@ use common_sega_mega_drive::Buttons;
 use emu198x_shell::InputEvent;
 
 /// Apply one host input event to the machine's pads. Button events name a
-/// port, 1 or 2; key events go to port 1.
+/// player, 1 or 2, or up to 5 with an adapter; key events go to player 1.
+/// Without an adapter a player's number is their port's.
 pub(crate) fn apply_input_event(machine: &mut MegaDrive, event: &InputEvent) {
     let (port, name, pressed) = match event {
         InputEvent::Button {
@@ -24,10 +25,12 @@ pub(crate) fn apply_input_event(machine: &mut MegaDrive, event: &InputEvent) {
         InputEvent::Key { name, pressed } => (1, name.as_ref(), *pressed),
         _ => return,
     };
-    let Some(index) = usize::from(port).checked_sub(1).filter(|&i| i < 2) else {
+    let Some(index) = usize::from(port).checked_sub(1) else {
         return;
     };
-    let mut buttons = machine.ports()[index].buttons;
+    let Some(mut buttons) = machine.buttons(index) else {
+        return;
+    };
     if let Some(button) = button(&mut buttons, name) {
         *button = pressed;
         machine.set_buttons(index, buttons);

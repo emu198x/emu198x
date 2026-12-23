@@ -70,6 +70,7 @@
 //! costs both CPUs, and the 68000's own access to the Z80 bus while the Z80
 //! runs, are follow-up work under emu198x/emu198x#2034.
 
+pub mod adapter;
 pub mod io;
 pub mod power_base;
 
@@ -85,6 +86,8 @@ use motorola_68000::bus::{BusStatus, FunctionCode, interrupt_acknowledge_level};
 use motorola_68000::cpu::State;
 use serde::{Deserialize, Serialize};
 
+use adapter::Player;
+pub use adapter::{Adapter, InputDevices};
 pub use io::{Buttons, Device};
 pub use power_base::{PowerBase, is_master_system_image};
 
@@ -157,6 +160,11 @@ pub struct MegaDriveState {
     pub psg: Sn76489,
     pub ports: [io::Port; 3],
     pub region: Region,
+    /// The adapter in the controller ports, if any. It is left out of this
+    /// type's own serialisation, whose layout existing saves depend on; a
+    /// host that saves one keeps it alongside.
+    #[serde(skip)]
+    pub adapter: Option<Adapter>,
 
     rom: Vec<u8>,
     ram: Vec<u8>,
@@ -214,6 +222,7 @@ impl MegaDriveState {
                 io::Port::new(Device::None),
             ],
             region,
+            adapter: None,
             rom,
             ram: vec![0; 0x10000],
             z80_ram: vec![0; 0x2000],
@@ -295,6 +304,9 @@ impl MegaDriveState {
             for port in &mut self.ports {
                 port.power_up();
             }
+            if let Some(adapter) = &mut self.adapter {
+                adapter.power_up();
+            }
         }
         self.vdp.tick();
         if let Some(address) = self.vdp.dma_read() {
@@ -312,6 +324,9 @@ impl MegaDriveState {
             self.ym2612.tick();
             for port in &mut self.ports {
                 port.tick(u32::from(MCLKS_PER_68K));
+            }
+            if let Some(adapter) = &mut self.adapter {
+                adapter.tick(u32::from(MCLKS_PER_68K));
             }
         }
         // Two Z80 half-cycles per 15 master clocks.
@@ -617,7 +632,14 @@ impl MegaDriveState {
             0 => {
                 (u8::from(self.region.overseas()) << 7) | (u8::from(self.region.pal()) << 6) | 0x20
             }
-            1..=3 => self.ports[register as usize - 1].read_data(),
+            1..=3 => {
+                let index = register as usize - 1;
+                let port = &self.ports[index];
+                match self.adapter.as_ref().and_then(|a| a.lines(index)) {
+                    Some(lines) => port.read_lines(lines),
+                    None => port.read_data(),
+                }
+            }
             4..=6 => self.ports[register as usize - 4].control(),
             // Serial registers: idle.
             _ => 0xFF,
@@ -628,7 +650,10 @@ impl MegaDriveState {
         match register {
             1..=3 => self.ports[register as usize - 1].write_data(value),
             4..=6 => self.ports[register as usize - 4].write_control(value),
-            _ => {}
+            _ => return,
+        }
+        if let Some(adapter) = &mut self.adapter {
+            adapter.ports_written(&self.ports);
         }
     }
 
@@ -868,10 +893,51 @@ impl MegaDriveState {
         self.z80_reset
     }
 
-    /// Set the buttons on port `port` (0 or 1).
-    pub fn set_buttons(&mut self, port: usize, buttons: Buttons) {
-        if let Some(p) = self.ports.get_mut(port) {
-            p.buttons = buttons;
+    /// What is plugged into the controller ports.
+    #[must_use]
+    pub fn input_devices(&self) -> InputDevices {
+        self.adapter
+            .as_ref()
+            .map_or(InputDevices::Controllers, Adapter::devices)
+    }
+
+    /// Plug in two pads or an adapter. One already there keeps its state.
+    pub fn set_input_devices(&mut self, devices: InputDevices) {
+        if self.input_devices() != devices {
+            self.adapter = Adapter::new(devices);
+            if let Some(adapter) = &mut self.adapter {
+                adapter.ports_written(&self.ports);
+            }
+        }
+    }
+
+    /// The pad a player holds, counting from 0: the two ports in order, or
+    /// with an adapter its pads and whatever port it leaves free. A Master
+    /// System game reads the ports only.
+    fn pad(&self, player: usize) -> Player {
+        match &self.adapter {
+            Some(adapter) if self.power_base.is_none() => adapter.player(player),
+            _ if player < 2 => Player::Port(player),
+            _ => Player::Nobody,
+        }
+    }
+
+    /// A player's buttons, or `None` if they have no pad.
+    #[must_use]
+    pub fn buttons(&self, player: usize) -> Option<Buttons> {
+        match self.pad(player) {
+            Player::Port(port) => Some(self.ports[port].buttons),
+            Player::Pad(pad) => self.adapter.as_ref().map(|a| a.pads[pad].buttons),
+            Player::Nobody => None,
+        }
+    }
+
+    /// Set a player's buttons. One without a pad is ignored.
+    pub fn set_buttons(&mut self, player: usize, buttons: Buttons) {
+        match (self.pad(player), &mut self.adapter) {
+            (Player::Port(port), _) => self.ports[port].buttons = buttons,
+            (Player::Pad(pad), Some(adapter)) => adapter.pads[pad].buttons = buttons,
+            _ => {}
         }
     }
 

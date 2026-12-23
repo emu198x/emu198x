@@ -127,7 +127,7 @@ impl Port {
     }
 
     /// What the pad drives onto the lines it owns, active low.
-    fn pad_lines(&self) -> u8 {
+    pub(crate) fn pad_lines(&self) -> u8 {
         if self.device == Device::None {
             return 0x7F;
         }
@@ -169,8 +169,26 @@ impl Port {
     /// input bits from the pad.
     #[must_use]
     pub fn read_data(&self) -> u8 {
+        self.read_lines(self.pad_lines())
+    }
+
+    /// The data register with `lines` coming in from outside.
+    pub(crate) fn read_lines(&self, lines: u8) -> u8 {
         let outputs = self.control & 0x7F;
-        (self.data & (outputs | 0x80)) | (self.pad_lines() & !outputs & 0x7F)
+        (self.data & (outputs | 0x80)) | (lines & !outputs & 0x7F)
+    }
+
+    /// The seven lines as the console alone leaves them: its outputs, and
+    /// the rest pulled high.
+    pub(crate) fn driven_lines(&self) -> u8 {
+        self.read_lines(0x7F) & 0x7F
+    }
+
+    /// Take the registers of `console`, the port this pad is switched to. The
+    /// data goes first, so TH falls only if the console really has it low.
+    pub(crate) fn follow(&mut self, console: &Self) {
+        self.write_data(console.data);
+        self.write_control(console.control);
     }
 }
 
