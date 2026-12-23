@@ -13,8 +13,8 @@ public enum HostCommand: Sendable {
     case tape(slot: String, playing: Bool)
     /// Types `LOAD ""` from power-on and plays the inserted tape (Spectrum).
     case autoloadTape
-    /// Waits for a 128K model's menu, then takes its first choice, Loader,
-    /// which on a +3 runs the disk in the drive.
+    /// Waits for a 128K model's menu, then takes its first choice, which
+    /// runs the disk in the drive: Loader on a +3, TR-DOS on the others.
     case chooseLoader
     case pause(Bool)
     case restoreState(Data)
@@ -228,7 +228,7 @@ public final class EmulatorLoop: Sendable {
     /// Longest stretch of wall-clock time one pass will try to catch up.
     /// After a stall the machine resumes rather than racing through the gap.
     private static let catchUpLimitMilliseconds = 250.0
-    /// Frames from power-on until a +3 shows its menu, with room to spare.
+    /// Frames from power-on until a 128K model shows its menu, with room to spare.
     private static let menuFrames = 200
 
     /// Starts the thread. `makeMachine` runs on it and returns a booted

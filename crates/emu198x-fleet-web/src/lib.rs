@@ -206,11 +206,14 @@ impl<R: FamilyRuntime + 'static, Q: SessionQueryProvider<R> + 'static> Host for 
         // A tape handed in is one to play, so it goes in write-protected: a
         // writable tape is a blank work tape to SAVE onto, and the C64 drops
         // the bytes of one (decisions/disk-save-write-back.md).
-        // Disks stay writable in-memory copies, so a SAVE to them works.
+        // Disks stay writable in-memory copies, so a SAVE to them works, except
+        // where the machine only takes write-protected ones.
         if kind == MediaKind::Tape {
             self.web.load_media_bytes(slot, kind, bytes)
         } else {
-            self.web.load_media_copy(slot, kind, bytes)
+            self.web
+                .load_media_copy(slot, kind, bytes)
+                .or_else(|_| self.web.load_media_bytes(slot, kind, bytes))
         }
         .map_err(|e| e.to_string())
     }

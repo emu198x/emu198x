@@ -184,6 +184,7 @@ final class MachineSession {
             route(controllerMap.replace(with: pad))
             return
         }
+        startsTRDOS = ["trd", "scl"].contains(url.pathExtension.lowercased())
         gameControls = GameControlsStore.base(
             for: url, defaults: controls, fallback: model?.defaultControls ?? GameControls())
         // A stick this machine has not got, as a Spectrum default on a C64,
@@ -202,7 +203,7 @@ final class MachineSession {
             loop?.send(.autoloadTape)
             tapePlaying = true
             isLoading = true
-        case "dsk":
+        case "dsk", "trd", "scl":
             open(url, contents: contents)
             loop?.send(.chooseLoader)
         case "state":
@@ -242,12 +243,19 @@ final class MachineSession {
         attachKempstonIfChosen()
     }
 
+    /// Whether the program playing is a disk that TR-DOS runs.
+    private var startsTRDOS = false
+
     /// Plugs the Kempston interface in when the stick is one: until a
     /// Kempston event arrives the runtime leaves it unattached, and games
     /// that look for one when they start (Fantasy World Dizzy) would not
     /// find it.
+    ///
+    /// Not while TR-DOS starts: the Scorpion's ROM looks for its disk
+    /// controller on the joystick's port, and waits for ever if one answers.
+    /// Moving the stick still plugs it in.
     private func attachKempstonIfChosen() {
-        guard model?.isSpectrum ?? false, controls.stick == .kempston else { return }
+        guard model?.isSpectrum ?? false, controls.stick == .kempston, !startsTRDOS else { return }
         loop?.send(.button("fire", port: 0, pressed: false))
     }
 
