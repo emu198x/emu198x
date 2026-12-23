@@ -51,8 +51,8 @@ spectravideo-svi-328 = ["dep:emu198x-runtime-spectravideo-svi-328"]
 tandy-coco = ["dep:emu198x-runtime-tandy-coco"]
 tatung-einstein = ["dep:emu198x-runtime-tatung-einstein"]
 # Embeds the Sinclair 48K ROM in the Spectrum family's module. Off by default;
-# only `scripts/build-browser-player.mjs` turns it on, for that family, with the
-# image it has verified. See decisions/test-rom-policy.md
+# only `scripts/build-browser-player.mjs` and `scripts/build-mac-app.sh` turn it
+# on, for that family, with the image they have verified. See decisions/test-rom-policy.md
 # § Firmware in a published browser build.
 bundled-rom = ["sinclair-zx-spectrum", "emu198x-spectrum-web/bundled-rom"]
 [dependencies]

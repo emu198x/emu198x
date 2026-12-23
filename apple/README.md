@@ -43,10 +43,15 @@ shared code (`apple/Emu198x/Shared`):
   their ROMs, or NES, Master System and Game Gear cartridges, and build. Tapes autoload; the remote's Menu button
   pauses, with an on-screen keyboard for keys a controller cannot press.
 
-Both read the ROM you supply. The first time, the Mac app asks for the 48K
-ROM. It knows the ROM by its contents, so the file can have any name or be in
+The Mac download has the 48K ROM built in, under Amstrad's permission
+(`decisions/test-rom-policy.md`). A Mac app you build yourself has it only if
+`EMU198X_SPECTRUM_48K_ROM` names the unmodified ROM when
+`scripts/build-mac-app.sh` runs. Otherwise it asks for the ROM the first time. It knows the ROM by its contents, so the file can have any name or be in
 a zip, and it copies it to `~/.emu198x/roms/sinclair-zx-spectrum-48k`, where
-the other hosts look too. It never replaces a file already there. Neither build is signed for distribution.
+the other hosts look too. It never replaces a file already there.
+
+The Mac app is a download: see [The Mac download](#the-mac-download). The
+Apple TV app isn't signed for distribution.
 
 Both draw the picture at the machine's pixel aspect with sharp bilinear
 filtering, at the largest whole-number scale that fits, with black bars
@@ -82,6 +87,25 @@ change. Run it locally before a change that touches `apple/`,
 `crates/emu198x-apple` or a runtime the apps link: package the bridge with
 `scripts/build-apple-xcframework.sh`, run `swift test` in `apple/Emu198xKit`,
 and build the Swift package for tvOS and both apps with `xcodebuild`.
+
+## The Mac download
+
+`scripts/build-mac-app.sh <output directory>` builds the Mac app for Apple
+silicon and packages it as `Emu198x-Spectrum.dmg`. Set
+`EMU198X_SPECTRUM_48K_ROM` to build the ROM in. On your own Mac it signs
+the app ad hoc, which is enough to run it there.
+
+When a release is published, `.github/workflows/mac-app.yml` runs the same
+script with the Developer ID certificate, has Apple notarise the app and the
+image, and attaches the image to the release. To try a change without
+publishing anything, run it by hand and leave the tag empty:
+
+```sh
+gh workflow run mac-app.yml --ref <branch>
+```
+
+The image is then in the run's `mac-app` artifact. The app takes its version
+from the release.
 
 ## The app icon
 

@@ -76,6 +76,14 @@ to the copyright screen with screenshot and audio capture, and ran windowed for
 six seconds without an error. Add an entitlements plist only when a feature needs one; dist
 0.34 has no option to pass it, so that would mean signing in the workflow.
 
+## The Mac app
+
+The native Spectrum app (`apple/`) uses the same six secrets, but not dist:
+`.github/workflows/mac-app.yml` imports the certificate into a keychain of its
+own and `scripts/build-mac-app.sh` signs and notarises. The app and its disk
+image carry Apple's ticket, so unlike the bare binaries they open without a
+network connection. The app needs no entitlements either.
+
 ## Secrets
 
 Create these as **organisation** secrets on `emu198x`, readable by all its

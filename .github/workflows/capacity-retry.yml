@@ -7,7 +7,7 @@ name: Retry runner shortages
 # explains the rules.
 on:
   workflow_run:
-    workflows: [Release, Platform tests]
+    workflows: [Release, Platform tests, Mac app]
     types: [completed]
 
 permissions: {}
