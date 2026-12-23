@@ -297,6 +297,15 @@ pub trait AmigaMachine {
     fn set_mouse_button_port0(&mut self, button: &str, pressed: bool);
     fn set_joystick_control(&mut self, port: u8, name: &str, pressed: bool);
 
+    /// Fit or remove the four-player adapter in the parallel port.
+    fn set_parallel_joysticks(&mut self, fitted: bool);
+
+    /// The joysticks a saved state keeps in the envelope's tail.
+    fn extra_joysticks(&self) -> common_commodore_amiga::ExtraJoysticks;
+
+    /// Restore them on a machine whose state is already in place.
+    fn restore_extra_joysticks(&mut self, joysticks: common_commodore_amiga::ExtraJoysticks);
+
     // ---------- media ----------
 
     /// Fit an empty drive at `unit` (DF1 to DF3; DF0 is always fitted).
@@ -1673,6 +1682,18 @@ impl<C: OcsConfiguration> AmigaMachine for OcsCore<C> {
         let _ = OcsCore::<C>::set_joystick_control(self, port, name, pressed);
     }
 
+    fn set_parallel_joysticks(&mut self, fitted: bool) {
+        OcsCore::<C>::set_parallel_joysticks(self, fitted);
+    }
+
+    fn extra_joysticks(&self) -> common_commodore_amiga::ExtraJoysticks {
+        OcsCore::<C>::extra_joysticks(self)
+    }
+
+    fn restore_extra_joysticks(&mut self, joysticks: common_commodore_amiga::ExtraJoysticks) {
+        OcsCore::<C>::restore_extra_joysticks(self, joysticks);
+    }
+
     fn fit_floppy_drive(&mut self, unit: usize) -> bool {
         self.fit_drive(unit)
     }
@@ -2031,6 +2052,18 @@ impl<C: EcsConfiguration> AmigaMachine for EcsCore<C> {
 
     fn set_joystick_control(&mut self, port: u8, name: &str, pressed: bool) {
         let _ = EcsCore::<C>::set_joystick_control(self, port, name, pressed);
+    }
+
+    fn set_parallel_joysticks(&mut self, fitted: bool) {
+        EcsCore::<C>::set_parallel_joysticks(self, fitted);
+    }
+
+    fn extra_joysticks(&self) -> common_commodore_amiga::ExtraJoysticks {
+        EcsCore::<C>::extra_joysticks(self)
+    }
+
+    fn restore_extra_joysticks(&mut self, joysticks: common_commodore_amiga::ExtraJoysticks) {
+        EcsCore::<C>::restore_extra_joysticks(self, joysticks);
     }
 
     fn fit_floppy_drive(&mut self, unit: usize) -> bool {
@@ -2424,6 +2457,18 @@ impl<C: A1200Configuration> AmigaMachine for A1200Core<C> {
 
     fn set_joystick_control(&mut self, port: u8, name: &str, pressed: bool) {
         let _ = A1200Core::<C>::set_joystick_control(self, port, name, pressed);
+    }
+
+    fn set_parallel_joysticks(&mut self, fitted: bool) {
+        A1200Core::<C>::set_parallel_joysticks(self, fitted);
+    }
+
+    fn extra_joysticks(&self) -> common_commodore_amiga::ExtraJoysticks {
+        A1200Core::<C>::extra_joysticks(self)
+    }
+
+    fn restore_extra_joysticks(&mut self, joysticks: common_commodore_amiga::ExtraJoysticks) {
+        A1200Core::<C>::restore_extra_joysticks(self, joysticks);
     }
 
     fn fit_floppy_drive(&mut self, unit: usize) -> bool {
@@ -2954,6 +2999,49 @@ impl AmigaRuntimeKind {
         }
     }
 
+    /// Whether the four-player joystick adapter is in the parallel port.
+    #[must_use]
+    pub fn parallel_joysticks_fitted(&self) -> bool {
+        match self {
+            Self::A1000Pal(rt) => rt.parallel_joysticks_fitted(),
+            Self::A1000Ntsc(rt) => rt.parallel_joysticks_fitted(),
+            Self::A500Rev5Pal(rt) => rt.parallel_joysticks_fitted(),
+            Self::A500Rev5Ntsc(rt) => rt.parallel_joysticks_fitted(),
+            Self::A500Rev6APal(rt) => rt.parallel_joysticks_fitted(),
+            Self::A500Rev6ANtsc(rt) => rt.parallel_joysticks_fitted(),
+            Self::A2000CrRev6Pal(rt) => rt.parallel_joysticks_fitted(),
+            Self::A2000CrRev6Ntsc(rt) => rt.parallel_joysticks_fitted(),
+            Self::A500PlusPal(rt) => rt.parallel_joysticks_fitted(),
+            Self::A500PlusNtsc(rt) => rt.parallel_joysticks_fitted(),
+            Self::A600Pal(rt) => rt.parallel_joysticks_fitted(),
+            Self::A600Ntsc(rt) => rt.parallel_joysticks_fitted(),
+            Self::AgaPal(rt) => rt.parallel_joysticks_fitted(),
+            Self::AgaNtsc(rt) => rt.parallel_joysticks_fitted(),
+        }
+    }
+
+    /// Fit or remove the four-player joystick adapter in the parallel port. Input
+    /// ports 3 and 4 reach its joysticks. A saved state restores the adapter it
+    /// was taken with.
+    pub fn set_parallel_joysticks(&mut self, fitted: bool) {
+        match self {
+            Self::A1000Pal(rt) => rt.set_parallel_joysticks(fitted),
+            Self::A1000Ntsc(rt) => rt.set_parallel_joysticks(fitted),
+            Self::A500Rev5Pal(rt) => rt.set_parallel_joysticks(fitted),
+            Self::A500Rev5Ntsc(rt) => rt.set_parallel_joysticks(fitted),
+            Self::A500Rev6APal(rt) => rt.set_parallel_joysticks(fitted),
+            Self::A500Rev6ANtsc(rt) => rt.set_parallel_joysticks(fitted),
+            Self::A2000CrRev6Pal(rt) => rt.set_parallel_joysticks(fitted),
+            Self::A2000CrRev6Ntsc(rt) => rt.set_parallel_joysticks(fitted),
+            Self::A500PlusPal(rt) => rt.set_parallel_joysticks(fitted),
+            Self::A500PlusNtsc(rt) => rt.set_parallel_joysticks(fitted),
+            Self::A600Pal(rt) => rt.set_parallel_joysticks(fitted),
+            Self::A600Ntsc(rt) => rt.set_parallel_joysticks(fitted),
+            Self::AgaPal(rt) => rt.set_parallel_joysticks(fitted),
+            Self::AgaNtsc(rt) => rt.set_parallel_joysticks(fitted),
+        }
+    }
+
     /// Advance exactly to the next active-CPU instruction boundary.
     ///
     /// Returns completed Amiga system ticks. A higher-clocked processor can
@@ -3174,8 +3262,10 @@ impl emu198x_shell::MachineCore for AmigaRuntimeKind {
         machine: &str,
     ) -> Result<emu198x_shell::VariantSwitched, emu198x_shell::LoaderError> {
         let drive_sounds = session.machine().drive_sounds_enabled();
+        let four_joysticks = session.machine().parallel_joysticks_fitted();
         let switched = emu198x_shell::swap_variant(session, machine)?;
         session.machine_mut().set_drive_sounds(drive_sounds);
+        session.machine_mut().set_parallel_joysticks(four_joysticks);
         Ok(switched)
     }
 

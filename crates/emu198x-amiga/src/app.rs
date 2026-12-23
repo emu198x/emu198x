@@ -49,6 +49,8 @@ pub struct Amiga {
     /// Drives to fit, DF0 included, whether or not they hold a disk.
     pub drives: Option<usize>,
     pub drive_sounds: bool,
+    /// The four-player joystick adapter in the parallel port.
+    pub parallel_joysticks: bool,
     pub wait_for_boot: Option<u32>,
     pub print_queries: Vec<String>,
 }
@@ -66,6 +68,7 @@ impl Default for Amiga {
             external_disks: [None, None, None],
             drives: None,
             drive_sounds: false,
+            parallel_joysticks: false,
             wait_for_boot: None,
             print_queries: Vec::new(),
         }
@@ -108,6 +111,7 @@ impl Amiga {
                 .map_err(|err| err.to_string())?;
         }
         runtime.set_drive_sounds(self.drive_sounds);
+        runtime.set_parallel_joysticks(self.parallel_joysticks);
         let disks = self.read_disks()?;
         let mut media = MediaSet::new();
         for (slot, bytes) in &disks {
@@ -182,6 +186,8 @@ impl MachineApp for Amiga {
     --hdf-writable       allow guest IDE writes in memory (requires --hdf)
     --drives N           fit N drives, DF0 included, even if empty (1-4)
     --drive-sounds       mix mechanical floppy sounds into playback and captures
+    --parallel-joysticks fit the four-player adapter: joysticks 3 and 4 in the
+                         parallel port, for games that support it
     --wait-for-boot N    run up to N frames until boot.detected is true (headless)
     --print-query PATH   resolve one query path after running (repeatable, headless)";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
@@ -189,7 +195,9 @@ impl MachineApp for Amiga {
     Cmd/Ctrl+P           pause / resume
     Cmd/Ctrl+S / +L      quick save / load state
     Mouse                port-1 Amiga mouse (JOY0DAT)
-    Gamepad              port-2 Amiga joystick (JOY1DAT)
+    Gamepad              port-2 Amiga joystick (JOY1DAT); a second gamepad is
+                         the joystick in port 1, and a third and fourth need
+                         --parallel-joysticks
     Page Up              toggle arrow/space joystick mode for port 2
     A-Z, 0-9             Amiga keyboard
     Space, Enter, Tab    Amiga keyboard
@@ -232,6 +240,7 @@ impl MachineApp for Amiga {
             "--disk2" => self.external_disks[1] = Some(args.path(flag)?),
             "--disk3" => self.external_disks[2] = Some(args.path(flag)?),
             "--drive-sounds" => self.drive_sounds = true,
+            "--parallel-joysticks" => self.parallel_joysticks = true,
             "--drives" => {
                 let count: usize = args.parse(flag, "a drive count from 1 to 4")?;
                 if !(1..=MAX_FLOPPY_DRIVES).contains(&count) {
@@ -467,6 +476,12 @@ mod tests {
             let (audible, _, _) = parsed(&args);
             assert!(audible.drive_sounds);
         }
+    }
+
+    #[test]
+    fn the_four_player_adapter_is_opt_in() {
+        assert!(!parsed(&[]).0.parallel_joysticks);
+        assert!(parsed(&["--parallel-joysticks"]).0.parallel_joysticks);
     }
 
     #[test]

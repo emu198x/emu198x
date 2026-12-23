@@ -35,7 +35,9 @@ use emu198x_shell::{
     build_variant, read_media_asset,
 };
 use emu198x_ui::launch::UiApp;
-use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, UiSystem, VariantInfo};
+use emu198x_ui::{
+    ButtonInputMap, ButtonTarget, HostControl, KeyCode, PlayerInputMap, UiSystem, VariantInfo,
+};
 use runtime_commodore_amiga::{AmigaLiveAccess, AmigaRuntimeKind, Model};
 
 use crate::app::{Amiga, DEFAULT_FLOPPY_SLOT};
@@ -47,19 +49,34 @@ const DEFAULT_SCALE: u32 = 1;
 const INPUT_SLICES_PER_FRAME: u32 = 1;
 const MOUSE_DEVICE: &str = "mouse-1";
 
-// The joystick lives in Amiga control port 2 (JOY1DAT) per *Mapping the
-// Amiga* p.460 — the runtime maps input port 2 onto the machine's
-// joystick. (Mouse is port 1 / JOY0DAT, routed via pointer events.)
-const AMIGA_JOYSTICK_MAP: ButtonInputMap = ButtonInputMap::new(&[
-    (HostControl::Up, ButtonTarget::new(2, "up")),
-    (HostControl::Down, ButtonTarget::new(2, "down")),
-    (HostControl::Left, ButtonTarget::new(2, "left")),
-    (HostControl::Right, ButtonTarget::new(2, "right")),
-    (HostControl::South, ButtonTarget::new(2, "fire")), // primary fire
-    (HostControl::East, ButtonTarget::new(2, "button2")), // 2nd fire (POTGOR)
-    (HostControl::North, ButtonTarget::new(2, "button3")), // 3rd fire (POTGOR)
-    (HostControl::West, ButtonTarget::new(2, "fire")),  // alt primary fire
-]);
+/// Games read the first joystick in control port 2 (JOY1DAT, *Mapping the
+/// Amiga* p.460), so the first gamepad goes there.
+const AMIGA_JOYSTICK_MAP: ButtonInputMap = ButtonInputMap::new(&const { joystick(2) });
+
+const fn joystick(port: u8) -> [(HostControl, ButtonTarget); 8] {
+    [
+        (HostControl::Up, ButtonTarget::new(port, "up")),
+        (HostControl::Down, ButtonTarget::new(port, "down")),
+        (HostControl::Left, ButtonTarget::new(port, "left")),
+        (HostControl::Right, ButtonTarget::new(port, "right")),
+        (HostControl::South, ButtonTarget::new(port, "fire")), // primary fire
+        (HostControl::East, ButtonTarget::new(port, "button2")), // 2nd fire (POTGOR)
+        (HostControl::North, ButtonTarget::new(port, "button3")), // 3rd fire (POTGOR)
+        (HostControl::West, ButtonTarget::new(port, "fire")),  // alt primary fire
+    ]
+}
+
+const PLAYER_2_MAP: ButtonInputMap = ButtonInputMap::new(&const { joystick(1) });
+const PLAYER_3_MAP: ButtonInputMap = ButtonInputMap::new(&const { joystick(3) });
+const PLAYER_4_MAP: ButtonInputMap = ButtonInputMap::new(&const { joystick(4) });
+
+/// The second player's joystick takes the mouse's place in control port 1. The
+/// third and fourth are on the parallel port adapter.
+static OTHER_PLAYERS: [PlayerInputMap<'static>; 3] = [
+    PlayerInputMap::digital(&PLAYER_2_MAP),
+    PlayerInputMap::digital(&PLAYER_3_MAP),
+    PlayerInputMap::digital(&PLAYER_4_MAP),
+];
 
 /// Maps one physical host key to a single-element Amiga key-name slice (the
 /// keyboard path; the harness wants `&'static [&'static str]`). Ported from the
@@ -135,6 +152,8 @@ pub struct AmigaSystem {
     model: Model,
     disk: Option<PathBuf>,
     keyboard_joystick: bool,
+    /// Whether the four-player adapter is in the parallel port.
+    four_joysticks: bool,
 }
 
 impl UiSystem for AmigaSystem {
@@ -174,6 +193,14 @@ impl UiSystem for AmigaSystem {
 
     fn button_map(&self) -> &'static ButtonInputMap {
         &AMIGA_JOYSTICK_MAP
+    }
+
+    fn other_players(&self) -> &'static [PlayerInputMap<'static>] {
+        if self.four_joysticks {
+            &OTHER_PLAYERS
+        } else {
+            &OTHER_PLAYERS[..1]
+        }
     }
 
     fn mouse_device(&self) -> Option<&'static str> {
@@ -280,6 +307,7 @@ impl UiSystem for AmigaSystem {
             },
         )?;
         runtime.set_drive_sounds(drive_sounds);
+        runtime.set_parallel_joysticks(self.four_joysticks);
         self.model = model;
         Ok(())
     }
@@ -295,6 +323,7 @@ impl UiApp for Amiga {
             model: self.model,
             disk: self.disk.clone(),
             keyboard_joystick: false,
+            four_joysticks: self.parallel_joysticks,
         }
     }
 }
@@ -302,6 +331,26 @@ impl UiApp for Amiga {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_player_has_a_port() {
+        for (parallel_joysticks, ports) in [(false, &[2, 1][..]), (true, &[2, 1, 3, 4])] {
+            let system = Amiga {
+                parallel_joysticks,
+                ..Amiga::default()
+            }
+            .ui_system();
+            let found: Vec<_> = std::iter::once(system.button_map())
+                .chain(system.other_players().iter().map(|player| player.buttons))
+                .map(|buttons| buttons.target(HostControl::South).expect("fire"))
+                .collect();
+            let expected: Vec<_> = ports
+                .iter()
+                .map(|&port| ButtonTarget::new(port, "fire"))
+                .collect();
+            assert_eq!(found, expected);
+        }
+    }
 
     #[test]
     fn escape_reaches_the_machine_keyboard() {
@@ -344,6 +393,7 @@ mod tests {
             model: Model::A500OcsPal,
             disk: None,
             keyboard_joystick: false,
+            four_joysticks: false,
         };
         let variants = system.variants();
         assert_eq!(variants.len(), runtime_commodore_amiga::profiles().len());
@@ -362,6 +412,7 @@ mod tests {
             model: Model::A500OcsPal,
             disk: None,
             keyboard_joystick: false,
+            four_joysticks: false,
         };
         let variants = system.variants();
         let mut groups: Vec<_> = variants
@@ -398,6 +449,7 @@ mod tests {
             model: Model::A500OcsPal,
             disk: None,
             keyboard_joystick: false,
+            four_joysticks: false,
         };
         let pal = AmigaRuntimeKind::blank(Model::A500OcsPal);
         let ntsc = AmigaRuntimeKind::blank(Model::A500OcsNtsc);
@@ -412,6 +464,7 @@ mod tests {
             model: Model::A500OcsPal,
             disk: None,
             keyboard_joystick: false,
+            four_joysticks: false,
         };
 
         assert_eq!(system.input_slices_per_frame(), 1);
@@ -423,6 +476,7 @@ mod tests {
             model: Model::A500OcsPal,
             disk: None,
             keyboard_joystick: false,
+            four_joysticks: false,
         };
         let mut runtime = blank_runtime();
         // Key-down flips the mode and consumes the key.
@@ -442,6 +496,7 @@ mod tests {
             model: Model::A500OcsPal,
             disk: None,
             keyboard_joystick: false,
+            four_joysticks: false,
         };
         // Off: arrows are unmapped keyboard keys, no host control.
         assert_eq!(system.map_key(KeyCode::ArrowUp), None);
@@ -460,6 +515,7 @@ mod tests {
             model: Model::A500OcsPal,
             disk: None,
             keyboard_joystick: false,
+            four_joysticks: false,
         };
         assert_eq!(system.window_title(), "Emu198x Amiga");
         system.keyboard_joystick = true;

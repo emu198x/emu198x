@@ -3,18 +3,16 @@
 //! Splits the host-input → machine routing out of `runtime.rs`. Three
 //! input kinds land here: `Key` events route through the keyboard's
 //! raw matrix code lookup; `PointerMotion` / `PointerButton` events
-//! drive the mouse on `JOY0DAT`; and `Button` events drive the joystick
-//! on `JOY1DAT`.
+//! drive the mouse on `JOY0DAT`; and `Button` events drive the joysticks.
 //!
 //! Control-port numbering follows the documented Amiga ports, not the
 //! `JOYxDAT` register index. Per *Mapping the Amiga* (Thomson &
 //! Anderson, 1993, p.460): "Register JOY0DAT handles port 1 and register
-//! JOY1DAT handles port 2" — the mouse lives in **port 1**, the joystick
-//! in **port 2**. So a `Button` event on **port 2** drives the joystick
-//! (the hardware-faithful number); **port 0** is the cross-system
-//! primary-stick alias (matches the C64); and other ports — including
-//! the mouse's port 1 — are dropped, since a joystick on `JOY0DAT` isn't
-//! modelled. See [`joystick_machine_port`].
+//! JOY1DAT handles port 2". Games read the first joystick in **port 2**;
+//! **port 0** is the cross-system primary-stick alias for it (matches the
+//! C64). **Port 1** is the second joystick, in place of the mouse. **Ports 3
+//! and 4** are the joysticks on the parallel port adapter, and are dropped
+//! when it is not fitted. See [`joystick_machine_port`].
 //!
 //! Generic over `M: AmigaMachine` — the four input methods on the
 //! trait (`key_event`, `move_mouse_port0`, `set_mouse_button_port0`,
@@ -57,19 +55,14 @@ pub(crate) fn apply_input_event<M: AmigaMachine>(machine: &mut M, event: &InputE
     }
 }
 
-/// Map a Seam-2 input port onto the machine's `JOY1DAT` joystick, which
-/// [`AmigaMachine::set_joystick_control`] addresses as its own port 1.
-///
-/// The joystick lives in Amiga control **port 2** (`JOY1DAT`) per
-/// *Mapping the Amiga* p.460, so input port 2 is the hardware-faithful
-/// number and port 0 is the cross-system primary-stick alias. Port 1
-/// (the mouse's `JOY0DAT`) and higher ports are dropped — a joystick on
-/// `JOY0DAT` isn't modelled.
+/// Map a Seam-2 input port onto the port number
+/// [`AmigaMachine::set_joystick_control`] takes, which counts from 0. Ports
+/// the Amiga does not have are dropped.
 fn joystick_machine_port(input_port: u8) -> Option<u8> {
     match input_port {
-        2 => Some(1), // control port 2 = JOY1DAT = the joystick
-        0 => Some(1), // cross-system primary-stick alias → the joystick
-        _ => None,    // port 1 = mouse (JOY0DAT); no joystick destination
+        0 => Some(1), // cross-system primary-stick alias: control port 2
+        1..=4 => Some(input_port - 1),
+        _ => None,
     }
 }
 
@@ -255,21 +248,20 @@ const LETTER_KEYS: [&str; 26] = [
 mod tests {
     use super::{joystick_machine_port, key_name_to_raw_code, keys_for_char};
 
-    /// Port 2 is the documented joystick port (JOY1DAT) per *Mapping the
-    /// Amiga*; port 0 is the cross-system primary-stick alias. Both reach
-    /// the machine's joystick, which is addressed as its own port 1.
+    /// Control port 2 is JOY1DAT, the machine's port 1, per *Mapping the
+    /// Amiga*; port 0 is the cross-system alias for the same joystick.
     #[test]
     fn joystick_ports_follow_documented_amiga_numbering() {
-        assert_eq!(joystick_machine_port(2), Some(1)); // control port 2 = JOY1DAT
-        assert_eq!(joystick_machine_port(0), Some(1)); // primary-stick alias
+        assert_eq!(joystick_machine_port(0), Some(1));
+        assert_eq!(joystick_machine_port(1), Some(0));
+        assert_eq!(joystick_machine_port(2), Some(1));
+        assert_eq!(joystick_machine_port(3), Some(2));
+        assert_eq!(joystick_machine_port(4), Some(3));
     }
 
-    /// Port 1 is the mouse's JOY0DAT, not a joystick destination, and
-    /// higher ports aren't modelled — both drop silently.
     #[test]
-    fn non_joystick_ports_are_dropped() {
-        assert_eq!(joystick_machine_port(1), None); // mouse port (JOY0DAT)
-        assert_eq!(joystick_machine_port(3), None);
+    fn ports_the_amiga_does_not_have_are_dropped() {
+        assert_eq!(joystick_machine_port(5), None);
         assert_eq!(joystick_machine_port(255), None);
     }
 

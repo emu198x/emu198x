@@ -463,6 +463,14 @@ impl<M: AmigaMachine> AmigaRuntime<M> {
 // Kept off the bulk `impl<M: AmigaMachine>` block so the bound doesn't
 // cascade onto the query / snapshot siblings.
 impl<M: AmigaMachine + AmigaLiveAccess> AmigaRuntime<M> {
+    pub(crate) fn parallel_joysticks_fitted(&self) -> bool {
+        self.machine.extra_joysticks().parallel.is_some()
+    }
+
+    pub(crate) fn set_parallel_joysticks(&mut self, fitted: bool) {
+        self.machine.set_parallel_joysticks(fitted);
+    }
+
     pub(crate) fn drive_sounds_enabled(&self) -> bool {
         self.drive_sounds.is_some()
     }
@@ -663,7 +671,9 @@ impl<M: AmigaMachine + AmigaLiveAccess> MachineCore for AmigaRuntime<M> {
         let media: Vec<(Option<Vec<u8>>, bool)> = (0..MAX_DRIVES)
             .map(|unit| self.floppy_media(unit))
             .collect();
+        let four_joysticks = self.parallel_joysticks_fitted();
         self.machine.rebuild(&self.firmware_rom, self.config);
+        self.machine.set_parallel_joysticks(four_joysticks);
         for unit in fitted {
             self.machine.fit_floppy_drive(unit);
         }

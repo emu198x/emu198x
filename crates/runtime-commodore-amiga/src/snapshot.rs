@@ -18,9 +18,9 @@ use serde::{Deserialize, Serialize};
 use crate::runtime::AmigaRuntime;
 use crate::variants::{AmigaMachine, HDF_GEOMETRY};
 use crate::{AmigaConfig, Model};
-use common_commodore_amiga::BlitterInterruptStage;
 use common_commodore_amiga::c1_sync::{C1BusSync, EnvelopeCarriesC1Sync};
 use common_commodore_amiga::paula_ipl::PaulaIplStage;
+use common_commodore_amiga::{BlitterInterruptStage, ExtraJoysticks};
 use emu198x_commodore_gayle::GayleIdeState;
 use emu198x_peripheral_commodore_amiga_floppy::MAX_DRIVES;
 use motorola_68000::bus::BusStatus;
@@ -86,7 +86,11 @@ use motorola_68000::interrupt_sample::InterruptLevelHistory;
 // it. Older saves restore with an empty history.
 // Version 79 appends Gayle's IDE image and task file when a disk is mounted.
 // With an empty IDE slot we still write the version-78 layout.
-const SNAPSHOT_VERSION: u32 = 79;
+// Version 80 appends the IDE state, if any, then the joysticks beyond control
+// port 2. We write it only when a joystick in control port 1 has a switch
+// held, or the four-player adapter is fitted.
+const SNAPSHOT_VERSION: u32 = 80;
+const IDE_TAIL: u32 = 79;
 const INTERRUPT_HISTORY_TAIL: u32 = 78;
 /// The version that first appended the display gate delay.
 const DISPLAY_GATE_TAIL: u32 = 77;
@@ -225,6 +229,7 @@ fn validate_hdf_profile(model: Model, ide: &GayleIdeState) -> Result<(), Machine
 /// [`MachineError::InvalidSnapshot`] with the postcard reason.
 pub(crate) fn encode<M: AmigaMachine>(runtime: &AmigaRuntime<M>) -> Result<Vec<u8>, MachineError> {
     let ide = runtime.machine().ide_snapshot();
+    let joysticks = runtime.machine().extra_joysticks();
     if let Some(ide) = &ide {
         validate_hdf_profile(runtime.model(), ide)?;
     }
@@ -234,8 +239,10 @@ pub(crate) fn encode<M: AmigaMachine>(runtime: &AmigaRuntime<M>) -> Result<Vec<u
         (floppy_bytes[unit], floppy_writable[unit]) = runtime.floppy_media(unit);
     }
     let envelope = SnapshotEnvelopeV68::<M> {
-        version: if ide.is_some() {
+        version: if joysticks != ExtraJoysticks::default() {
             SNAPSHOT_VERSION
+        } else if ide.is_some() {
+            IDE_TAIL
         } else {
             INTERRUPT_HISTORY_TAIL
         },
@@ -274,6 +281,9 @@ pub(crate) fn encode<M: AmigaMachine>(runtime: &AmigaRuntime<M>) -> Result<Vec<u
             M::snapshot_display_gate_delay(&envelope.machine),
             interrupt_history_parts(M::snapshot_interrupt_level_history(&envelope.machine)),
         ))?;
+        if envelope.version == SNAPSHOT_VERSION {
+            return postcard::to_extend(&(ide, joysticks), bytes);
+        }
         match ide {
             Some(ide) => postcard::to_extend(&ide, bytes),
             None => Ok(bytes),
@@ -339,9 +349,10 @@ pub(crate) fn decode<M: AmigaMachine>(
     let mut display_gate_delay = None;
     let mut interrupt_history = None;
     let mut ide = None;
+    let mut joysticks = ExtraJoysticks::default();
     let (mut envelope, tail, ersy_beam_readback, copper_pending_jump, b_shift) =
         in_body_layout(|| match version {
-            SNAPSHOT_VERSION | INTERRUPT_HISTORY_TAIL => {
+            SNAPSHOT_VERSION | IDE_TAIL | INTERRUPT_HISTORY_TAIL => {
                 let (
                     (envelope, tail, readback, jump, b_shift, history, interrupt, delay, levels),
                     rest,
@@ -356,12 +367,25 @@ pub(crate) fn decode<M: AmigaMachine>(
                     u8,
                     (u32, u8),
                 )>(bytes)?;
-                if version == SNAPSHOT_VERSION {
-                    let (state, trailing) = postcard::take_from_bytes::<GayleIdeState>(rest)?;
-                    if !trailing.is_empty() {
-                        return Err(postcard::Error::DeserializeBadEncoding);
+                let trailing = match version {
+                    SNAPSHOT_VERSION => {
+                        let ((state, extra), trailing) = postcard::take_from_bytes::<(
+                            Option<GayleIdeState>,
+                            ExtraJoysticks,
+                        )>(rest)?;
+                        ide = state;
+                        joysticks = extra;
+                        trailing
                     }
-                    ide = Some(state);
+                    IDE_TAIL => {
+                        let (state, trailing) = postcard::take_from_bytes::<GayleIdeState>(rest)?;
+                        ide = Some(state);
+                        trailing
+                    }
+                    _ => &[],
+                };
+                if !trailing.is_empty() {
+                    return Err(postcard::Error::DeserializeBadEncoding);
                 }
                 sprite_enable = Some(history);
                 blitter_interrupt = interrupt;
@@ -556,6 +580,7 @@ pub(crate) fn decode<M: AmigaMachine>(
             .restore_ide_snapshot(ide)
             .map_err(|reason| MachineError::InvalidSnapshot { reason })?;
     }
+    candidate_machine.restore_extra_joysticks(joysticks);
     let expected_framebuffer_pixels =
         (M::CHIPSET_FB_WIDTH as usize).saturating_mul(M::CHIPSET_FB_HEIGHT as usize);
     validate_framebuffer_pixels(
@@ -676,6 +701,56 @@ mod tests {
     use crate::{AmigaA500PlusPalRuntime, AmigaA1200PalRuntime, AmigaLiveAccess, Model};
 
     #[test]
+    fn extra_joysticks_survive_a_save_and_the_adapter_survives_a_reset() {
+        use emu198x_shell::{InputEvent, MachineCore, ResetKind};
+
+        fn press(runtime: &mut AmigaA500PlusPalRuntime, port: u8, name: &'static str, on: bool) {
+            let event = InputEvent::Button {
+                port,
+                name: name.into(),
+                pressed: on,
+            };
+            crate::input::apply_input_event(runtime.machine_mut(), &event);
+        }
+        let mut source = AmigaA500PlusPalRuntime::blank();
+        press(&mut source, 3, "up", true);
+        assert_eq!(
+            encode(&source).expect("encode")[0],
+            INTERRUPT_HISTORY_TAIL as u8,
+            "with no adapter, port 3 is dropped and the layout is unchanged"
+        );
+
+        source.set_parallel_joysticks(true);
+        press(&mut source, 1, "left", true);
+        press(&mut source, 1, "fire", true);
+        press(&mut source, 3, "up", true);
+        press(&mut source, 4, "fire", true);
+        let saved = encode(&source).expect("encode");
+        assert_eq!(saved[0], SNAPSHOT_VERSION as u8);
+        let mut restored = AmigaA500PlusPalRuntime::blank();
+        decode(&mut restored, &saved).expect("restore");
+        assert_eq!(encode(&restored).expect("encode again"), saved);
+
+        // The restored machine knows what is still held.
+        for runtime in [&mut source, &mut restored] {
+            press(runtime, 1, "fire", false);
+            press(runtime, 3, "up", false);
+        }
+        assert_eq!(
+            encode(&restored).expect("encode"),
+            encode(&source).expect("encode")
+        );
+
+        source.reset(ResetKind::Hard);
+        assert!(source.parallel_joysticks_fitted());
+
+        // A save without the adapter restores a machine without it.
+        let plain = encode(&AmigaA500PlusPalRuntime::blank()).expect("encode");
+        decode(&mut source, &plain).expect("restore");
+        assert!(!source.parallel_joysticks_fitted());
+    }
+
+    #[test]
     fn mounted_pal_a1200_hdf_survives_reset_and_restores_on_a_fresh_machine() {
         use crate::AmigaRuntimeKind;
         use emu198x_shell::{MachineCore, ResetKind};
@@ -688,7 +763,7 @@ mod tests {
             .expect("valid HDF size");
         runtime.reset(ResetKind::Hard);
         let saved = runtime.snapshot().expect("mounted snapshot");
-        assert_eq!(saved[0], SNAPSHOT_VERSION as u8);
+        assert_eq!(saved[0], IDE_TAIL as u8);
 
         let mut restored = AmigaRuntimeKind::blank(Model::A1200AgaPal);
         restored.restore(&saved).expect("restore mounted disk");
@@ -1181,7 +1256,7 @@ mod tests {
         decode(&mut restored, &v76).expect("restore v76");
         assert_eq!(bplen(&restored), 0b11, "the current setting");
 
-        envelope.version = SNAPSHOT_VERSION;
+        envelope.version = IDE_TAIL;
         let invalid = in_body_layout(|| {
             postcard::to_allocvec(&(
                 &envelope,
