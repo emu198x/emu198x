@@ -4,6 +4,27 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.68.0] - 2026-12-23
+
+
+### Added
+
+- *(apple-ii)* Find the firmware in the shared ROM folder
+- *(amiga)* Mount read-only HDF images on the PAL A1200
+- Choose a Spectrum model in the browser package
+- Recognise the Neo Geo AES ROMs by checksum
+- Recognise TOS and Kickstart ROMs by checksum
+- *(amiga)* Export writable HDF images on the PAL A1200
+- Stop at an address only when a condition holds
+- Join ROMs dumped as separate chips
+
+
+### Fixed
+
+- Open a zipped cartridge on every machine that takes one
+- *(atari-st)* Let TOS 1.02 look for a clock that is not there
+- Poke words high byte first on the 68000 machines
+
 ## [0.67.3] - 2026-12-21
 
 
