@@ -16,7 +16,7 @@ use emu198x_shell::{FirmwareOverrides, MachineError, build_replacement};
 use std::borrow::Cow;
 use std::time::Duration;
 
-use emu198x_runtime_nintendo_snes::{Model, SnesRuntime};
+use emu198x_runtime_nintendo_snes::{InputDevices, Model, SnesRuntime};
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{
     ButtonInputMap, ButtonTarget, HostControl, KeyCode, PlayerInputMap, UiSystem, VariantInfo,
@@ -26,40 +26,43 @@ use crate::app::Snes;
 
 const DEFAULT_SCALE: u32 = 2;
 
-/// Player-1 pad. The names are the ones `emu198x-runtime-nintendo-snes`'s input
-/// mapping takes; the face buttons sit in the same diamond as a modern
+/// The pad on `port`. The names are the ones `emu198x-runtime-nintendo-snes`'s
+/// input mapping takes; the face buttons sit in the same diamond as a modern
 /// pad's, so B is south and A east.
-const SNES_BUTTON_MAP: ButtonInputMap = ButtonInputMap::new(&[
-    (HostControl::Up, ButtonTarget::new(1, "up")),
-    (HostControl::Down, ButtonTarget::new(1, "down")),
-    (HostControl::Left, ButtonTarget::new(1, "left")),
-    (HostControl::Right, ButtonTarget::new(1, "right")),
-    (HostControl::South, ButtonTarget::new(1, "b")),
-    (HostControl::East, ButtonTarget::new(1, "a")),
-    (HostControl::West, ButtonTarget::new(1, "y")),
-    (HostControl::North, ButtonTarget::new(1, "x")),
-    (HostControl::Start, ButtonTarget::new(1, "start")),
-    (HostControl::Select, ButtonTarget::new(1, "select")),
-]);
+const fn pad(port: u8) -> [(HostControl, ButtonTarget); 10] {
+    [
+        (HostControl::Up, ButtonTarget::new(port, "up")),
+        (HostControl::Down, ButtonTarget::new(port, "down")),
+        (HostControl::Left, ButtonTarget::new(port, "left")),
+        (HostControl::Right, ButtonTarget::new(port, "right")),
+        (HostControl::South, ButtonTarget::new(port, "b")),
+        (HostControl::East, ButtonTarget::new(port, "a")),
+        (HostControl::West, ButtonTarget::new(port, "y")),
+        (HostControl::North, ButtonTarget::new(port, "x")),
+        (HostControl::Start, ButtonTarget::new(port, "start")),
+        (HostControl::Select, ButtonTarget::new(port, "select")),
+    ]
+}
 
-/// The second player.
-const SECOND_PLAYER_MAP: ButtonInputMap = ButtonInputMap::new(&[
-    (HostControl::Up, ButtonTarget::new(2, "up")),
-    (HostControl::Down, ButtonTarget::new(2, "down")),
-    (HostControl::Left, ButtonTarget::new(2, "left")),
-    (HostControl::Right, ButtonTarget::new(2, "right")),
-    (HostControl::South, ButtonTarget::new(2, "b")),
-    (HostControl::East, ButtonTarget::new(2, "a")),
-    (HostControl::West, ButtonTarget::new(2, "y")),
-    (HostControl::North, ButtonTarget::new(2, "x")),
-    (HostControl::Start, ButtonTarget::new(2, "start")),
-    (HostControl::Select, ButtonTarget::new(2, "select")),
-]);
+const SNES_BUTTON_MAP: ButtonInputMap = ButtonInputMap::new(&const { pad(1) });
+const PLAYER_2_MAP: ButtonInputMap = ButtonInputMap::new(&const { pad(2) });
+const PLAYER_3_MAP: ButtonInputMap = ButtonInputMap::new(&const { pad(3) });
+const PLAYER_4_MAP: ButtonInputMap = ButtonInputMap::new(&const { pad(4) });
+const PLAYER_5_MAP: ButtonInputMap = ButtonInputMap::new(&const { pad(5) });
+
+/// Players 2 to 5. Without a MultiPlayer 5 there is only the first of them.
+static OTHER_PLAYERS: [PlayerInputMap<'static>; 4] = [
+    PlayerInputMap::digital(&PLAYER_2_MAP),
+    PlayerInputMap::digital(&PLAYER_3_MAP),
+    PlayerInputMap::digital(&PLAYER_4_MAP),
+    PlayerInputMap::digital(&PLAYER_5_MAP),
+];
 
 /// The Super NES as a [`UiSystem`] for the shared harness. Switching
 /// models cold-boots with the in-memory cartridge.
 pub struct SnesSystem {
     model: Model,
+    input_devices: InputDevices,
 }
 
 impl UiApp for Snes {
@@ -68,6 +71,7 @@ impl UiApp for Snes {
     fn ui_system(&self) -> SnesSystem {
         SnesSystem {
             model: self.model(),
+            input_devices: self.input_devices,
         }
     }
 }
@@ -140,7 +144,10 @@ impl UiSystem for SnesSystem {
     }
 
     fn other_players(&self) -> &'static [PlayerInputMap<'static>] {
-        const { &[PlayerInputMap::digital(&SECOND_PLAYER_MAP)] }
+        match self.input_devices {
+            InputDevices::Controllers => &OTHER_PLAYERS[..1],
+            InputDevices::MultiPlayer5 => &OTHER_PLAYERS,
+        }
     }
 
     fn map_key(&self, code: KeyCode) -> Option<HostControl> {
@@ -187,6 +194,7 @@ mod tests {
     fn menu_switch_keeps_the_cartridge_and_tracks_live_pacing() {
         let mut system = SnesSystem {
             model: Model::SnesNtsc,
+            input_devices: InputDevices::Controllers,
         };
         assert_eq!(
             system
@@ -223,9 +231,31 @@ mod tests {
     }
 
     #[test]
+    fn each_player_has_a_port() {
+        for (input_devices, ports) in [
+            (InputDevices::Controllers, &[2][..]),
+            (InputDevices::MultiPlayer5, &[2, 3, 4, 5]),
+        ] {
+            let app = Snes {
+                input_devices,
+                ..Snes::default()
+            };
+            let found: Vec<_> = app
+                .ui_system()
+                .other_players()
+                .iter()
+                .map(|player| player.buttons.target(HostControl::South).expect("B"))
+                .collect();
+            let expected: Vec<_> = ports.iter().map(|&p| ButtonTarget::new(p, "b")).collect();
+            assert_eq!(found, expected, "{input_devices:?}");
+        }
+    }
+
+    #[test]
     fn pad_maps_and_shoulder_keys() {
         let system = SnesSystem {
             model: Model::SnesNtsc,
+            input_devices: InputDevices::Controllers,
         };
         assert_eq!(system.map_key(KeyCode::ArrowLeft), Some(HostControl::Left));
         assert_eq!(system.map_key(KeyCode::KeyZ), Some(HostControl::South));
