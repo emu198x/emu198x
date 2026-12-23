@@ -25,8 +25,10 @@ Deliberately the smallest program that cannot pass by accident. On reset
 the Z80 fetches from `$0000`, and the program:
 
 1. disables interrupts and sets the stack pointer,
-2. writes a colour into CRAM through the data port `$BE`,
-3. points the backdrop at it via VDP register 7,
+2. writes a colour into CRAM through the data port `$BE`, as colour zero of
+   both the background palette, which fills the picture, and the sprite
+   palette, which supplies the border,
+3. points the backdrop at the second of them via VDP register 7,
 4. enables the display via register 1 and selects mode 4 via register 0,
 5. spins.
 

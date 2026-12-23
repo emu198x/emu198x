@@ -309,36 +309,36 @@ sha256 = "5ef788be34b1578e880894eeabf131d8e7f1df639a5b7981be3dc84591a7c050"
 path = "test-data/sega/synthetic-cart/master-system.sms"
 repo = "sega-master-system"
 source = "test-data/sega/synthetic-cart/master-system.sms"
-commit = "ee11c446f100e67d2d2139aa74b1bafa1831550a"
-sha256 = "f284d06b6024aa9eed09dc0af64b75704474abc42a78de75a803ce44130bd62a"
+commit = "4b21e66c14e88fc1fd55c3d43d907871692bbaa0"
+sha256 = "b83c07822ceed6b9178be302ace01fb78940fdb67cc257ff9eecc49d5ef79875"
 
 [[file]]
 path = "test-data/sega/synthetic-cart/game-gear.gg"
 repo = "sega-master-system"
 source = "test-data/sega/synthetic-cart/game-gear.gg"
-commit = "ee11c446f100e67d2d2139aa74b1bafa1831550a"
-sha256 = "4a7257504c76cd6aeb7404f1702f14aadd270092249b3fc0b6ab7aa7b0cec165"
+commit = "4b21e66c14e88fc1fd55c3d43d907871692bbaa0"
+sha256 = "1b6deb021332848bb74f1c70832107339d8d113529b6debc24a17a2f39f322c2"
 
 [[file]]
 path = "test-data/sega/synthetic-cart/master-system-raster.sms"
 repo = "sega-master-system"
 source = "test-data/sega/synthetic-cart/master-system-raster.sms"
-commit = "ee11c446f100e67d2d2139aa74b1bafa1831550a"
-sha256 = "dc9b8aa963fbf64c8af41e3d673bb85a9800df6a71c1f48b89cb0f3c37168d03"
+commit = "4b21e66c14e88fc1fd55c3d43d907871692bbaa0"
+sha256 = "08b73ee57fdf448cf6d68210dd7eaf61cd7f23858f11df7960b5b8fdcae1e513"
 
 [[file]]
 path = "test-data/sega/synthetic-cart/source/sega-master-system/build-synthetic-cart.py"
 repo = "sega-master-system"
 source = "test-data/sega/synthetic-cart/build-synthetic-cart.py"
-commit = "ee11c446f100e67d2d2139aa74b1bafa1831550a"
-sha256 = "e1f1841b05ac3602bfe99674a1f00d78fdd0c61bf22304bd9be19b4a50aea679"
+commit = "4b21e66c14e88fc1fd55c3d43d907871692bbaa0"
+sha256 = "87e43786615403968e1eb81e7863c746487b820a5f44e80a60c0877e4eb7de2d"
 
 [[file]]
 path = "test-data/sega/synthetic-cart/source/sega-master-system/README.md"
 repo = "sega-master-system"
 source = "test-data/sega/synthetic-cart/README.md"
-commit = "ee11c446f100e67d2d2139aa74b1bafa1831550a"
-sha256 = "ae89c6458dd76a90d7aed0160b8570c539aeca94e63a320f62439358849b3772"
+commit = "4b21e66c14e88fc1fd55c3d43d907871692bbaa0"
+sha256 = "acd93225e5c4c70f0039ceb5e87d92924cd696971d6d1a397b77b6b8aa52c92a"
 
 [[file]]
 path = "test-data/sega/synthetic-cart/sg-1000.sg"

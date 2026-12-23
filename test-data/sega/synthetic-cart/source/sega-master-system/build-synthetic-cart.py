@@ -16,7 +16,8 @@ It is deliberately the smallest program that cannot pass by accident. On
 reset the Z80 fetches from `$0000`, and the program:
 
 1. disables interrupts and sets up the stack,
-2. writes a colour into CRAM through port `$BE`,
+2. writes a colour into CRAM through port `$BE`, as colour zero of both the
+   background and the sprite palette,
 3. points the backdrop at that colour via VDP register 7,
 4. enables the display via register 1,
 5. halts.
@@ -95,22 +96,24 @@ def program(game_gear: bool) -> bytes:
     body = z80(
         bytes([0xF3]),  # di
         bytes([0x31, 0xF0, 0xDF]),  # ld sp, $DFF0
-        # The backdrop is taken from the sprite palette, which starts at
-        # CRAM entry 16. Entry 16 is colour 0 of that palette.
-        cram_address(32 if game_gear else 16),
     )
-    if game_gear:
-        body += z80(
-            bytes([0x3E, GG_CRAM_LO]),
-            bytes([0xD3, 0xBE]),  # out ($BE), a
-            bytes([0x3E, GG_CRAM_HI]),
-            bytes([0xD3, 0xBE]),
-        )
-    else:
-        body += z80(
-            bytes([0x3E, SMS_CRAM_BYTE]),
-            bytes([0xD3, 0xBE]),  # out ($BE), a
-        )
+    # The picture is tile zero throughout, which is colour 0 of the background
+    # palette: CRAM entry 0. The backdrop round it is taken from the sprite
+    # palette, which starts at entry 16, so the border is a second write.
+    for entry in (0, 32 if game_gear else 16):
+        body += cram_address(entry)
+        if game_gear:
+            body += z80(
+                bytes([0x3E, GG_CRAM_LO]),
+                bytes([0xD3, 0xBE]),  # out ($BE), a
+                bytes([0x3E, GG_CRAM_HI]),
+                bytes([0xD3, 0xBE]),
+            )
+        else:
+            body += z80(
+                bytes([0x3E, SMS_CRAM_BYTE]),
+                bytes([0xD3, 0xBE]),  # out ($BE), a
+            )
     body += z80(
         # Register 7: backdrop colour = sprite-palette entry 0.
         vdp_register(7, 0x00),
@@ -142,10 +145,9 @@ def raster_split_program() -> bytes:
     two interrupts must not coincide — with the counter reloading at 63, 127
     and 191, none of them lands on the line the frame flag is set.
 
-    The background is left as powered-up VRAM, all zeros, which in Mode 4 is
-    pattern 0 in every cell and colour 0 in every pixel. Colour 0 is
-    transparent, so every active pixel shows the backdrop and the split runs
-    the full width of the screen.
+    The display is left blanked, so every pixel shows the backdrop and the
+    split runs the full width of the screen. Blanking stops neither the line
+    counter nor the interrupts.
     """
     body = z80(
         bytes([0xF3]),  # di
@@ -160,7 +162,7 @@ def raster_split_program() -> bytes:
         bytes([0xD3, 0xBE]),
         vdp_register(7, 0x00),  # backdrop = entry 16
         vdp_register(10, RASTER_SPLIT_R10),  # line counter reload
-        vdp_register(1, 0x60),  # display on + frame interrupts
+        vdp_register(1, 0x20),  # display blanked, frame interrupts on
         vdp_register(0, 0x14),  # mode 4 + line interrupts
         bytes([0xFB]),  # ei
         bytes([0x18, 0xFE]),  # jr $
