@@ -61,17 +61,31 @@ const C64_JOYSTICK_MAP: ButtonInputMap = ButtonInputMap::new(&[
     (HostControl::North, ButtonTarget::new(0, "fire")),
 ]);
 
-/// The second player: control port 1. The first is in port 2, the main one.
-const SECOND_PLAYER_MAP: ButtonInputMap = ButtonInputMap::new(&[
-    (HostControl::Up, ButtonTarget::new(1, "up")),
-    (HostControl::Down, ButtonTarget::new(1, "down")),
-    (HostControl::Left, ButtonTarget::new(1, "left")),
-    (HostControl::Right, ButtonTarget::new(1, "right")),
-    (HostControl::South, ButtonTarget::new(1, "fire")),
-    (HostControl::East, ButtonTarget::new(1, "fire")),
-    (HostControl::West, ButtonTarget::new(1, "fire")),
-    (HostControl::North, ButtonTarget::new(1, "fire")),
-]);
+/// The joystick in `port`: control port 1, or 3 and 4 in a user-port adapter.
+const fn joystick(port: u8) -> [(HostControl, ButtonTarget); 8] {
+    [
+        (HostControl::Up, ButtonTarget::new(port, "up")),
+        (HostControl::Down, ButtonTarget::new(port, "down")),
+        (HostControl::Left, ButtonTarget::new(port, "left")),
+        (HostControl::Right, ButtonTarget::new(port, "right")),
+        (HostControl::South, ButtonTarget::new(port, "fire")),
+        (HostControl::East, ButtonTarget::new(port, "fire")),
+        (HostControl::West, ButtonTarget::new(port, "fire")),
+        (HostControl::North, ButtonTarget::new(port, "fire")),
+    ]
+}
+
+const PLAYER_2_MAP: ButtonInputMap = ButtonInputMap::new(&const { joystick(1) });
+const PLAYER_3_MAP: ButtonInputMap = ButtonInputMap::new(&const { joystick(3) });
+const PLAYER_4_MAP: ButtonInputMap = ButtonInputMap::new(&const { joystick(4) });
+
+/// The second player is in control port 1, as the first is in port 2, the main
+/// one. The other two need a user-port adapter.
+static OTHER_PLAYERS: [PlayerInputMap<'static>; 3] = [
+    PlayerInputMap::digital(&PLAYER_2_MAP),
+    PlayerInputMap::digital(&PLAYER_3_MAP),
+    PlayerInputMap::digital(&PLAYER_4_MAP),
+];
 
 /// Maps one physical host key to one or more C64-matrix key names. Lifted
 /// verbatim from the bespoke `map_c64_keys`.
@@ -175,6 +189,8 @@ fn map_c64_joystick_key(code: KeyCode) -> Option<HostControl> {
 pub struct C64System {
     model: C64Variant,
     keyboard_joystick: bool,
+    /// A user-port adapter is plugged in.
+    four_joysticks: bool,
 }
 
 impl UiSystem for C64System {
@@ -218,7 +234,11 @@ impl UiSystem for C64System {
     }
 
     fn other_players(&self) -> &'static [PlayerInputMap<'static>] {
-        const { &[PlayerInputMap::digital(&SECOND_PLAYER_MAP)] }
+        if self.four_joysticks {
+            &OTHER_PLAYERS
+        } else {
+            &OTHER_PLAYERS[..1]
+        }
     }
 
     fn map_keys(&self, code: KeyCode) -> Option<&'static [&'static str]> {
@@ -408,6 +428,7 @@ impl UiApp for C64 {
         C64System {
             model: self.model,
             keyboard_joystick: false,
+            four_joysticks: self.user_port_joysticks.is_some(),
         }
     }
 }
@@ -415,7 +436,31 @@ impl UiApp for C64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use emu198x_runtime_commodore_c64::{C128Model, Model};
+    use emu198x_runtime_commodore_c64::{C128Model, Model, UserPortJoysticks};
+
+    #[test]
+    fn each_player_has_a_port() {
+        for (user_port_joysticks, ports) in [
+            (None, &[1][..]),
+            (Some(UserPortJoysticks::Starbyte), &[1, 3, 4]),
+        ] {
+            let app = C64 {
+                user_port_joysticks,
+                ..C64::default()
+            };
+            let found: Vec<_> = app
+                .ui_system()
+                .other_players()
+                .iter()
+                .map(|player| player.buttons.target(HostControl::South).expect("fire"))
+                .collect();
+            let expected: Vec<_> = ports
+                .iter()
+                .map(|&port| ButtonTarget::new(port, "fire"))
+                .collect();
+            assert_eq!(found, expected);
+        }
+    }
 
     #[test]
     fn key_map_covers_cursors_and_shifted_function_keys() {
@@ -453,6 +498,7 @@ mod tests {
         let system = C64System {
             model: Model::C64cNtsc.into(),
             keyboard_joystick: false,
+            four_joysticks: false,
         };
         let ids: Vec<_> = system.variants().iter().map(|v| v.id.to_string()).collect();
         assert_eq!(ids, C64Variant::VARIANT_IDS);
@@ -464,6 +510,7 @@ mod tests {
         let mut system = C64System {
             model: Model::C64PalBreadbin.into(),
             keyboard_joystick: false,
+            four_joysticks: false,
         };
         // Key-down flips the mode and consumes the key.
         assert!(c64system_handle_pageup(&mut system, true));
@@ -491,6 +538,7 @@ mod tests {
         let mut system = C64System {
             model: Model::C64PalBreadbin.into(),
             keyboard_joystick: false,
+            four_joysticks: false,
         };
         // Off: arrows are keyboard keys, no host control.
         assert!(system.map_keys(KeyCode::ArrowUp).is_some());
@@ -508,6 +556,7 @@ mod tests {
         C64System {
             model: Model::C64PalBreadbin.into(),
             keyboard_joystick: false,
+            four_joysticks: false,
         }
     }
 
@@ -577,6 +626,7 @@ mod tests {
         let mut system = C64System {
             model: C128Model::C128Pal.into(),
             keyboard_joystick: false,
+            four_joysticks: false,
         };
         assert!(system.window_title().contains("Commodore 128"));
         let mut runtime = C64RuntimeKind::blank(C128Model::C128Pal.into());
