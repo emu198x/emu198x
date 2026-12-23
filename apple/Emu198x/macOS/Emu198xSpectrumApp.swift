@@ -1,29 +1,32 @@
 import AppKit
+import Emu198xKit
 import SwiftUI
 import UniformTypeIdentifiers
 
 @main
 struct Emu198xSpectrumApp: App {
-    @State private var session = MachineSession()
+    @State private var opener = GameOpener()
 
     var body: some Scene {
         Window("Emu198x Spectrum", id: "spectrum") {
-            ContentView(session: session)
+            ContentView(opener: opener)
         }
-        .commands { SpectrumCommands(session: session) }
+        .commands { SpectrumCommands(opener: opener, session: opener.session) }
     }
 }
 
 /// The menus. Each item calls the same session method its shortcut does.
 struct SpectrumCommands: Commands {
+    @Bindable var opener: GameOpener
     let session: MachineSession
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("Open Tape or Snapshot…") {
-                choose(["tap", "tzx", "sna", "z80"]) { session.open($0) }
+            Button("Open…") { opener.open(FilePanel.choose()) }
+                .keyboardShortcut("o")
+            Button("Insert Tape…") {
+                for url in FilePanel.choose(SpectrumProgram.tapeExtensions + ["zip"]) { opener.insertTape(url) }
             }
-            .keyboardShortcut("o")
             .disabled(session.loop == nil)
         }
         CommandGroup(replacing: .saveItem) {
@@ -35,7 +38,7 @@ struct SpectrumCommands: Commands {
             .keyboardShortcut("s")
             .disabled(session.loop == nil)
             Button("Load State…") {
-                choose(["state"]) { session.loadState(from: $0) }
+                for url in FilePanel.choose([SpectrumProgram.stateExtension]) { session.loadState(from: url) }
             }
             .keyboardShortcut("o", modifiers: [.command, .shift])
             .disabled(session.loop == nil)
@@ -55,6 +58,8 @@ struct SpectrumCommands: Commands {
             .disabled(session.loop == nil)
         }
         CommandGroup(after: .toolbar) {
+            Toggle("Show Controls", isOn: $opener.showsControls)
+                .disabled(opener.guide == nil)
             Toggle("Show Statistics", isOn: Binding(
                 get: { session.showsStatistics }, set: { session.showsStatistics = $0 }))
                 .keyboardShortcut("i")
@@ -62,10 +67,16 @@ struct SpectrumCommands: Commands {
                 get: { session.integerScale }, set: { session.integerScale = $0 }))
         }
     }
+}
 
-    private func choose(_ extensions: [String], then open: (URL) -> Void) {
+/// The open panel, for one file.
+@MainActor
+enum FilePanel {
+    /// The chosen file, or nothing if the person cancelled. With no
+    /// extensions any file can be chosen, as a ROM can have any name.
+    static func choose(_ extensions: [String] = []) -> [URL] {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = extensions.compactMap { UTType(filenameExtension: $0) }
-        if panel.runModal() == .OK, let url = panel.url { open(url) }
+        return panel.runModal() == .OK ? panel.urls : []
     }
 }

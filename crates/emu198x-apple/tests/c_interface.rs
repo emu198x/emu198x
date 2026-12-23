@@ -478,3 +478,47 @@ fn spectrum_boots_and_matches_fleet() {
     let colours: std::collections::BTreeSet<&[u8; 4]> = pixels.as_chunks::<4>().0.iter().collect();
     assert!(colours.len() > 1, "the copyright screen has text on paper");
 }
+
+fn archive_member(path: &str, kind: &str, index: usize) -> Result<(Vec<u8>, Vec<u8>), String> {
+    let (path, kind) = (c_string(path), c_string(kind));
+    let (mut name, mut data) = (empty_buffer(), empty_buffer());
+    // SAFETY: NUL-terminated strings and writable out pointers.
+    let code = unsafe {
+        ffi::emu198x_archive_member(
+            path.as_ptr(),
+            kind.as_ptr(),
+            index,
+            &raw mut name,
+            &raw mut data,
+        )
+    };
+    if code == status::OK {
+        Ok((take(name), take(data)))
+    } else {
+        Err(last_error())
+    }
+}
+
+/// `tests/data/games.zip`: `b.tap` (`tape b`), `a.TAP` (`tape a`),
+/// `rom/anything.rom` (`firmware`) and `readme.txt`.
+#[test]
+fn archive_members_are_listed_by_kind_in_name_order() {
+    let zip = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/games.zip");
+    let member = |kind, index| archive_member(zip, kind, index).expect("readable zip");
+    assert_eq!(member("tape", 0), (b"a.TAP".to_vec(), b"tape a".to_vec()));
+    assert_eq!(member("tape", 1), (b"b.tap".to_vec(), b"tape b".to_vec()));
+    assert_eq!(member("tape", 2), (vec![], vec![]));
+    assert_eq!(
+        member("firmware", 0),
+        (b"rom/anything.rom".to_vec(), b"firmware".to_vec())
+    );
+    assert_eq!(member("firmware", 1), (vec![], vec![]));
+    assert_eq!(member("snapshot", 0), (vec![], vec![]));
+}
+
+#[test]
+fn an_unreadable_archive_or_unknown_kind_is_refused() {
+    let zip = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/games.zip");
+    assert!(archive_member(zip, "poster", 0).is_err_and(|why| why.contains("poster")));
+    assert!(archive_member("/nonexistent/games.zip", "tape", 0).is_err());
+}

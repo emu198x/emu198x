@@ -15,7 +15,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use emu198x_fleet_web::catalogue;
 
-use crate::{Emu198xMachine, status};
+use crate::{Emu198xMachine, archive_member, status};
 
 /// Bytes owned by the library. Release with `emu198x_buffer_free`.
 #[repr(C)]
@@ -185,6 +185,40 @@ unsafe fn put<T>(ptr: *mut T, value: T, what: &'static str) -> Result<(), Failur
     // SAFETY: non-null, and the caller guarantees it is writable.
     unsafe { ptr.write(value) };
     Ok(())
+}
+
+/// Reads one member of a zip. See `include/emu198x.h`.
+///
+/// # Safety
+/// The strings are NUL-terminated; `name_out` and `data_out` are writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn emu198x_archive_member(
+    path: *const c_char,
+    kind: *const c_char,
+    index: usize,
+    name_out: *mut Emu198xBuffer,
+    data_out: *mut Emu198xBuffer,
+) -> i32 {
+    settle(|| {
+        if name_out.is_null() || data_out.is_null() {
+            return Err(Failure::Invalid("name_out or data_out is null"));
+        }
+        // SAFETY: the caller guarantees NUL-terminated strings.
+        let path = unsafe { text(path, "path is null or not UTF-8") }?;
+        // SAFETY: as above.
+        let kind = unsafe { text(kind, "kind is null or not UTF-8") }?;
+        let (name, data) = archive_member(path, kind, index)?.unwrap_or_default();
+        // SAFETY: checked non-null above, and the caller guarantees both
+        // are writable.
+        unsafe {
+            put(
+                name_out,
+                Emu198xBuffer::from_vec(name.into_bytes()),
+                "name_out is null",
+            )?;
+            put(data_out, Emu198xBuffer::from_vec(data), "data_out is null")
+        }
+    })
 }
 
 /// Creates an unbooted machine. See `include/emu198x.h`.

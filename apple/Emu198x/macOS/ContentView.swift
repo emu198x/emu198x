@@ -1,61 +1,136 @@
-import AppKit
+import Emu198xKit
 import SwiftUI
 
 struct ContentView: View {
+    @Bindable var opener: GameOpener
     @Bindable var session: MachineSession
-    @State private var firmwareProblem: String?
+    @State private var isDropTarget = false
+
+    init(opener: GameOpener) {
+        self.opener = opener
+        session = opener.session
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             if let loop = session.loop {
                 ScreenView(loop: loop, pixelAspect: session.pixelAspect,
                            integerScale: session.integerScale, session: session)
+                if opener.showsControls, let guide = opener.guide {
+                    ControlsBar(guide: guide, isLoading: session.isLoading) { opener.showsControls = false }
+                }
                 if session.showsStatistics {
-                    Text(session.statistics)
-                        .font(.caption.monospacedDigit())
-                        .padding(4)
-                        .frame(maxWidth: .infinity)
-                        .background(.black)
-                        .foregroundStyle(.white)
+                    StatisticsBar(session: session)
                 }
             } else {
-                firmwarePrompt
+                ROMPrompt(problem: opener.romProblem, waiting: opener.waiting.map { GameGuide(for: $0.contents).title }) {
+                    opener.open(FilePanel.choose())
+                }
             }
         }
         .frame(minWidth: 352, minHeight: 296)
         .background(.black)
-        .task { startFromDefaultLocation() }
+        .overlay {
+            if isDropTarget {
+                RoundedRectangle(cornerRadius: 8).strokeBorder(.tint, lineWidth: 4).padding(4)
+            }
+        }
+        .dropDestination(for: URL.self) { urls, _ in
+            let files = urls.filter(\.isFileURL)
+            // After the drop returns, so an alert does not hold up Finder.
+            Task { opener.open(files) }
+            return !files.isEmpty
+        } isTargeted: {
+            isDropTarget = $0
+        }
+        // A double-click in Finder, or a drop on the Dock icon.
+        .onOpenURL { opener.open([$0]) }
+        .task { opener.startIfReady() }
         .alert(item: $session.alert) { alert in
             Alert(title: Text(alert.title), message: Text(alert.message))
         }
     }
+}
 
-    private var firmwarePrompt: some View {
-        VStack(spacing: 12) {
-            Text(firmwareProblem ?? "Looking for the Spectrum 48K ROM…")
-                .multilineTextAlignment(.center)
-            Button("Choose ROM…") {
-                let panel = NSOpenPanel()
-                if panel.runModal() == .OK, let url = panel.url { start(from: url) }
+/// The first screen, until the app has the ROM.
+private struct ROMPrompt: View {
+    let problem: SpectrumFile.Problem?
+    let waiting: String?
+    let choose: () -> Void
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "square.and.arrow.down")
+                .font(.system(size: 36))
+                .accessibilityHidden(true)
+            Text("Drop your Spectrum 48K ROM here")
+                .font(.title2)
+            if let problem {
+                VStack(spacing: 4) {
+                    Text(problem.title).bold()
+                    Text(problem.description)
+                }
+                .foregroundStyle(.yellow)
+            } else {
+                Text("The Spectrum needs a copy of its original ROM, which isn't included. You only have to do this once, and the file can have any name.")
             }
+            if let waiting {
+                Text("\(waiting) will start when the ROM is here.")
+            }
+            Button("Choose a File…", action: choose)
         }
-        .foregroundStyle(.white)
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: 420)
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .environment(\.colorScheme, .dark)
     }
+}
 
-    private func startFromDefaultLocation() {
-        guard session.loop == nil else { return }
-        start(from: Firmware.defaultLocation)
-    }
+/// The game's keys, under the picture so they never cover it.
+private struct ControlsBar: View {
+    let guide: GameGuide
+    let isLoading: Bool
+    let close: () -> Void
 
-    private func start(from url: URL) {
-        do {
-            let rom = try url.withSecurityScope { try Firmware.load(from: url) }
-            firmwareProblem = nil
-            session.start(rom: rom)
-        } catch {
-            firmwareProblem = String(describing: error)
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 14) {
+            Text(guide.title).bold()
+            if isLoading {
+                Text("Loading from tape, which can take a few minutes. Leave the keyboard alone until it starts: Space stops the tape.")
+            } else if guide.controls.isEmpty {
+                Text("Look for its keys on the title screen. Shift is Caps Shift, and Control or Option is Symbol Shift.")
+            }
+            if !isLoading {
+                ForEach(guide.controls) { control in
+                    Text("\(Text(control.key).bold()): \(control.action)")
+                }
+            }
+            Spacer(minLength: 0)
+            Button("Hide Controls", systemImage: "xmark", action: close)
+                .labelStyle(.iconOnly)
+                .buttonStyle(.plain)
+                .focusable(false)
+                .help("Hide Controls")
         }
+        .font(.callout)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Color(white: 0.15))
+        .environment(\.colorScheme, .dark)
+    }
+}
+
+private struct StatisticsBar: View {
+    let session: MachineSession
+
+    var body: some View {
+        Text(session.statistics)
+            .font(.caption.monospacedDigit())
+            .padding(4)
+            .frame(maxWidth: .infinity)
+            .background(.black)
+            .foregroundStyle(.white)
     }
 }

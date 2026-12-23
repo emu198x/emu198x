@@ -237,14 +237,6 @@ enum Firmware {
         let sha1: String
     }
 
-    #if os(macOS)
-    /// `~/.emu198x/roms/<romDir>/48.rom`, the path the desktop binaries use.
-    static var defaultLocation: URL {
-        FileManager.default.homeDirectoryForCurrentUser
-            .appending(path: ".emu198x/roms/sinclair-zx-spectrum-48k/48.rom")
-    }
-    #endif
-
     enum Problem: Error, CustomStringConvertible {
         case unreadable(URL)
         case modified(URL)
@@ -257,11 +249,6 @@ enum Firmware {
                 "\(url.lastPathComponent) is not the unmodified published ROM."
             }
         }
-    }
-
-    /// Reads the 48K ROM from `url`, wherever the person keeps it.
-    static func load(from url: URL) throws(Problem) -> Data {
-        try read(MachineModel.spectrum48k.firmware[0], at: url)
     }
 
     /// Reads every ROM `model` needs from `directory`, by the file names

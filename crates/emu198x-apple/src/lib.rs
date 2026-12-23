@@ -9,8 +9,10 @@
 //! `decisions/apple-bridge-unsafe-exception.md`.
 
 use std::collections::VecDeque;
+use std::path::Path;
 
 use emu198x_fleet_web::Fleet;
+use emu198x_shell::{AssetLoadError, MediaKind, read_firmware_asset, read_media_asset};
 
 #[allow(unsafe_code)]
 pub mod ffi;
@@ -71,5 +73,36 @@ impl Emu198xMachine {
             *slot = sample;
         }
         Ok(count)
+    }
+}
+
+/// Reads the `index`th member of the zip at `path` that could be a `kind`
+/// of file, in name order, with its name. `None` once there are no more.
+///
+/// # Errors
+///
+/// Returns a message when the zip cannot be read or `kind` is not one of
+/// `firmware`, `tape` and `snapshot`.
+fn archive_member(
+    path: &str,
+    kind: &str,
+    index: usize,
+) -> Result<Option<(String, Vec<u8>)>, String> {
+    let member = format!("{path}#{index}");
+    let member = Path::new(&member);
+    let loaded = match kind {
+        "firmware" => read_firmware_asset(member),
+        "tape" => read_media_asset(member, MediaKind::Tape),
+        "snapshot" => read_media_asset(member, MediaKind::Snapshot),
+        _ => return Err(format!("no kind of archive member is called {kind}")),
+    };
+    match loaded {
+        Ok(asset) => Ok(asset.archive_member.map(|name| (name, asset.bytes))),
+        Err(
+            AssetLoadError::EmptyArchive { .. }
+            | AssetLoadError::NoMatchingArchiveMember { .. }
+            | AssetLoadError::NoMemberMatchesFragment { .. },
+        ) => Ok(None),
+        Err(error) => Err(error.to_string()),
     }
 }
