@@ -9,7 +9,7 @@ mod common;
 use emu198x_shell::{
     HostIo, MachineCore, MachineTime, NullAudioSink, NullFrameSink, NullTraceSink, ResetKind,
 };
-use runtime_sega_mega_drive::{MegaDriveRuntime, Model, blank, with_cartridge};
+use runtime_sega_mega_drive::{InputDevices, MegaDriveRuntime, Model, blank, with_cartridge};
 
 const MODEL: Model = Model::Genesis;
 const WARMUP: u64 = 3 * 262 * 3420;
@@ -82,4 +82,53 @@ fn a_restored_runtime_can_hard_reset() {
     let machine = restored.machine().expect("the cartridge is still in");
     assert_eq!(machine.rom(), common::cartridge());
     assert_eq!(restored.time(), MachineTime::default());
+}
+
+/// An adapter and its pads are saved after the machine, and only when one is
+/// plugged in, so a console with two pads saves what it always has.
+#[test]
+fn an_adapter_is_saved_only_while_it_is_plugged_in() {
+    let mut runtime = with_cartridge(MODEL, common::cartridge());
+    run_to(&mut runtime, WARMUP);
+    let plain = runtime.snapshot().expect("two pads");
+
+    for devices in [
+        InputDevices::TeamPlayer,
+        InputDevices::TeamPlayerPort1,
+        InputDevices::FourWayPlay,
+    ] {
+        runtime.set_input_devices(devices);
+        let machine = runtime.machine_mut().expect("machine");
+        let mut buttons = machine.buttons(3).expect("a fourth pad");
+        buttons.c = true;
+        machine.set_buttons(3, buttons);
+        let snap = runtime.snapshot().expect("with an adapter");
+        assert_eq!(snap[0], 5, "older releases must refuse it");
+
+        let mut restored = blank(MODEL);
+        restored.restore(&snap).expect("restore");
+        assert_eq!(restored.input_devices(), devices);
+        assert_eq!(
+            restored.machine().expect("machine").buttons(3),
+            Some(buttons)
+        );
+        assert_eq!(restored.snapshot().expect("again"), snap);
+
+        restored.restore(&plain).expect("restore two pads");
+        assert_eq!(restored.input_devices(), InputDevices::Controllers);
+        assert_eq!(restored.machine().expect("machine").buttons(3), None);
+    }
+
+    runtime.set_input_devices(InputDevices::Controllers);
+    assert_eq!(runtime.snapshot().expect("two pads again"), plain);
+}
+
+#[test]
+fn an_adapter_stays_plugged_in_through_a_cartridge_change() {
+    let mut runtime = blank(MODEL);
+    runtime.set_input_devices(InputDevices::TeamPlayer);
+    runtime.insert_cartridge(common::cartridge());
+    let machine = runtime.machine().expect("machine");
+    assert!(machine.buttons(4).is_some(), "five players");
+    assert!(machine.buttons(5).is_none());
 }

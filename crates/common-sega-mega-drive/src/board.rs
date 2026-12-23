@@ -150,8 +150,20 @@ impl<B: MegaDriveBoard> MegaDriveCore<B> {
         self.state.z80_in_reset()
     }
     /// Delegate to the original common engine.
-    pub fn set_buttons(&mut self, port: usize, buttons: Buttons) {
-        self.state.set_buttons(port, buttons)
+    pub fn set_buttons(&mut self, player: usize, buttons: Buttons) {
+        self.state.set_buttons(player, buttons)
+    }
+    /// Delegate to the original common engine.
+    pub fn buttons(&self, player: usize) -> Option<Buttons> {
+        self.state.buttons(player)
+    }
+    /// Delegate to the original common engine.
+    pub fn set_input_devices(&mut self, devices: InputDevices) {
+        self.state.set_input_devices(devices)
+    }
+    /// The adapter in the controller ports, if any.
+    pub fn adapter(&self) -> Option<&Adapter> {
+        self.state.adapter.as_ref()
     }
     /// Delegate to the original common engine.
     pub fn finish_restore(&mut self) {

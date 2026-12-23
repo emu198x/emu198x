@@ -13,6 +13,7 @@ use emu198x_shell::{
     StopReason,
 };
 
+use crate::InputDevices;
 use crate::Model;
 use crate::cartridge;
 use crate::input::apply_input_event;
@@ -33,6 +34,7 @@ pub struct MegaDriveRuntime {
     cart_bytes: Option<Vec<u8>>,
     /// Whether the cartridge goes in through the Power Base Converter.
     power_base: bool,
+    input_devices: InputDevices,
     pub(crate) time: MachineTime,
     rgba_framebuffer: Vec<u8>,
     rgba_width: u32,
@@ -48,6 +50,7 @@ impl MegaDriveRuntime {
             machine: None,
             cart_bytes: None,
             power_base: false,
+            input_devices: InputDevices::default(),
             time: MachineTime::default(),
             rgba_framebuffer: Vec::new(),
             rgba_width: 0,
@@ -60,6 +63,22 @@ impl MegaDriveRuntime {
         let mut runtime = Self::blank(model);
         runtime.insert_cartridge(cart_rom);
         runtime
+    }
+
+    /// What is plugged into the controller ports.
+    #[must_use]
+    pub fn input_devices(&self) -> InputDevices {
+        self.input_devices
+    }
+
+    /// Plug in two pads or an adapter. The choice survives cartridge changes,
+    /// resets and model switches; restoring a snapshot replaces it with what
+    /// the snapshot had.
+    pub fn set_input_devices(&mut self, devices: InputDevices) {
+        self.input_devices = devices;
+        if let Some(machine) = self.machine.as_mut() {
+            machine.set_input_devices(devices);
+        }
     }
 
     #[must_use]
@@ -142,11 +161,13 @@ impl MegaDriveRuntime {
             return;
         };
         let region = self.model;
-        self.machine = Some(if self.power_base {
+        let mut machine = if self.power_base {
             MegaDrive::new_power_base(rom, region)
         } else {
             MegaDrive::new(rom, region)
-        });
+        };
+        machine.set_input_devices(self.input_devices);
+        self.machine = Some(machine);
         self.update_rgba_framebuffer();
     }
 
@@ -221,6 +242,7 @@ impl emu198x_shell::FamilyRuntime for MegaDriveRuntime {
         firmware: &emu198x_shell::FirmwareSet<'_>,
     ) -> Result<Self, MachineError> {
         let mut replacement = Self::from_firmware(model, firmware)?;
+        replacement.set_input_devices(self.input_devices);
         if let Some(cart) = &self.cart_bytes {
             if self.power_base {
                 replacement.insert_master_system_cartridge(cart.clone());

@@ -6,7 +6,9 @@ use std::path::{Path, PathBuf};
 use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
 use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant, read_media_asset};
 use runtime_sega_mega_drive::cartridge::{header_model, normalise};
-use runtime_sega_mega_drive::{MegaDriveRuntime, MegaDriveSessionQueryProvider, Model};
+use runtime_sega_mega_drive::{
+    InputDevices, MegaDriveRuntime, MegaDriveSessionQueryProvider, Model,
+};
 use serde_json::{Map, Value};
 
 /// The model when neither the flags nor the cartridge choose one.
@@ -22,6 +24,23 @@ pub struct MegaDrive {
     /// `--power-base`: run the cartridge as a Master System one, through
     /// the Power Base Converter, whatever its headers say.
     pub power_base: bool,
+    /// `--input`: what is plugged into the controller ports.
+    pub input_devices: InputDevices,
+}
+
+fn parse_input_devices(name: &str) -> Result<InputDevices, LaunchError> {
+    Ok(match name {
+        "controllers" | "pads" => InputDevices::Controllers,
+        "team-player" => InputDevices::TeamPlayer,
+        "team-player-1" => InputDevices::TeamPlayerPort1,
+        "4-way-play" => InputDevices::FourWayPlay,
+        _ => {
+            return Err(LaunchError::Usage(format!(
+                "unknown --input `{name}`; expected controllers, team-player, \
+                 team-player-1 or 4-way-play"
+            )));
+        }
+    })
 }
 
 impl MegaDrive {
@@ -77,7 +96,11 @@ impl MachineApp for MegaDrive {
                     its file name or headers say
     --model ID      mega-drive-japan | genesis | mega-drive-europe, or a
                     full profile id (alias: --variant) [default: the
-                    cartridge header's region, else genesis]";
+                    cartridge header's region, else genesis]
+    --input DEVICES controllers | team-player (Sega's adapter: four pads
+                    in port 2) | team-player-1 (the same in port 1) |
+                    4-way-play (Electronic Arts' adapter: four pads)
+                    [default: controllers]";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
     Cmd/Ctrl+Shift+R  emulator hard reset
     Cmd/Ctrl+P      pause / resume
@@ -91,6 +114,7 @@ impl MachineApp for MegaDrive {
     fn parse_flag(&mut self, flag: &str, args: &mut Args) -> Result<bool, LaunchError> {
         match flag {
             "--cart" => self.cart = Some(args.path(flag)?),
+            "--input" => self.input_devices = parse_input_devices(&args.value(flag)?)?,
             "--power-base" => self.power_base = true,
             "--variant" | "--model" => {
                 let id = args.value(flag)?;
@@ -125,6 +149,7 @@ impl MachineApp for MegaDrive {
         let mut runtime =
             build_variant::<MegaDriveRuntime>(self.model(), &FirmwareOverrides::none())
                 .map_err(|err| LaunchError::Run(err.to_string()))?;
+        runtime.set_input_devices(self.input_devices);
         if self.forces_power_base() {
             runtime.insert_master_system_cartridge(cart);
         } else {
@@ -138,8 +163,11 @@ impl MachineApp for MegaDrive {
         if self.cart.is_some() {
             return self.build_runtime();
         }
-        build_variant::<MegaDriveRuntime>(self.model(), &FirmwareOverrides::none())
-            .map_err(|err| LaunchError::Run(err.to_string()))
+        let mut runtime =
+            build_variant::<MegaDriveRuntime>(self.model(), &FirmwareOverrides::none())
+                .map_err(|err| LaunchError::Run(err.to_string()))?;
+        runtime.set_input_devices(self.input_devices);
+        Ok(runtime)
     }
 
     fn mcp_startup_media(
@@ -163,6 +191,23 @@ impl MachineApp for MegaDrive {
 mod tests {
     use super::*;
     use emu198x_shell::launch::{Mode, Parsed, parse};
+
+    #[test]
+    fn input_names_what_is_plugged_in() {
+        for (name, expected) in [
+            ("controllers", InputDevices::Controllers),
+            ("team-player", InputDevices::TeamPlayer),
+            ("team-player-1", InputDevices::TeamPlayerPort1),
+            ("4-way-play", InputDevices::FourWayPlay),
+        ] {
+            let parsed = parse::<MegaDrive>(&args(&["game.md", "--input", name]));
+            let Ok(Parsed::Run { app, .. }) = parsed else {
+                panic!("--input {name} should parse");
+            };
+            assert_eq!(app.input_devices, expected);
+        }
+        assert!(parse::<MegaDrive>(&args(&["game.md", "--input", "mouse"])).is_err());
+    }
 
     fn args(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| (*s).to_owned()).collect()

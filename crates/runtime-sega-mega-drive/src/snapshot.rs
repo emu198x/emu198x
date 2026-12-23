@@ -6,7 +6,7 @@
 //! owning envelope for decode.
 
 use crate::machine::MegaDrive;
-use common_sega_mega_drive::MegaDriveState;
+use common_sega_mega_drive::{Adapter, InputDevices, MegaDriveState};
 use emu198x_shell::{MachineCore, MachineError, MachineTime};
 use serde::{Deserialize, Serialize};
 
@@ -21,6 +21,10 @@ use crate::runtime::MegaDriveRuntime;
 /// Version 4 adds the 68000's interrupt level history. Version 3 is read
 /// through the layout before it and restores with an empty history.
 const SNAPSHOT_VERSION: u16 = 4;
+/// Version 5 is version 4 followed by the adapter in the controller ports.
+/// It is written only while one is plugged in, so every other save stays
+/// readable by older releases.
+const ADAPTER_VERSION: u16 = 5;
 /// The last version saved before the 68000's prefetch interrupt latch.
 const BEFORE_PREFETCH_LATCH: u16 = 2;
 /// The last version saved before the 68000's interrupt level history.
@@ -45,15 +49,31 @@ struct MegaDriveSnapshotV1 {
 }
 
 pub(crate) fn encode(runtime: &MegaDriveRuntime) -> Result<Vec<u8>, MachineError> {
+    let fresh = Adapter::new(runtime.input_devices());
+    let adapter = runtime
+        .machine()
+        .map_or(fresh.as_ref(), |machine| machine.adapter());
     let snapshot = MegaDriveSnapshotRefV1 {
-        version: SNAPSHOT_VERSION,
+        version: if adapter.is_some() {
+            ADAPTER_VERSION
+        } else {
+            SNAPSHOT_VERSION
+        },
         time: runtime.time().get(),
         model_id: runtime.model_id(),
         machine: runtime.machine(),
     };
-    postcard::to_allocvec(&snapshot).map_err(|reason| MachineError::InvalidSnapshot {
+    let mut bytes = postcard::to_allocvec(&snapshot).map_err(encode_failed)?;
+    if let Some(adapter) = adapter {
+        bytes = postcard::to_extend(adapter, bytes).map_err(encode_failed)?;
+    }
+    Ok(bytes)
+}
+
+fn encode_failed(reason: postcard::Error) -> MachineError {
+    MachineError::InvalidSnapshot {
         reason: format!("encode failed: {reason}"),
-    })
+    }
 }
 
 pub(crate) fn decode(runtime: &mut MegaDriveRuntime, bytes: &[u8]) -> Result<(), MachineError> {
@@ -64,16 +84,16 @@ pub(crate) fn decode(runtime: &mut MegaDriveRuntime, bytes: &[u8]) -> Result<(),
     })?;
     if !matches!(
         version,
-        BEFORE_PREFETCH_LATCH | BEFORE_INTERRUPT_HISTORY | SNAPSHOT_VERSION
+        BEFORE_PREFETCH_LATCH | BEFORE_INTERRUPT_HISTORY | SNAPSHOT_VERSION | ADAPTER_VERSION
     ) {
         return Err(MachineError::InvalidSnapshot {
             reason: format!(
-                "unsupported snapshot version {version}; expected {BEFORE_PREFETCH_LATCH} to {SNAPSHOT_VERSION}"
+                "unsupported snapshot version {version}; expected {BEFORE_PREFETCH_LATCH} to {ADAPTER_VERSION}"
             ),
         });
     }
-    let decode = || postcard::from_bytes::<MegaDriveSnapshotV1>(bytes);
-    let snapshot = match version {
+    let decode = || postcard::take_from_bytes::<MegaDriveSnapshotV1>(bytes);
+    let (mut snapshot, rest) = match version {
         BEFORE_PREFETCH_LATCH => {
             motorola_68000::snapshot_layout::with_layout_before_prefetch_latch(decode)
         }
@@ -86,6 +106,18 @@ pub(crate) fn decode(runtime: &mut MegaDriveRuntime, bytes: &[u8]) -> Result<(),
         reason: format!("decode failed: {reason}"),
     })?;
     debug_assert_eq!(snapshot.version, version);
+    let adapter = (version == ADAPTER_VERSION)
+        .then(|| postcard::from_bytes::<Adapter>(rest))
+        .transpose()
+        .map_err(|reason| MachineError::InvalidSnapshot {
+            reason: format!("decode failed: {reason}"),
+        })?;
+    let devices = adapter
+        .as_ref()
+        .map_or(InputDevices::Controllers, Adapter::devices);
+    if let Some(machine) = &mut snapshot.machine {
+        machine.adapter = adapter;
+    }
     if snapshot.model_id != runtime.model_id() {
         return Err(MachineError::InvalidSnapshot {
             reason: format!(
@@ -105,19 +137,20 @@ pub(crate) fn decode(runtime: &mut MegaDriveRuntime, bytes: &[u8]) -> Result<(),
     }
     runtime.set_time(MachineTime::new(snapshot.time));
     runtime.set_machine(machine);
+    runtime.set_input_devices(devices);
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{SNAPSHOT_VERSION, decode};
+    use super::{ADAPTER_VERSION, decode};
     use crate::{Model, blank};
     use emu198x_shell::{MachineCore, MachineError};
 
     #[test]
     fn decode_rejects_future_version_before_payload_decode() {
         let mut runtime = blank(Model::Genesis);
-        let future_version = SNAPSHOT_VERSION + 1;
+        let future_version = ADAPTER_VERSION + 1;
         let bytes = postcard::to_allocvec(&future_version).expect("future version should encode");
 
         let err = decode(&mut runtime, &bytes).expect_err("future version should reject");
