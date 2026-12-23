@@ -10,7 +10,8 @@
 //!   buttons.
 //! - **Joysticks** are button events: port 1 is the joystick port, port 2
 //!   the mouse port (where two-player games put the second stick), with up,
-//!   down, left, right and fire.
+//!   down, left, right and fire. Ports 3 and 4 are the joysticks on the
+//!   printer port adapter, and do nothing when it is not fitted.
 
 use crate::machine::AtariSt;
 use common_atari_st::Stick;
@@ -44,10 +45,12 @@ pub(crate) fn apply_input_event(machine: &mut AtariSt, event: &InputEvent) {
             name,
             pressed,
         } => {
-            // Port 1 is the IKBD's joystick 1, port 2 its joystick 0.
+            // Port 1 is the IKBD's joystick 1, port 2 its joystick 0. The
+            // board counts the printer port's joysticks from 2.
             let stick = match port {
                 1 => 1,
                 2 => 0,
+                3 | 4 => usize::from(port - 1),
                 _ => return,
             };
             let bit = match name.to_ascii_lowercase().as_str() {
@@ -58,7 +61,7 @@ pub(crate) fn apply_input_event(machine: &mut AtariSt, event: &InputEvent) {
                 "fire" | "fire1" | "button1" | "a" | "south" => Stick::FIRE,
                 _ => return,
             };
-            let Stick(mut state) = machine.ikbd().stick(stick);
+            let Stick(mut state) = machine.stick(stick);
             if *pressed {
                 state |= bit;
             } else {

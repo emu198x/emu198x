@@ -19,6 +19,8 @@ pub struct AtariSt {
     pub model: Option<Model>,
     /// `--mono` or `--monitor mono`.
     pub mono: bool,
+    /// `--parallel-joysticks`: the four-player adapter in the printer port.
+    pub parallel_joysticks: bool,
     /// `--tos`, `--rom` and `--rom-dir`.
     pub firmware: FirmwareOverrides,
     /// `--disk PATH` (or the one positional argument) and `--disk-b PATH`:
@@ -60,14 +62,17 @@ impl MachineApp for AtariSt {
                     or a full profile id (alias: --variant)
                     [default: 520st-pal]
     --mono          plug in the SM124 monochrome monitor
-                    (also --monitor colour|mono)";
+                    (also --monitor colour|mono)
+    --parallel-joysticks  fit the four-player adapter: joysticks 3 and 4 in
+                    the printer port, for games that support it";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
     Cmd/Ctrl+Shift+R  emulator hard reset
     Cmd/Ctrl+P      pause / resume
     Keyboard        the ST keyboard; Page Up is Help, Page Down Undo
     Mouse           the ST mouse (click in the window to capture it)
     Gamepads        the first used is in the joystick port, the second in
-                    the mouse port";
+                    the mouse port; a third and fourth need
+                    --parallel-joysticks";
 
     fn firmware_help() -> String {
         emu198x_shell::firmware_help::<Self::Runtime>()
@@ -88,6 +93,7 @@ impl MachineApp for AtariSt {
             "--disk" => self.disks[0] = Some(args.path(flag)?),
             "--disk-b" => self.disks[1] = Some(args.path(flag)?),
             "--mono" => self.mono = true,
+            "--parallel-joysticks" => self.parallel_joysticks = true,
             "--monitor" => {
                 let value = args.value(flag)?;
                 self.mono = match value.as_str() {
@@ -132,6 +138,7 @@ impl MachineApp for AtariSt {
         let mut runtime = build_variant::<AtariStRuntime>(self.model(), &self.firmware)
             .map_err(|err| LaunchError::Run(err.to_string()))?;
         runtime.set_monitor(self.monitor());
+        runtime.set_parallel_joysticks(self.parallel_joysticks);
         Ok(runtime)
     }
 
@@ -141,6 +148,7 @@ impl MachineApp for AtariSt {
             build_variant_or_blank(self.model(), &self.firmware, AtariStRuntime::blank)
                 .map_err(|err| LaunchError::Run(err.to_string()))?;
         runtime.set_monitor(self.monitor());
+        runtime.set_parallel_joysticks(self.parallel_joysticks);
         Ok(runtime)
     }
 
@@ -187,6 +195,7 @@ mod tests {
         assert_eq!(app, AtariSt::default());
         assert_eq!(app.model(), Model::St520Pal);
         assert_eq!(app.monitor(), Monitor::Colour);
+        assert!(!app.parallel_joysticks);
         assert_eq!(common.frames, 0);
     }
 
@@ -203,6 +212,7 @@ mod tests {
             "1040st-ntsc",
             "--monitor",
             "mono",
+            "--parallel-joysticks",
             "--frames",
             "60",
         ]))
@@ -218,6 +228,7 @@ mod tests {
         assert_eq!(app.disks[1].as_deref(), Some(Path::new("/tmp/b.msa")));
         assert_eq!(app.model(), Model::St1040Ntsc);
         assert_eq!(app.monitor(), Monitor::Mono);
+        assert!(app.parallel_joysticks);
         assert_eq!(common.frames, 60);
         assert_eq!(mode, Mode::Script);
     }

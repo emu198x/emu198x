@@ -477,3 +477,40 @@ fn msa_export_rejects_a_disk_that_would_lose_its_geometry() {
         assert_eq!(msa_from_disk(&disk), None);
     }
 }
+
+/// Every wire of the four-player adapter, read back through the chips as the
+/// 68000 sees them: YM2149 ports B and A, then the MFP's GPIP.
+#[test]
+fn printer_port_joysticks_ground_the_lines_games_read() {
+    let mut machine = st(Model::St520, VideoStandard::Pal, Monitor::Colour);
+    let read = |machine: &mut AtariSt| {
+        machine.psg.select_register(15);
+        let b = machine.psg.read_data();
+        machine.psg.select_register(14);
+        let gpip = machine.mfp.peek(emu198x_motorola_mfp_68901::reg::GPIP);
+        (b, machine.psg.read_data(), gpip & 1)
+    };
+    machine.joystick(2, Stick(Stick::UP));
+    assert_eq!(read(&mut machine), (0xFF, 0xFF, 1), "no adapter");
+
+    machine.set_printer_joysticks(Some([Stick::default(); 2]));
+    for (port, stick, expected) in [
+        (2, Stick::UP, (0xFE, 0xFF, 1)),
+        (2, Stick::DOWN, (0xFD, 0xFF, 1)),
+        (2, Stick::LEFT, (0xFB, 0xFF, 1)),
+        (2, Stick::RIGHT, (0xF7, 0xFF, 1)),
+        (2, Stick::FIRE, (0xFF, 0xDF, 1)),
+        (3, Stick::UP, (0xEF, 0xFF, 1)),
+        (3, Stick::DOWN, (0xDF, 0xFF, 1)),
+        (3, Stick::LEFT, (0xBF, 0xFF, 1)),
+        (3, Stick::RIGHT, (0x7F, 0xFF, 1)),
+        (3, Stick::FIRE, (0xFF, 0xFF, 0)),
+    ] {
+        machine.joystick(port, Stick(stick));
+        assert_eq!(read(&mut machine), expected, "port {port}, {stick:#04x}");
+        machine.reset();
+        assert_eq!(read(&mut machine), expected, "a reset leaves the switches");
+        machine.joystick(port, Stick::default());
+        assert_eq!(read(&mut machine), (0xFF, 0xFF, 1));
+    }
+}

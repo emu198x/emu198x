@@ -11,7 +11,9 @@
 //!   pointer capture as `mouse-1`; the left and right buttons pass through.
 //!   While GEM's pointer follows the mouse, the harness keeps it under the
 //!   host cursor ([`guest_pointer`](UiSystem::guest_pointer)).
-//! - **Joystick**: a gamepad drives the joystick port, port 1.
+//! - **Joysticks**: the first gamepad drives the joystick port, port 1, and
+//!   the second the mouse port, port 2. A third and fourth drive ports 3 and
+//!   4, on the printer port adapter, when it is fitted.
 //! - **Variants**: the four models. A switch cold-boots the new model with
 //!   the launch's TOS, the same monitor and the same disks.
 //!
@@ -35,25 +37,31 @@ const DEFAULT_SCALE: u32 = 2;
 const MOUSE_DEVICE: &str = "mouse-1";
 
 /// The joystick port's stick, from a gamepad.
-const ST_JOYSTICK_MAP: ButtonInputMap = ButtonInputMap::new(&[
-    (HostControl::Up, ButtonTarget::new(1, "up")),
-    (HostControl::Down, ButtonTarget::new(1, "down")),
-    (HostControl::Left, ButtonTarget::new(1, "left")),
-    (HostControl::Right, ButtonTarget::new(1, "right")),
-    (HostControl::South, ButtonTarget::new(1, "fire")),
-    (HostControl::West, ButtonTarget::new(1, "fire")),
-]);
+const ST_JOYSTICK_MAP: ButtonInputMap = ButtonInputMap::new(&const { joystick(1) });
+
+const fn joystick(port: u8) -> [(HostControl, ButtonTarget); 6] {
+    [
+        (HostControl::Up, ButtonTarget::new(port, "up")),
+        (HostControl::Down, ButtonTarget::new(port, "down")),
+        (HostControl::Left, ButtonTarget::new(port, "left")),
+        (HostControl::Right, ButtonTarget::new(port, "right")),
+        (HostControl::South, ButtonTarget::new(port, "fire")),
+        (HostControl::West, ButtonTarget::new(port, "fire")),
+    ]
+}
 
 /// The second player: port 2, where two-player games put the second stick. The
 /// mouse shares it.
-const SECOND_PLAYER_MAP: ButtonInputMap = ButtonInputMap::new(&[
-    (HostControl::Up, ButtonTarget::new(2, "up")),
-    (HostControl::Down, ButtonTarget::new(2, "down")),
-    (HostControl::Left, ButtonTarget::new(2, "left")),
-    (HostControl::Right, ButtonTarget::new(2, "right")),
-    (HostControl::South, ButtonTarget::new(2, "fire")),
-    (HostControl::West, ButtonTarget::new(2, "fire")),
-]);
+const PLAYER_2_MAP: ButtonInputMap = ButtonInputMap::new(&const { joystick(2) });
+const PLAYER_3_MAP: ButtonInputMap = ButtonInputMap::new(&const { joystick(3) });
+const PLAYER_4_MAP: ButtonInputMap = ButtonInputMap::new(&const { joystick(4) });
+
+/// The third and fourth players are on the printer port adapter.
+static OTHER_PLAYERS: [PlayerInputMap<'static>; 3] = [
+    PlayerInputMap::digital(&PLAYER_2_MAP),
+    PlayerInputMap::digital(&PLAYER_3_MAP),
+    PlayerInputMap::digital(&PLAYER_4_MAP),
+];
 
 /// One physical host key as an ST key name, as `runtime-atari-st` takes
 /// them.
@@ -160,6 +168,8 @@ fn map_st_key(code: KeyCode) -> Option<&'static [&'static str]> {
 pub struct AtariStSystem {
     model: Model,
     firmware: FirmwareOverrides,
+    /// Whether the four-player adapter is in the printer port.
+    four_joysticks: bool,
 }
 
 impl UiApp for AtariSt {
@@ -169,6 +179,7 @@ impl UiApp for AtariSt {
         AtariStSystem {
             model: self.model(),
             firmware: self.firmware.clone(),
+            four_joysticks: self.parallel_joysticks,
         }
     }
 }
@@ -241,7 +252,11 @@ impl UiSystem for AtariStSystem {
     }
 
     fn other_players(&self) -> &'static [PlayerInputMap<'static>] {
-        const { &[PlayerInputMap::digital(&SECOND_PLAYER_MAP)] }
+        if self.four_joysticks {
+            &OTHER_PLAYERS
+        } else {
+            &OTHER_PLAYERS[..1]
+        }
     }
 
     fn map_keys(&self, code: KeyCode) -> Option<&'static [&'static str]> {
@@ -277,6 +292,7 @@ mod tests {
         let system = AtariStSystem {
             model: Model::St520Pal,
             firmware: FirmwareOverrides::none(),
+            four_joysticks: false,
         };
         assert_eq!(system.mouse_device(), Some("mouse-1"));
         assert_eq!(
@@ -291,10 +307,31 @@ mod tests {
     }
 
     #[test]
+    fn each_player_has_a_port() {
+        for (parallel_joysticks, ports) in [(false, &[1, 2][..]), (true, &[1, 2, 3, 4])] {
+            let system = AtariSt {
+                parallel_joysticks,
+                ..AtariSt::default()
+            }
+            .ui_system();
+            let found: Vec<_> = std::iter::once(system.button_map())
+                .chain(system.other_players().iter().map(|player| player.buttons))
+                .map(|buttons| buttons.target(HostControl::South).expect("fire"))
+                .collect();
+            let expected: Vec<_> = ports
+                .iter()
+                .map(|&port| ButtonTarget::new(port, "fire"))
+                .collect();
+            assert_eq!(found, expected);
+        }
+    }
+
+    #[test]
     fn frame_duration_follows_the_model_and_monitor() {
         let system = AtariStSystem {
             model: Model::St520Pal,
             firmware: FirmwareOverrides::none(),
+            four_joysticks: false,
         };
         for (model, hz) in [(Model::St520Pal, 50.05), (Model::St520Ntsc, 59.96)] {
             let runtime = AtariStRuntime::blank(model);

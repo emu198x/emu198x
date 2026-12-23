@@ -7,7 +7,7 @@
 //! counted in CPU cycles.
 
 use crate::machine::AtariSt;
-use common_atari_st::{AUDIO_SAMPLE_RATE, Monitor, disk_from_image};
+use common_atari_st::{AUDIO_SAMPLE_RATE, Monitor, Stick, disk_from_image};
 use emu198x_shell::{
     AudioPacket, CapabilitySet, ControlCommand, FirmwareSet, FramePacket, HostIo, InputEvent,
     MachineCore, MachineError, MachineProfile, MachineTime, MediaKind, MediaSet, PixelFormat,
@@ -27,6 +27,8 @@ pub(crate) const FLOPPY_SLOTS: [&str; 2] = ["floppy-0", "floppy-1"];
 pub struct AtariStRuntime {
     model: Model,
     monitor: Monitor,
+    /// Whether the four-player adapter is in the printer port.
+    parallel_joysticks: bool,
     profile: MachineProfile,
     pub(crate) machine: Option<AtariSt>,
     tos: Option<Vec<u8>>,
@@ -45,6 +47,7 @@ impl AtariStRuntime {
         Self {
             model,
             monitor: Monitor::Colour,
+            parallel_joysticks: false,
             profile: profile_for(model),
             machine: None,
             tos: None,
@@ -108,6 +111,26 @@ impl AtariStRuntime {
         }
     }
 
+    /// Whether the four-player joystick adapter is in the printer port.
+    #[must_use]
+    pub fn parallel_joysticks(&self) -> bool {
+        self.parallel_joysticks
+    }
+
+    /// Fit or remove the four-player joystick adapter in the printer port.
+    /// Input ports 3 and 4 reach its joysticks. A saved state restores the
+    /// adapter it was taken with.
+    pub fn set_parallel_joysticks(&mut self, fitted: bool) {
+        self.restore_printer_joysticks(fitted.then_some([Stick::default(); 2]));
+    }
+
+    pub(crate) fn restore_printer_joysticks(&mut self, sticks: Option<[Stick; 2]>) {
+        self.parallel_joysticks = sticks.is_some();
+        if let Some(machine) = self.machine.as_mut() {
+            machine.set_printer_joysticks(sticks);
+        }
+    }
+
     #[must_use]
     pub fn machine(&self) -> Option<&AtariSt> {
         self.machine.as_ref()
@@ -149,6 +172,7 @@ impl AtariStRuntime {
 
     fn install(&mut self, machine: AtariSt) {
         self.machine = Some(machine);
+        self.set_parallel_joysticks(self.parallel_joysticks);
         self.gem_pointer = GemPointer::default();
         self.update_rgba_framebuffer();
     }
@@ -297,6 +321,7 @@ impl emu198x_shell::FamilyRuntime for AtariStRuntime {
     fn replacement(&self, model: Model, firmware: &FirmwareSet<'_>) -> Result<Self, MachineError> {
         let mut replacement = Self::from_firmware(model, firmware)?;
         replacement.set_monitor(self.monitor);
+        replacement.set_parallel_joysticks(self.parallel_joysticks);
         if let (Some(old), Some(new)) = (self.machine.as_ref(), replacement.machine.as_mut()) {
             for drive in 0..2 {
                 if let Some(disk) = old.disk(drive) {

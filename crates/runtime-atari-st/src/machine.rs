@@ -225,6 +225,18 @@ impl AtariSt {
         dispatch!(self,m=>m.joystick(port, stick))
     }
     /// Delegate to the selected owner.
+    pub fn stick(&self, port: usize) -> Stick {
+        dispatch!(self,m=>m.stick(port))
+    }
+    /// Delegate to the selected owner.
+    pub fn printer_joysticks(&self) -> Option<[Stick; 2]> {
+        dispatch!(self,m=>m.printer_joysticks())
+    }
+    /// Delegate to the selected owner.
+    pub fn set_printer_joysticks(&mut self, sticks: Option<[Stick; 2]>) {
+        dispatch!(self,m=>m.set_printer_joysticks(sticks))
+    }
+    /// Delegate to the selected owner.
     pub fn peek(&self, address: u32) -> u8 {
         dispatch!(self,m=>m.peek(address))
     }
