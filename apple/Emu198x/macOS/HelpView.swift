@@ -8,15 +8,19 @@ struct HelpView: View {
     var body: some View {
         Form {
             Section("Play a game") {
-                Text("Drop a tape, a snapshot or a zip of one on the window or the Dock icon, or choose **File > Open**.")
+                Text("Drop a tape, a snapshot, a disk or a zip of one on the window or the Dock icon, or choose **File > Open**.")
                 Text("A tape restarts the Spectrum, then loads by itself. That takes a few minutes, as it did in the 1980s. Don't press Space while it loads, because Space stops the tape.")
-                Text("This is a 48K Spectrum, so games made only for the 128K models won't run.")
             }
-            Section("The ROM") {
-                if SpectrumROM.bundled != nil {
-                    Text("The Spectrum's original 48K ROM is included. Amstrad have kindly given their permission for the redistribution of their copyrighted material but retain that copyright.")
+            Section("Choose a Spectrum") {
+                Text("**Machine > Model** restarts as any Spectrum from the 16K to the +3, or one of the machines based on it. The app remembers your choice.")
+                Text("A tape runs on the model you chose, so for a 128K game choose the Spectrum 128K first. A snapshot or disk picks a model that can run it.")
+                Text("The Timex, Pentagon and Scorpion models need their own ROMs, which aren't included. The app asks when you choose one.")
+            }
+            Section("The ROMs") {
+                if SpectrumROMs.builtIn(.standard) != nil {
+                    Text("The original ROMs of the Sinclair and Amstrad models are included. Amstrad have kindly given their permission for the redistribution of their copyrighted material but retain that copyright.")
                 } else {
-                    Text("The Spectrum needs a copy of its original 48K ROM, which isn't included. The app asks for it once and keeps a copy in the **.emu198x** folder in your home folder.")
+                    Text("Each Spectrum needs a copy of its original ROM, which isn't included. The app asks for it once and keeps a copy in the **.emu198x** folder in your home folder.")
                 }
             }
             Section("Keyboard") {

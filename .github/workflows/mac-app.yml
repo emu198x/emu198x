@@ -89,6 +89,36 @@ jobs:
           printf '%s' "$ROM_B64" | base64 --decode > "$RUNNER_TEMP/spectrum-48k.rom"
           echo "EMU198X_SPECTRUM_48K_ROM=$RUNNER_TEMP/spectrum-48k.rom" >> "$GITHUB_ENV"
 
+      # Each secret is a pair of 16K images, as a secret cannot hold more.
+      # The build script checks every one.
+      - name: Provide the 128K, +2, +2A, +2B and +3 ROMs
+        env:
+          SPECTRUM_128K: ${{ secrets.EMU198X_SPECTRUM_128K_ROMS_B64 }}
+          PLUS2: ${{ secrets.EMU198X_SPECTRUM_PLUS2_ROMS_B64 }}
+          PLUS3_A: ${{ secrets.EMU198X_SPECTRUM_PLUS3_ROMS_A_B64 }}
+          PLUS3_B: ${{ secrets.EMU198X_SPECTRUM_PLUS3_ROMS_B_B64 }}
+          PLUS2B_A: ${{ secrets.EMU198X_SPECTRUM_PLUS2B_ROMS_A_B64 }}
+          PLUS2B_B: ${{ secrets.EMU198X_SPECTRUM_PLUS2B_ROMS_B_B64 }}
+        run: |
+          roms="$RUNNER_TEMP/spectrum-roms"
+          pair() {
+            if [ -z "${!1}" ]; then
+              echo "::error::The $1 ROMs secret is not set."
+              exit 1
+            fi
+            mkdir -p "$roms/$(dirname "$2")"
+            printf '%s' "${!1}" | base64 --decode > "$RUNNER_TEMP/pair"
+            head -c 16384 "$RUNNER_TEMP/pair" > "$roms/$2"
+            tail -c 16384 "$RUNNER_TEMP/pair" > "$roms/$3"
+          }
+          pair SPECTRUM_128K sinclair-zx-spectrum-128k/128-0.rom sinclair-zx-spectrum-128k/128-1.rom
+          pair PLUS2 amstrad-zx-spectrum-plus2/plus2-0.rom amstrad-zx-spectrum-plus2/plus2-1.rom
+          pair PLUS3_A amstrad-zx-spectrum-plus3/plus3-0.rom amstrad-zx-spectrum-plus3/plus3-1.rom
+          pair PLUS3_B amstrad-zx-spectrum-plus3/plus3-2.rom amstrad-zx-spectrum-plus3/plus3-3.rom
+          pair PLUS2B_A amstrad-zx-spectrum-plus2b/plus3-0.rom amstrad-zx-spectrum-plus2b/plus3-1.rom
+          pair PLUS2B_B amstrad-zx-spectrum-plus2b/plus3-2.rom amstrad-zx-spectrum-plus2b/plus3-3.rom
+          echo "EMU198X_SPECTRUM_ROMS=$roms" >> "$GITHUB_ENV"
+
       - name: Build, sign and notarise the app
         env:
           CODESIGN_IDENTITY: ${{ secrets.CODESIGN_IDENTITY }}

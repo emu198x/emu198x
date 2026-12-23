@@ -332,7 +332,8 @@ without the secret still work. `build.json` records only whether the firmware
 was bundled, never the path, and the build's own check fails if any file in
 the distribution is a `.rom` or has the ROM's bytes.
 
-The Mac app takes it from the same secret. `scripts/build-mac-app.sh` checks the
+The Mac app takes it from the same secret, and Amstrad's 128K, +2, +2A, +2B and
++3 ROMs from others. `scripts/build-mac-app.sh` checks the
 SHA1, compiles `emu198x-apple` with its `bundled-rom` feature, and fails unless
 the app's program holds the whole image and no other file does. The
 acknowledgement is in the app's Help window and in a note on the disk image,
@@ -389,8 +390,9 @@ When a new test ROM corpus is added:
   holder"** — out of scope of this policy. If permission is real,
   document it as a special case and revisit. Done once, narrowly:
   § Firmware in a published browser build. Reaching for that section
-  to justify a second firmware image is the drift — it covers one ROM,
-  on one system, in three named artifacts.
+  to justify another firmware image is the drift — it covers the 48K ROM
+  in three named artifacts, and Amstrad's other Spectrum ROMs in the Mac
+  app alone.
 - **"The 128K (or +2, +3, 16K, Spectrum+) model could use the bundled ROM
   too"** — no. The web player bundles for Sinclair's 48K boards only. Widening it is
   a new entry with its own reasoning, not a flag flip.
@@ -398,6 +400,19 @@ When a new test ROM corpus is added:
   Compiled into the program, and only the verified SHA1.
 
 ## Log
+
+### 2026-12-23 — The Mac Spectrum app includes Amstrad's other Spectrum ROMs
+
+The Mac app now runs every Spectrum the core has, so it carries the 128K, +2,
++2A, +2B and +3 ROMs beside the 48K one. Steve agreed to this on 2026-12-23. The
+permission names all of them, and the app stays free. `scripts/build-mac-app.sh`
+takes only the published images, compiles them in through `emu198x-apple`'s
+`bundled-spectrum-roms` feature, and fails if any reaches the app as a file. CI
+gets them from encrypted secrets.
+
+The Timex, Pentagon and Scorpion ROMs are outside the permission. The app asks
+the player for those, and a test checks that no build carries them. The browser
+player is unchanged: 48K boards only.
 
 ### 2026-12-23 — The Mac Spectrum app includes the 48K ROM
 

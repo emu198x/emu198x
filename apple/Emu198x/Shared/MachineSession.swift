@@ -18,6 +18,8 @@ struct SessionAlert: Identifiable {
 @MainActor @Observable
 final class MachineSession {
     nonisolated static let tapeSlot = "tape-1"
+    /// The first drive of a Spectrum that has one.
+    nonisolated static let diskSlot = "disk-a"
 
     private(set) var loop: EmulatorLoop?
     /// The machine running, or last run.
@@ -65,22 +67,23 @@ final class MachineSession {
     /// A model, its ROMs by firmware id, and the media in its slots.
     private struct Build {
         let model: MachineModel
+        /// The core's variant of the model.
+        let variant: String
         let firmware: [String: Data]
         let media: [Data]
-    }
-
-    /// Boots a fresh 48K from `rom`, replacing any running machine.
-    func start(rom: Data) {
-        start(.spectrum48k, firmware: [MachineModel.spectrum48k.firmware[0].id: rom])
     }
 
     /// Boots a fresh `model` from `firmware`, its ROMs by firmware id, with
     /// `media` in the model's ``MachineModel/mediaSlots`` in order: a
     /// cartridge, or disks in DF0 onwards. The media go in before boot and
-    /// are part of the machine, so restarting keeps them.
-    func start(_ model: MachineModel, firmware: [String: Data], media: [Data] = []) {
+    /// are part of the machine, so restarting keeps them. `variant` is the
+    /// core's variant to run, the model's usual one when not given.
+    func start(
+        _ model: MachineModel, variant: String? = nil, firmware: [String: Data], media: [Data] = []
+    ) {
         stop()
-        let build = Build(model: model, firmware: firmware, media: media)
+        let build = Build(
+            model: model, variant: variant ?? model.variant, firmware: firmware, media: media)
         do {
             let probe = try Self.makeMachine(build)
             keyboard = try KeyChords(json: probe.keymap())
@@ -114,7 +117,7 @@ final class MachineSession {
 
     func restart() {
         guard let build else { return }
-        start(build.model, firmware: build.firmware, media: build.media)
+        start(build.model, variant: build.variant, firmware: build.firmware, media: build.media)
     }
 
     func stop() {
@@ -144,6 +147,7 @@ final class MachineSession {
         switch url.pathExtension.lowercased() {
         case "sna", "z80": slot = url.pathExtension.lowercased()
         case "tap", "tzx": slot = Self.tapeSlot
+        case "dsk", "trd", "scl": slot = Self.diskSlot
         default:
             alert = SessionAlert(
                 title: "Unsupported file",
@@ -198,6 +202,9 @@ final class MachineSession {
             loop?.send(.autoloadTape)
             tapePlaying = true
             isLoading = true
+        case "dsk":
+            open(url, contents: contents)
+            loop?.send(.chooseLoader)
         case "state":
             loadState(from: url, contents: contents)
         case _ where !(model?.mediaSlots.isEmpty ?? true):
@@ -340,7 +347,7 @@ final class MachineSession {
 
     /// Runs on the loop's thread as well as the main actor's.
     nonisolated private static func makeMachine(_ build: Build) throws -> Machine {
-        let machine = try Machine(family: build.model.family, variant: build.model.variant)
+        let machine = try Machine(family: build.model.family, variant: build.variant)
         for (id, data) in build.firmware.sorted(by: { $0.key < $1.key }) {
             try machine.supplyFirmware(id: id, data: data)
         }

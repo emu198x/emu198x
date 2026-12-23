@@ -16,9 +16,13 @@ final class GameOpener {
     private(set) var guide: GameGuide?
     var showsControls = false
 
-    @ObservationIgnored private let store = SpectrumROM(
-        folder: FileManager.default.homeDirectoryForCurrentUser
-            .appending(path: ".emu198x/roms/sinclair-zx-spectrum-48k"))
+    /// The Spectrum running, or the one whose ROMs the app is asking for.
+    private(set) var model = UserDefaults.standard.string(forKey: modelKey)
+        .flatMap(SpectrumModel.withID) ?? .standard
+    /// Something the app did or needs done, under the picture.
+    var notice: String?
+
+    nonisolated private static let modelKey = "spectrumModel"
 
     /// A program, and where it came from: the folder its controls file
     /// would be in.
@@ -27,26 +31,61 @@ final class GameOpener {
         let url: URL
     }
 
-    /// Starts the Spectrum if its ROM is built in or already here.
+    /// Starts the chosen Spectrum if its ROMs are built in or already here.
     func startIfReady() {
-        guard session.loop == nil, let rom = SpectrumROM.bundled ?? store.find() else { return }
-        session.start(rom: rom)
+        guard session.loop == nil, let roms = Self.roms(for: model) else { return }
+        start(roms)
     }
 
-    /// Opens files dropped or chosen together, so a ROM and a game can
+    /// Restarts as `model` and remembers it, or asks for its ROMs.
+    func choose(_ model: SpectrumModel) {
+        UserDefaults.standard.set(model.id, forKey: Self.modelKey)
+        waiting = nil
+        change(to: model)
+    }
+
+    /// Whether the first screen can offer the 48K instead of asking.
+    var canGoBack: Bool { model != .standard && Self.roms(for: .standard) != nil }
+
+    func goBack() { choose(.standard) }
+
+    private func change(to model: SpectrumModel) {
+        self.model = model
+        romProblem = nil
+        notice = nil
+        guide = nil
+        showsControls = false
+        session.setPaused(false)
+        session.stop()
+        startIfReady()
+    }
+
+    private func start(_ roms: [SpectrumROMs.ROM]) {
+        romProblem = nil
+        session.start(.spectrum48k, variant: model.id,
+                      firmware: Dictionary(uniqueKeysWithValues: roms.map { ($0.id, $0.data) }))
+    }
+
+    private static func roms(for model: SpectrumModel) -> [SpectrumROMs.ROM]? {
+        SpectrumROMs.builtIn(model) ?? SpectrumROMs.find(model)
+    }
+
+    /// Opens files dropped or chosen together, so ROMs and a game can
     /// arrive in either order.
     func open(_ urls: [URL]) {
         var program: Program?
+        var files: [SpectrumROMs.File] = []
         for url in urls {
             do {
                 switch try SpectrumFile.read(url) {
-                case let .rom(rom): use(rom)
+                case let .roms(found): files += found
                 case let .program(contents): program = Self.locate(contents, from: url)
                 }
             } catch {
                 report(error)
             }
         }
+        if !files.isEmpty { use(files) }
         startIfReady()
         if let next = program ?? waiting { play(next) }
     }
@@ -70,6 +109,18 @@ final class GameOpener {
     }
 
     private func play(_ program: Program) {
+        let needed: SpectrumModel
+        do {
+            needed = try SpectrumModel.running(program.contents, on: model)
+        } catch {
+            waiting = nil
+            report(SpectrumFile.Problem(
+                title: "“\(program.contents.name)” could not be opened", description: String(describing: error)))
+            return
+        }
+        // Not remembered: the next launch uses the person's own choice.
+        let changes = needed != model
+        if changes { change(to: needed) }
         guard session.loop != nil else {
             waiting = program
             return
@@ -79,26 +130,44 @@ final class GameOpener {
         session.play(program.url, contents: program.contents.data)
         guide = GameGuide(for: program.contents)
         showsControls = true
+        var notes = changes ? ["This needs a different model, so it's running on the \(needed.name)."] : []
+        if ["trd", "scl"].contains(program.contents.fileExtension) {
+            notes.append("The disk is in the drive. Start TR-DOS from the menu, then press R and Enter to run it.")
+        }
+        notice = notes.isEmpty ? nil : notes.joined(separator: " ")
         NSApp.activate()
     }
 
-    /// Runs `rom` and keeps a copy where every Emu198x app looks for it.
-    private func use(_ rom: Data) {
-        guard SpectrumROM.bundled == nil else {
-            session.alert = SessionAlert(
-                title: "The Spectrum already has its ROM",
-                message: "This app includes the 48K ROM, so there is nothing to add. Open a game to play it.")
+    /// Keeps the ROMs in `files` where every Emu198x app looks for them, for
+    /// the model being asked about or any other that lacks them.
+    private func use(_ files: [SpectrumROMs.File]) {
+        let asking = session.loop == nil
+        let others = SpectrumModel.menu.joined().filter { $0 != model }
+        for candidate in (asking ? [model] : []) + others where Self.roms(for: candidate) == nil {
+            guard let roms = try? SpectrumROMs.pick(candidate, from: files) else { continue }
+            do {
+                try SpectrumROMs.install(roms)
+            } catch {
+                session.alert = SessionAlert(
+                    title: "The ROM works, but could not be saved",
+                    message: "You will be asked for it again next time. \(error.localizedDescription)")
+            }
+            if asking, candidate == model {
+                start(roms)
+            } else {
+                session.alert = SessionAlert(
+                    title: "The \(candidate.name) is ready",
+                    message: "Its ROM has been added. Choose it from Model in the Machine menu.")
+            }
             return
         }
-        romProblem = nil
-        do {
-            try store.install(rom)
-        } catch {
+        if asking {
+            report(.notTheROMs(of: model))
+        } else {
             session.alert = SessionAlert(
-                title: "The ROM works, but could not be saved",
-                message: "You will be asked for it again next time. \(error.localizedDescription)")
+                title: "No Spectrum here needs that ROM",
+                message: "Either the app already has it, or it isn't an exact copy of an original Spectrum ROM.")
         }
-        if session.loop == nil { session.start(rom: rom) }
     }
 
     /// Said on the first screen while there is no machine, and in an alert

@@ -13,6 +13,9 @@ public enum HostCommand: Sendable {
     case tape(slot: String, playing: Bool)
     /// Types `LOAD ""` from power-on and plays the inserted tape (Spectrum).
     case autoloadTape
+    /// Waits for a 128K model's menu, then takes its first choice, Loader,
+    /// which on a +3 runs the disk in the drive.
+    case chooseLoader
     case pause(Bool)
     case restoreState(Data)
     /// The reply runs on the loop's thread.
@@ -225,6 +228,8 @@ public final class EmulatorLoop: Sendable {
     /// Longest stretch of wall-clock time one pass will try to catch up.
     /// After a stall the machine resumes rather than racing through the gap.
     private static let catchUpLimitMilliseconds = 250.0
+    /// Frames from power-on until a +3 shows its menu, with room to spare.
+    private static let menuFrames = 200
 
     /// Starts the thread. `makeMachine` runs on it and returns a booted
     /// machine; if it throws, the loop finishes with that ``failure``.
@@ -358,6 +363,13 @@ public final class EmulatorLoop: Sendable {
             case .autoloadTape:
                 // The boot frames run at once; their sound is stale.
                 try machine.autoloadTape()
+                _ = try machine.drainAudio()
+                audio.clear()
+            case .chooseLoader:
+                for _ in 0..<Self.menuFrames { try machine.step() }
+                try machine.setKey("Enter", pressed: true)
+                for _ in 0..<5 { try machine.step() }
+                try machine.setKey("Enter", pressed: false)
                 _ = try machine.drainAudio()
                 audio.clear()
             case let .pause(value): paused = value

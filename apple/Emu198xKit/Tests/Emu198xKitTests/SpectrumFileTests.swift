@@ -55,8 +55,6 @@ struct SpectrumFileTests {
 
     @Test func wrongFilesSayWhatIsWrong() throws {
         let cases = [
-            ("other.rom", Data(count: 16_384), "not the Spectrum 48K ROM"),
-            ("renamed", Data(count: 16_384), "not the Spectrum 48K ROM"),
             ("photo.jpg", Data([1]), "not a Spectrum file"),
             ("broken.zip", Data([1]), "could not be read"),
         ]
@@ -67,33 +65,13 @@ struct SpectrumFileTests {
         }
         let missing = folder.appending(path: "missing.tap")
         #expect(throws: SpectrumFile.Problem.self) { try SpectrumFile.read(missing) }
-        let empty = try zip([("other.rom", Data([1]))])
-        #expect(throws: SpectrumFile.Problem.notTheROM(empty.lastPathComponent)) { try SpectrumFile.read(empty) }
     }
 
-    @Test(.enabled(if: stagedSpectrumROM() != nil, "no 48K ROM staged"))
-    func theROMIsKnownByContentsAndRemembered() throws {
-        let rom = try #require(stagedSpectrumROM())
-        #expect(try SpectrumFile.read(file("anything.tap", rom)) == .rom(rom))
-        #expect(try SpectrumFile.read(zip([("spec/a.rom", Data([1])), ("spec/b.rom", rom)])) == .rom(rom))
-
-        let store = SpectrumROM(folder: folder.appending(path: "roms"))
-        #expect(store.find() == nil)
-        try store.install(rom)
-        #expect(store.find() == rom)
-        try store.install(rom)
-        #expect(try FileManager.default.contentsOfDirectory(atPath: store.folder.path()) == ["48.rom"])
-    }
-
-    @Test(.enabled(if: stagedSpectrumROM() != nil, "no 48K ROM staged"))
-    func installingLeavesADifferentROMAlone() throws {
-        let rom = try #require(stagedSpectrumROM())
-        let theirs = try file("48.rom", Data(count: 16_384))
-        let store = SpectrumROM(folder: folder)
-        #expect(store.find() == nil)
-        try store.install(rom)
-        #expect(try Data(contentsOf: theirs) == Data(count: 16_384))
-        #expect(store.find() == rom)
+    @Test func romsAreKnownBySizeWhateverTheirName() throws {
+        let blank = Data(count: 16_384)
+        #expect(try SpectrumFile.read(file("renamed", blank)) == .roms([.init(name: "renamed", data: blank)]))
+        let zipped = try SpectrumFile.read(zip([("set/a.rom", blank), ("set/b.rom", blank)]))
+        #expect(zipped == .roms([.init(name: "set/a.rom", data: blank), .init(name: "set/b.rom", data: blank)]))
     }
 
     @Test func anUnknownGameHasNoControlsListed() {

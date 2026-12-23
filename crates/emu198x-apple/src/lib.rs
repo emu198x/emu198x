@@ -83,7 +83,7 @@ impl Emu198xMachine {
 /// # Errors
 ///
 /// Returns a message when the zip cannot be read or `kind` is not one of
-/// `firmware`, `tape` and `snapshot`.
+/// `firmware`, `tape`, `snapshot` and `disk`.
 fn archive_member(
     path: &str,
     kind: &str,
@@ -95,6 +95,7 @@ fn archive_member(
         "firmware" => read_firmware_asset(member),
         "tape" => read_media_asset(member, MediaKind::Tape),
         "snapshot" => read_media_asset(member, MediaKind::Snapshot),
+        "disk" => read_media_asset(member, MediaKind::Disk),
         _ => return Err(format!("no kind of archive member is called {kind}")),
     };
     match loaded {

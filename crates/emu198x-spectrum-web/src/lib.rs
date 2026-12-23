@@ -346,6 +346,26 @@ pub fn parse_snapshot(bytes: &[u8], format: &str) -> Result<Snapshot, String> {
     }
 }
 
+/// The variant a portable snapshot was made on. The Issue 3 board stands for
+/// every 16K and 48K, which a snapshot does not tell apart.
+///
+/// # Errors
+///
+/// As [`parse_snapshot`].
+pub fn snapshot_variant(bytes: &[u8], format: &str) -> Result<&'static str, String> {
+    use emu198x_common_sinclair_zx_spectrum::snapshot::SnapshotModel;
+    Ok(match parse_snapshot(bytes, format)?.model {
+        SnapshotModel::Spectrum16K => "spectrum_issue3_16k",
+        SnapshotModel::Spectrum48K => "spectrum_issue3_48k",
+        SnapshotModel::Spectrum128K => "spectrum_128k",
+        SnapshotModel::SpectrumPlus2 => "spectrum_plus2",
+        SnapshotModel::SpectrumPlus2A => "spectrum_plus2a",
+        SnapshotModel::SpectrumPlus3 => "spectrum_plus3",
+        SnapshotModel::Pentagon128 => "pentagon_128",
+        SnapshotModel::Scorpion256 => "scorpion_zs256",
+    })
+}
+
 /// The Spectrum's names for keys no generic mapping can supply.
 ///
 /// `emu198x-web` maps only names that mean the same thing on every machine,

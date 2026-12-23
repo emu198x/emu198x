@@ -4,6 +4,8 @@ use std::path::Path;
 
 #[cfg(feature = "sinclair-zx-spectrum")]
 use emu198x_fleet_web::find_spectrum_firmware;
+#[cfg(feature = "sinclair-zx-spectrum")]
+pub use emu198x_fleet_web::snapshot_variant;
 use emu198x_fleet_web::{FoundFirmware, bundled_spectrum_rom, catalogue};
 
 /// Amstrad's other Spectrum ROMs, by the names the desktop hosts keep them
@@ -36,6 +38,15 @@ const INCLUDED: &[(&str, &[u8; 16 * 1024])] = &[];
 #[cfg(not(feature = "sinclair-zx-spectrum"))]
 fn find_spectrum_firmware(variant: &str, _: &Path) -> Result<Vec<FoundFirmware>, String> {
     Err(format!("unknown Spectrum: {variant}"))
+}
+
+/// The variant a snapshot was made on.
+///
+/// # Errors
+/// Always: this build has no Spectrum.
+#[cfg(not(feature = "sinclair-zx-spectrum"))]
+pub fn snapshot_variant(_: &[u8], _: &str) -> Result<&'static str, String> {
+    Err("this build has no Spectrum".into())
 }
 
 fn included(name: &str) -> Option<&'static [u8]> {
