@@ -2188,10 +2188,11 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-jupiter-ace"
-version = "0.49.0"
+version = "0.49.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7459c7d0915d83770ba466679d7531cf4ca4c526bdeb464f8b2ac66341207796"
+checksum = "bcefc758a1a1967cc41cd5badcec902fd94291c8019bd78f51d9262402e3fcd7"
 dependencies = [
+ "emu198x-tape-playback",
  "emu198x-z80-cadence",
  "emu198x-zilog-z80",
  "serde",
@@ -3542,14 +3543,15 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-jupiter-ace"
-version = "0.49.0"
+version = "0.49.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "13723fa30f5870739bbcd9f67302b2361fa5e49e23f83af703be74d8c3f9691f"
+checksum = "20b183b9c2dd65e222c5db5fe6acf427450b8e93587b3d6988a023a40e2699c8"
 dependencies = [
  "emu198x-machine-jupiter-ace",
  "emu198x-shell",
  "emu198x-zilog-z80",
  "format198x-jupiter-ace-ace",
+ "format198x-jupiter-ace-tap",
  "postcard",
  "serde",
  "serde_json",
@@ -4630,6 +4632,12 @@ name = "format198x-jupiter-ace-ace"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b50109e958fce3d6cd0bb65dacbfe03117f1cf98443bfa0017f77e3af3d7e38f"
+
+[[package]]
+name = "format198x-jupiter-ace-tap"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a97f5589079a5df4d70d965a7293c8882e4b26d4be7434f97ee6f5162c2db102"
 
 [[package]]
 name = "format198x-memotech-mtx-mtx"

@@ -2,7 +2,9 @@
 
 use std::path::PathBuf;
 
-use emu198x_runtime_jupiter_ace::{JupiterAceRuntime, JupiterAceSessionQueryProvider, Model};
+use emu198x_runtime_jupiter_ace::{
+    JupiterAceRuntime, JupiterAceSessionQueryProvider, Model, TAPE_SLOT,
+};
 use emu198x_shell::MediaKind;
 use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
 use emu198x_shell::{FirmwareOverrides, build_variant, build_variant_or_blank};
@@ -22,6 +24,8 @@ pub struct JupiterAce {
     pub model: Model,
     /// `--ace PATH`: an ACE32 snapshot restored before a script runs.
     pub ace: Option<PathBuf>,
+    /// `--tape PATH`: a `.tap` image put in the cassette deck, stopped.
+    pub tape: Option<PathBuf>,
 }
 
 impl Default for JupiterAce {
@@ -30,6 +34,7 @@ impl Default for JupiterAce {
             firmware: FirmwareOverrides::none(),
             model: Model::Ace3k,
             ace: None,
+            tape: None,
         }
     }
 }
@@ -49,7 +54,9 @@ impl MachineApp for JupiterAce {
     --model ID      jupiter-ace-3k | jupiter-ace-16k | jupiter-ace-48k
     --ram-kb N      legacy preset selection: <16 stock, 16..47 16 KiB expansion,
                     ≥48 48 KiB expansion [default: stock]; last selector wins
-    --ace PATH      restore an ACE32 .ace snapshot before running";
+    --ace PATH      restore an ACE32 .ace snapshot before running
+    --tape PATH     put a .tap image in the cassette deck, stopped; type
+                    LOAD and the program's name, then start the tape";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
     Cmd/Ctrl+Shift+R  hard reset
     Cmd/Ctrl+P      pause / resume
@@ -86,6 +93,7 @@ impl MachineApp for JupiterAce {
                 self.model = Model::from_ram_kb(args.parse(flag, "a non-negative integer")?)
             }
             "--ace" => self.ace = Some(args.path(flag)?),
+            "--tape" => self.tape = Some(args.path(flag)?),
             _ => return Ok(false),
         }
         Ok(true)
@@ -112,11 +120,16 @@ impl MachineApp for JupiterAce {
     }
 
     fn startup_media(&self) -> Result<Vec<(String, MediaKind, Vec<u8>)>, LaunchError> {
-        let Some(path) = &self.ace else {
-            return Ok(Vec::new());
-        };
-        let bytes = read_rom(path, "--ace")?;
-        Ok(vec![("snapshot-1".to_owned(), MediaKind::Snapshot, bytes)])
+        let mut media = Vec::new();
+        if let Some(path) = &self.ace {
+            let bytes = read_rom(path, "--ace")?;
+            media.push(("snapshot-1".to_owned(), MediaKind::Snapshot, bytes));
+        }
+        if let Some(path) = &self.tape {
+            let bytes = read_rom(path, "--tape")?;
+            media.push((TAPE_SLOT.to_owned(), MediaKind::Tape, bytes));
+        }
+        Ok(media)
     }
 
     fn mcp_startup_media(
@@ -159,6 +172,23 @@ mod tests {
             Some(&PathBuf::from("ace.rom"))
         );
         assert_eq!(app.model, Model::Ace16k);
+    }
+
+    #[test]
+    fn tape_flag_goes_in_the_cassette_slot() {
+        let path = std::env::temp_dir().join(format!("emu198x-ace-{}.tap", std::process::id()));
+        std::fs::write(&path, [1, 0, 0]).expect("write");
+        let parsed = parse::<JupiterAce>(&args(&["--tape", path.to_str().expect("UTF-8 path")]))
+            .expect("parses");
+        let Parsed::Run { app, .. } = parsed else {
+            panic!("expected a run");
+        };
+        let media = app.startup_media();
+        std::fs::remove_file(&path).expect("remove");
+        assert_eq!(
+            media.expect("reads"),
+            [("tape-1".to_owned(), MediaKind::Tape, vec![1, 0, 0])]
+        );
     }
 
     #[test]
