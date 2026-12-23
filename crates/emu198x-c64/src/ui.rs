@@ -37,8 +37,8 @@ use emu198x_runtime_commodore_c64::{
 use emu198x_shell::{FirmwareOverrides, MachineError, build_variant};
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{
-    ButtonInputMap, ButtonTarget, DriveOption, DrivePortInfo, HostControl, KeyCode, UiSystem,
-    VariantInfo,
+    ButtonInputMap, ButtonTarget, DriveOption, DrivePortInfo, HostControl, KeyCode, PlayerInputMap,
+    UiSystem, VariantInfo,
 };
 
 use crate::app::C64;
@@ -59,6 +59,18 @@ const C64_JOYSTICK_MAP: ButtonInputMap = ButtonInputMap::new(&[
     (HostControl::East, ButtonTarget::new(0, "fire")),
     (HostControl::West, ButtonTarget::new(0, "fire")),
     (HostControl::North, ButtonTarget::new(0, "fire")),
+]);
+
+/// The second player: control port 1. The first is in port 2, the main one.
+const SECOND_PLAYER_MAP: ButtonInputMap = ButtonInputMap::new(&[
+    (HostControl::Up, ButtonTarget::new(1, "up")),
+    (HostControl::Down, ButtonTarget::new(1, "down")),
+    (HostControl::Left, ButtonTarget::new(1, "left")),
+    (HostControl::Right, ButtonTarget::new(1, "right")),
+    (HostControl::South, ButtonTarget::new(1, "fire")),
+    (HostControl::East, ButtonTarget::new(1, "fire")),
+    (HostControl::West, ButtonTarget::new(1, "fire")),
+    (HostControl::North, ButtonTarget::new(1, "fire")),
 ]);
 
 /// Maps one physical host key to one or more C64-matrix key names. Lifted
@@ -203,6 +215,10 @@ impl UiSystem for C64System {
 
     fn button_map(&self) -> &'static ButtonInputMap {
         &C64_JOYSTICK_MAP
+    }
+
+    fn other_players(&self) -> &'static [PlayerInputMap<'static>] {
+        const { &[PlayerInputMap::digital(&SECOND_PLAYER_MAP)] }
     }
 
     fn map_keys(&self, code: KeyCode) -> Option<&'static [&'static str]> {

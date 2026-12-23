@@ -59,6 +59,7 @@ impl MachineApp for Snes {
     Cmd/Ctrl+Shift+R  emulator hard reset
     Cmd/Ctrl+P      pause / resume
     Arrow keys      d-pad (player 1)
+    Gamepads        one per player, in the order first used
     Z / X           B and A
     A / S           Y and X
     Q / W           L and R

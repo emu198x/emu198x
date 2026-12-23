@@ -91,6 +91,7 @@ impl MachineApp for NeoGeo {
     Cmd/Ctrl+Shift+R  emulator hard reset
     Cmd/Ctrl+P      pause / resume
     Arrow keys      joystick (player 1)
+    Gamepads        one per player, in the order first used
     Z / X / C / V   A, B, C and D
     Enter           Start
     Right Shift     Select";

@@ -23,7 +23,9 @@ use std::borrow::Cow;
 use std::time::Duration;
 
 use emu198x_ui::launch::UiApp;
-use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, UiSystem, VariantInfo};
+use emu198x_ui::{
+    ButtonInputMap, ButtonTarget, HostControl, KeyCode, PlayerInputMap, UiSystem, VariantInfo,
+};
 use runtime_sega_mega_drive::{MegaDriveRuntime, Model};
 
 use crate::app::MegaDrive;
@@ -44,6 +46,20 @@ const MEGA_DRIVE_BUTTON_MAP: ButtonInputMap = ButtonInputMap::new(&[
     (HostControl::North, ButtonTarget::new(1, "x")),
     (HostControl::Start, ButtonTarget::new(1, "start")),
     (HostControl::Select, ButtonTarget::new(1, "mode")),
+]);
+
+/// The second player.
+const SECOND_PLAYER_MAP: ButtonInputMap = ButtonInputMap::new(&[
+    (HostControl::Up, ButtonTarget::new(2, "up")),
+    (HostControl::Down, ButtonTarget::new(2, "down")),
+    (HostControl::Left, ButtonTarget::new(2, "left")),
+    (HostControl::Right, ButtonTarget::new(2, "right")),
+    (HostControl::West, ButtonTarget::new(2, "a")),
+    (HostControl::South, ButtonTarget::new(2, "b")),
+    (HostControl::East, ButtonTarget::new(2, "c")),
+    (HostControl::North, ButtonTarget::new(2, "x")),
+    (HostControl::Start, ButtonTarget::new(2, "start")),
+    (HostControl::Select, ButtonTarget::new(2, "mode")),
 ]);
 
 /// The Mega Drive as a [`UiSystem`] for the shared harness. Switching
@@ -157,6 +173,10 @@ impl UiSystem for MegaDriveSystem {
 
     fn button_map(&self) -> &'static ButtonInputMap {
         &MEGA_DRIVE_BUTTON_MAP
+    }
+
+    fn other_players(&self) -> &'static [PlayerInputMap<'static>] {
+        const { &[PlayerInputMap::digital(&SECOND_PLAYER_MAP)] }
     }
 
     fn map_key(&self, code: KeyCode) -> Option<HostControl> {

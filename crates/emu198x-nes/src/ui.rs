@@ -19,7 +19,9 @@ use emu198x_common_nintendo_nes::{FB_HEIGHT, FB_WIDTH};
 use emu198x_runtime_nintendo_nes::{ApuChannel, InputDevices, Model, NesRuntime};
 use emu198x_shell::MachineError;
 use emu198x_ui::launch::UiApp;
-use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, UiSystem, VariantInfo};
+use emu198x_ui::{
+    ButtonInputMap, ButtonTarget, HostControl, KeyCode, PlayerInputMap, UiSystem, VariantInfo,
+};
 
 use crate::app::{Nes, resolve_battery_save_path, write_battery_save};
 
@@ -37,6 +39,49 @@ const NES_BUTTON_MAP: ButtonInputMap = ButtonInputMap::new(&[
     (HostControl::Start, ButtonTarget::new(1, "start")),
     (HostControl::Select, ButtonTarget::new(1, "select")),
 ]);
+
+const PLAYER_2_MAP: ButtonInputMap = ButtonInputMap::new(&[
+    (HostControl::Up, ButtonTarget::new(2, "up")),
+    (HostControl::Down, ButtonTarget::new(2, "down")),
+    (HostControl::Left, ButtonTarget::new(2, "left")),
+    (HostControl::Right, ButtonTarget::new(2, "right")),
+    (HostControl::South, ButtonTarget::new(2, "a")),
+    (HostControl::East, ButtonTarget::new(2, "b")),
+    (HostControl::West, ButtonTarget::new(2, "b")),
+    (HostControl::Start, ButtonTarget::new(2, "start")),
+    (HostControl::Select, ButtonTarget::new(2, "select")),
+]);
+
+const PLAYER_3_MAP: ButtonInputMap = ButtonInputMap::new(&[
+    (HostControl::Up, ButtonTarget::new(3, "up")),
+    (HostControl::Down, ButtonTarget::new(3, "down")),
+    (HostControl::Left, ButtonTarget::new(3, "left")),
+    (HostControl::Right, ButtonTarget::new(3, "right")),
+    (HostControl::South, ButtonTarget::new(3, "a")),
+    (HostControl::East, ButtonTarget::new(3, "b")),
+    (HostControl::West, ButtonTarget::new(3, "b")),
+    (HostControl::Start, ButtonTarget::new(3, "start")),
+    (HostControl::Select, ButtonTarget::new(3, "select")),
+]);
+
+const PLAYER_4_MAP: ButtonInputMap = ButtonInputMap::new(&[
+    (HostControl::Up, ButtonTarget::new(4, "up")),
+    (HostControl::Down, ButtonTarget::new(4, "down")),
+    (HostControl::Left, ButtonTarget::new(4, "left")),
+    (HostControl::Right, ButtonTarget::new(4, "right")),
+    (HostControl::South, ButtonTarget::new(4, "a")),
+    (HostControl::East, ButtonTarget::new(4, "b")),
+    (HostControl::West, ButtonTarget::new(4, "b")),
+    (HostControl::Start, ButtonTarget::new(4, "start")),
+    (HostControl::Select, ButtonTarget::new(4, "select")),
+]);
+
+/// Players 2 to 4. The last two need a Four Score.
+static OTHER_PLAYERS: [PlayerInputMap<'static>; 3] = [
+    PlayerInputMap::digital(&PLAYER_2_MAP),
+    PlayerInputMap::digital(&PLAYER_3_MAP),
+    PlayerInputMap::digital(&PLAYER_4_MAP),
+];
 
 /// Native region selection, the battery-save path (flushed on exit), the
 /// firmware pins variant switches rebuild with, and the disk side `F8`
@@ -101,6 +146,15 @@ impl UiSystem for NesSystem {
 
     fn button_map(&self) -> &'static ButtonInputMap {
         &NES_BUTTON_MAP
+    }
+
+    fn other_players(&self) -> &'static [PlayerInputMap<'static>] {
+        match self.input_devices {
+            InputDevices::Controllers => &OTHER_PLAYERS[..1],
+            // The Zapper has port 2.
+            InputDevices::Zapper => &[],
+            InputDevices::FourScore => &OTHER_PLAYERS,
+        }
     }
 
     fn map_key(&self, code: KeyCode) -> Option<HostControl> {
@@ -259,6 +313,26 @@ fn map_nes_key(code: KeyCode) -> Option<HostControl> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gamepads_follow_what_is_plugged_in() {
+        for (input_devices, ports) in [
+            (InputDevices::Controllers, &[2][..]),
+            (InputDevices::Zapper, &[]),
+            (InputDevices::FourScore, &[2, 3, 4]),
+        ] {
+            let mut app = Nes::default();
+            app.input_devices = input_devices;
+            let found: Vec<_> = app
+                .ui_system()
+                .other_players()
+                .iter()
+                .map(|player| player.buttons.target(HostControl::South).expect("A"))
+                .collect();
+            let expected: Vec<_> = ports.iter().map(|&p| ButtonTarget::new(p, "a")).collect();
+            assert_eq!(found, expected, "{input_devices:?}");
+        }
+    }
 
     #[test]
     fn maps_controls_to_controller_buttons() {

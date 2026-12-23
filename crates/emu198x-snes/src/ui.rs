@@ -18,7 +18,9 @@ use std::time::Duration;
 
 use emu198x_runtime_nintendo_snes::{Model, SnesRuntime};
 use emu198x_ui::launch::UiApp;
-use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, UiSystem, VariantInfo};
+use emu198x_ui::{
+    ButtonInputMap, ButtonTarget, HostControl, KeyCode, PlayerInputMap, UiSystem, VariantInfo,
+};
 
 use crate::app::Snes;
 
@@ -38,6 +40,20 @@ const SNES_BUTTON_MAP: ButtonInputMap = ButtonInputMap::new(&[
     (HostControl::North, ButtonTarget::new(1, "x")),
     (HostControl::Start, ButtonTarget::new(1, "start")),
     (HostControl::Select, ButtonTarget::new(1, "select")),
+]);
+
+/// The second player.
+const SECOND_PLAYER_MAP: ButtonInputMap = ButtonInputMap::new(&[
+    (HostControl::Up, ButtonTarget::new(2, "up")),
+    (HostControl::Down, ButtonTarget::new(2, "down")),
+    (HostControl::Left, ButtonTarget::new(2, "left")),
+    (HostControl::Right, ButtonTarget::new(2, "right")),
+    (HostControl::South, ButtonTarget::new(2, "b")),
+    (HostControl::East, ButtonTarget::new(2, "a")),
+    (HostControl::West, ButtonTarget::new(2, "y")),
+    (HostControl::North, ButtonTarget::new(2, "x")),
+    (HostControl::Start, ButtonTarget::new(2, "start")),
+    (HostControl::Select, ButtonTarget::new(2, "select")),
 ]);
 
 /// The Super NES as a [`UiSystem`] for the shared harness. Switching
@@ -121,6 +137,10 @@ impl UiSystem for SnesSystem {
 
     fn button_map(&self) -> &'static ButtonInputMap {
         &SNES_BUTTON_MAP
+    }
+
+    fn other_players(&self) -> &'static [PlayerInputMap<'static>] {
+        const { &[PlayerInputMap::digital(&SECOND_PLAYER_MAP)] }
     }
 
     fn map_key(&self, code: KeyCode) -> Option<HostControl> {

@@ -24,7 +24,9 @@ use std::borrow::Cow;
 use std::time::Duration;
 
 use emu198x_ui::launch::UiApp;
-use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, UiSystem, VariantInfo};
+use emu198x_ui::{
+    ButtonInputMap, ButtonTarget, HostControl, KeyCode, PlayerInputMap, UiSystem, VariantInfo,
+};
 use runtime_atari_st::{AtariStRuntime, Model};
 
 use crate::app::AtariSt;
@@ -40,6 +42,17 @@ const ST_JOYSTICK_MAP: ButtonInputMap = ButtonInputMap::new(&[
     (HostControl::Right, ButtonTarget::new(1, "right")),
     (HostControl::South, ButtonTarget::new(1, "fire")),
     (HostControl::West, ButtonTarget::new(1, "fire")),
+]);
+
+/// The second player: port 2, where two-player games put the second stick. The
+/// mouse shares it.
+const SECOND_PLAYER_MAP: ButtonInputMap = ButtonInputMap::new(&[
+    (HostControl::Up, ButtonTarget::new(2, "up")),
+    (HostControl::Down, ButtonTarget::new(2, "down")),
+    (HostControl::Left, ButtonTarget::new(2, "left")),
+    (HostControl::Right, ButtonTarget::new(2, "right")),
+    (HostControl::South, ButtonTarget::new(2, "fire")),
+    (HostControl::West, ButtonTarget::new(2, "fire")),
 ]);
 
 /// One physical host key as an ST key name, as `runtime-atari-st` takes
@@ -225,6 +238,10 @@ impl UiSystem for AtariStSystem {
 
     fn button_map(&self) -> &'static ButtonInputMap {
         &ST_JOYSTICK_MAP
+    }
+
+    fn other_players(&self) -> &'static [PlayerInputMap<'static>] {
+        const { &[PlayerInputMap::digital(&SECOND_PLAYER_MAP)] }
     }
 
     fn map_keys(&self, code: KeyCode) -> Option<&'static [&'static str]> {

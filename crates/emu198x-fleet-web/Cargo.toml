@@ -67,7 +67,7 @@ emu198x-runtime-acorn-electron = { version = "0.54.0", optional = true }
 emu198x-runtime-amstrad-cpc = { version = "0.49.0", optional = true }
 emu198x-runtime-atari-2600 = { version = "0.54.0", optional = true }
 emu198x-runtime-atari-5200 = { version = "0.54.0", optional = true }
-emu198x-runtime-atari-7800 = { version = "0.48.0", optional = true }
+emu198x-runtime-atari-7800 = { version = "0.48.1", optional = true }
 emu198x-runtime-atari-800xl = { version = "0.54.0", optional = true }
 runtime-atari-st = { path = "../runtime-atari-st", version = "0.68.0", optional = true }
 emu198x-runtime-coleco-colecovision = { version = "0.47.0", optional = true }
@@ -86,7 +86,7 @@ emu198x-runtime-nintendo-snes = { version = "0.54.0", optional = true }
 emu198x-runtime-oric-atmos = { version = "0.49.0", optional = true }
 emu198x-runtime-sega-game-gear = { version = "0.54.4", optional = true }
 runtime-sega-mega-drive = { path = "../runtime-sega-mega-drive", version = "0.68.0", optional = true }
-emu198x-runtime-sega-master-system = { version = "0.54.0", optional = true }
+emu198x-runtime-sega-master-system = { version = "0.54.5", optional = true }
 emu198x-runtime-sega-sg-1000 = { version = "0.54.0", optional = true }
 emu198x-runtime-sinclair-zx-spectrum = { version = "0.55.0", optional = true }
 emu198x-runtime-sinclair-zx80 = { version = "0.54.0", optional = true }

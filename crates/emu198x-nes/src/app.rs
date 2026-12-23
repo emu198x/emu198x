@@ -324,6 +324,7 @@ impl MachineApp for Nes {
     Cmd/Ctrl+P      pause / resume
     F8              FDS: eject the disk, then insert the next side
     Arrow keys      D-pad
+    Gamepads        one per player, in the order first used
     Z               B
     X               A
     Right Shift     Select

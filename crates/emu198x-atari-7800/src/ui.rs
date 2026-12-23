@@ -14,7 +14,9 @@ use std::time::Duration;
 use emu198x_runtime_atari_7800::{Atari7800Runtime, Model};
 use emu198x_shell::{FamilyRuntime, FirmwareOverrides, MachineError, build_replacement};
 use emu198x_ui::launch::UiApp;
-use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, UiSystem, VariantInfo};
+use emu198x_ui::{
+    ButtonInputMap, ButtonTarget, HostControl, KeyCode, PlayerInputMap, UiSystem, VariantInfo,
+};
 use std::borrow::Cow;
 
 use crate::app::Atari7800;
@@ -33,6 +35,16 @@ const ATARI_7800_BUTTON_MAP: ButtonInputMap = ButtonInputMap::new(&[
     (HostControl::East, ButtonTarget::new(1, "fire2")),
     (HostControl::Start, ButtonTarget::new(1, "select")),
     (HostControl::Select, ButtonTarget::new(1, "reset")),
+]);
+
+/// The second player. The console switches stay on the first gamepad.
+const SECOND_PLAYER_MAP: ButtonInputMap = ButtonInputMap::new(&[
+    (HostControl::Up, ButtonTarget::new(2, "up")),
+    (HostControl::Down, ButtonTarget::new(2, "down")),
+    (HostControl::Left, ButtonTarget::new(2, "left")),
+    (HostControl::Right, ButtonTarget::new(2, "right")),
+    (HostControl::South, ButtonTarget::new(2, "fire")),
+    (HostControl::East, ButtonTarget::new(2, "fire2")),
 ]);
 
 /// Native adapter for the runtime-owned regional catalogue.
@@ -116,6 +128,10 @@ impl UiSystem for Atari7800System {
 
     fn button_map(&self) -> &'static ButtonInputMap {
         &ATARI_7800_BUTTON_MAP
+    }
+
+    fn other_players(&self) -> &'static [PlayerInputMap<'static>] {
+        const { &[PlayerInputMap::digital(&SECOND_PLAYER_MAP)] }
     }
 
     fn map_key(&self, code: KeyCode) -> Option<HostControl> {
