@@ -14,6 +14,9 @@
 #   EMU198X_APPLE_FEATURES  Cargo features (default: the families the apps
 #                           run: the Spectrum, C64, Amiga, NES, Master
 #                           System and Game Gear)
+#   EMU198X_APPLE_TARGETS   Rust targets to package (default: all three).
+#                           Naming any skips the parity checkpoints, which
+#                           only the Swift tests read.
 #
 # The deployment targets match the app: macOS 14 and tvOS 17, the first
 # releases with the Observation framework the Swift host uses.
@@ -25,7 +28,7 @@ out="$root/apple/build"
 include="$root/crates/emu198x-apple/include"
 features=${EMU198X_APPLE_FEATURES:-sinclair-zx-spectrum,commodore-c64,commodore-amiga,nintendo-nes,sega-master-system,sega-game-gear}
 target_dir=${CARGO_TARGET_DIR:-$root/target}
-targets=(aarch64-apple-darwin aarch64-apple-tvos aarch64-apple-tvos-sim)
+read -ra targets <<<"${EMU198X_APPLE_TARGETS:-aarch64-apple-darwin aarch64-apple-tvos aarch64-apple-tvos-sim}"
 
 export MACOSX_DEPLOYMENT_TARGET=14.0
 export TVOS_DEPLOYMENT_TARGET=17.0
@@ -98,8 +101,10 @@ xcodebuild -create-xcframework "${xcframework_args[@]}" \
 rm -f "$out"/link-check-*
 
 # Direct-Fleet checkpoints the Swift package's parity test compares against.
-cargo run --quiet --release -p emu198x-apple --example baseline >"$out/baseline.json"
-python3 -m json.tool "$out/baseline.json" >/dev/null
+if [[ -z ${EMU198X_APPLE_TARGETS:-} ]]; then
+    cargo run --quiet --release -p emu198x-apple --example baseline >"$out/baseline.json"
+    python3 -m json.tool "$out/baseline.json" >/dev/null
+fi
 
 dirty=false
 git diff --quiet HEAD || dirty=true
