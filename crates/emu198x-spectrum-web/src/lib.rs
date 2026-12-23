@@ -273,11 +273,12 @@ pub fn tape_seek_block(
 ///
 /// # Errors
 ///
-/// Returns a message if the recording does not decode as `.tap` blocks.
+/// Returns a message if a recorded block is too long for a `.tap` file, or the
+/// recording does not decode as `.tap` blocks.
 pub fn saved_tape(machine: &SpectrumWebMachine) -> Result<Vec<u8>, String> {
     machine
         .runtime()
-        .flush_tape_image()
+        .flush_tape_image()?
         .map_or_else(|| Ok(Vec::new()), |recorded| whole_blocks(&recorded))
 }
 
@@ -288,7 +289,7 @@ fn whole_blocks(recorded: &[u8]) -> Result<Vec<u8>, String> {
     if blocks.last().is_some_and(|block| !block.parity_ok()) {
         blocks.pop();
     }
-    Ok(encode(&blocks))
+    encode(&blocks).map_err(|error| error.to_string())
 }
 
 /// Forgets what `SAVE` has written, as putting a blank tape in would.
@@ -423,15 +424,15 @@ mod tests {
         use format198x_sinclair_zx_spectrum_tap::{Header, HeaderKind, Parity, TapBlock, encode};
         let header = Header::new(HeaderKind::Program, "card", 4, 10, 4).block();
         let data = TapBlock::data(vec![0, 10, 0, 1]);
-        let finished = encode(&[header.clone(), data.clone()]);
+        let finished = encode(&[header.clone(), data.clone()]).expect("fits");
         assert_eq!(whole_blocks(&finished).expect("valid tape"), finished);
 
         // Cut short, the last byte recorded is data where the checksum goes.
         let short = TapBlock::data(vec![0, 10, 0]).with_parity(Parity::Stored(1));
-        let unfinished = encode(&[header.clone(), short]);
+        let unfinished = encode(&[header.clone(), short]).expect("fits");
         assert_eq!(
             whole_blocks(&unfinished).expect("valid tape"),
-            encode(&[header])
+            encode(&[header]).expect("fits")
         );
     }
 
@@ -452,10 +453,11 @@ pub fn basic_tape(source: &str, name: &str) -> Result<Vec<u8>, String> {
         .map_err(|error| error.to_string())?;
     let length = u16::try_from(program.bytes.len()).map_err(|_| "BASIC program too large")?;
     let start = u16::from_be_bytes([program.bytes[0], program.bytes[1]]);
-    Ok(encode(&[
+    encode(&[
         Header::new(HeaderKind::Program, name, length, start, length).block(),
         TapBlock::data(program.bytes),
-    ]))
+    ])
+    .map_err(|error| error.to_string())
 }
 
 #[cfg(test)]

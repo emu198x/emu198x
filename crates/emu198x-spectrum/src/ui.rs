@@ -281,7 +281,7 @@ impl UiSystem for SpectrumSystem {
     }
 
     fn export_tape(&self, runtime: &Self::Runtime) -> Result<Vec<u8>, String> {
-        runtime.flush_tape_image().ok_or_else(|| {
+        runtime.flush_tape_image()?.ok_or_else(|| {
             "No decodable tape recording is available. Run BASIC SAVE, press a key at the tape prompt, and wait for SAVE to finish before exporting.".to_owned()
         })
     }

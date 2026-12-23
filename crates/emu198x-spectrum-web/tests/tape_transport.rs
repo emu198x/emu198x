@@ -63,6 +63,7 @@ fn loader_and_code_tape() -> Vec<u8> {
         Header::new(HeaderKind::Code, "code", 1, CODE_AT, NO_AUTORUN).block(),
         TapBlock::data(vec![CODE_BYTE]),
     ])
+    .expect("fits")
 }
 
 fn screen_lines(machine: &SpectrumWebMachine) -> Vec<String> {
@@ -338,7 +339,8 @@ fn damaged_tap_data_reaches_the_rom_tape_error_path() {
             TapBlock::data(loader),
             Header::new(HeaderKind::Code, "code", 1, CODE_AT, NO_AUTORUN).block(),
             TapBlock::data(vec![CODE_BYTE]),
-        ]);
+        ])
+        .expect("fits");
         if damaged {
             // The last block is length + flag + one data byte + parity.
             let data_at = tape.len() - 2;

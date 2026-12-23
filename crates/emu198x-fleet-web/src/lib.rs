@@ -269,7 +269,7 @@ impl<R: FamilyRuntime + 'static, Q: SessionQueryProvider<R> + 'static> Host for 
         {
             // The Spectrum records a SAVE whatever tape is in the deck.
             return r
-                .flush_tape_image()
+                .flush_tape_image()?
                 .ok_or_else(|| "Nothing has been saved to tape".into());
         }
         #[cfg(feature = "acorn-bbc-micro")]
