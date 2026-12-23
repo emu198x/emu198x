@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use emu198x_runtime_nintendo_snes::cartridge::destination;
-use emu198x_runtime_nintendo_snes::{Model, SnesRuntime, SnesSessionQueryProvider};
+use emu198x_runtime_nintendo_snes::{InputDevices, Model, SnesRuntime, SnesSessionQueryProvider};
 use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
 use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant};
 use serde_json::{Map, Value};
@@ -18,6 +18,20 @@ pub struct Snes {
     pub cart: Option<PathBuf>,
     /// `--model ID`, when given.
     pub model: Option<Model>,
+    /// `--input`: what is plugged into the controller ports.
+    pub input_devices: InputDevices,
+}
+
+fn parse_input_devices(name: &str) -> Result<InputDevices, LaunchError> {
+    Ok(match name {
+        "controllers" | "pads" => InputDevices::Controllers,
+        "multiplayer-5" | "multitap" => InputDevices::MultiPlayer5,
+        _ => {
+            return Err(LaunchError::Usage(format!(
+                "unknown --input `{name}`; expected controllers or multiplayer-5"
+            )));
+        }
+    })
 }
 
 impl Snes {
@@ -54,7 +68,10 @@ impl MachineApp for Snes {
                     copier header, or a .zip of one (required; a bare PATH is accepted too)
     --model ID      snes-ntsc | snes-pal | super-famicom, or a full
                     profile id (alias: --variant) [default: the
-                    cartridge header's destination, else snes-ntsc]";
+                    cartridge header's destination, else snes-ntsc]
+    --input DEVICES controllers | multiplayer-5 (Super Multitap: a pad in
+                    port 1 and four in port 2; alias: multitap)
+                    [default: controllers]";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
     Cmd/Ctrl+Shift+R  emulator hard reset
     Cmd/Ctrl+P      pause / resume
@@ -82,6 +99,7 @@ impl MachineApp for Snes {
                     ))
                 })?);
             }
+            "--input" => self.input_devices = parse_input_devices(&args.value(flag)?)?,
             _ if flag.starts_with('-') => return Ok(false),
             _ if self.cart.is_none() => self.cart = Some(PathBuf::from(flag)),
             _ => {
@@ -105,6 +123,7 @@ impl MachineApp for Snes {
         let cart = read_media(self.cart_path()?, MediaKind::Cartridge, "--cart")?;
         let mut runtime = build_variant::<SnesRuntime>(self.model(), &FirmwareOverrides::none())
             .map_err(|err| LaunchError::Run(err.to_string()))?;
+        runtime.set_input_devices(self.input_devices);
         runtime
             .insert_cartridge(cart)
             .map_err(|err| LaunchError::Run(err.to_string()))?;
@@ -116,8 +135,10 @@ impl MachineApp for Snes {
         if self.cart.is_some() {
             return self.build_runtime();
         }
-        build_variant::<SnesRuntime>(self.model(), &FirmwareOverrides::none())
-            .map_err(|err| LaunchError::Run(err.to_string()))
+        let mut runtime = build_variant::<SnesRuntime>(self.model(), &FirmwareOverrides::none())
+            .map_err(|err| LaunchError::Run(err.to_string()))?;
+        runtime.set_input_devices(self.input_devices);
+        Ok(runtime)
     }
 
     fn mcp_startup_media(
@@ -190,10 +211,28 @@ mod tests {
     }
 
     #[test]
+    fn input_devices_parse_and_reach_the_runtime() {
+        for (name, devices) in [
+            ("controllers", InputDevices::Controllers),
+            ("multiplayer-5", InputDevices::MultiPlayer5),
+            ("multitap", InputDevices::MultiPlayer5),
+        ] {
+            let Parsed::Run { app, .. } = parse::<Snes>(&args(&["--input", name])).expect(name)
+            else {
+                panic!("expected a run");
+            };
+            assert_eq!(app.input_devices, devices);
+            let runtime = app.build_mcp_runtime().expect("runtime");
+            assert_eq!(runtime.input_devices(), devices);
+        }
+        assert!(parse::<Snes>(&args(&["--input", "mouse"])).is_err());
+    }
+
+    #[test]
     fn variant_frame_ticks_match() {
         let app = |model| Snes {
-            cart: None,
             model: Some(model),
+            ..Snes::default()
         };
         assert_eq!(app(Model::SnesNtsc).frame_ticks(), 262 * 1364);
         assert_eq!(app(Model::SnesPal).frame_ticks(), 312 * 1364);
