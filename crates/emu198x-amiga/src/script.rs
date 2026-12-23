@@ -111,6 +111,9 @@ fn run_cli(cli: &Amiga, common: &CommonCli) -> Result<RunnerReport, LaunchError>
     );
 
     session.machine_mut().set_drive_sounds(cli.drive_sounds);
+    session
+        .machine_mut()
+        .set_parallel_joysticks(cli.parallel_joysticks);
     if let Some(count) = cli.drives {
         session
             .machine_mut()

@@ -21,7 +21,7 @@ use common_commodore_amiga::driver::AmigaDriver;
 pub use common_commodore_amiga::{
     AMIGA_CPU_BOUNDARY_QUEUE_CAPACITY, AmigaInputDiagnosticSnapshot, AmigaMemoryWriteRecord,
     AmigaMemoryWriteSource, AmigaSchedulerDiagnosticSnapshot, AmigaTrackStreamDiagnosticSnapshot,
-    BlitterInterruptStage, PaulaIplStage,
+    BlitterInterruptStage, ExtraJoysticks, ParallelJoysticks, PaulaIplStage,
 };
 use common_commodore_amiga::{
     ActiveCpu, CpuBoundary, CpuClock, CpuDomainPhase, cia, copper, memory, rtc,
@@ -139,6 +139,30 @@ impl JoystickState {
             _ => return false,
         }
         true
+    }
+
+    fn switches(self) -> [bool; 7] {
+        [
+            self.up,
+            self.down,
+            self.left,
+            self.right,
+            self.fire,
+            self.button2,
+            self.button3,
+        ]
+    }
+
+    fn from_switches([up, down, left, right, fire, button2, button3]: [bool; 7]) -> Self {
+        Self {
+            up,
+            down,
+            left,
+            right,
+            fire,
+            button2,
+            button3,
+        }
     }
 
     // Amiga joysticks are cross-wired into the two pot pairs: the X pair
@@ -304,7 +328,11 @@ pub struct OcsCore<C: Configuration> {
     port0_left_button_pressed: bool,
     port1_left_button_pressed: bool,
     /// Digital joystick state for controller port 1.
+    /// A digital joystick in control port 1, where the mouse usually is.
+    joystick0: JoystickState,
     joystick1: JoystickState,
+    /// Joysticks 3 and 4, when the parallel port adapter is fitted.
+    parallel_joysticks: Option<ParallelJoysticks>,
     agnus: InstalledAgnus,
     copper: Copper,
     denise: Denise,
@@ -833,7 +861,9 @@ impl<C: Configuration> OcsCore<C> {
             joy1_y: 0,
             port0_left_button_pressed: false,
             port1_left_button_pressed: false,
+            joystick0: JoystickState::default(),
             joystick1: JoystickState::default(),
+            parallel_joysticks: None,
             agnus,
             copper: Copper::new(),
             denise: Denise::new(),
@@ -1227,12 +1257,74 @@ impl<C: Configuration> OcsCore<C> {
         }
     }
 
-    /// Set one emulated digital joystick control for controller port 1.
+    /// Set one digital joystick control. Ports 0 and 1 are the controller
+    /// ports, read through JOY0DAT and JOY1DAT; the mouse is usually in port
+    /// 0. Ports 2 and 3 are joysticks 3 and 4 on the parallel port adapter.
     ///
-    /// Returns `false` when the port or control name is unknown. Port 0
-    /// remains reserved for the mouse in the current native verifier path.
+    /// Returns `false` when the control name is unknown, or nothing is fitted
+    /// at the port.
     pub fn set_joystick_control(&mut self, port: u8, name: &str, pressed: bool) -> bool {
-        if port != 1 || !self.joystick1.set_control(name, pressed) {
+        match port {
+            0 => self.set_port0_joystick_control(name, pressed),
+            1 => self.set_port1_joystick_control(name, pressed),
+            2 | 3 => {
+                let set = self
+                    .parallel_joysticks
+                    .as_mut()
+                    .is_some_and(|adapter| adapter.set_control(port + 1, name, pressed));
+                self.refresh_parallel_port_inputs();
+                set
+            }
+            _ => false,
+        }
+    }
+
+    /// Fit or remove the four-player adapter in the parallel port.
+    pub fn set_parallel_joysticks(&mut self, fitted: bool) {
+        self.parallel_joysticks = fitted.then(ParallelJoysticks::default);
+        self.refresh_parallel_port_inputs();
+    }
+
+    /// The joysticks a saved state keeps outside [`Self::snapshot_state`].
+    #[must_use]
+    pub fn extra_joysticks(&self) -> ExtraJoysticks {
+        ExtraJoysticks {
+            control_port_1: self.joystick0.switches(),
+            parallel: self.parallel_joysticks,
+        }
+    }
+
+    /// Restore them after [`Self::restore_snapshot_state`], which holds the
+    /// levels they put on the chips.
+    pub fn restore_extra_joysticks(&mut self, joysticks: ExtraJoysticks) {
+        self.joystick0 = JoystickState::from_switches(joysticks.control_port_1);
+        self.parallel_joysticks = joysticks.parallel;
+        self.refresh_parallel_port_inputs();
+    }
+
+    fn refresh_parallel_port_inputs(&mut self) {
+        let adapter = self.parallel_joysticks.unwrap_or_default();
+        self.cia_a.set_external_b(adapter.data_lines());
+        self.cia_b.set_external_a(adapter.control_lines());
+    }
+
+    fn set_port0_joystick_control(&mut self, name: &str, pressed: bool) -> bool {
+        if !self.joystick0.set_control(name, pressed) {
+            return false;
+        }
+        self.port0_left_button_pressed = self.joystick0.fire;
+        self.joy0_x = (self.joy0_x & 0xFC) | self.joystick0.x_bits();
+        self.joy0_y = (self.joy0_y & 0xFC) | self.joystick0.y_bits();
+        self.paula
+            .set_pot_pin_level(POTGOR_BTN_PORT0_RIGHT, !self.joystick0.button2);
+        self.paula
+            .set_pot_pin_level(POTGOR_BTN_PORT0_MIDDLE, !self.joystick0.button3);
+        self.refresh_cia_a_external_inputs();
+        true
+    }
+
+    fn set_port1_joystick_control(&mut self, name: &str, pressed: bool) -> bool {
+        if !self.joystick1.set_control(name, pressed) {
             return false;
         }
         self.port1_left_button_pressed = self.joystick1.fire;

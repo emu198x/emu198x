@@ -26,6 +26,7 @@ pub mod denise_chip;
 pub mod denise_counter;
 pub mod denise_window;
 pub mod driver;
+pub mod extra_joysticks;
 pub mod memory;
 pub mod paula_ipl;
 mod ram_config;
@@ -46,5 +47,6 @@ pub use driver::{
 };
 
 pub use blitter_interrupt::{BLITTER_INTERRUPT_DELAY_CCKS, BlitterInterruptStage};
+pub use extra_joysticks::{ExtraJoysticks, ParallelJoysticks};
 pub use paula_ipl::{PAULA_IPL_DELAY_TICKS, PaulaIplStage};
 pub use ram_config::RamConfig;

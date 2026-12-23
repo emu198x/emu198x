@@ -4617,7 +4617,7 @@ fn restore_rejects_mismatched_snapshot_version() -> Result<(), Box<dyn Error>> {
         matches!(
             err,
             MachineError::InvalidSnapshot { ref reason }
-                if reason == "unsupported snapshot version 65; expected 66 to 79"
+                if reason == "unsupported snapshot version 65; expected 66 to 80"
         ),
         "expected version-mismatch reason, got {err:?}"
     );
