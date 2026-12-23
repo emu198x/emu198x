@@ -30,7 +30,7 @@ locally; the workflow uses the same env-var contract.
 | NES 2A03 interrupt timing | `emu198x-common-nintendo-nes` · `nes_sweep::cpu_interrupts_v2` | `NES_BLARGG_ROOT` | [Pinned test ROMs and replay](https://github.com/emu198x/nintendo-nes/blob/main/test-data/nes-cpu-interrupts.md) | Maintainer decision, private store only | no |
 | Game Boy Blargg OAM and interrupt timing | `emu198x-runtime-nintendo-game-boy` · `phase2_verification` | `EMU198X_GB_BLARGG_ROOT` | [Pinned upstream files and replay](https://github.com/emu198x/nintendo-game-boy/blob/main/test-data/game-boy-blargg-oam-interrupt.md) | Maintainer decision, private store only | DMG OAM and normal-speed timing, CGB timing at both speeds |
 | Game Boy Blargg `cpu_instrs` | `emu198x-runtime-nintendo-game-boy` · `phase2_verification` | `EMU198X_GB_BLARGG_ROOT` | github.com/retrio/gb-test-roms at `c240dd7`, the 11 individual ROMs ([checksums](https://github.com/emu198x/nintendo-game-boy/blob/main/test-data/game-boy-cpu-instrs.sha256)) | No licence stated: **maintainer decision, private store only** | no |
-| Game Boy Blargg `dmg_sound` and `cgb_sound` | `emu198x-common-nintendo-game-boy` · `blargg_dmg_sound_suite_passes`, `blargg_cgb_sound_suite_passes` | `EMU198X_GB_BLARGG_DMG_SOUND`, `EMU198X_GB_BLARGG_CGB_SOUND` (each a `rom_singles/`) | the 24 individual ROMs in c-sp/game-boy-test-roms v7.0 ([checksums](https://github.com/emu198x/nintendo-game-boy/blob/main/test-data/game-boy-blargg-sound.sha256)) | No licence stated: **maintainer decision, private store only** | no |
+| Game Boy Blargg `dmg_sound` and `cgb_sound` | `emu198x-common-nintendo-game-boy` · `blargg_dmg_sound_suite_passes`, `blargg_cgb_sound_suite_passes` | `EMU198X_GB_BLARGG_DMG_SOUND`, `EMU198X_GB_BLARGG_CGB_SOUND` (each a `rom_singles/`) | github.com/retrio/gb-test-roms at `c240dd7`, the 24 individual ROMs ([checksums](https://github.com/emu198x/nintendo-game-boy/blob/main/test-data/game-boy-blargg-sound.sha256)) | No licence stated: **maintainer decision, private store only** | no |
 | Game Boy Mooneye acceptance | `emu198x-common-nintendo-game-boy` · `mooneye_dmg_acceptance_suite_passes` | `EMU198X_GB_MOONEYE_ROOT` | github.com/Gekkio/mooneye-test-suite at `8d742b9d55`, as built in c-sp/game-boy-test-roms v7.0 ([checksums](https://github.com/emu198x/nintendo-game-boy/blob/main/test-data/game-boy-mooneye.sha256)) | MIT | no |
 | Game Boy Mealybug DMG PPU | `emu198x-common-nintendo-game-boy` · `mealybug_dmg_ppu_gate` | `EMU198X_GB_MEALYBUG_ROOT` (`ppu/`) | github.com/mattcurrie/mealybug-tearoom-tests: ROMs as built in c-sp/game-boy-test-roms v7.0, reference pictures at `70e88fb` ([checksums](https://github.com/emu198x/nintendo-game-boy/blob/main/test-data/game-boy-mealybug.sha256)) | MIT | no |
 | Game Boy SameSuite | `emu198x-common-nintendo-game-boy` · `same_suite_passes_are_the_recorded_ones` | `EMU198X_GB_SAME_SUITE_ROOT` | github.com/LIJI32/SameSuite, as built in c-sp/game-boy-test-roms v7.0, without its Super Game Boy ROMs ([results and checksums](https://github.com/emu198x/nintendo-game-boy/blob/main/test-data/game-boy-same-suite.md)) | X11 | no |
@@ -553,6 +553,22 @@ The condition from the CPC decision applies to every such asset. It is mirrored
 only while the store stays private, and this is never a basis for shipping it
 publicly. Official, unmodified dumps only.
 
+### One release per system
+
+A system's corpora move out of `v1` into a release of their own, so that adding
+one no longer means replacing the `SHA256SUMS` that every other system's nightly
+reads. The repository that runs them sets its own `ACCURACY_CORPORA_TAG`
+variable to the new release. Its `SHA256SUMS` lists only its own assets.
+
+| Release | Read by | Assets |
+|---|---|---|
+| `game-boy-v1` | emu198x/nintendo-game-boy | `game-boy-blargg`, `game-boy-blargg-sound`, `game-boy-cpu-instrs`, `game-boy-mooneye`, `game-boy-mealybug`, `game-boy-same-suite` |
+| `v1` | every other repository | everything else |
+
+`v1` still holds copies of the Game Boy assets, but nothing current reads them:
+change them in `game-boy-v1`. `sm83` is the CPU repository's, so it stays in
+`v1`.
+
 **Free replacement firmware is an additional lane, not a substitute.** Where a
 free replacement exists (C-BIOS for the MSX, AROS for the Amiga, AltirraOS for
 the 800XL, Open ROMs for the C64, and any found later), a machine's
@@ -569,8 +585,8 @@ machine works without them, and it is what public CI and readers can use.
   `harte-6502`, `harte-z80`, `harte-68000`, `harte-spc700`, `sm83`, `dormann-6502`,
   `fuse-z80`, `lorenz-6502` (the Lorenz tarball includes the KERNAL),
   `z80test`, `spectrum-system-tests`, `zx-spectrum-tests`, `cpc-fixtures`,
-  `vic20-survey`, `game-boy-blargg`, `game-boy-cpu-instrs`, `game-boy-mooneye`,
-  `game-boy-mealybug`, `game-boy-same-suite`.
+  `vic20-survey`. The Game Boy's are listed under
+  [One release per system](#one-release-per-system).
 
   Two carry firmware as well as cases: `z80test` ships the free
   (Amstrad-permissioned) 48K ROM the exerciser boots on, and
