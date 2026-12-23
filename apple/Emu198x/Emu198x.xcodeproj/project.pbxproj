@@ -224,6 +224,7 @@
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = NO;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Emu198xSpectrum-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Emu198x Spectrum";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
@@ -248,6 +249,7 @@
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = NO;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Emu198xSpectrum-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Emu198x Spectrum";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";

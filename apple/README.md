@@ -28,16 +28,24 @@ System and Game Gear); `EMU198X_APPLE_FEATURES` picks others.
 `apple/Emu198x/Emu198x.xcodeproj` holds two per-system apps over the same
 shared code (`apple/Emu198x/Shared`):
 
-- **Emu198x Spectrum** (macOS): opens tapes and snapshots from disk, with
-  the keyboard and a game controller as the Spectrum's keyboard and
-  Kempston joystick.
+- **Emu198x Spectrum** (macOS): plays tapes and snapshots, with the keyboard
+  and a game controller as the Spectrum's keyboard and Kempston joystick.
+  Drop a file on the window or the Dock icon, double-click it in Finder, or
+  choose **File > Open**: a tape, snapshot or saved state, or a zip holding
+  one tape or snapshot. A tape restarts the Spectrum, then loads and runs by
+  itself. **File > Insert Tape** only puts it in the deck, for typing
+  `LOAD ""` and choosing **Play Tape** yourself. The game's keys are shown
+  under the picture where `GameGuide` lists them.
 - **Emu198x Spectrum TV** (tvOS): plays what is built into it from
   `apple/Emu198x/LocalContent`, which is git-ignored apart from its README.
   Put `48.rom` and your programs there, C64 tapes and Amiga disks with
   their ROMs, or NES, Master System and Game Gear cartridges, and build. Tapes autoload; the remote's Menu button
   pauses, with an on-screen keyboard for keys a controller cannot press.
 
-Both read the ROM you supply. Neither build is signed for distribution.
+Both read the ROM you supply. The first time, the Mac app asks for the 48K
+ROM. It knows the ROM by its contents, so the file can have any name or be in
+a zip, and it copies it to `~/.emu198x/roms/sinclair-zx-spectrum-48k`, where
+the other hosts look too. It never replaces a file already there. Neither build is signed for distribution.
 
 Both draw the picture at the machine's pixel aspect with sharp bilinear
 filtering, at the largest whole-number scale that fits, with black bars

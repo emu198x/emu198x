@@ -24,6 +24,9 @@ final class MachineSession {
     private(set) var model: MachineModel?
     private(set) var isPaused = false
     private(set) var tapePlaying = false
+    /// Whether a tape that ``play(_:contents:game:controls:)`` started is
+    /// still loading. Pressing Space then would stop the load.
+    private(set) var isLoading = false
     /// Width of one picture pixel relative to its height, from the runtime.
     private(set) var pixelAspect: Float = 1
     var alert: SessionAlert?
@@ -35,7 +38,7 @@ final class MachineSession {
     }
     nonisolated private static let integerScaleKey = "integerScale"
     private(set) var statistics = ""
-    /// The game started with ``play(_:game:controls:)``, by the name its
+    /// The game started with ``play(_:contents:game:controls:)``, by the name its
     /// controls are remembered under.
     private(set) var game: String?
     private(set) var controls = GameControls()
@@ -56,8 +59,6 @@ final class MachineSession {
     @ObservationIgnored private var selectPending = false
     /// The select keys are being pressed, and the controller waits.
     @ObservationIgnored private var selecting = false
-    /// Whether the tape is still loading, as the runtime last answered.
-    @ObservationIgnored private var tapeBusy = false
     @ObservationIgnored private var monitor: Timer?
     @ObservationIgnored private var lastSample = (time: Date(), frames: 0)
 
@@ -96,6 +97,7 @@ final class MachineSession {
         self.loop = loop
         isPaused = false
         tapePlaying = false
+        isLoading = false
         audio.play(loop.audio)
         if controller == nil {
             controller = ControllerInput { [weak self] control, pressed in
@@ -135,8 +137,9 @@ final class MachineSession {
 
     /// Opens a snapshot (`.sna`, `.z80`) or inserts a tape (`.tap`, `.tzx`).
     /// A tape waits for the Spectrum's own LOAD command and Play Tape, as on
-    /// the real machine and in the other Emu198x hosts.
-    func open(_ url: URL) {
+    /// the real machine and in the other Emu198x hosts. `contents` are the
+    /// file's bytes where the caller has them, as from inside a zip.
+    func open(_ url: URL, contents: Data? = nil) {
         let slot: String
         switch url.pathExtension.lowercased() {
         case "sna", "z80": slot = url.pathExtension.lowercased()
@@ -147,7 +150,7 @@ final class MachineSession {
                 message: "Open a .tap or .tzx tape, or a .sna or .z80 snapshot.")
             return
         }
-        guard let data = read(url) else { return }
+        guard let data = contents ?? read(url) else { return }
         loop?.send(.load(slot: slot, data: data))
         if slot == Self.tapeSlot { tapePlaying = false }
     }
@@ -165,7 +168,10 @@ final class MachineSession {
     /// when not given; `controls` are the ones it starts with until the
     /// player changes them. A cartridge or disk is already in, from
     /// ``start(_:firmware:media:)``, and a console's controller is its own.
-    func play(_ url: URL, game: String? = nil, controls: GameControls? = nil) {
+    /// `contents` are the file's bytes where the caller has them.
+    func play(
+        _ url: URL, contents: Data? = nil, game: String? = nil, controls: GameControls? = nil
+    ) {
         let game = game ?? url.lastPathComponent
         self.game = game
         if let pad = model?.pad {
@@ -185,20 +191,20 @@ final class MachineSession {
         hasChangedControls = changes != nil
         apply(changes?.applied(to: gameControls) ?? gameControls)
         selectPending = !self.controls.selectKeys.isEmpty
-        tapeBusy = false
+        isLoading = false
         switch url.pathExtension.lowercased() {
         case "tap", "tzx":
-            open(url)
+            open(url, contents: contents)
             loop?.send(.autoloadTape)
             tapePlaying = true
-            tapeBusy = true
+            isLoading = true
         case "state":
-            loadState(from: url)
+            loadState(from: url, contents: contents)
         case _ where !(model?.mediaSlots.isEmpty ?? true):
             // In before boot, with the machine.
             break
         default:
-            open(url)
+            open(url, contents: contents)
         }
         // Again after the load: a restored state carries its own Kempston
         // setting, which would unplug the one `apply` attached.
@@ -244,7 +250,7 @@ final class MachineSession {
     /// Returns whether it started, so the press that began it, and any
     /// until it ends, do not reach the game in the middle of its menus.
     private func pressSelectKeysIfDue() -> Bool {
-        guard selectPending, !tapeBusy, !controls.selectKeys.isEmpty else { return false }
+        guard selectPending, !isLoading, !controls.selectKeys.isEmpty else { return false }
         selectPending = false
         selecting = true
         let keys = controls.selectKeys
@@ -296,8 +302,8 @@ final class MachineSession {
         })
     }
 
-    func loadState(from url: URL) {
-        guard let data = read(url) else { return }
+    func loadState(from url: URL, contents: Data? = nil) {
+        guard let data = contents ?? read(url) else { return }
         loop?.send(.restoreState(data))
     }
 
@@ -357,7 +363,7 @@ final class MachineSession {
 
     private func checkLoop() {
         guard let loop else { return }
-        if selectPending && tapeBusy {
+        if isLoading {
             checkTape(on: loop)
         }
         if let failure = loop.takeCommandFailures().first {
@@ -389,7 +395,7 @@ final class MachineSession {
         guard model == .c64 else {
             loop.send(.query("tape.playing") { [weak self] result in
                 let playing = (try? result.get()) == Data("true".utf8)
-                Task { @MainActor in self?.tapeBusy = playing }
+                Task { @MainActor in self?.tapeAnswered(playing: playing) }
             })
             return
         }
@@ -398,9 +404,15 @@ final class MachineSession {
                 let number = { (data: Data?) in data.flatMap { Int(String(decoding: $0, as: UTF8.self)) } }
                 guard let index = number(try? index.get()), let count = number(try? count.get()) else { return }
                 let loading = index + 1 < count
-                Task { @MainActor in self?.tapeBusy = loading }
+                Task { @MainActor in self?.tapeAnswered(playing: loading) }
             })
         })
+    }
+
+    private func tapeAnswered(playing: Bool) {
+        guard isLoading, !playing else { return }
+        isLoading = false
+        tapePlaying = false
     }
 
     private var system: String { model?.system ?? "machine" }

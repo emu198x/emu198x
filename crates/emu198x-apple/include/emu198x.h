@@ -48,6 +48,12 @@ int32_t emu198x_catalogue(Emu198xBuffer *out);
  * shortcut, needs, param and mcp_verb. See emu198x_shell::commands. */
 int32_t emu198x_commands(Emu198xBuffer *out);
 
+/* Reads the index-th member of the zip at path that could be a kind of file,
+ * counting from 0 in name order. kind is "firmware", "tape" or "snapshot".
+ * Past the last one, the call succeeds and the name is empty. Release both
+ * buffers. */
+int32_t emu198x_archive_member(const char *path, const char *kind, size_t index, Emu198xBuffer *name_out, Emu198xBuffer *data_out);
+
 /* Creates an unbooted machine. *out is null on failure. */
 int32_t emu198x_machine_create(const char *family, const char *variant, Emu198xMachine **out);
 /* Frees a machine. Null is ignored. */
