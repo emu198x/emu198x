@@ -567,10 +567,11 @@ asset that several repositories read, such as a CPU's test cases, stays in `v1`.
 | Release | Read by | Assets |
 |---|---|---|
 | `game-boy-v1` | emu198x/nintendo-game-boy | `game-boy-blargg`, `game-boy-blargg-sound`, `game-boy-cpu-instrs`, `game-boy-mooneye`, `game-boy-mealybug`, `game-boy-same-suite` |
+| `amstrad-cpc-v1` | emu198x/amstrad-cpc | `cpc-fixtures` |
 | `v1` | every other repository | everything else |
 
-`v1` still holds copies of the Game Boy assets, but nothing current reads them:
-change them in `game-boy-v1`. `sm83` is read by the CPU's repository, so it
+`v1` still holds copies of the Game Boy and CPC assets, but nothing current reads
+them: change them in the system's own release. `sm83` is read by the CPU's repository, so it
 stays in `v1`.
 
 **Free replacement firmware is an additional lane, not a substitute.** Where a
@@ -588,8 +589,8 @@ machine works without them, and it is what public CI and readers can use.
 - One `zstd` tarball asset per corpus, named `<artifact>.tar.zst`:
   `harte-6502`, `harte-z80`, `harte-68000`, `harte-spc700`, `sm83`, `dormann-6502`,
   `fuse-z80`, `lorenz-6502` (the Lorenz tarball includes the KERNAL),
-  `z80test`, `spectrum-system-tests`, `zx-spectrum-tests`, `cpc-fixtures`,
-  `vic20-survey`. The Game Boy's are listed under
+  `z80test`, `spectrum-system-tests`, `zx-spectrum-tests`,
+  `vic20-survey`. The Game Boy's and CPC's are listed under
   [One release per system](#one-release-per-system).
 
   Two carry firmware as well as cases: `z80test` ships the free
