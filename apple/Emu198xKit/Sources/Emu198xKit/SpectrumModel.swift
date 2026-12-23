@@ -80,7 +80,8 @@ public struct SpectrumModel: Sendable, Hashable, Identifiable {
         case "dsk":
             return current.id == plus3 ? current : withID(plus3) ?? current
         case "trd", "scl":
-            return current.hasDiskDrive && current.id != plus3 ? current : withID("pentagon_128") ?? current
+            // The Scorpion's own ROMs include TR-DOS. The Pentagon's is extra.
+            return hasTRDOS(current) ? current : withID("scorpion_zs256") ?? current
         case let format where SpectrumProgram.snapshotExtensions.contains(format):
             var id = Emu198xBuffer(data: nil, len: 0)
             try program.data.withUnsafeBytes { bytes in
@@ -97,6 +98,14 @@ public struct SpectrumModel: Sendable, Hashable, Identifiable {
     }
 
     private static let plus3 = "spectrum_plus3"
+
+    private static func hasTRDOS(_ model: SpectrumModel) -> Bool {
+        switch model.id {
+        case "scorpion_zs256": true
+        case "pentagon_128": SpectrumROMs.find(model)?.contains { $0.id == "pentagon-trdos-rom" } == true
+        default: false
+        }
+    }
 }
 
 /// The ROMs a model boots from: the ones built into the app, or the player's

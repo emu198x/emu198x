@@ -130,11 +130,7 @@ final class GameOpener {
         session.play(program.url, contents: program.contents.data)
         guide = GameGuide(for: program.contents)
         showsControls = true
-        var notes = changes ? ["This needs a different model, so it's running on the \(needed.name)."] : []
-        if ["trd", "scl"].contains(program.contents.fileExtension) {
-            notes.append("The disk is in the drive. Start TR-DOS from the menu, then press R and Enter to run it.")
-        }
-        notice = notes.isEmpty ? nil : notes.joined(separator: " ")
+        notice = changes ? "This needs a different model, so it's running on the \(needed.name)." : nil
         NSApp.activate()
     }
 

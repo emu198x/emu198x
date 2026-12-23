@@ -27,10 +27,9 @@ struct SpectrumModelTests {
 
     @Test func aDiskPicksAModelWithItsDrive() throws {
         func program(_ format: String) -> SpectrumProgram { SpectrumProgram(name: "game." + format, data: Data()) }
-        let pentagon = try #require(SpectrumModel.withID("pentagon_128"))
         let scorpion = try #require(SpectrumModel.withID("scorpion_zs256"))
         #expect(try SpectrumModel.running(program("dsk"), on: .standard).id == "spectrum_plus3")
-        #expect(try SpectrumModel.running(program("trd"), on: .standard) == pentagon)
+        #expect(try SpectrumModel.running(program("trd"), on: .standard) == scorpion)
         #expect(try SpectrumModel.running(program("scl"), on: scorpion) == scorpion)
         #expect(try SpectrumModel.running(program("tap"), on: scorpion) == scorpion)
     }
