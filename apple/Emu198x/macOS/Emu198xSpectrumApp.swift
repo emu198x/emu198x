@@ -11,7 +11,18 @@ struct Emu198xSpectrumApp: App {
         Window("Emu198x Spectrum", id: "spectrum") {
             ContentView(opener: opener)
         }
-        .commands { SpectrumCommands(opener: opener, session: opener.session) }
+        .commands {
+            SpectrumCommands(opener: opener, session: opener.session)
+            HelpCommands()
+        }
+
+        Window("Emu198x Spectrum Help", id: HelpView.windowID) {
+            HelpView()
+        }
+        .defaultSize(width: 520, height: 640)
+        .windowResizability(.contentSize)
+        // The Help menu opens it, so the Window menu needs no second item.
+        .commandsRemoved()
     }
 }
 
