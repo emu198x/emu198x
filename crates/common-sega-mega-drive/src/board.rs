@@ -74,6 +74,10 @@ impl<B: MegaDriveBoard> MegaDriveCore<B> {
         &mut self.state.ports
     }
     /// Access this board’s live hardware.
+    pub fn psg_mut(&mut self) -> &mut Sn76489 {
+        &mut self.state.psg
+    }
+    /// Access this board’s live hardware.
     pub fn region(&self) -> Region {
         self.state.region
     }
