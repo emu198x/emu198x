@@ -26,9 +26,9 @@ final class GameOpener {
         let url: URL
     }
 
-    /// Starts the Spectrum if the ROM is already here.
+    /// Starts the Spectrum if its ROM is built in or already here.
     func startIfReady() {
-        guard session.loop == nil, let rom = store.find() else { return }
+        guard session.loop == nil, let rom = SpectrumROM.bundled ?? store.find() else { return }
         session.start(rom: rom)
     }
 
@@ -83,6 +83,12 @@ final class GameOpener {
 
     /// Runs `rom` and keeps a copy where every Emu198x app looks for it.
     private func use(_ rom: Data) {
+        guard SpectrumROM.bundled == nil else {
+            session.alert = SessionAlert(
+                title: "The Spectrum already has its ROM",
+                message: "This app includes the 48K ROM, so there is nothing to add. Open a game to play it.")
+            return
+        }
         romProblem = nil
         do {
             try store.install(rom)

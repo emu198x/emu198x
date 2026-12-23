@@ -1,7 +1,7 @@
 name: Release failure issues
 on:
   workflow_run:
-    workflows: [Release, Maintain release, Publish crates, Publish to npm]
+    workflows: [Release, Maintain release, Publish crates, Publish to npm, Mac app]
     types: [completed]
 
 permissions: {}

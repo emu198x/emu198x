@@ -1,3 +1,4 @@
+import Emu198xKit
 import SwiftUI
 
 /// The Help window: how to start a game, and what the keys do.
@@ -12,7 +13,11 @@ struct HelpView: View {
                 Text("This is a 48K Spectrum, so games made only for the 128K models won't run.")
             }
             Section("The ROM") {
-                Text("The Spectrum needs a copy of its original 48K ROM, which isn't included. The app asks for it once and keeps a copy in the **.emu198x** folder in your home folder.")
+                if SpectrumROM.bundled != nil {
+                    Text("The Spectrum's original 48K ROM is included. Amstrad have kindly given their permission for the redistribution of their copyrighted material but retain that copyright.")
+                } else {
+                    Text("The Spectrum needs a copy of its original 48K ROM, which isn't included. The app asks for it once and keeps a copy in the **.emu198x** folder in your home folder.")
+                }
             }
             Section("Keyboard") {
                 LabeledContent("Shift", value: "Caps Shift")

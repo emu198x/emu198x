@@ -1,4 +1,5 @@
 import CryptoKit
+import Emu198xCore
 import Foundation
 
 /// A program to run: its bytes, and the file name that says what it is.
@@ -111,6 +112,15 @@ public struct SpectrumROM: Sendable {
         data.count == size
             && Insecure.SHA1.hash(data: data).map { String(format: "%02x", $0) }.joined() == sha1
     }
+
+    /// The ROM built into the app, in a build that carries it: the Mac
+    /// download does, a build from source does not unless it is given one.
+    public static let bundled: Data? = {
+        var buffer = Emu198xBuffer(data: nil, len: 0)
+        guard emu198x_bundled_spectrum_rom(&buffer) == EMU198X_OK else { return nil }
+        let rom = take(buffer)
+        return isOriginal(rom) ? rom : nil
+    }()
 
     let folder: URL
 

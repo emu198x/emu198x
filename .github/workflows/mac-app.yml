@@ -20,9 +20,6 @@ on:
         description: Release to attach the app to, such as v0.70.0. Empty publishes nothing.
         type: string
         default: ''
-  # TRIAL: removed before merging.
-  push:
-    branches: [feat/mac-app-download]
 
 permissions: {}
 
@@ -79,6 +76,18 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
           security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.keychain-db"
           printf '%s\n' "$NOTARYTOOL_KEY" > "$RUNNER_TEMP/notary.p8"
+
+      # Built in under Amstrad's permission: decisions/test-rom-policy.md.
+      - name: Provide the 48K ROM
+        env:
+          ROM_B64: ${{ secrets.EMU198X_SPECTRUM_48K_ROM_B64 }}
+        run: |
+          if [ -z "$ROM_B64" ]; then
+            echo "::error::EMU198X_SPECTRUM_48K_ROM_B64 is not set."
+            exit 1
+          fi
+          printf '%s' "$ROM_B64" | base64 --decode > "$RUNNER_TEMP/spectrum-48k.rom"
+          echo "EMU198X_SPECTRUM_48K_ROM=$RUNNER_TEMP/spectrum-48k.rom" >> "$GITHUB_ENV"
 
       - name: Build, sign and notarise the app
         env:

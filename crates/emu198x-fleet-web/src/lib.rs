@@ -440,6 +440,15 @@ pub fn catalogue() -> Vec<Value> {
     factory::catalogue()
 }
 
+/// The Sinclair 48K ROM, in a build made with the `bundled-rom` feature.
+#[must_use]
+pub const fn bundled_spectrum_rom() -> Option<&'static [u8]> {
+    #[cfg(feature = "bundled-rom")]
+    return Some(emu198x_spectrum_web::BUNDLED_ROM);
+    #[cfg(not(feature = "bundled-rom"))]
+    None
+}
+
 /// Media given before boot.
 enum PendingMedia {
     Image(Vec<u8>),

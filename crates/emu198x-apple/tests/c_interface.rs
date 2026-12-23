@@ -432,6 +432,22 @@ fn the_commands_are_the_shell_catalogue() {
 }
 
 #[test]
+fn the_bundled_rom_is_there_only_when_built_in() {
+    let mut buffer = empty_buffer();
+    // SAFETY: `buffer` is a live local.
+    common::check(unsafe { ffi::emu198x_bundled_spectrum_rom(&raw mut buffer) }).expect("rom");
+    let expected = if cfg!(feature = "bundled-rom") {
+        16 * 1024
+    } else {
+        0
+    };
+    assert_eq!(take(buffer).len(), expected);
+    // SAFETY: a null out pointer is the case under test.
+    let code = unsafe { ffi::emu198x_bundled_spectrum_rom(std::ptr::null_mut()) };
+    assert_eq!(code, status::INVALID_ARGUMENT);
+}
+
+#[test]
 fn machines_tear_down_repeatedly() {
     for _ in 0..100 {
         let mut machine = booted_game_boy();

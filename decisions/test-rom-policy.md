@@ -43,7 +43,7 @@ outputs rather than redistributed ROMs.
 | Super Mario Bros. ROM (NES regression) | `EMU198X_NES_SMB_ROM` | Commercial, copyrighted (Nintendo) | No — never bundle |
 | Manic Miner / Jet Set Willy TZX (Spectrum regression) | `EMU198X_SPECTRUM_MANIC_MINER_TZX` / `…_JET_SET_WILLY_TZX` | Commercial (Bug-Byte / Software Projects); some titles have permissive distribution permission, varies | No — never bundle |
 | Mealybug Tearoom PPU tests (mattcurrie) | `EMU198X_GB_MEALYBUG_ROOT` (the `ppu/` directory: ROMs plus `*_dmg_blob.png` references, and `*_dmg_cpu_b.png` for the two ROMs with upstream `expected/DMG-CPU B/` images, which the gate scores instead) | MIT | Yes if we want; currently not bundled |
-| Sinclair 48K ROM (firmware, browser builds only) | `EMU198X_SPECTRUM_48K_ROM` | Commercial (Amstrad), permitted for redistribution with emulators | Not in this repo; embedded in the published `@emu198x/zx-spectrum` wasm and in the Spectrum modules of the shared web-player distribution, only as the verified unmodified image — see § Firmware in a published browser build |
+| Sinclair 48K ROM (firmware, browser builds and the Mac Spectrum app) | `EMU198X_SPECTRUM_48K_ROM` | Commercial (Amstrad), permitted for redistribution with emulators | Not in this repo; embedded in the published `@emu198x/zx-spectrum` wasm in the Spectrum modules of the shared web-player distribution, and in the Mac Spectrum app, only as the verified unmodified image — see § Firmware in a published browser build |
 | ZEXDOC / ZEXALL | `EMU198X_ZEX_DIR` | No explicit grant; long-standing redistribution | No — referenced externally since 2026-07-04 |
 | Amiga Test Kit v1.12 | `EMU198X_AMIGA_TEST_KIT_ADF` | Public domain / Unlicense | Yes for the ADF; required Kickstart remains proprietary |
 | Amiga Test Kit v1.21 | `EMU198X_AMIGA_TEST_KIT_V121_ADF` | Public domain / Unlicense | Yes for the ADF; required Kickstart remains proprietary |
@@ -215,17 +215,19 @@ rights-holder" drift trigger asks for, and it is narrow.
 
 **Scope.** One image: the Spectrum 48K ROM, byte-for-byte the published
 Sinclair ROM (SHA1 `5ea7c2b824672e914525d1d5c419d71b84a426a2`, CRC32
-`ddee531f`, 16384 bytes). Two artifacts may carry it:
+`ddee531f`, 16384 bytes). Three artifacts may carry it:
 
-- the published `@emu198x/zx-spectrum` npm wasm; and
+- the published `@emu198x/zx-spectrum` npm wasm;
 - the Spectrum modules of the shared web-player distribution, compiled by this
   repository's publish job from its encrypted build secret and published on
   npm as `@emu198x/player`; consuming sites install that package instead of
   building it (since 2026-10-20). It serves the player's nine Sinclair 48K
-  boards, Issue 1 to Issue 6A (since 2026-12-17), and no other model.
+  boards, Issue 1 to Issue 6A (since 2026-12-17), and no other model; and
+- the Mac Spectrum app, `Emu198x-Spectrum.dmg` on this repository's releases
+  (since 2026-12-23), which runs the 48K and no other model.
 
-In both it is embedded in wasm, never committed to this repository, and never
-served as a separate file — see § How it reaches the artifact below. The
+In all three it is compiled into the program, never committed to this
+repository, and never shipped as a separate file — see § How it reaches the artifact below. The
 player's 16K, Spectrum+, 128K, +2, +2A, +2B and +3 models stay
 bring-your-own, even where the runtime would accept the same 48K image: another
 model or another image needs its own entry here, not a reading of this one. No
@@ -330,6 +332,12 @@ without the secret still work. `build.json` records only whether the firmware
 was bundled, never the path, and the build's own check fails if any file in
 the distribution is a `.rom` or has the ROM's bytes.
 
+The Mac app takes it from the same secret. `scripts/build-mac-app.sh` checks the
+SHA1, compiles `emu198x-apple` with its `bundled-rom` feature, and fails unless
+the app's program holds the whole image and no other file does. The
+acknowledgement is in the app's Help window and in a note on the disk image,
+which also says that the ROM is not under the program's licence.
+
 ## What we are NOT doing
 
 - **Bundling Blargg test ROMs** even though they're universally
@@ -382,14 +390,23 @@ When a new test ROM corpus is added:
   document it as a special case and revisit. Done once, narrowly:
   § Firmware in a published browser build. Reaching for that section
   to justify a second firmware image is the drift — it covers one ROM,
-  on one system, in two named browser artifacts.
+  on one system, in three named artifacts.
 - **"The 128K (or +2, +3, 16K, Spectrum+) model could use the bundled ROM
   too"** — no. The web player bundles for Sinclair's 48K boards only. Widening it is
   a new entry with its own reasoning, not a flag flip.
 - **"Serve the ROM beside the player" or "accept any 16 KiB image"** — no.
-  Embedded in wasm, and only the verified SHA1.
+  Compiled into the program, and only the verified SHA1.
 
 ## Log
+
+### 2026-12-23 — The Mac Spectrum app includes the 48K ROM
+
+The native Mac app is about to become a download. Without a ROM its first
+screen asks a new player to go and find one, which is the hardest step of a
+first game (#2581). The app is free, runs only the 48K, and carries the same
+image under the same permission as the browser player, so it joins that list.
+Steve agreed to this on 2026-12-23. The command-line emulators and the Apple TV
+app stay bring-your-own.
 
 ### 2026-12-17 — The player's other 48K boards use the included ROM
 

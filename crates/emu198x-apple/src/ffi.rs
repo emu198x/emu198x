@@ -13,7 +13,7 @@ use std::cell::RefCell;
 use std::ffi::{CStr, CString, c_char};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use emu198x_fleet_web::catalogue;
+use emu198x_fleet_web::{bundled_spectrum_rom, catalogue};
 
 use crate::{Emu198xMachine, archive_member, status};
 
@@ -670,6 +670,20 @@ pub unsafe extern "C" fn emu198x_catalogue(out: *mut Emu198xBuffer) -> i32 {
                 "out is null",
             )
         }
+    })
+}
+
+/// Exports the Sinclair 48K ROM this build carries, or nothing: only a build
+/// made with the `bundled-rom` feature has it.
+///
+/// # Safety
+/// See `put`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn emu198x_bundled_spectrum_rom(out: *mut Emu198xBuffer) -> i32 {
+    settle(|| {
+        let rom = bundled_spectrum_rom().unwrap_or_default().to_vec();
+        // SAFETY: the caller guarantees `out` is writable; `put` rejects null.
+        unsafe { put(out, Emu198xBuffer::from_vec(rom), "out is null") }
     })
 }
 

@@ -13,6 +13,9 @@ crate-type = ["staticlib", "rlib"]
 [features]
 default = ["sinclair-zx-spectrum"]
 all-families = ["emu198x-fleet-web/all-families"]
+# Embeds the Sinclair 48K ROM. Only `scripts/build-mac-app.sh` turns it on, with
+# the image it has verified. See decisions/test-rom-policy.md.
+bundled-rom = ["sinclair-zx-spectrum", "emu198x-fleet-web/bundled-rom"]
 commodore-amiga = ["emu198x-fleet-web/commodore-amiga"]
 commodore-c64 = ["emu198x-fleet-web/commodore-c64"]
 nintendo-game-boy = ["emu198x-fleet-web/nintendo-game-boy"]

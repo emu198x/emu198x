@@ -47,6 +47,8 @@ int32_t emu198x_catalogue(Emu198xBuffer *out);
  * JSON (not NUL-terminated): an array of commands with id, label, group,
  * shortcut, needs, param and mcp_verb. See emu198x_shell::commands. */
 int32_t emu198x_commands(Emu198xBuffer *out);
+/* The Sinclair 48K ROM, in a build that carries it; otherwise len is 0. */
+int32_t emu198x_bundled_spectrum_rom(Emu198xBuffer *out);
 
 /* Reads the index-th member of the zip at path that could be a kind of file,
  * counting from 0 in name order. kind is "firmware", "tape" or "snapshot".
