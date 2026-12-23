@@ -104,6 +104,10 @@ impl MachineApp for Vic20 {
     Right / Down    the two cursor keys; Tab = RUN/STOP, Alt = Commodore
     Gamepad         joystick (single control port)";
 
+    fn firmware_help() -> String {
+        emu198x_shell::firmware_help::<Self::Runtime>()
+    }
+
     fn parse_flag(&mut self, flag: &str, args: &mut Args) -> Result<bool, LaunchError> {
         match flag {
             "--kernal" => self.firmware.pin(KERNAL_FIRMWARE_ID, args.path(flag)?),

@@ -68,6 +68,10 @@ impl MachineApp for AtariSt {
     Mouse           the ST mouse (click in the window to capture it)
     Gamepad         joystick in the joystick port";
 
+    fn firmware_help() -> String {
+        emu198x_shell::firmware_help::<Self::Runtime>()
+    }
+
     fn parse_flag(&mut self, flag: &str, args: &mut Args) -> Result<bool, LaunchError> {
         match flag {
             "--tos" => self.firmware.pin(TOS_FIRMWARE_ID, args.path(flag)?),

@@ -45,6 +45,10 @@ impl MachineApp for Svi328 {
     Shift / Ctrl    the SVI SHIFT / CTRL keys (Alt = GRAPH/CODE)
     Gamepad         joystick (player 1)";
 
+    fn firmware_help() -> String {
+        emu198x_shell::firmware_help::<Self::Runtime>()
+    }
+
     fn parse_flag(&mut self, flag: &str, args: &mut Args) -> Result<bool, LaunchError> {
         match flag {
             "--rom" => self

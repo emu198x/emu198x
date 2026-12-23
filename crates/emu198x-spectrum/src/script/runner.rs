@@ -20,12 +20,14 @@ use emu198x_runtime_sinclair_zx_spectrum::{
     DEFAULT_TAPE_AUTOLOAD_BOOT_FRAMES, Model, SpectrumLiveAccess, SpectrumRuntimeKind,
     SpectrumSessionQueryProvider,
 };
+use emu198x_shell::launch::report_firmware;
 use emu198x_shell::{
     ControlCommand, FamilyRuntime, FirmwareOverrides, HeadlessScript, HeadlessSession, MediaImage,
     MediaKind, MediaSet, MediaTransportAction, MediaTransportCommand, ScriptError,
     ScriptObservation, ScriptStep, build_variant, mcp::ToolError, read_media_asset,
 };
 use serde::Serialize;
+use serde_json::{Map, Value};
 
 use crate::app::{AppError, DEFAULT_DISK_SLOT, firmware_overrides};
 use crate::portable_snapshot::{is_portable_snapshot_path, parse_portable_snapshot_at};
@@ -72,6 +74,9 @@ pub struct RunnerReport {
     pub tape_loaded: bool,
     /// Whether tape transport was playing at exit.
     pub tape_playing: bool,
+    /// `unrecognised_firmware`, when a ROM matches no known dump.
+    #[serde(flatten)]
+    pub firmware: Map<String, Value>,
 }
 
 /// Runs the script. The boot variant comes from `--machine` when
@@ -116,6 +121,8 @@ pub fn run_script(inputs: ScriptInputs) -> Result<RunnerReport, AppError> {
         .map_err(|path| AppError::MissingRom { path })?;
 
     let runtime = boot_variant(boot_model, &rom_overrides)?;
+    let mut firmware = Map::new();
+    report_firmware(&mut firmware);
     let frame_ticks = runtime.native_frame_ticks();
     let mut session = HeadlessSession::new_with_query_provider(
         runtime,
@@ -212,6 +219,7 @@ pub fn run_script(inputs: ScriptInputs) -> Result<RunnerReport, AppError> {
         time: session.time().get(),
         tape_loaded: session.machine().tape_is_loaded(),
         tape_playing: session.machine().tape_is_playing(),
+        firmware,
     })
 }
 

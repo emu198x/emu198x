@@ -1,18 +1,19 @@
 //! The published dumps of the Kickstart ROMs, by chip, size and SHA-1.
 //!
 //! The names and checksums are those of MAME's ROM sets `a2000`, `a500p` and
-//! `a600`. The A1200 has two chips, each holding alternate words with their
-//! bytes swapped. MAME lists the chips; the entries here are the 512 KB image
-//! the two make once put together, the form Kickstart is usually kept in.
-//! `emu198x-shell` finds an image by its checksum whatever its file is called,
-//! on its own or in a zip.
+//! `a600`, and for the pairs of chips `a1000` and `a1200`. `emu198x-shell`
+//! finds an image by its checksum whatever its file is called, on its own or
+//! in a zip.
 //!
-//! The A1000's bootstrap ROM is two chips of alternate bytes, a form the list
-//! cannot give, so it is found by name only.
+//! The A1200 has two chips, each holding alternate words with their bytes
+//! swapped. Kickstart is usually kept as the 512 KB image the two make, so
+//! that is listed as well. The A1000's bootstrap ROM is an even and an odd
+//! chip.
 
-use emu198x_shell::{DumpPart, KnownFirmware};
+use emu198x_shell::{DumpPart, InterleavedFirmware, KnownFirmware};
 
 use crate::profiles::Model;
+use crate::runtime::A1000_BOOTSTRAP_ROM_ID;
 
 const KICKSTART_ID: &str = "commodore-amiga-kickstart-rom";
 
@@ -110,7 +111,7 @@ const AGA: &[KnownFirmware] = &[
     KnownFirmware::new(
         KICKSTART_ID,
         &[DumpPart::whole(
-            "391773-01.u6a and 391774-01.u6b",
+            "Kickstart 3.1 (40.68) in one file",
             0x80000,
             "e21545723fe8374e91342617604f1b3d703094f1",
         )],
@@ -118,12 +119,72 @@ const AGA: &[KnownFirmware] = &[
     KnownFirmware::new(
         KICKSTART_ID,
         &[DumpPart::whole(
-            "391523-01.u6a and 391524-01.u6b",
+            "Kickstart 3.0 (39.106) in one file",
             0x80000,
             "70033828182fffc7ed106e5373a8b89dda76faa5",
         )],
     ),
 ];
+
+/// 3.1, then 3.0, as the two chips on an A1200's board.
+const AGA_CHIPS: &[InterleavedFirmware] = &[
+    InterleavedFirmware::swapped_words(
+        KICKSTART_ID,
+        &[
+            DumpPart::whole(
+                "391773-01.u6a",
+                0x40000,
+                "b8800f5f909298109ea69690b1b8523fa22ddb37",
+            ),
+            DumpPart::whole(
+                "391774-01.u6b",
+                0x40000,
+                "90e331be1970b0e53f53a9b0390b51b59b3869c2",
+            ),
+        ],
+    ),
+    InterleavedFirmware::swapped_words(
+        KICKSTART_ID,
+        &[
+            DumpPart::whole(
+                "391523-01.u6a",
+                0x40000,
+                "999eb81c65dfd07a71ee19315d99c7eb858ab186",
+            ),
+            DumpPart::whole(
+                "391524-01.u6b",
+                0x40000,
+                "3341108d3a402882b5ef9d3b242cbf3c8ab1a3e9",
+            ),
+        ],
+    ),
+];
+
+const A1000_CHIPS: &[InterleavedFirmware] = &[InterleavedFirmware::bytes(
+    A1000_BOOTSTRAP_ROM_ID,
+    &[
+        DumpPart::whole(
+            "252179-01.u5n",
+            0x8000,
+            "2155b4887f064c5e01e0a2ebb4a0cc2a3e88d9e8",
+        ),
+        DumpPart::whole(
+            "252180-01.u5p",
+            0x8000,
+            "2c307d02f10ad332a479b50767fd0463efc2844b",
+        ),
+    ],
+)];
+
+pub(crate) const fn interleaved_firmware(model: Model) -> &'static [InterleavedFirmware] {
+    if model.is_a1000() {
+        A1000_CHIPS
+    } else if model.is_aga() {
+        AGA_CHIPS
+    } else {
+        &[]
+    }
+}
 
 pub(crate) const fn known_firmware(model: Model) -> &'static [KnownFirmware] {
     if model.is_a1000() {
@@ -145,14 +206,19 @@ mod tests {
     fn every_dump_is_for_an_image_its_model_takes() {
         for model in Model::VARIANTS {
             let sources = model.firmware_sources();
-            for entry in known_firmware(model) {
+            let chips = interleaved_firmware(model).iter().map(|entry| &entry.image);
+            for entry in known_firmware(model).iter().chain(chips) {
                 assert!(
                     sources.iter().any(|source| source.id == entry.id),
                     "{model:?}: {}",
                     entry.id
                 );
                 assert!(
-                    matches!(entry.image_size(), 0x40000 | 0x80000),
+                    if model.is_a1000() {
+                        entry.image_size() == 0x10000
+                    } else {
+                        matches!(entry.image_size(), 0x40000 | 0x80000)
+                    },
                     "{model:?}: {}",
                     entry.id
                 );

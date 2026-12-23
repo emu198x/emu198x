@@ -38,6 +38,10 @@ impl MachineApp for Atari5200 {
     0-9             keypad digits
     Numpad * / /    keypad * and # keys";
 
+    fn firmware_help() -> String {
+        emu198x_shell::firmware_help::<Self::Runtime>()
+    }
+
     fn parse_flag(&mut self, flag: &str, args: &mut Args) -> Result<bool, LaunchError> {
         match flag {
             "--board" => {

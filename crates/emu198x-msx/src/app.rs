@@ -104,6 +104,10 @@ impl MachineApp for Msx {
     Shift / Ctrl    the MSX SHIFT / CTRL keys (Alt = GRAPH)
     Gamepad         joystick (player 1)";
 
+    fn firmware_help() -> String {
+        emu198x_shell::firmware_help::<Self::Runtime>()
+    }
+
     fn parse_flag(&mut self, flag: &str, args: &mut Args) -> Result<bool, LaunchError> {
         match flag {
             "--bios" => self.firmware.pin(BIOS_FIRMWARE_ID, args.path(flag)?),

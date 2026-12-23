@@ -48,6 +48,10 @@ impl MachineApp for Aquarius {
     Arrow keys      hand controller disc (player 1)
     Alt             hand controller fire";
 
+    fn firmware_help() -> String {
+        emu198x_shell::firmware_help::<Self::Runtime>()
+    }
+
     fn parse_flag(&mut self, flag: &str, args: &mut Args) -> Result<bool, LaunchError> {
         match flag {
             "--model" => {

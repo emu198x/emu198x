@@ -13,14 +13,14 @@
 //! summary rather than JSON when no `--script` was given. Every step,
 //! `set_machine` included, runs in the shell.
 
-use emu198x_shell::launch::{CommonCli, LaunchError, MachineApp};
+use emu198x_shell::launch::{CommonCli, LaunchError, MachineApp, report_firmware};
 use emu198x_shell::{
     BootArtifacts, FirmwareImage, FirmwareSet, HeadlessScript, HeadlessSession, MediaImage,
     MediaKind, MediaSet, ScriptObservation, boot_machine, read_firmware,
 };
 use runtime_commodore_amiga::{AmigaRuntimeKind, AmigaSessionQueryProvider};
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 // Model selection + Kickstart resolution are the runtime's catalogue,
 // resolved by the shell for every mode; script mode used to carry a
@@ -35,6 +35,9 @@ struct RunnerReport {
     boot_detected: bool,
     boot_reason: String,
     query_values: Vec<ReportedQuery>,
+    /// `unrecognised_firmware`, when a ROM matches no known dump.
+    #[serde(flatten)]
+    firmware: Map<String, Value>,
 }
 
 #[derive(Debug, Serialize)]
@@ -83,6 +86,8 @@ fn run_cli(cli: &Amiga, common: &CommonCli) -> Result<RunnerReport, LaunchError>
     let model = cli.model;
     let images = read_firmware::<AmigaRuntimeKind>(model, &cli.firmware_overrides())
         .map_err(|err| err.to_string())?;
+    let mut firmware_report = Map::new();
+    report_firmware(&mut firmware_report);
     let mut firmware = FirmwareSet::new();
     for (id, bytes) in &images {
         firmware.push(FirmwareImage::new(*id, bytes));
@@ -185,6 +190,7 @@ fn run_cli(cli: &Amiga, common: &CommonCli) -> Result<RunnerReport, LaunchError>
         boot_detected,
         boot_reason,
         query_values,
+        firmware: firmware_report,
     })
 }
 

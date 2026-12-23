@@ -4,9 +4,11 @@
 //! `st_de`, `st_fr`, `st_es`, `st_nl`, `st_se` and `st_sg`. EmuTOS's are those
 //! of its own 1.4 release. `emu198x-shell` finds an image by them whatever its
 //! file is called, on its own or in a set's zip.
+//!
+//! `st_de` and `st_fr` also have a TOS on six chips, which are joined.
 
 use common_atari_st::VideoStandard;
-use emu198x_shell::{DumpPart, KnownFirmware};
+use emu198x_shell::{DumpPart, InterleavedFirmware, KnownFirmware};
 
 use crate::profiles::{Model, TOS_FIRMWARE_ID};
 
@@ -370,6 +372,81 @@ const NTSC: &[KnownFirmware] = &[
     ),
 ];
 
+/// A German and a French TOS on six chips: three pairs of an even and an odd
+/// one. MAME gives the version of neither.
+pub(crate) const SIX_CHIPS: &[InterleavedFirmware] = &[
+    InterleavedFirmware::bytes(
+        TOS_FIRMWARE_ID,
+        &[
+            DumpPart::whole(
+                "st 7c1 a4.u4",
+                0x8000,
+                "320d12acf510301e6e9ab2e3cf3ee60b0334baa0",
+            ),
+            DumpPart::whole(
+                "st 7c1 a9.u7",
+                0x8000,
+                "253f26ff64b202b2681ab68ffc9954125120baea",
+            ),
+            DumpPart::whole(
+                "st 7c1 b0.u3",
+                0x8000,
+                "21a338f9bbd87bce4a12d38048e03a361f58d33e",
+            ),
+            DumpPart::whole(
+                "st 7a4 a6.u6",
+                0x8000,
+                "72b998c1f25211c2a96c81a038d71b6a390585c2",
+            ),
+            DumpPart::whole(
+                "st 7c1 a2.u2",
+                0x8000,
+                "49855a3585e2f75b2af932dd4414ed64e6d9501f",
+            ),
+            DumpPart::whole(
+                "st 7c1 b1.u5",
+                0x8000,
+                "2b52b81a1a4e0818d63f98ee4b25c30e2eba61cb",
+            ),
+        ],
+    ),
+    InterleavedFirmware::bytes(
+        TOS_FIRMWARE_ID,
+        &[
+            DumpPart::whole(
+                "c101658-001.u63",
+                0x8000,
+                "d4a3ea47568ef6233f3f2056e384b09eedd84961",
+            ),
+            DumpPart::whole(
+                "c101661-001.u67",
+                0x8000,
+                "9e06d42df88557252a36791b514afe455600f679",
+            ),
+            DumpPart::whole(
+                "c101657-001.u59",
+                0x8000,
+                "434f443472fc649568e4f8be6880f39c2def7819",
+            ),
+            DumpPart::whole(
+                "c101660-001.u62",
+                0x8000,
+                "d041c113050dfb00166c4a7a52766e1b7eac9cab",
+            ),
+            DumpPart::whole(
+                "c101656-001.u48",
+                0x8000,
+                "cf9ec11e4bc2465490e7e6c981d9f61eae6cb359",
+            ),
+            DumpPart::whole(
+                "c101659-001.u53",
+                0x8000,
+                "917a17e9f83bee015c25b327780eebb11cb2c5a5",
+            ),
+        ],
+    ),
+];
+
 pub(crate) const fn known_firmware(model: Model) -> &'static [KnownFirmware] {
     match model.standard() {
         VideoStandard::Pal => PAL,
@@ -385,7 +462,8 @@ mod tests {
     fn every_dump_is_for_an_image_its_model_takes() {
         for model in Model::ALL {
             let sources = model.firmware_sources();
-            for entry in known_firmware(model) {
+            let chips = SIX_CHIPS.iter().map(|entry| &entry.image);
+            for entry in known_firmware(model).iter().chain(chips) {
                 assert!(
                     sources.iter().any(|source| source.id == entry.id),
                     "{model:?}: {}",

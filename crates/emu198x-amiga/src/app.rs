@@ -165,8 +165,8 @@ impl MachineApp for Amiga {
     const MACHINE_OPTIONS: &'static str =
         "    --rom-dir DIR        directory containing Amiga ROM images; default
                          EMU198X_AMIGA_ROM_DIR, ~/.emu198x/roms/commodore-amiga,
-                         or ~/.emu198x/roms/amiga, searched for the model's
-                         Kickstart (kick13.rom, kick204.rom, kick31a1200.rom, ...)
+                         or ~/.emu198x/roms/amiga, holding a MAME set zip,
+                         TOSEC files, or kick13.rom, kick204.rom and so on
     --kickstart PATH     explicit ROM path (Kickstart on A500, bootstrap on A1000)
     --model MODEL        a1000 | a500 | a500-gvp-a530 | a500-a501 | a500-plus
                          | a500-maxed | a600 | a1200 | a2000 [default: a500]
@@ -195,6 +195,10 @@ impl MachineApp for Amiga {
     Space, Enter, Tab    Amiga keyboard
     Backspace            Amiga keyboard
     Machine menu         switch model live (A1000 / A500 family / A600 / A1200 / A2000)";
+
+    fn firmware_help() -> String {
+        emu198x_shell::firmware_help::<Self::Runtime>()
+    }
 
     fn parse_flag(&mut self, flag: &str, args: &mut Args) -> Result<bool, LaunchError> {
         match flag {

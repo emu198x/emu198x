@@ -3143,6 +3143,10 @@ impl emu198x_shell::FamilyRuntime for AmigaRuntimeKind {
     fn known_firmware(model: Model) -> &'static [emu198x_shell::KnownFirmware] {
         crate::known_firmware::known_firmware(model)
     }
+
+    fn interleaved_firmware(model: Model) -> &'static [emu198x_shell::InterleavedFirmware] {
+        crate::known_firmware::interleaved_firmware(model)
+    }
 }
 
 impl emu198x_shell::MachineCore for AmigaRuntimeKind {
