@@ -3170,9 +3170,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-peripheral-commodore-amiga-floppy"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ee91764dd415f4cf45178a0096fca97be571e012f71fa8f6164dfccdc7413eb9"
+checksum = "43e49bcf692aac39e46268e3a34ed3c8444831965c414bb900550ac62af5376b"
 dependencies = [
  "format198x-commodore-amiga-adf",
  "serde",
@@ -4518,9 +4518,18 @@ checksum = "423f672b2ae5e94e4eb93e3e8000f6f3ffa88cd8a74696496639c93f45c68972"
 
 [[package]]
 name = "format198x-commodore-amiga-adf"
-version = "0.3.5"
+version = "0.3.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b262cf6711879576d99e337e2cb36ce5c97261b16d7247cf1129b5e2fc11d64e"
+checksum = "61bf228ef965cf7f0003e4e0c982a97258afd9775835c13480c92f656bdebf9b"
+dependencies = [
+ "format198x-commodore-amiga-dos",
+]
+
+[[package]]
+name = "format198x-commodore-amiga-dos"
+version = "0.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6b6698ac9c9f598e663338a175343cc397cb930b46999652dbe6ec5707eadfd7"
 
 [[package]]
 name = "format198x-commodore-c128-d71"
