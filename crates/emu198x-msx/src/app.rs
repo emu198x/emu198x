@@ -102,7 +102,7 @@ impl MachineApp for Msx {
     Cmd/Ctrl+P      pause / resume
     A-Z 0-9 etc.    the MSX keyboard (cursor keys are real MSX keys)
     Shift / Ctrl    the MSX SHIFT / CTRL keys (Alt = GRAPH)
-    Gamepad         joystick (player 1)";
+    Gamepads        joysticks, one per player";
 
     fn firmware_help() -> String {
         emu198x_shell::firmware_help::<Self::Runtime>()

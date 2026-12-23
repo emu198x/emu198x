@@ -15,7 +15,9 @@ use std::time::Duration;
 
 use emu198x_runtime_spectravideo_svi_328::{Model, Svi328Runtime};
 use emu198x_ui::launch::UiApp;
-use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, UiSystem, VariantInfo};
+use emu198x_ui::{
+    ButtonInputMap, ButtonTarget, HostControl, KeyCode, PlayerInputMap, UiSystem, VariantInfo,
+};
 
 use crate::app::Svi328;
 
@@ -30,6 +32,16 @@ const SVI_328_BUTTON_MAP: ButtonInputMap = ButtonInputMap::new(&[
     (HostControl::Right, ButtonTarget::new(1, "right")),
     (HostControl::South, ButtonTarget::new(1, "fire")),
     (HostControl::East, ButtonTarget::new(1, "fire")),
+]);
+
+/// The second player.
+const SECOND_PLAYER_MAP: ButtonInputMap = ButtonInputMap::new(&[
+    (HostControl::Up, ButtonTarget::new(2, "up")),
+    (HostControl::Down, ButtonTarget::new(2, "down")),
+    (HostControl::Left, ButtonTarget::new(2, "left")),
+    (HostControl::Right, ButtonTarget::new(2, "right")),
+    (HostControl::South, ButtonTarget::new(2, "fire")),
+    (HostControl::East, ButtonTarget::new(2, "fire")),
 ]);
 
 /// Native window adapter for the runtime catalogue.
@@ -112,6 +124,10 @@ impl UiSystem for Svi328System {
 
     fn button_map(&self) -> &'static ButtonInputMap {
         &SVI_328_BUTTON_MAP
+    }
+
+    fn other_players(&self) -> &'static [PlayerInputMap<'static>] {
+        const { &[PlayerInputMap::digital(&SECOND_PLAYER_MAP)] }
     }
 
     fn map_keys(&self, code: KeyCode) -> Option<&'static [&'static str]> {

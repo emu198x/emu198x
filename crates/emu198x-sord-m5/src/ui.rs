@@ -14,7 +14,9 @@ use std::time::Duration;
 
 use emu198x_runtime_sord_m5::{M5Runtime, Model};
 use emu198x_ui::launch::UiApp;
-use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, UiSystem, VariantInfo};
+use emu198x_ui::{
+    ButtonInputMap, ButtonTarget, HostControl, KeyCode, PlayerInputMap, UiSystem, VariantInfo,
+};
 
 use crate::app::SordM5;
 
@@ -28,6 +30,14 @@ const SORD_M5_BUTTON_MAP: ButtonInputMap = ButtonInputMap::new(&[
     (HostControl::Down, ButtonTarget::new(1, "down")),
     (HostControl::Left, ButtonTarget::new(1, "left")),
     (HostControl::Right, ButtonTarget::new(1, "right")),
+]);
+
+/// The second player.
+const SECOND_PLAYER_MAP: ButtonInputMap = ButtonInputMap::new(&[
+    (HostControl::Up, ButtonTarget::new(2, "up")),
+    (HostControl::Down, ButtonTarget::new(2, "down")),
+    (HostControl::Left, ButtonTarget::new(2, "left")),
+    (HostControl::Right, ButtonTarget::new(2, "right")),
 ]);
 
 /// Native window adapter for the runtime catalogue.
@@ -111,6 +121,10 @@ impl UiSystem for SordM5System {
 
     fn button_map(&self) -> &'static ButtonInputMap {
         &SORD_M5_BUTTON_MAP
+    }
+
+    fn other_players(&self) -> &'static [PlayerInputMap<'static>] {
+        const { &[PlayerInputMap::digital(&SECOND_PLAYER_MAP)] }
     }
 
     fn map_keys(&self, code: KeyCode) -> Option<&'static [&'static str]> {
