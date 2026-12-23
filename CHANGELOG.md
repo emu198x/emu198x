@@ -4,6 +4,18 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.70.0] - 2026-12-23
+
+
+### Added
+
+- *(apple)* Offer the Mac Spectrum app as a notarised download
+- *(apple)* Include the Spectrum ROM in the Mac app
+- *(apple)* Add Window Scale to the Mac Spectrum app
+- *(apple)* Let the bridge find any Spectrum's ROMs
+- *(apple)* Run every Spectrum in the Mac app
+- *(apple)* Start TR-DOS disks by themselves in the Mac app
+
 ## [0.69.0] - 2026-12-23
 
 
