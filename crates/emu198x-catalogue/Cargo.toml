@@ -11,7 +11,7 @@ repository.workspace = true
 emu198x-common-sinclair-zx-spectrum = "0.53.4"
 emu198x-shell = { workspace = true }
 emu198x-common-commodore-c64 = "0.56.1"
-emu198x-machine-sinclair-zx-spectrum-128k = "0.53.5"
+emu198x-machine-sinclair-zx-spectrum-128k = "0.54.0"
 emu198x-machine-sinclair-zx-spectrum-plus2 = "0.53.5"
 emu198x-machine-sinclair-zx-spectrum-plus2a = "0.53.5"
 emu198x-machine-sinclair-zx-spectrum-plus2b = "0.53.5"
@@ -23,7 +23,7 @@ emu198x-ricoh-ppu-2c02 = "0.1.2"
 runtime-commodore-amiga = { path = "../runtime-commodore-amiga", version = "0.68.0" }
 emu198x-runtime-commodore-c64 = "0.57.0"
 emu198x-runtime-nintendo-nes = "0.54.0"
-emu198x-runtime-sinclair-zx-spectrum = "0.54.0"
+emu198x-runtime-sinclair-zx-spectrum = "0.55.0"
 serde = { workspace = true }
 thiserror = { workspace = true }
 toml = { workspace = true }

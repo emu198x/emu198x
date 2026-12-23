@@ -151,9 +151,13 @@ impl Tool<SpectrumSession> for SaveTapeTool {
             .ok_or_else(|| {
                 ToolError::Execution("save_tape: missing required string 'path'".to_owned())
             })?;
-        let bytes = session.machine().flush_tape_image().ok_or_else(|| {
-            ToolError::Execution("save_tape: no tape SAVE has been recorded".to_owned())
-        })?;
+        let bytes = session
+            .machine()
+            .flush_tape_image()
+            .map_err(|message| ToolError::Execution(format!("save_tape: {message}")))?
+            .ok_or_else(|| {
+                ToolError::Execution("save_tape: no tape SAVE has been recorded".to_owned())
+            })?;
         let len = bytes.len();
         std::fs::write(path, &bytes).map_err(|err| {
             ToolError::Execution(format!("save_tape: failed to write {path}: {err}"))
