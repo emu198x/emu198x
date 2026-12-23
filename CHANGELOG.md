@@ -4,6 +4,31 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.69.0] - 2026-12-23
+
+
+### Added
+
+- *(jupiter-ace)* Load tapes in the Jupiter Ace app
+- *(jupiter-ace)* Export saved tapes from the Jupiter Ace app
+- *(ui)* Load files dropped on the emulator window
+- *(sega)* Play the Game Gear in stereo
+- *(apple)* Play a first game on the Mac without a terminal
+- *(apple)* Give the Mac Spectrum app its icon and a Help window
+- Give each gamepad its own player
+- Run ColecoVision games and add player two on five machines
+- Play SNES games with up to five players
+- Play Mega Drive games with up to five players
+- Play C64 games with up to four players
+
+
+### Fixed
+
+- *(spectrum)* Report a saved tape too long to export instead of writing a corrupt file
+- *(sega)* Show border colour changes as the beam reaches them
+- *(apple)* Restart sound if a change of output stops it
+- Read the last two cylinders of 82-cylinder Amiga disks
+
 ## [0.68.0] - 2026-12-23
 
 
