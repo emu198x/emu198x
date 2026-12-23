@@ -17,6 +17,9 @@ struct ContentView: View {
                 ScreenView(loop: loop, pixelAspect: session.pixelAspect,
                            integerScale: session.integerScale, session: session,
                            windowScale: opener.windowScale)
+                if let notice = opener.notice {
+                    NoticeBar(text: notice) { opener.notice = nil }
+                }
                 if opener.showsControls, let guide = opener.guide {
                     ControlsBar(guide: guide, isLoading: session.isLoading) { opener.showsControls = false }
                 }
@@ -24,9 +27,11 @@ struct ContentView: View {
                     StatisticsBar(session: session)
                 }
             } else {
-                ROMPrompt(problem: opener.romProblem, waiting: opener.waiting.map { GameGuide(for: $0.contents).title }) {
-                    opener.open(FilePanel.choose())
-                }
+                ROMPrompt(
+                    model: opener.model, problem: opener.romProblem,
+                    waiting: opener.waiting.map { GameGuide(for: $0.contents).title },
+                    choose: { opener.open(FilePanel.choose(several: true)) },
+                    goBack: opener.canGoBack ? { opener.goBack() } : nil)
             }
         }
         .frame(minWidth: 352, minHeight: 296)
@@ -55,9 +60,12 @@ struct ContentView: View {
 
 /// The first screen, until the app has the ROM.
 private struct ROMPrompt: View {
+    let model: SpectrumModel
     let problem: SpectrumFile.Problem?
     let waiting: String?
     let choose: () -> Void
+    /// Returns to the 48K, whose ROM is here.
+    let goBack: (() -> Void)?
 
     var body: some View {
         VStack(spacing: 14) {
@@ -65,7 +73,7 @@ private struct ROMPrompt: View {
                 .resizable()
                 .frame(width: 96, height: 96)
                 .accessibilityHidden(true)
-            Text("Drop your Spectrum 48K ROM here")
+            Text("Drop your \(model.name) ROM here")
                 .font(.title2)
             if let problem {
                 VStack(spacing: 4) {
@@ -74,18 +82,43 @@ private struct ROMPrompt: View {
                 }
                 .foregroundStyle(.yellow)
             } else {
-                Text("The Spectrum needs a copy of its original ROM, which isn't included. You only have to do this once, and the file can have any name.")
+                Text("The \(model.name) needs a copy of its original ROM, which isn't included. You only have to do this once, and the file can have any name.")
             }
             if let waiting {
                 Text("\(waiting) will start when the ROM is here.")
             }
             Button("Choose a File…", action: choose)
+            if let goBack {
+                Button("Use the Spectrum 48K", action: goBack)
+            }
         }
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: 420)
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .environment(\.colorScheme, .dark)
+    }
+}
+
+/// Something the app did or needs done, under the picture.
+private struct NoticeBar: View {
+    let text: String
+    let close: () -> Void
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(text)
+            Spacer(minLength: 0)
+            Button("Hide", systemImage: "xmark", action: close)
+                .labelStyle(.iconOnly)
+                .buttonStyle(.plain)
+                .focusable(false)
+        }
+        .font(.callout)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Color(white: 0.22))
         .environment(\.colorScheme, .dark)
     }
 }

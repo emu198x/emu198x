@@ -59,10 +59,15 @@ int32_t emu198x_bundled_spectrum_rom(Emu198xBuffer *out);
 int32_t emu198x_spectrum_firmware(const char *variant, const char *dir, size_t index, bool *known_out, Emu198xBuffer *id_out, Emu198xBuffer *name_out, Emu198xBuffer *data_out);
 
 /* Reads the index-th member of the zip at path that could be a kind of file,
- * counting from 0 in name order. kind is "firmware", "tape" or "snapshot".
+ * counting from 0 in name order. kind is "firmware", "tape", "snapshot"
+ * or "disk".
  * Past the last one, the call succeeds and the name is empty. Release both
  * buffers. */
 int32_t emu198x_archive_member(const char *path, const char *kind, size_t index, Emu198xBuffer *name_out, Emu198xBuffer *data_out);
+
+/* The Spectrum variant a snapshot was made on, such as "spectrum_128k".
+ * format is "sna" or "z80". Loading one into another model does not work. */
+int32_t emu198x_snapshot_variant(const uint8_t *data, size_t len, const char *format, Emu198xBuffer *out);
 
 /* Creates an unbooted machine. *out is null on failure. */
 int32_t emu198x_machine_create(const char *family, const char *variant, Emu198xMachine **out);

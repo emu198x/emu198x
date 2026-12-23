@@ -39,7 +39,7 @@ struct SpectrumCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("Open…") { opener.open(FilePanel.choose()) }
+            Button("Open…") { opener.open(FilePanel.choose(several: true)) }
                 .keyboardShortcut("o")
             Button("Insert Tape…") {
                 for url in FilePanel.choose(SpectrumProgram.tapeExtensions + ["zip"]) { opener.insertTape(url) }
@@ -61,6 +61,15 @@ struct SpectrumCommands: Commands {
             .disabled(session.loop == nil)
         }
         CommandMenu("Machine") {
+            Menu("Model") {
+                ForEach(SpectrumModel.menu, id: \.self) { group in
+                    ForEach(group) { modelItem($0) }
+                    Divider()
+                }
+                Menu("16K Boards") { ForEach(SpectrumModel.boards16K) { modelItem($0) } }
+                Menu("48K Boards") { ForEach(SpectrumModel.boards48K) { modelItem($0) } }
+            }
+            Divider()
             Button(session.isPaused ? "Resume" : "Pause") { session.togglePause() }
                 .keyboardShortcut("p")
                 .disabled(session.loop == nil)
@@ -92,15 +101,21 @@ struct SpectrumCommands: Commands {
             Divider()
         }
     }
+
+    private func modelItem(_ model: SpectrumModel) -> some View {
+        Toggle(model.name, isOn: Binding(
+            get: { opener.model == model }, set: { _ in opener.choose(model) }))
+    }
 }
 
-/// The open panel, for one file.
+/// The open panel, for one file, or for a model's ROMs together.
 @MainActor
 enum FilePanel {
     /// The chosen file, or nothing if the person cancelled. With no
     /// extensions any file can be chosen, as a ROM can have any name.
-    static func choose(_ extensions: [String] = []) -> [URL] {
+    static func choose(_ extensions: [String] = [], several: Bool = false) -> [URL] {
         let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = several
         panel.allowedContentTypes = extensions.compactMap { UTType(filenameExtension: $0) }
         return panel.runModal() == .OK ? panel.urls : []
     }

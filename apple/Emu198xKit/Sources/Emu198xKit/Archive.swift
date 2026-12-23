@@ -5,7 +5,7 @@ import Foundation
 enum Archive {
     /// What a member could be, by its extension.
     enum Kind: String {
-        case firmware, tape, snapshot
+        case firmware, tape, snapshot, disk
     }
 
     struct Member {

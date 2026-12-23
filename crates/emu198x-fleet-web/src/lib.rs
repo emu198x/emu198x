@@ -449,6 +449,10 @@ pub const fn bundled_spectrum_rom() -> Option<&'static [u8]> {
     None
 }
 
+/// The Spectrum variant a `sna` or `z80` snapshot was made on.
+#[cfg(all(feature = "sinclair-zx-spectrum", not(target_arch = "wasm32")))]
+pub use emu198x_spectrum_web::snapshot_variant;
+
 /// One ROM a machine boots from.
 #[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

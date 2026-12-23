@@ -275,6 +275,34 @@ pub unsafe extern "C" fn emu198x_spectrum_firmware(
     })
 }
 
+/// Names the Spectrum a snapshot was made on. See `include/emu198x.h`.
+///
+/// # Safety
+/// See `bytes`, `text` and `put`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn emu198x_snapshot_variant(
+    data: *const u8,
+    len: usize,
+    format: *const c_char,
+    out: *mut Emu198xBuffer,
+) -> i32 {
+    settle(|| {
+        // SAFETY: the caller guarantees `len` readable bytes.
+        let data = unsafe { bytes(data, len, "snapshot is null") }?;
+        // SAFETY: the caller guarantees a NUL-terminated string.
+        let format = unsafe { text(format, "format is null or not UTF-8") }?;
+        let variant = roms::snapshot_variant(data, format)?;
+        // SAFETY: the caller guarantees `out` is writable; `put` rejects null.
+        unsafe {
+            put(
+                out,
+                Emu198xBuffer::from_vec(variant.as_bytes().to_vec()),
+                "out is null",
+            )
+        }
+    })
+}
+
 /// Creates an unbooted machine. See `include/emu198x.h`.
 ///
 /// # Safety
