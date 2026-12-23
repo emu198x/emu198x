@@ -60,8 +60,9 @@ private struct ROMPrompt: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            Image(systemName: "square.and.arrow.down")
-                .font(.system(size: 36))
+            Image(nsImage: NSApplication.shared.applicationIconImage)
+                .resizable()
+                .frame(width: 96, height: 96)
                 .accessibilityHidden(true)
             Text("Drop your Spectrum 48K ROM here")
                 .font(.title2)

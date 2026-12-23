@@ -35,7 +35,8 @@ shared code (`apple/Emu198x/Shared`):
   one tape or snapshot. A tape restarts the Spectrum, then loads and runs by
   itself. **File > Insert Tape** only puts it in the deck, for typing
   `LOAD ""` and choosing **Play Tape** yourself. The game's keys are shown
-  under the picture where `GameGuide` lists them.
+  under the picture where `GameGuide` lists them, and the Help menu covers
+  the rest.
 - **Emu198x Spectrum TV** (tvOS): plays what is built into it from
   `apple/Emu198x/LocalContent`, which is git-ignored apart from its README.
   Put `48.rom` and your programs there, C64 tapes and Amiga disks with
@@ -81,3 +82,20 @@ change. Run it locally before a change that touches `apple/`,
 `crates/emu198x-apple` or a runtime the apps link: package the bridge with
 `scripts/build-apple-xcframework.sh`, run `swift test` in `apple/Emu198xKit`,
 and build the Swift package for tvOS and both apps with `xcodebuild`.
+
+## The app icon
+
+`Emu198x/art/AppIcon.svg` is the Emu198x E tile over a band in the Spectrum's
+red that names the machine. Other machines' apps follow the same pattern with
+their own name and colour. It fills Apple's icon shape, so macOS doesn't put a
+grey plate behind it. `AppIcon-small.svg` leaves out the lettering, for 16px.
+After changing them, render the sizes the asset catalog uses:
+
+```sh
+cd apple/Emu198x
+icons=macOS/Assets.xcassets/AppIcon.appiconset
+for s in 32 64 128 256 512 1024; do
+  rsvg-convert -w $s -h $s art/AppIcon.svg -o $icons/icon-$s.png
+done
+rsvg-convert -w 16 -h 16 art/AppIcon-small.svg -o $icons/icon-16.png
+```

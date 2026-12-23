@@ -1,0 +1,60 @@
+import SwiftUI
+
+/// The Help window: how to start a game, and what the keys do.
+struct HelpView: View {
+    static let windowID = "help"
+
+    var body: some View {
+        Form {
+            Section("Play a game") {
+                Text("Drop a tape, a snapshot or a zip of one on the window or the Dock icon, or choose **File > Open**.")
+                Text("A tape restarts the Spectrum, then loads by itself. That takes a few minutes, as it did in the 1980s. Don't press Space while it loads, because Space stops the tape.")
+                Text("This is a 48K Spectrum, so games made only for the 128K models won't run.")
+            }
+            Section("The ROM") {
+                Text("The Spectrum needs a copy of its original 48K ROM, which isn't included. The app asks for it once and keeps a copy in the **.emu198x** folder in your home folder.")
+            }
+            Section("Keyboard") {
+                LabeledContent("Shift", value: "Caps Shift")
+                LabeledContent("Control or Option", value: "Symbol Shift")
+                LabeledContent("Return", value: "Enter")
+                LabeledContent("Delete", value: "Delete (Caps Shift and 0)")
+                LabeledContent("Arrow keys", value: "Cursor keys (Caps Shift and 5 to 8)")
+                Text("Letters, numbers and Space are where you expect. For a game whose keys we know, **View > Show Controls** lists them.")
+            }
+            Section("Game controller") {
+                LabeledContent("D-pad or left stick", value: "Kempston joystick")
+                LabeledContent("A", value: "Fire")
+                LabeledContent("B", value: "Space")
+                Text("If a game asks which joystick you have, choose Kempston.")
+            }
+            Section("Load a tape yourself") {
+                Text("1. Choose **File > Insert Tape**.")
+                Text("2. Press J, which types LOAD. Then hold Control and press P twice, for the two quote marks.")
+                Text("3. Press Return, then choose **Machine > Play Tape**.")
+            }
+            Section("Save your place") {
+                Text("**File > Save State** keeps the whole machine as it is now. **File > Load State** goes back to it.")
+            }
+        }
+        .formStyle(.grouped)
+        .textSelection(.enabled)
+        .frame(width: 520)
+        .frame(minHeight: 360, idealHeight: 640)
+    }
+}
+
+/// The Help menu.
+struct HelpCommands: Commands {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some Commands {
+        CommandGroup(replacing: .help) {
+            Button("Emu198x Spectrum Help") { openWindow(id: HelpView.windowID) }
+                .keyboardShortcut("?")
+            Divider()
+            Link("Emu198x Website", destination: URL(string: "https://emu198x.github.io/")!)
+            Link("Report a Problem…", destination: URL(string: "https://github.com/emu198x/emu198x/issues")!)
+        }
+    }
+}
