@@ -2,6 +2,20 @@ import CoreGraphics
 
 /// Where the machine's picture goes in a drawable, in the drawable's pixels.
 public enum PictureFit {
+    /// The scales every host's View menu offers, `SCALE_OPTIONS` in
+    /// `emu198x-ui`.
+    public static let windowScales = [1, 2, 3, 4]
+
+    /// The size, in points, that shows a `source`-sized frame at `scale`.
+    ///
+    /// The width follows the pixel aspect and is rounded up: a window a
+    /// fraction too narrow would drop the picture to the next scale down.
+    public static func windowSize(source: CGSize, pixelAspect: Double, scale: Int) -> CGSize {
+        let aspect = pixelAspect > 0 ? pixelAspect : 1
+        return CGSize(width: (source.width * aspect * Double(scale)).rounded(.up),
+                      height: source.height * Double(scale))
+    }
+
     /// The picture's rectangle for a `source`-sized frame whose pixels are
     /// `pixelAspect` times as wide as they are tall, centred in `drawable`.
     ///
