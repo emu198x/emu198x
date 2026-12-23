@@ -560,14 +560,18 @@ one no longer means replacing the `SHA256SUMS` that every other system's nightly
 reads. The repository that runs them sets its own `ACCURACY_CORPORA_TAG`
 variable to the new release. Its `SHA256SUMS` lists only its own assets.
 
+Extracting a system includes this step. Copy its assets into the new release,
+set the variable, and run the new repository's nightly by hand to prove it. An
+asset that several repositories read, such as a CPU's test cases, stays in `v1`.
+
 | Release | Read by | Assets |
 |---|---|---|
 | `game-boy-v1` | emu198x/nintendo-game-boy | `game-boy-blargg`, `game-boy-blargg-sound`, `game-boy-cpu-instrs`, `game-boy-mooneye`, `game-boy-mealybug`, `game-boy-same-suite` |
 | `v1` | every other repository | everything else |
 
 `v1` still holds copies of the Game Boy assets, but nothing current reads them:
-change them in `game-boy-v1`. `sm83` is the CPU repository's, so it stays in
-`v1`.
+change them in `game-boy-v1`. `sm83` is read by the CPU's repository, so it
+stays in `v1`.
 
 **Free replacement firmware is an additional lane, not a substitute.** Where a
 free replacement exists (C-BIOS for the MSX, AROS for the Amiga, AltirraOS for
