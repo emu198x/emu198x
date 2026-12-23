@@ -62,6 +62,12 @@ impl UiSystem for JupiterAceSystem {
         Duration::from_secs_f64(1.0 / PAL_FRAME_HZ)
     }
 
+    fn tape_playing(&self, runtime: &Self::Runtime) -> bool {
+        runtime
+            .machine()
+            .is_some_and(|machine| machine.cassette().player.is_playing())
+    }
+
     fn variants(&self) -> Vec<VariantInfo> {
         Model::ALL
             .iter()
