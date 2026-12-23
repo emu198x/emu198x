@@ -15,7 +15,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use emu198x_fleet_web::{bundled_spectrum_rom, catalogue};
 
-use crate::{Emu198xMachine, archive_member, status};
+use crate::{Emu198xMachine, archive_member, roms, status};
 
 /// Bytes owned by the library. Release with `emu198x_buffer_free`.
 #[repr(C)]
@@ -217,6 +217,60 @@ pub unsafe extern "C" fn emu198x_archive_member(
                 "name_out is null",
             )?;
             put(data_out, Emu198xBuffer::from_vec(data), "data_out is null")
+        }
+    })
+}
+
+/// Reads one of the ROMs a Spectrum boots from. See `include/emu198x.h`.
+///
+/// # Safety
+/// `variant` is NUL-terminated, `dir` is null or NUL-terminated, and the
+/// four outputs are writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn emu198x_spectrum_firmware(
+    variant: *const c_char,
+    dir: *const c_char,
+    index: usize,
+    known_out: *mut bool,
+    id_out: *mut Emu198xBuffer,
+    name_out: *mut Emu198xBuffer,
+    data_out: *mut Emu198xBuffer,
+) -> i32 {
+    settle(|| {
+        if known_out.is_null() || id_out.is_null() || name_out.is_null() || data_out.is_null() {
+            return Err(Failure::Invalid("an output is null"));
+        }
+        // SAFETY: the caller guarantees NUL-terminated strings.
+        let variant = unsafe { text(variant, "variant is null or not UTF-8") }?;
+        let dir = if dir.is_null() {
+            None
+        } else {
+            // SAFETY: as above, and it is not null.
+            Some(unsafe { text(dir, "dir is not UTF-8") }?)
+        };
+        let found = roms::spectrum_firmware(variant, dir)?
+            .into_iter()
+            .nth(index)
+            .unwrap_or_default();
+        // SAFETY: checked non-null above, and the caller guarantees all four
+        // are writable.
+        unsafe {
+            put(known_out, found.known, "known_out is null")?;
+            put(
+                id_out,
+                Emu198xBuffer::from_vec(found.id.into_bytes()),
+                "id_out is null",
+            )?;
+            put(
+                name_out,
+                Emu198xBuffer::from_vec(found.name.into_bytes()),
+                "name_out is null",
+            )?;
+            put(
+                data_out,
+                Emu198xBuffer::from_vec(found.bytes),
+                "data_out is null",
+            )
         }
     })
 }

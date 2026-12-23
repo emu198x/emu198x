@@ -447,6 +447,101 @@ fn the_bundled_rom_is_there_only_when_built_in() {
     assert_eq!(code, status::INVALID_ARGUMENT);
 }
 
+/// A ROM as (id, name, size, known).
+type Rom = (String, String, usize, bool);
+
+/// Every ROM of `variant`.
+fn spectrum_firmware(
+    variant: &str,
+    dir: Option<&std::path::Path>,
+) -> Result<Vec<Rom>, (i32, String)> {
+    let variant = c_string(variant);
+    let dir = dir.map(|dir| c_string(dir.to_str().expect("UTF-8")));
+    let mut found = Vec::new();
+    loop {
+        let (mut id, mut name, mut data) = (empty_buffer(), empty_buffer(), empty_buffer());
+        let mut known = false;
+        // SAFETY: live strings, or a null dir as documented, and live locals.
+        common::check(unsafe {
+            ffi::emu198x_spectrum_firmware(
+                variant.as_ptr(),
+                dir.as_ref().map_or(std::ptr::null(), |dir| dir.as_ptr()),
+                found.len(),
+                &raw mut known,
+                &raw mut id,
+                &raw mut name,
+                &raw mut data,
+            )
+        })?;
+        let id = String::from_utf8(take(id)).expect("UTF-8");
+        let (name, data) = (String::from_utf8(take(name)).expect("UTF-8"), take(data));
+        if id.is_empty() {
+            return Ok(found);
+        }
+        found.push((id, name, data.len(), known));
+    }
+}
+
+#[test]
+fn a_spectrums_roms_come_from_the_build_only_when_built_in() {
+    for (variant, roms) in [
+        ("spectrum_128k", 2),
+        ("spectrum_plus2", 2),
+        ("spectrum_plus2a", 4),
+        ("spectrum_plus2b", 4),
+        ("spectrum_plus3", 4),
+    ] {
+        let found = spectrum_firmware(variant, None);
+        if cfg!(feature = "bundled-spectrum-roms") {
+            let found = found.expect("built in");
+            assert_eq!(found.len(), roms, "{variant}");
+            assert!(found.iter().all(|rom| rom.2 == 16 * 1024 && rom.3));
+        } else {
+            assert!(found.is_err(), "{variant}");
+        }
+    }
+    // Amstrad's permission does not cover these, so no build has them.
+    for variant in [
+        "pentagon_128",
+        "scorpion_zs256",
+        "timex_tc2048",
+        "timex_ts2068",
+    ] {
+        assert!(spectrum_firmware(variant, None).is_err(), "{variant}");
+    }
+    assert!(spectrum_firmware("no-such-spectrum", None).is_err());
+}
+
+#[test]
+fn a_folders_roms_are_found_by_name_and_judged_by_contents() {
+    let dir = std::env::temp_dir().join(format!("emu198x-roms-{}", std::process::id()));
+    let folder = dir.join("timex-tc2048");
+    std::fs::create_dir_all(&folder).expect("a folder");
+    assert!(
+        spectrum_firmware("timex_tc2048", Some(&dir)).is_err(),
+        "nothing there"
+    );
+
+    let sources = emu198x_fleet_web::catalogue();
+    let source = &sources
+        .iter()
+        .find(|entry| entry["id"] == "timex_tc2048")
+        .expect("listed")["sources"][0];
+    let name = source["candidates"][0].as_str().expect("a name");
+    std::fs::write(dir.join(name), vec![0; 16 * 1024]).expect("a file");
+    let found = spectrum_firmware("timex_tc2048", Some(&dir)).expect("found by name");
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].1, name);
+    assert!(!found[0].3, "blank is not a published dump");
+
+    std::fs::write(dir.join(name), vec![0; 100]).expect("a file");
+    assert!(
+        spectrum_firmware("timex_tc2048", Some(&dir)).is_err(),
+        "wrong size"
+    );
+    std::fs::remove_dir_all(&dir).expect("clean up");
+}
+
 #[test]
 fn machines_tear_down_repeatedly() {
     for _ in 0..100 {

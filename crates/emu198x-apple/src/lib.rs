@@ -16,6 +16,7 @@ use emu198x_shell::{AssetLoadError, MediaKind, read_firmware_asset, read_media_a
 
 #[allow(unsafe_code)]
 pub mod ffi;
+mod roms;
 
 pub use ffi::Emu198xBuffer;
 

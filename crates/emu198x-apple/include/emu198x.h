@@ -49,6 +49,14 @@ int32_t emu198x_catalogue(Emu198xBuffer *out);
 int32_t emu198x_commands(Emu198xBuffer *out);
 /* The Sinclair 48K ROM, in a build that carries it; otherwise len is 0. */
 int32_t emu198x_bundled_spectrum_rom(Emu198xBuffer *out);
+/* The index-th ROM a Spectrum variant boots from, counting from 0. With a
+ * null dir it is one this build carries; otherwise it is found in dir, by
+ * name or by being a published dump, loose or in a zip. id is the firmware
+ * id, name is where the hosts keep it under ~/.emu198x/roms, and known says
+ * whether it is a published dump. Past the last one, the call succeeds and
+ * the id is empty. Fails when a ROM the variant needs is missing or the
+ * wrong size. Release the three buffers. */
+int32_t emu198x_spectrum_firmware(const char *variant, const char *dir, size_t index, bool *known_out, Emu198xBuffer *id_out, Emu198xBuffer *name_out, Emu198xBuffer *data_out);
 
 /* Reads the index-th member of the zip at path that could be a kind of file,
  * counting from 0 in name order. kind is "firmware", "tape" or "snapshot".
