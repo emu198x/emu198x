@@ -50,6 +50,10 @@ impl MachineApp for Electron {
     A-Z 0-9 etc.    the Electron keyboard (cursor keys are real Electron keys)
     Shift / Ctrl    the Electron SHIFT / CTRL keys; Alt = FUNC; End = COPY";
 
+    fn firmware_help() -> String {
+        emu198x_shell::firmware_help::<Self::Runtime>()
+    }
+
     fn parse_flag(&mut self, flag: &str, args: &mut Args) -> Result<bool, LaunchError> {
         match flag {
             "--os" | "--basic" => {

@@ -170,8 +170,9 @@ impl MachineApp for C64 {
     const MACHINE_OPTIONS: &'static str =
         "    --rom-dir DIR        directory containing Commodore ROM images; default
                          EMU198X_C64_ROM_DIR, ~/.emu198x/roms/commodore-c64, or
-                         ~/.emu198x/roms/c64, holding kernal.rom, basic.rom,
-                         chargen.rom and the optional 1541/1571/1581 DOS ROMs.
+                         ~/.emu198x/roms/c64, holding a MAME set zip, TOSEC
+                         files, or kernal.rom, basic.rom, chargen.rom and the
+                         optional 1541/1571/1581 DOS ROMs.
                          A C128 reads VICE's C128 ROMs (kernal-318020-05.bin,
                          basiclo-318018-04.bin, basichi-318019-04.bin,
                          chargen-390059-01.bin) there or from a c128/ inside it
@@ -235,6 +236,10 @@ impl MachineApp for C64 {
     Gamepad              maps to gameport 2
     Page Down            C128: show the 40- or the 80-column screen
     Machine menu         switch between the C64 models and the C128 live";
+
+    fn firmware_help() -> String {
+        emu198x_shell::firmware_help::<Self::Runtime>()
+    }
 
     fn parse_flag(&mut self, flag: &str, args: &mut Args) -> Result<bool, LaunchError> {
         match flag {

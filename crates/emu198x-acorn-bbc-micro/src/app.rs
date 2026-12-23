@@ -102,6 +102,10 @@ impl MachineApp for Bbc {
     Shift / Ctrl    the BBC SHIFT / CTRL keys; F1-F10 are the red f0-f9 keys
     Gamepad         joystick fire (player 1)";
 
+    fn firmware_help() -> String {
+        emu198x_shell::firmware_help::<Self::Runtime>()
+    }
+
     fn parse_flag(&mut self, flag: &str, args: &mut Args) -> Result<bool, LaunchError> {
         match flag {
             "--mos" => self

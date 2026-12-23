@@ -280,6 +280,9 @@ impl emu198x_shell::FamilyRuntime for AtariStRuntime {
     fn known_firmware(model: Model) -> &'static [emu198x_shell::KnownFirmware] {
         crate::known_firmware::known_firmware(model)
     }
+    fn interleaved_firmware(_model: Model) -> &'static [emu198x_shell::InterleavedFirmware] {
+        crate::known_firmware::SIX_CHIPS
+    }
     fn from_firmware(model: Model, firmware: &FirmwareSet<'_>) -> Result<Self, MachineError> {
         firmware.validate_for_profile(&profile_for(model))?;
         let tos = firmware

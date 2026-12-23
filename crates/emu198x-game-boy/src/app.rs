@@ -250,6 +250,10 @@ impl MachineApp for GameBoy {
     Right Shift     Select
     Enter           Start";
 
+    fn firmware_help() -> String {
+        emu198x_shell::firmware_help::<Self::Runtime>()
+    }
+
     fn parse_flag(&mut self, flag: &str, args: &mut Args) -> Result<bool, LaunchError> {
         match flag {
             "--model" => self.model = parse_model_arg(&args.value(flag)?)?,

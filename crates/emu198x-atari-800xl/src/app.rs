@@ -91,6 +91,10 @@ impl MachineApp for Atari800xl {
     F2 / F3 / F4    Start / Select / Option console keys
     Gamepad         joystick + fire (player 1)";
 
+    fn firmware_help() -> String {
+        emu198x_shell::firmware_help::<Self::Runtime>()
+    }
+
     fn parse_flag(&mut self, flag: &str, args: &mut Args) -> Result<bool, LaunchError> {
         match flag {
             "--os" => self.firmware.pin(OS_FIRMWARE_ID, args.path(flag)?),

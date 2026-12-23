@@ -69,6 +69,10 @@ impl MachineApp for Oric {
     Shift / Ctrl    the Oric shift / control keys
     Gamepad         IJK joystick (player 1, left stick)";
 
+    fn firmware_help() -> String {
+        emu198x_shell::firmware_help::<Self::Runtime>()
+    }
+
     fn parse_flag(&mut self, flag: &str, args: &mut Args) -> Result<bool, LaunchError> {
         match flag {
             "--rom" => self.rom_specs.push(args.value(flag)?),

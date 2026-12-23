@@ -36,6 +36,10 @@ impl MachineApp for AppleII {
     Shared type_string and press_key tools encode the original keyboard.
     ASCII letters become uppercase; Ctrl+B enters Integer BASIC from Monitor.
     RESET preserves RAM/media; save states are not available.";
+    fn firmware_help() -> String {
+        emu198x_shell::firmware_help::<Self::Runtime>()
+    }
+
     fn parse_flag(&mut self, flag: &str, args: &mut Args) -> Result<bool, LaunchError> {
         let image = match flag {
             "--rom" => 0,

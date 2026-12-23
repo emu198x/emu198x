@@ -45,6 +45,10 @@ impl MachineApp for Einstein {
     Shift / Ctrl    the Einstein SHIFT / CONTROL keys
     Gamepad         joystick (player 1)";
 
+    fn firmware_help() -> String {
+        emu198x_shell::firmware_help::<Self::Runtime>()
+    }
+
     fn parse_flag(&mut self, flag: &str, args: &mut Args) -> Result<bool, LaunchError> {
         match flag {
             "--rom" => self

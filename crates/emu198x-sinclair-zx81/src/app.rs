@@ -106,6 +106,10 @@ impl MachineApp for Zx81 {
     Shift           SHIFT (the function/symbol layer — hold with another key)
     Enter           NEWLINE";
 
+    fn firmware_help() -> String {
+        emu198x_shell::firmware_help::<Self::Runtime>()
+    }
+
     fn parse_flag(&mut self, flag: &str, args: &mut Args) -> Result<bool, LaunchError> {
         match flag {
             "--rom" => self.rom = Some(args.path(flag)?),

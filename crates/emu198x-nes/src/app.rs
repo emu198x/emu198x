@@ -332,6 +332,10 @@ impl MachineApp for Nes {
     1-5             toggle Pulse 1, Pulse 2, Triangle, Noise, DMC
     6-0             cycle Pulse 1, Pulse 2, Triangle, Noise, DMC gain";
 
+    fn firmware_help() -> String {
+        emu198x_shell::firmware_help::<Self::Runtime>()
+    }
+
     fn parse_flag(&mut self, flag: &str, args: &mut Args) -> Result<bool, LaunchError> {
         match flag {
             "--model" | "--region" => {

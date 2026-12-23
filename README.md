@@ -194,6 +194,18 @@ Emu198x does not ship commercial firmware, ROMs, disks, tapes, or cartridges. Pr
 - NES and Game Boy commercial cartridges should be self-dumped; NES has no system ROM.
 - Some extended systems require firmware/BIOS files before their boot surface can progress.
 
+Put each machine's ROMs in its folder under `~/.emu198x/roms`, or name another
+folder with `--rom-dir`. You don't have to rename or unpack them:
+
+- **MAME sets:** leave the zip in the folder, or give the zip itself to `--rom-dir`.
+- **TOSEC files:** any file name will do, loose or zipped.
+
+Each machine's `--help` lists the chips it recognises, or the file names it
+looks for, under `Firmware:`. ROMs split over several chips are joined for
+you. A ROM that matches no known dump is still used, and is named in the run
+report as `unrecognised_firmware`, so patched and homebrew ROMs work. One of the
+wrong size is refused.
+
 The status docs record which local assets each smoke test expects.
 
 ### Game Boy startup in headless runs

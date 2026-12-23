@@ -19,13 +19,13 @@ use emu198x_runtime_commodore_c64::{
     autoload_basic_disk_and_run, autoload_basic_disk_with_trace_sink, autoload_basic_tape,
     autoload_basic_tape_with_trace_sink,
 };
-use emu198x_shell::launch::{CommonCli, LaunchError, MachineApp};
+use emu198x_shell::launch::{CommonCli, LaunchError, MachineApp, report_firmware};
 use emu198x_shell::{
     ControlCommand, HeadlessScript, HeadlessSession, MediaTransportAction, MediaTransportCommand,
     ScriptObservation, TraceEvent, TraceSink,
 };
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::app::{
     C64, DEFAULT_IMPORT_BOOT_FRAMES, DEFAULT_TAPE_SLOT, import_program, load_program_bytes,
@@ -43,6 +43,9 @@ struct RunnerReport {
     query_values: Vec<ReportedQuery>,
     screen_text_lines: Option<Vec<String>>,
     trace_lines: Option<Vec<String>>,
+    /// `unrecognised_firmware`, when a ROM matches no known dump.
+    #[serde(flatten)]
+    firmware: Map<String, Value>,
 }
 
 #[derive(Debug, Serialize)]
@@ -172,6 +175,8 @@ fn run_cli(cli: &C64, common: &CommonCli) -> Result<RunnerReport, LaunchError> {
     }
 
     let machine = cli.boot_runtime()?;
+    let mut firmware = Map::new();
+    report_firmware(&mut firmware);
     let mut session = HeadlessSession::new_with_query_provider(
         machine,
         cli.frame_ticks(),
@@ -382,6 +387,7 @@ fn run_cli(cli: &C64, common: &CommonCli) -> Result<RunnerReport, LaunchError> {
         query_values,
         screen_text_lines,
         trace_lines,
+        firmware,
     })
 }
 
