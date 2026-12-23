@@ -233,7 +233,7 @@ impl MachineApp for C64 {
     F1-F8                C64 function keys
     Alt / Command        Commodore key
     Tab                  Run/Stop
-    Gamepad              maps to gameport 2
+    Gamepads             the first used is gameport 2, the second gameport 1
     Page Down            C128: show the 40- or the 80-column screen
     Machine menu         switch between the C64 models and the C128 live";
 

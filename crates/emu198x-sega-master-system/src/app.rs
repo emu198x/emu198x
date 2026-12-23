@@ -51,6 +51,7 @@ impl MachineApp for MasterSystem {
     Cmd/Ctrl+Shift+R  emulator hard reset
     Cmd/Ctrl+P      pause / resume
     Arrow keys      d-pad (player 1)
+    Gamepads        one per player, in the order first used
     Z / X           buttons 1 and 2
     Enter           Pause";
 

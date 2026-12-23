@@ -9,7 +9,9 @@ use emu198x_runtime_atari_2600::{Atari2600Runtime, Model};
 use emu198x_shell::Region;
 use emu198x_shell::{FamilyRuntime, FirmwareOverrides, MachineError, build_replacement};
 use emu198x_ui::launch::UiApp;
-use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, UiSystem, VariantInfo};
+use emu198x_ui::{
+    ButtonInputMap, ButtonTarget, HostControl, KeyCode, PlayerInputMap, UiSystem, VariantInfo,
+};
 use std::borrow::Cow;
 
 use crate::app::Atari2600;
@@ -29,6 +31,16 @@ const ATARI_2600_BUTTON_MAP: ButtonInputMap = ButtonInputMap::new(&[
     (HostControl::East, ButtonTarget::new(1, "fire")),
     (HostControl::Start, ButtonTarget::new(1, "reset")),
     (HostControl::Select, ButtonTarget::new(1, "select")),
+]);
+
+/// The second player. The console switches stay on the first gamepad.
+const SECOND_PLAYER_MAP: ButtonInputMap = ButtonInputMap::new(&[
+    (HostControl::Up, ButtonTarget::new(2, "up")),
+    (HostControl::Down, ButtonTarget::new(2, "down")),
+    (HostControl::Left, ButtonTarget::new(2, "left")),
+    (HostControl::Right, ButtonTarget::new(2, "right")),
+    (HostControl::South, ButtonTarget::new(2, "fire")),
+    (HostControl::East, ButtonTarget::new(2, "fire")),
 ]);
 
 /// The Atari 2600 as a [`UiSystem`] for the shared harness.
@@ -123,6 +135,10 @@ impl UiSystem for Atari2600System {
 
     fn button_map(&self) -> &'static ButtonInputMap {
         &ATARI_2600_BUTTON_MAP
+    }
+
+    fn other_players(&self) -> &'static [PlayerInputMap<'static>] {
+        const { &[PlayerInputMap::digital(&SECOND_PLAYER_MAP)] }
     }
 
     fn map_key(&self, code: KeyCode) -> Option<HostControl> {

@@ -33,6 +33,7 @@ impl MachineApp for Atari2600 {
     Cmd/Ctrl+Shift+R  emulator hard reset
     Cmd/Ctrl+P      pause / resume
     Arrow keys      joystick (player 1)
+    Gamepads        one per player, in the order first used
     X / Z / Space   fire
     Enter           console RESET switch
     Right Shift     console SELECT switch";

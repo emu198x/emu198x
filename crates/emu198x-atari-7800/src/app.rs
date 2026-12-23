@@ -30,6 +30,7 @@ impl MachineApp for Atari7800 {
     Cmd/Ctrl+Shift+R  emulator hard reset
     Cmd/Ctrl+P      pause / resume
     Arrow keys      joystick (player 1)
+    Gamepads        one per player, in the order first used
     Z / X           fire buttons 1 and 2
     Enter           console Select
     Backspace       console Reset

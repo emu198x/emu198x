@@ -82,6 +82,7 @@ impl MachineApp for MegaDrive {
     Cmd/Ctrl+Shift+R  emulator hard reset
     Cmd/Ctrl+P      pause / resume
     Arrow keys      d-pad (player 1)
+    Gamepads        one per player, in the order first used
     Z / X / C       A, B and C
     A / S / D       X, Y and Z (six-button pad)
     Right Shift     Mode (six-button pad)

@@ -66,7 +66,8 @@ impl MachineApp for AtariSt {
     Cmd/Ctrl+P      pause / resume
     Keyboard        the ST keyboard; Page Up is Help, Page Down Undo
     Mouse           the ST mouse (click in the window to capture it)
-    Gamepad         joystick in the joystick port";
+    Gamepads        the first used is in the joystick port, the second in
+                    the mouse port";
 
     fn firmware_help() -> String {
         emu198x_shell::firmware_help::<Self::Runtime>()
