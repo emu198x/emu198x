@@ -17,8 +17,9 @@ use std::path::{Path, PathBuf};
 use emu198x_runtime_commodore_c64::{
     AsC64Runtime, C64RuntimeKind, C64SessionQueryProvider, C64Variant, DEFAULT_DISK_AUTOLOAD_SLOT,
     DEFAULT_DISK_AUTOLOAD_WAIT_FRAMES, DEFAULT_TAPE_AUTOLOAD_BOOT_FRAMES,
-    DEFAULT_TAPE_AUTOLOAD_SLOT, DEFAULT_TAPE_AUTOLOAD_WAIT_FRAMES, Model, autoload_basic_disk,
-    autoload_basic_disk_and_run, autoload_basic_tape, file_loader::load_host_file,
+    DEFAULT_TAPE_AUTOLOAD_SLOT, DEFAULT_TAPE_AUTOLOAD_WAIT_FRAMES, Model, UserPortJoysticks,
+    autoload_basic_disk, autoload_basic_disk_and_run, autoload_basic_tape,
+    file_loader::load_host_file,
 };
 use emu198x_shell::launch::{Args, CommonCli, LaunchError, MachineApp};
 use emu198x_shell::mcp::ToolRegistry;
@@ -95,6 +96,8 @@ pub struct C64 {
     /// SuperRAM for the SuperCPU, in megabytes.
     pub superram_mb: Option<usize>,
     pub mouse_1351_port: Option<u8>,
+    /// The adapter for joysticks 3 and 4 in the user port.
+    pub user_port_joysticks: Option<UserPortJoysticks>,
     pub esp_at_tcp: bool,
     pub esp_at_baud: Option<u64>,
     pub ultimate_net: bool,
@@ -131,6 +134,7 @@ impl Default for C64 {
             supercpu_rom: None,
             superram_mb: None,
             mouse_1351_port: None,
+            user_port_joysticks: None,
             esp_at_tcp: false,
             esp_at_baud: None,
             ultimate_net: false,
@@ -198,6 +202,11 @@ impl MachineApp for C64 {
     --supercpu PATH      fit a CMD SuperCPU, booting from the CMD ROM at PATH
     --superram MB        SuperRAM on the SuperCPU (0, 1, 4, 8 or 16) [default: 0]
     --mouse-1351 PORT    plug a 1351 proportional mouse into control port 1 or 2
+    --user-port-joysticks ADAPTER
+                         plug an adapter for joysticks 3 and 4 into the user
+                         port: protovision, hitmen (Digital Excess/Hitmen),
+                         kingsoft (Bug Bomber) or starbyte (Tie Break). The
+                         game must support the one you choose
     --esp-at-tcp         plug a WiFi modem into the user port; dialling opens a
                          real TCP connection (64-byte frame reassembly). Speaks
                          both ESP-AT (AT+CIPSTART) and Hayes (ATD), latching
@@ -266,6 +275,9 @@ impl MachineApp for C64 {
             "--supercpu" => self.supercpu_rom = Some(args.path(flag)?),
             "--superram" => self.superram_mb = Some(parse_superram_size(&args.value(flag)?)?),
             "--mouse-1351" => self.mouse_1351_port = Some(parse_mouse_port(&args.value(flag)?)?),
+            "--user-port-joysticks" => {
+                self.user_port_joysticks = Some(parse_user_port_joysticks(&args.value(flag)?)?);
+            }
             "--esp-at-tcp" => self.esp_at_tcp = true,
             "--esp-at-baud" => self.esp_at_baud = Some(args.parse(flag, "a positive integer")?),
             "--ultimate-net" => self.ultimate_net = true,
@@ -498,13 +510,14 @@ impl C64 {
             || self.reu_kb.is_some()
             || self.supercpu_rom.is_some()
             || self.mouse_1351_port.is_some()
+            || self.user_port_joysticks.is_some()
             || self.esp_at_tcp
             || self.ultimate_net;
         let Some(c64) = machine.as_c64_mut() else {
             if wants_c64_hardware {
                 return Err(LaunchError::Run(
-                    "--georam, --reu, --supercpu, --mouse-1351, --esp-at-tcp and \
-                     --ultimate-net fit C64 hardware the C128 does not model yet"
+                    "--georam, --reu, --supercpu, --mouse-1351, --user-port-joysticks, \
+                     --esp-at-tcp and --ultimate-net fit C64 hardware the C128 does not model yet"
                         .to_owned(),
                 ));
             }
@@ -533,6 +546,15 @@ impl C64 {
         }
         if let Some(port) = self.mouse_1351_port {
             c64.set_mouse_1351(Some(port));
+        }
+
+        if let Some(adapter) = self.user_port_joysticks {
+            if self.esp_at_tcp {
+                return Err(LaunchError::Usage(
+                    "--user-port-joysticks and --esp-at-tcp both need the user port".to_owned(),
+                ));
+            }
+            c64.set_user_port_joysticks(Some(adapter));
         }
 
         if self.esp_at_tcp {
@@ -737,6 +759,21 @@ fn parse_mouse_port(value: &str) -> Result<u8, LaunchError> {
             "--mouse-1351 expects a control port: 1 or 2".to_owned(),
         )),
     }
+}
+
+fn parse_user_port_joysticks(value: &str) -> Result<UserPortJoysticks, LaunchError> {
+    Ok(match value {
+        "protovision" => UserPortJoysticks::Protovision,
+        "hitmen" => UserPortJoysticks::Hitmen,
+        "kingsoft" => UserPortJoysticks::Kingsoft,
+        "starbyte" => UserPortJoysticks::Starbyte,
+        _ => {
+            return Err(LaunchError::Usage(
+                "--user-port-joysticks expects protovision, hitmen, kingsoft or starbyte"
+                    .to_owned(),
+            ));
+        }
+    })
 }
 
 fn parse_hex_u16(value: &str) -> Option<u16> {
