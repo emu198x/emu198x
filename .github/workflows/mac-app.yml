@@ -1,0 +1,132 @@
+name: Mac app
+
+# Builds the native Mac Spectrum app (apple/), signs it, has Apple notarise it
+# and attaches the disk image to the release. It starts when a release is
+# published, not inside it, so a shortage of Apple Silicon runners or a fault
+# here cannot hold up the emulators.
+#
+# Run by hand with no tag, it does everything except publish and leaves the
+# image as a workflow artifact: use that to try a change. With a tag, it
+# replaces that release's image.
+#
+# It reads the organisation's Apple secrets, described in
+# .github/macos-signing.md.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to attach the app to, such as v0.70.0. Empty publishes nothing.
+        type: string
+        default: ''
+  # TRIAL: removed before merging.
+  push:
+    branches: [feat/mac-app-download]
+
+permissions: {}
+
+concurrency:
+  group: mac-app-${{ github.event.release.tag_name || inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  app:
+    name: Build, sign and notarise
+    runs-on: macos-26
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Check out the release
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag || github.ref }}
+          persist-credentials: false
+
+      - name: Install the pinned Rust toolchain
+        run: |
+          rustup toolchain install --profile minimal
+          rustup target add aarch64-apple-darwin
+          xcodebuild -version
+
+      # The certificate goes into a keychain made for this job. The search
+      # list keeps the login keychain, which holds Apple's intermediates.
+      - name: Import the signing certificate
+        env:
+          CODESIGN_CERTIFICATE: ${{ secrets.CODESIGN_CERTIFICATE }}
+          CODESIGN_CERTIFICATE_PASSWORD: ${{ secrets.CODESIGN_CERTIFICATE_PASSWORD }}
+          NOTARYTOOL_KEY: ${{ secrets.NOTARYTOOL_KEY }}
+        run: |
+          for name in CODESIGN_CERTIFICATE CODESIGN_CERTIFICATE_PASSWORD NOTARYTOOL_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is not set. See .github/macos-signing.md."
+              exit 1
+            fi
+          done
+          umask 077
+          keychain="$RUNNER_TEMP/mac-app.keychain-db"
+          password=$(uuidgen)
+          printf '%s' "$CODESIGN_CERTIFICATE" | tr -d '[:space:]' | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -t 7200 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" \
+            -P "$CODESIGN_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.keychain-db"
+          printf '%s\n' "$NOTARYTOOL_KEY" > "$RUNNER_TEMP/notary.p8"
+
+      - name: Build, sign and notarise the app
+        env:
+          CODESIGN_IDENTITY: ${{ secrets.CODESIGN_IDENTITY }}
+          NOTARYTOOL_KEY_ID: ${{ secrets.NOTARYTOOL_KEY_ID }}
+          NOTARYTOOL_ISSUER: ${{ secrets.NOTARYTOOL_ISSUER }}
+        run: |
+          for name in CODESIGN_IDENTITY NOTARYTOOL_KEY_ID NOTARYTOOL_ISSUER; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is not set. See .github/macos-signing.md."
+              exit 1
+            fi
+          done
+          export NOTARYTOOL_KEY_FILE="$RUNNER_TEMP/notary.p8"
+          if [ -n "$TAG" ]; then export VERSION="${TAG#v}"; fi
+          scripts/build-mac-app.sh "$RUNNER_TEMP/app"
+
+      - name: Remove the certificate and key
+        if: ${{ always() }}
+        run: |
+          rm -f "$RUNNER_TEMP/certificate.p12" "$RUNNER_TEMP/notary.p8"
+          security delete-keychain "$RUNNER_TEMP/mac-app.keychain-db" || true
+
+      - name: Keep the disk image
+        uses: actions/upload-artifact@v7
+        with:
+          name: mac-app
+          path: ${{ runner.temp }}/app/
+          if-no-files-found: error
+
+  publish:
+    name: Attach to the release
+    needs: app
+    if: ${{ github.event_name == 'release' || inputs.tag != '' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Fetch the disk image
+        uses: actions/download-artifact@v8
+        with:
+          name: mac-app
+          path: app
+      - name: Attach it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          (cd app && sha256sum --check Emu198x-Spectrum.dmg.sha256)
+          gh release upload "$TAG" app/Emu198x-Spectrum.dmg app/Emu198x-Spectrum.dmg.sha256 \
+            --clobber --repo "$GITHUB_REPOSITORY"
