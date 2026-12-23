@@ -1271,9 +1271,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-coleco-colecovision"
-version = "0.47.0"
+version = "0.47.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b461a06bf275901f1be1984832324d051061045761476eb45a05426132e6b1b1"
+checksum = "2238cc4ee09d5777eb4dea585e2962bfcbb8384e44f2517401e8a0f6c2f21790"
 dependencies = [
  "emu198x-ti-sn76489",
  "emu198x-ti-tms9918",
@@ -1992,18 +1992,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-coleco-colecovision-ntsc"
-version = "0.47.0"
+version = "0.47.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "abf1d5b20d3d7c08e410fe6e876d9a94d1b50ca9012b988464170c8e7cd80e63"
+checksum = "b18305f0ad7f22a6e519d2548ff2ed6ab4fcb6ef562c61ebcf158598cff5b2f5"
 dependencies = [
  "emu198x-common-coleco-colecovision",
 ]
 
 [[package]]
 name = "emu198x-machine-coleco-colecovision-pal"
-version = "0.47.0"
+version = "0.47.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7d89bc2af6e145206f2f700f8988ca1c5eb6b9112fab9d25d0d46a0e253d4179"
+checksum = "f795655699c00ebda7797e40b9fd6983a5b2ff19c3aa0b535e9e3f33174fe4c6"
 dependencies = [
  "emu198x-common-coleco-colecovision",
 ]
@@ -3438,9 +3438,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-coleco-colecovision"
-version = "0.47.0"
+version = "0.47.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0af7bf6650f6bc8e3fe3349cc8766d3c3c19b6f98ace83521f7969774dc3ea3c"
+checksum = "b0342a9f425d756f171dd238de8f5b7580b77c9bc6809166027b7be2b56e47eb"
 dependencies = [
  "emu198x-common-coleco-colecovision",
  "emu198x-machine-coleco-colecovision-ntsc",

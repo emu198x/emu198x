@@ -43,7 +43,7 @@ impl MachineApp for Svi328 {
     Cmd/Ctrl+P      pause / resume
     A-Z 0-9 etc.    the SVI-328 keyboard (cursor keys are real SVI keys)
     Shift / Ctrl    the SVI SHIFT / CTRL keys (Alt = GRAPH/CODE)
-    Gamepad         joystick (player 1)";
+    Gamepads        joysticks, one per player";
 
     fn firmware_help() -> String {
         emu198x_shell::firmware_help::<Self::Runtime>()

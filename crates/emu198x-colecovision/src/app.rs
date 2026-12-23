@@ -46,6 +46,7 @@ impl MachineApp for ColecoVision {
     Cmd/Ctrl+Shift+R  emulator hard reset
     Cmd/Ctrl+P      pause / resume
     Arrow keys      joystick (player 1)
+    Gamepads        one per player, in the order first used
     Z / X           left and right fire buttons
     0-9             numeric keypad
     Numpad * / /    keypad * and # keys";

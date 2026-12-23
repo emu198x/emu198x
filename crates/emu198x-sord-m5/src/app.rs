@@ -42,7 +42,7 @@ impl MachineApp for SordM5 {
     Cmd/Ctrl+P      pause / resume
     A-Z 0-9 etc.    the M5 keyboard
     Shift / Ctrl    the M5 SHIFT / CONTROL keys (Tab = FUNC)
-    Gamepad         joystick (player 1, directions)";
+    Gamepads        joystick directions, one per player";
 
     fn firmware_help() -> String {
         emu198x_shell::firmware_help::<Self::Runtime>()
