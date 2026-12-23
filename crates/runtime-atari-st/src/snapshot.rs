@@ -7,6 +7,7 @@
 //! for the restore to mean anything.
 
 use crate::machine::AtariSt;
+use common_atari_st::Stick;
 use emu198x_shell::{MachineCore, MachineError, MachineTime};
 use serde::{Deserialize, Serialize};
 
@@ -19,7 +20,12 @@ use crate::runtime::AtariStRuntime;
 ///
 /// Version 3 adds the 68000's interrupt level history. Version 2 is read
 /// through the layout before it and restores with an empty history.
-const SNAPSHOT_VERSION: u16 = 3;
+///
+/// Version 4 appends the printer port joysticks. We write it only when the
+/// four-player adapter is fitted.
+const SNAPSHOT_VERSION: u16 = 4;
+/// The version saved with no adapter in the printer port.
+const WITHOUT_PRINTER_JOYSTICKS: u16 = 3;
 /// The last version saved before the 68000's prefetch interrupt latch.
 const BEFORE_PREFETCH_LATCH: u16 = 1;
 /// The last version saved before the 68000's interrupt level history.
@@ -44,15 +50,25 @@ struct AtariStSnapshotV1 {
 }
 
 pub(crate) fn encode(runtime: &AtariStRuntime) -> Result<Vec<u8>, MachineError> {
+    let sticks = runtime.machine().and_then(AtariSt::printer_joysticks);
     let snapshot = AtariStSnapshotRefV1 {
-        version: SNAPSHOT_VERSION,
+        version: if sticks.is_some() {
+            SNAPSHOT_VERSION
+        } else {
+            WITHOUT_PRINTER_JOYSTICKS
+        },
         time: runtime.time().get(),
         model_id: runtime.model_id(),
         machine: runtime.machine(),
     };
-    postcard::to_allocvec(&snapshot).map_err(|reason| MachineError::InvalidSnapshot {
-        reason: format!("encode failed: {reason}"),
-    })
+    postcard::to_allocvec(&snapshot)
+        .and_then(|bytes| match sticks {
+            Some(sticks) => postcard::to_extend(&sticks, bytes),
+            None => Ok(bytes),
+        })
+        .map_err(|reason| MachineError::InvalidSnapshot {
+            reason: format!("encode failed: {reason}"),
+        })
 }
 
 pub(crate) fn decode(runtime: &mut AtariStRuntime, bytes: &[u8]) -> Result<(), MachineError> {
@@ -63,7 +79,10 @@ pub(crate) fn decode(runtime: &mut AtariStRuntime, bytes: &[u8]) -> Result<(), M
     })?;
     if !matches!(
         version,
-        BEFORE_PREFETCH_LATCH | BEFORE_INTERRUPT_HISTORY | SNAPSHOT_VERSION
+        BEFORE_PREFETCH_LATCH
+            | BEFORE_INTERRUPT_HISTORY
+            | WITHOUT_PRINTER_JOYSTICKS
+            | SNAPSHOT_VERSION
     ) {
         return Err(MachineError::InvalidSnapshot {
             reason: format!(
@@ -71,8 +90,8 @@ pub(crate) fn decode(runtime: &mut AtariStRuntime, bytes: &[u8]) -> Result<(), M
             ),
         });
     }
-    let decode = || postcard::from_bytes::<AtariStSnapshotV1>(bytes);
-    let snapshot = match version {
+    let decode = || postcard::take_from_bytes::<AtariStSnapshotV1>(bytes);
+    let (snapshot, tail) = match version {
         BEFORE_PREFETCH_LATCH => {
             motorola_68000::snapshot_layout::with_layout_before_prefetch_latch(decode)
         }
@@ -85,6 +104,12 @@ pub(crate) fn decode(runtime: &mut AtariStRuntime, bytes: &[u8]) -> Result<(), M
         reason: format!("decode failed: {reason}"),
     })?;
     debug_assert_eq!(snapshot.version, version);
+    let sticks = (version == SNAPSHOT_VERSION)
+        .then(|| postcard::from_bytes::<[Stick; 2]>(tail))
+        .transpose()
+        .map_err(|reason| MachineError::InvalidSnapshot {
+            reason: format!("decode failed: {reason}"),
+        })?;
     if snapshot.model_id != runtime.model_id() {
         return Err(MachineError::InvalidSnapshot {
             reason: format!(
@@ -100,13 +125,14 @@ pub(crate) fn decode(runtime: &mut AtariStRuntime, bytes: &[u8]) -> Result<(), M
         });
     };
     runtime.set_restored_machine(machine)?;
+    runtime.restore_printer_joysticks(sticks);
     runtime.set_time(MachineTime::new(snapshot.time));
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{SNAPSHOT_VERSION, decode};
+    use super::{SNAPSHOT_VERSION, WITHOUT_PRINTER_JOYSTICKS, decode};
     use crate::{Model, blank};
     use emu198x_shell::{MachineCore, MachineError};
 
@@ -126,6 +152,57 @@ mod tests {
             }
             other => panic!("expected InvalidSnapshot, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn printer_joysticks_survive_a_save_and_the_adapter_survives_a_reset() {
+        use crate::AtariStRuntime;
+        use emu198x_shell::{InputEvent, ResetKind};
+
+        let st = || AtariStRuntime::new(Model::St520Pal, vec![0; 0x30000]).expect("TOS");
+        let press = |runtime: &mut AtariStRuntime, port, name: &'static str, pressed| {
+            let event = InputEvent::Button {
+                port,
+                name: name.into(),
+                pressed,
+            };
+            crate::input::apply_input_event(runtime.machine_mut().expect("machine"), &event);
+        };
+        let mut source = st();
+        press(&mut source, 3, "up", true);
+        let plain = source.snapshot().expect("save");
+        assert_eq!(
+            plain,
+            st().snapshot().expect("save"),
+            "port 3 needs the adapter"
+        );
+        assert_eq!(plain[0], WITHOUT_PRINTER_JOYSTICKS as u8);
+
+        source.set_parallel_joysticks(true);
+        press(&mut source, 3, "up", true);
+        press(&mut source, 4, "fire", true);
+        let saved = source.snapshot().expect("save");
+        assert_eq!(saved[0], SNAPSHOT_VERSION as u8);
+        let mut restored = st();
+        restored.restore(&saved).expect("restore");
+        assert_eq!(restored.snapshot().expect("save again"), saved);
+        for runtime in [&mut source, &mut restored] {
+            press(runtime, 3, "left", true);
+            press(runtime, 4, "fire", false);
+        }
+        assert_eq!(
+            restored.snapshot().expect("save"),
+            source.snapshot().expect("save")
+        );
+        assert!(st().restore(&saved[..saved.len() - 1]).is_err());
+
+        for kind in [ResetKind::Soft, ResetKind::Hard] {
+            source.reset(kind);
+            let fitted = source.machine().expect("machine").printer_joysticks();
+            assert!(fitted.is_some(), "{kind:?} reset keeps the adapter");
+        }
+        source.restore(&plain).expect("restore");
+        assert!(!source.parallel_joysticks());
     }
 
     #[test]
@@ -167,7 +244,7 @@ mod board_payload_tests {
                 )
                 .expect("foreign board");
                 let data = postcard::to_allocvec(&AtariStSnapshotRefV1 {
-                    version: SNAPSHOT_VERSION,
+                    version: WITHOUT_PRINTER_JOYSTICKS,
                     time: 1234,
                     model_id: selected.model_id(),
                     machine: Some(&machine),

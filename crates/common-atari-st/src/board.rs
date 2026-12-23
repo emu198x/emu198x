@@ -218,6 +218,18 @@ impl<B: StBoard> StCore<B> {
         self.state.joystick(port, stick)
     }
     /// Delegate to this board’s shared hardware.
+    pub fn stick(&self, port: usize) -> Stick {
+        self.state.stick(port)
+    }
+    /// Delegate to this board’s shared hardware.
+    pub fn printer_joysticks(&self) -> Option<[Stick; 2]> {
+        self.state.printer_joysticks()
+    }
+    /// Delegate to this board’s shared hardware.
+    pub fn set_printer_joysticks(&mut self, sticks: Option<[Stick; 2]>) {
+        self.state.set_printer_joysticks(sticks)
+    }
+    /// Delegate to this board’s shared hardware.
     pub fn peek(&self, address: u32) -> u8 {
         self.state.peek(address)
     }

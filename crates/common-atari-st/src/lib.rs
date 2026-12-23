@@ -46,7 +46,21 @@
 //! stays pending until acknowledged. The MFP interrupts at level 6 and
 //! supplies its own vector. Its GPIP lines carry, active low: the ACIAs'
 //! combined interrupt (bit 4), the floppy controller's INTRQ (bit 5) and the
-//! monochrome monitor detect (bit 7). Timer B's input is display enable.
+//! monochrome monitor detect (bit 7). Bit 0 is the printer port's BUSY. Timer
+//! B's input is display enable.
+//!
+//! # Printer port joysticks
+//!
+//! The four-player adapter joins two joysticks to the printer port. A closed
+//! switch grounds its line. *ST Format* published the wiring in January 1991,
+//! and *Leatherneck* (Microdeal, 1988) and *Dynablaster* (1992) read it:
+//!
+//! | Line | Chip | Switch |
+//! |------|------|--------|
+//! | Data 0 to 3 | YM2149 port B, bits 0 to 3 | joystick 3 up, down, left, right |
+//! | Data 4 to 7 | YM2149 port B, bits 4 to 7 | joystick 4 up, down, left, right |
+//! | STROBE | YM2149 port A, bit 5 | joystick 3 fire |
+//! | BUSY | MFP GPIP, bit 0 | joystick 4 fire |
 //!
 //! # Bus timing
 //!
@@ -208,6 +222,11 @@ pub struct AtariSt {
     /// produced: AY clocks times the output rate, against the AY rate.
     audio_error: u64,
     audio_pending: usize,
+    /// Joysticks 3 and 4, when the four-player adapter is in the printer
+    /// port. The saved layout has no room for them, so the host saves them
+    /// separately: see [`Self::printer_joysticks`].
+    #[serde(skip)]
+    printer_joysticks: Option<[Stick; 2]>,
 }
 
 impl AtariSt {
@@ -256,6 +275,7 @@ impl AtariSt {
             frame_mono: false,
             audio_error: 0,
             audio_pending: 0,
+            printer_joysticks: None,
         };
         machine.drive_gpip();
         machine.reset_cpu();
@@ -292,6 +312,7 @@ impl AtariSt {
             }
         }
         self.dma = Dma::default();
+        self.drive_psg_ports();
         self.drive_gpip();
     }
 
@@ -517,7 +538,29 @@ impl AtariSt {
         if self.monitor == Monitor::Mono {
             gpip &= !0x80;
         }
+        if self.printer_joystick(1).0 & Stick::FIRE != 0 {
+            gpip &= !0x01;
+        }
         self.mfp.set_gpip_inputs(gpip);
+    }
+
+    /// Drive the YM2149's port inputs from the printer port. Nothing else is
+    /// wired to them.
+    fn drive_psg_ports(&mut self) {
+        let [Stick(third), Stick(fourth)] = [self.printer_joystick(0), self.printer_joystick(1)];
+        self.psg
+            .set_port_b_input(!(third & 0x0F | (fourth & 0x0F) << 4));
+        let strobe = if third & Stick::FIRE != 0 {
+            !0x20
+        } else {
+            0xFF
+        };
+        self.psg.set_port_a_input_mask(strobe);
+    }
+
+    fn printer_joystick(&self, index: usize) -> Stick {
+        self.printer_joysticks
+            .map_or(Stick::default(), |sticks| sticks[index])
     }
 
     // ---- Video output ----
@@ -665,9 +708,46 @@ impl AtariSt {
         self.ikbd.mouse_button(left, pressed);
     }
 
-    /// Joystick `port`'s state.
+    /// Joystick `port`'s state. Port 1 is the joystick port and port 0 the
+    /// mouse port. Ports 2 and 3 are joysticks 3 and 4 on the printer port
+    /// adapter, and do nothing when it is not fitted.
     pub fn joystick(&mut self, port: usize, stick: Stick) {
-        self.ikbd.joystick(port, stick);
+        let Some(index) = port.checked_sub(2) else {
+            self.ikbd.joystick(port, stick);
+            return;
+        };
+        if let Some(slot) = self
+            .printer_joysticks
+            .as_mut()
+            .and_then(|sticks| sticks.get_mut(index))
+        {
+            *slot = stick;
+            self.drive_psg_ports();
+            self.drive_gpip();
+        }
+    }
+
+    /// The state [`Self::joystick`] last set for `port`.
+    #[must_use]
+    pub fn stick(&self, port: usize) -> Stick {
+        match port {
+            2 | 3 => self.printer_joystick(port - 2),
+            _ => self.ikbd.stick(port),
+        }
+    }
+
+    /// Joysticks 3 and 4, or `None` with no adapter in the printer port.
+    #[must_use]
+    pub fn printer_joysticks(&self) -> Option<[Stick; 2]> {
+        self.printer_joysticks
+    }
+
+    /// Fit the four-player adapter with its joysticks in this state, or remove
+    /// it.
+    pub fn set_printer_joysticks(&mut self, sticks: Option<[Stick; 2]>) {
+        self.printer_joysticks = sticks;
+        self.drive_psg_ports();
+        self.drive_gpip();
     }
 
     // ---- The 68000's bus ----
