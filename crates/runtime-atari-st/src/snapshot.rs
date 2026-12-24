@@ -7,7 +7,7 @@
 //! for the restore to mean anything.
 
 use crate::machine::AtariSt;
-use common_atari_st::Stick;
+use common_atari_st::{RasterState, Stick};
 use emu198x_shell::{MachineCore, MachineError, MachineTime};
 use serde::{Deserialize, Serialize};
 
@@ -23,13 +23,22 @@ use crate::runtime::AtariStRuntime;
 ///
 /// Version 4 appends the printer port joysticks. We write it only when the
 /// four-player adapter is fitted.
-const SNAPSHOT_VERSION: u16 = 4;
+///
+/// Version 5 appends the GLUE's raster state, then the joysticks if fitted. We
+/// write it only when a program has just changed the video timing: the rest of
+/// the GLUE implies its raster state at any other time.
+const SNAPSHOT_VERSION: u16 = 5;
+/// The version saved with the adapter fitted and steady video timing.
+const WITH_PRINTER_JOYSTICKS: u16 = 4;
 /// The version saved with no adapter in the printer port.
 const WITHOUT_PRINTER_JOYSTICKS: u16 = 3;
 /// The last version saved before the 68000's prefetch interrupt latch.
 const BEFORE_PREFETCH_LATCH: u16 = 1;
 /// The last version saved before the 68000's interrupt level history.
 const BEFORE_INTERRUPT_HISTORY: u16 = 2;
+
+/// What follows the machine in a version 5 snapshot.
+type Tail = (RasterState, Option<[Stick; 2]>);
 
 /// Borrowing envelope used during encode — avoids cloning the live machine.
 #[derive(Serialize)]
@@ -51,20 +60,24 @@ struct AtariStSnapshotV1 {
 
 pub(crate) fn encode(runtime: &AtariStRuntime) -> Result<Vec<u8>, MachineError> {
     let sticks = runtime.machine().and_then(AtariSt::printer_joysticks);
+    let raster = runtime
+        .machine()
+        .and_then(|machine| machine.glue().raster_state());
     let snapshot = AtariStSnapshotRefV1 {
-        version: if sticks.is_some() {
-            SNAPSHOT_VERSION
-        } else {
-            WITHOUT_PRINTER_JOYSTICKS
+        version: match (raster, sticks) {
+            (Some(_), _) => SNAPSHOT_VERSION,
+            (None, Some(_)) => WITH_PRINTER_JOYSTICKS,
+            (None, None) => WITHOUT_PRINTER_JOYSTICKS,
         },
         time: runtime.time().get(),
         model_id: runtime.model_id(),
         machine: runtime.machine(),
     };
     postcard::to_allocvec(&snapshot)
-        .and_then(|bytes| match sticks {
-            Some(sticks) => postcard::to_extend(&sticks, bytes),
-            None => Ok(bytes),
+        .and_then(|bytes| match (raster, sticks) {
+            (Some(raster), sticks) => postcard::to_extend(&(raster, sticks), bytes),
+            (None, Some(sticks)) => postcard::to_extend(&sticks, bytes),
+            (None, None) => Ok(bytes),
         })
         .map_err(|reason| MachineError::InvalidSnapshot {
             reason: format!("encode failed: {reason}"),
@@ -82,6 +95,7 @@ pub(crate) fn decode(runtime: &mut AtariStRuntime, bytes: &[u8]) -> Result<(), M
         BEFORE_PREFETCH_LATCH
             | BEFORE_INTERRUPT_HISTORY
             | WITHOUT_PRINTER_JOYSTICKS
+            | WITH_PRINTER_JOYSTICKS
             | SNAPSHOT_VERSION
     ) {
         return Err(MachineError::InvalidSnapshot {
@@ -104,12 +118,18 @@ pub(crate) fn decode(runtime: &mut AtariStRuntime, bytes: &[u8]) -> Result<(), M
         reason: format!("decode failed: {reason}"),
     })?;
     debug_assert_eq!(snapshot.version, version);
-    let sticks = (version == SNAPSHOT_VERSION)
-        .then(|| postcard::from_bytes::<[Stick; 2]>(tail))
-        .transpose()
-        .map_err(|reason| MachineError::InvalidSnapshot {
-            reason: format!("decode failed: {reason}"),
-        })?;
+    let (raster, sticks) = match version {
+        SNAPSHOT_VERSION => {
+            postcard::from_bytes::<Tail>(tail).map(|(raster, sticks)| (Some(raster), sticks))
+        }
+        WITH_PRINTER_JOYSTICKS => {
+            postcard::from_bytes::<[Stick; 2]>(tail).map(|sticks| (None, Some(sticks)))
+        }
+        _ => Ok((None, None)),
+    }
+    .map_err(|reason| MachineError::InvalidSnapshot {
+        reason: format!("decode failed: {reason}"),
+    })?;
     if snapshot.model_id != runtime.model_id() {
         return Err(MachineError::InvalidSnapshot {
             reason: format!(
@@ -119,11 +139,12 @@ pub(crate) fn decode(runtime: &mut AtariStRuntime, bytes: &[u8]) -> Result<(), M
             ),
         });
     }
-    let Some(machine) = snapshot.machine else {
+    let Some(mut machine) = snapshot.machine else {
         return Err(MachineError::InvalidSnapshot {
             reason: "the snapshot holds no machine".to_owned(),
         });
     };
+    machine.glue.set_raster_state(raster);
     runtime.set_restored_machine(machine)?;
     runtime.restore_printer_joysticks(sticks);
     runtime.set_time(MachineTime::new(snapshot.time));
@@ -132,7 +153,7 @@ pub(crate) fn decode(runtime: &mut AtariStRuntime, bytes: &[u8]) -> Result<(), M
 
 #[cfg(test)]
 mod tests {
-    use super::{SNAPSHOT_VERSION, WITHOUT_PRINTER_JOYSTICKS, decode};
+    use super::{SNAPSHOT_VERSION, WITH_PRINTER_JOYSTICKS, WITHOUT_PRINTER_JOYSTICKS, decode};
     use crate::{Model, blank};
     use emu198x_shell::{MachineCore, MachineError};
 
@@ -182,7 +203,7 @@ mod tests {
         press(&mut source, 3, "up", true);
         press(&mut source, 4, "fire", true);
         let saved = source.snapshot().expect("save");
-        assert_eq!(saved[0], SNAPSHOT_VERSION as u8);
+        assert_eq!(saved[0], WITH_PRINTER_JOYSTICKS as u8);
         let mut restored = st();
         restored.restore(&saved).expect("restore");
         assert_eq!(restored.snapshot().expect("save again"), saved);
@@ -203,6 +224,52 @@ mod tests {
         }
         source.restore(&plain).expect("restore");
         assert!(!source.parallel_joysticks());
+    }
+
+    /// A program that opens the right border of every line, saved in the middle
+    /// of doing so, carries on exactly.
+    #[test]
+    fn a_save_between_video_timing_changes_resumes_exactly() {
+        use crate::AtariStRuntime;
+
+        // move.w #$2700,sr; lea $ffff820a.w,a0; loop: move.b #0,(a0);
+        // move.b #2,(a0); 116 nops; bra.s loop, which is one 512-cycle line.
+        let mut rom = vec![0; 0x3_0000];
+        let mut program = vec![0x00, 0x00, 0x80, 0x00, 0x00, 0xFC, 0x00, 0x08];
+        program.extend([0x46, 0xFC, 0x27, 0x00, 0x41, 0xF8, 0x82, 0x0A]);
+        program.extend([0x10, 0xBC, 0x00, 0x00, 0x10, 0xBC, 0x00, 0x02]);
+        for _ in 0..115 {
+            program.extend([0x4E, 0x71]);
+        }
+        program.extend([0x60, 0x00, 0xFF, 0x10]);
+        rom[..program.len()].copy_from_slice(&program);
+        let st = || AtariStRuntime::new(Model::St520Pal, rom.clone()).expect("TOS");
+
+        for parallel in [false, true] {
+            let mut source = st();
+            source.set_parallel_joysticks(parallel);
+            let mut saved_mid_change = 0;
+            for _ in 0..600 {
+                // Seven cycles apart covers every phase of the line.
+                for _ in 0..7 {
+                    source.machine_mut().expect("machine").tick();
+                }
+                let saved = source.snapshot().expect("save");
+                saved_mid_change += usize::from(saved[0] == SNAPSHOT_VERSION as u8);
+                let mut restored = st();
+                restored.restore(&saved).expect("restore");
+                assert_eq!(restored.snapshot().expect("save again"), saved);
+                for _ in 0..40 {
+                    source.machine_mut().expect("machine").tick();
+                    restored.machine_mut().expect("machine").tick();
+                }
+                assert_eq!(
+                    restored.snapshot().expect("save"),
+                    source.snapshot().expect("save")
+                );
+            }
+            assert!(saved_mid_change > 0, "some saves fall between the writes");
+        }
     }
 
     #[test]

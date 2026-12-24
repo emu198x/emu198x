@@ -68,12 +68,19 @@
 //! CPU bus cycle ends on a four-cycle boundary: an access that would end
 //! between them waits. This is the ST's familiar "rounding to four cycles".
 //!
+//! Writes to the GLUE's sync and resolution registers do not wait. Programs
+//! place them two cycles off the rhythm with an `EXG` before the write, and the
+//! result differs on hardware: Troed of SYNC's WSDETECT (2015) relies on it.
+//!
 //! # Not modelled
 //!
 //! - The extra wait states of the 6800-style ACIA accesses, and the four the
 //!   DMA registers add. ACIA and DMA accesses follow the four-cycle rule only.
 //! - The CPU cycles DMA bursts steal.
-//! - Mid-line video tricks (see `emu198x-atari-st-glue-mmu`).
+//! - What the Shifter does with a line whose length is not a multiple of four
+//!   words. Hardware can carry the spare words into the next line and shift its
+//!   planes, which programs prevent with a "stabiliser"; here every line starts
+//!   clean.
 //! - The ACSI hard-disk port, the printer port and the RS-232 lines.
 
 #![forbid(unsafe_code)]
@@ -83,7 +90,7 @@ pub mod ikbd;
 mod line_a;
 
 pub use emu198x_atari_st_glue_mmu::Frequency;
-pub use emu198x_atari_st_glue_mmu::GlueMmu;
+pub use emu198x_atari_st_glue_mmu::{GlueMmu, RasterState};
 pub use emu198x_atari_st_shifter::Shifter;
 pub use emu198x_gi_ay_3_8910::{Ay3_8910, Variant};
 pub use emu198x_motorola_acia_6850::Acia6850;
@@ -595,7 +602,9 @@ impl AtariSt {
 
     fn draw(&mut self, line: u16, cycle: u16, pixels: &[u32]) {
         let frequency = self.glue.frequency();
-        let (de_start, _, first_line, _) = frequency.display_window();
+        // The monitor follows the sync pulses, which keep their place from line
+        // to line, so the frame's own window fixes where the picture sits.
+        let (de_start, _, first_line, _) = self.glue.frame_frequency().display_window();
         if self.frame_mono {
             if frequency != Frequency::Hz71 {
                 return;
@@ -780,7 +789,9 @@ impl AtariSt {
             self.cpu.bus_status = BusStatus::Wait;
             return;
         };
-        if cycle_count < 3 || self.cycle & BUS_PHASE != BUS_PHASE {
+        // The GLUE's own registers do not wait for the MMU's turn.
+        let glue_write = !is_read && matches!(addr & 0x00FF_FFFE, 0xFF_820A | 0xFF_8260);
+        if cycle_count < 3 || (self.cycle & BUS_PHASE != BUS_PHASE && !glue_write) {
             self.cpu.bus_status = BusStatus::Wait;
             return;
         }
