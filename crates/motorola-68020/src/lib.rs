@@ -67,7 +67,7 @@
 //! - **EXTB.L** (`$49C0`) — sign-extend byte → long. The 68000's
 //!   `EXT` only does word and long; EXTB closes the gap.
 //!   M68000PRM § 6.2.13.
-//! - **PACK** / **UNPK** — BCD ↔ ASCII conversion in registers.
+//! - **PACK** / **UNPK** — BCD ↔ ASCII conversion, in registers and memory.
 //!   `$8100`-`$8FFF` predec or postinc forms. M68000PRM § 6.2.27.
 //! - **TRAPcc** (`$50F8`-`$5FFC`) — conditional TRAP based on cc
 //!   field, with optional 16- or 32-bit immediate operand.

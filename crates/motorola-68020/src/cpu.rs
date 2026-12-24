@@ -387,44 +387,76 @@ fn execute_trapcc(cpu: &mut Cpu68000, opcode: u16) -> bool {
 
 /// PACK (`$8140` + adjustment word): take the 16-bit source, add the
 /// immediate adjustment, then pack the two BCD digits at bits [11:8]
-/// and [3:0] into one byte. M68000PRM § 6.2.27. No flags affected.
+/// and [3:0] into one byte. No flags affected.
 ///
-/// Register form (`Dy,Dx`) only for now; the rare `-(Ay),-(Ax)` memory
-/// form (bit 3 set) needs the predecrement byte pipeline and is a noted
-/// follow-up — it takes ILLEGAL until then.
+/// The source is a data register's low word, or two bytes fetched through
+/// `-(Ax)`. *M68000 Family Programmer's Reference Manual*, PACK.
 fn execute_pack(cpu: &mut Cpu68000, opcode: u16) -> bool {
-    if opcode & 0x08 != 0 {
-        // Memory predecrement form — deferred. TODO(#114): implement
-        // the -(Ay),-(Ax) byte pipeline (two reads → pack → one write).
-        cpu.begin_group1_exception(4, cpu.instr_start_pc);
-        return true;
-    }
     let adj = cpu.consume_irc();
+    if opcode & 0x08 != 0 {
+        return begin_pack_memory(cpu, adj, 2);
+    }
     let src_reg = (opcode & 7) as usize;
     let dst_reg = ((opcode >> 9) & 7) as usize;
-    let src = (cpu.regs.d[src_reg] as u16).wrapping_add(adj);
-    let packed = (((src & 0x0F00) >> 4) | (src & 0x000F)) as u8;
+    let packed = pack_bcd(cpu.regs.d[src_reg] as u16, adj);
     cpu.regs.d[dst_reg] = (cpu.regs.d[dst_reg] & 0xFFFF_FF00) | u32::from(packed);
     true
 }
 
 /// UNPK (`$8180` + adjustment word): take the source byte, spread its
 /// two nibbles to bits [11:8] and [3:0], then add the immediate
-/// adjustment. M68000PRM § 6.2.27. No flags affected. Register form
-/// (`Dy,Dx`) only; the memory form is a noted follow-up (see PACK).
+/// adjustment. No flags affected.
+///
+/// The result goes to a data register's low word, or to two bytes written
+/// through `-(Ay)`. *M68000 Family Programmer's Reference Manual*, UNPK.
 fn execute_unpk(cpu: &mut Cpu68000, opcode: u16) -> bool {
-    if opcode & 0x08 != 0 {
-        cpu.begin_group1_exception(4, cpu.instr_start_pc);
-        return true;
-    }
     let adj = cpu.consume_irc();
+    if opcode & 0x08 != 0 {
+        return begin_pack_memory(cpu, adj, 1);
+    }
     let src_reg = (opcode & 7) as usize;
     let dst_reg = ((opcode >> 9) & 7) as usize;
-    let src = (cpu.regs.d[src_reg] & 0xFF) as u16;
-    let unpacked = ((src & 0x00F0) << 4) | (src & 0x000F);
-    let result = unpacked.wrapping_add(adj);
+    let result = unpack_bcd(cpu.regs.d[src_reg] as u8, adj);
     cpu.regs.d[dst_reg] = (cpu.regs.d[dst_reg] & 0xFFFF_0000) | u32::from(result);
     true
+}
+
+fn pack_bcd(src: u16, adj: u16) -> u8 {
+    let sum = src.wrapping_add(adj);
+    (((sum & 0x0F00) >> 4) | (sum & 0x000F)) as u8
+}
+
+fn unpack_bcd(src: u8, adj: u16) -> u16 {
+    let src = u16::from(src);
+    (((src & 0x00F0) << 4) | (src & 0x000F)).wrapping_add(adj)
+}
+
+/// Start PACK or UNPK `-(Ax),-(Ay)`, which reads `src_bytes` bytes.
+///
+/// `src_val` collects the source, `ea_reg` counts the bytes still to
+/// transfer, and `variant_ext_word` holds the adjustment.
+fn begin_pack_memory(cpu: &mut Cpu68000, adj: u16, src_bytes: u8) -> bool {
+    cpu.variant_ext_word = adj;
+    cpu.size = motorola_68000::alu::Size::Byte;
+    cpu.src_val = 0;
+    cpu.ea_reg = src_bytes;
+    cpu.in_followup = true;
+    cpu.followup_tag = TAG_V_PACK_READ;
+    predecrement_byte(cpu, (cpu.ir & 7) as usize);
+    cpu.micro_ops.push(MicroOp::ReadByte);
+    cpu.micro_ops.push(MicroOp::Execute);
+    true
+}
+
+/// Step an address register back by one byte and address it.
+///
+/// A7 steps by two, the manual's rule for byte operands on the stack. The
+/// manual does not say whether PACK's and UNPK's two-byte operands follow it
+/// for each byte, so that case is unconfirmed.
+fn predecrement_byte(cpu: &mut Cpu68000, reg: usize) {
+    let step = if reg == 7 { 2 } else { 1 };
+    cpu.addr = cpu.regs.a(reg).wrapping_sub(step);
+    cpu.regs.set_a(reg, cpu.addr);
 }
 
 // ─── MULL / DIVL helpers ───────────────────────────────────────────
@@ -2924,6 +2956,7 @@ use motorola_68000::cpu::{
     TAG_V_CAS2_WRITE2, TAG_V_CHK2_LOWER, TAG_V_CHK2_UPPER, TAG_V_FBCC_L, TAG_V_FDBCC,
     TAG_V_FMOVEM_STEP, TAG_V_FP_IMM_READ, TAG_V_FP_MEM_EXEC, TAG_V_FP_MEM_READ, TAG_V_FP_MEM_WRITE,
     TAG_V_FRESTORE_READ, TAG_V_FSAVE_WRITE, TAG_V_MULDIV_IMM_READ, TAG_V_MULDIV_MEM_EXEC,
+    TAG_V_PACK_READ, TAG_V_PACK_WRITE,
 };
 use motorola_68000::microcode::MicroOp;
 use motorola_68010::continue_68010_opcode;
@@ -3251,6 +3284,42 @@ pub fn continue_68020_opcode(cpu: &mut Cpu68000) -> bool {
         TAG_V_CAS2_WRITE_DONE => {
             cpu.in_followup = false;
             cpu.followup_tag = 0;
+            true
+        }
+        // Bytes arrive from the highest address down, so the low byte is first.
+        TAG_V_PACK_READ => {
+            cpu.src_val = (cpu.src_val >> 8) | ((cpu.data & 0xFF) << 8);
+            cpu.ea_reg -= 1;
+            if cpu.ea_reg > 0 {
+                predecrement_byte(cpu, (cpu.ir & 7) as usize);
+                cpu.micro_ops.push(MicroOp::ReadByte);
+                cpu.micro_ops.push(MicroOp::Execute);
+                return true;
+            }
+            let adj = cpu.variant_ext_word;
+            if (cpu.ir & 0xF1F0) == 0x8140 {
+                cpu.src_val = u32::from(pack_bcd(cpu.src_val as u16, adj));
+                cpu.ea_reg = 1;
+            } else {
+                cpu.src_val = u32::from(unpack_bcd((cpu.src_val >> 8) as u8, adj));
+                cpu.ea_reg = 2;
+            }
+            cpu.followup_tag = TAG_V_PACK_WRITE;
+            cpu.continue_instruction();
+            true
+        }
+        TAG_V_PACK_WRITE => {
+            predecrement_byte(cpu, ((cpu.ir >> 9) & 7) as usize);
+            cpu.data = cpu.src_val & 0xFF;
+            cpu.src_val >>= 8;
+            cpu.micro_ops.push(MicroOp::WriteByte);
+            cpu.ea_reg -= 1;
+            if cpu.ea_reg > 0 {
+                cpu.micro_ops.push(MicroOp::Execute);
+            } else {
+                cpu.in_followup = false;
+                cpu.followup_tag = 0;
+            }
             true
         }
         // `src_val` counts the constant's words still to come.
