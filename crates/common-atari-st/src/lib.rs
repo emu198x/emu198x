@@ -349,6 +349,7 @@ impl AtariSt {
         self.audio_pending = 0;
         let disks: Vec<Option<Disk>> = (0..2).map(|d| self.fdc.eject_disk(d)).collect();
         self.fdc = new_fdc(self.standard);
+        self.fdc.set_disk_position(self.cycle);
         for (drive, disk) in disks.into_iter().enumerate() {
             if let Some(disk) = disk {
                 self.fdc.insert_disk(drive, disk);
@@ -360,7 +361,8 @@ impl AtariSt {
     }
 
     /// Re-apply what a snapshot does not carry: TOS, the sound chip's variant
-    /// and the floppy controller's motor-off delay. Call after deserialising.
+    /// and the floppy controller's motor and head times and disk position. Call
+    /// after deserialising.
     ///
     /// # Errors
     ///
@@ -370,6 +372,7 @@ impl AtariSt {
         self.rom = tos;
         self.psg.set_variant(Variant::Ym2149);
         set_fdc_timing(&mut self.fdc, self.standard);
+        self.fdc.set_disk_position(self.cycle);
         Ok(())
     }
 
