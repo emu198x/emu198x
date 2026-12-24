@@ -29,13 +29,15 @@
 //! init code path we're investigating. The full sweep
 //! (`harte_full_sweep`) runs the registered 124-file corpus. That
 //! corpus contains 1,000,060 rows. Two named invalid rows are excluded.
-//! Of the remaining 1,000,058 rows, 968,686 agree exactly. One divide-by-zero
-//! row stacks the wrong PC (see `is_exact_zero_divide_pc_difference`). Another 3,401
+//! Of the remaining 1,000,058 rows, 873,973 agree exactly. Another 94,713 are
+//! address errors that differ only in the stacked PC, where the corpus is wrong
+//! (see `take_address_error_pc_difference`). One divide-by-zero row stacks the
+//! wrong PC (see `is_exact_zero_divide_pc_difference`). Another 3,401
 //! PC-relative address-error rows and 27,970 instruction-fetch address-error
 //! rows are accepted only as narrowly classified software-oracle divergences.
 //! Retained transaction and exception-frame structure must identify the
 //! relevant address error, and the disputed access-information bits must be
-//! the sole final-state difference.
+//! the sole final-state difference besides the stacked PC.
 
 #![allow(clippy::unwrap_used)]
 
@@ -54,8 +56,9 @@ const EXPECTED_FULL_SWEEP_FIXTURES: usize = 124;
 const EXPECTED_FULL_SWEEP_ROWS: usize = 1_000_060;
 const EXPECTED_INVALID_ROWS: usize = 2;
 const EXPECTED_COMPARED_ROWS: usize = 1_000_058;
-const EXPECTED_EXACT_AGREEMENT_ROWS: usize = 968_686;
+const EXPECTED_EXACT_AGREEMENT_ROWS: usize = 873_973;
 const EXPECTED_ZERO_DIVIDE_PC_DIVERGENCES: usize = 1;
+const EXPECTED_ADDRESS_ERROR_PC_DIVERGENCES: usize = 94_713;
 const EXPECTED_PC_RELATIVE_AE_DIVERGENCES: usize = 3_401;
 const EXPECTED_PC_DISPLACEMENT_AE_DIVERGENCES: usize = 1_691;
 const EXPECTED_PC_INDEXED_AE_DIVERGENCES: usize = 1_710;
@@ -669,6 +672,7 @@ struct FixtureResult {
     accepted_instruction_fetch_ae_in: usize,
     accepted_instruction_fetch_ae_in_by_kind: [usize; 8],
     accepted_zero_divide_pc: usize,
+    accepted_address_error_pc: usize,
     compatibility_fingerprint: CompatibilityFingerprint,
     skipped: usize,
     first_fail: Option<(String, Vec<Mismatch>)>,
@@ -684,6 +688,7 @@ impl FixtureResult {
             + self.accepted_pc_relative_ae()
             + self.accepted_instruction_fetch_ae_in
             + self.accepted_zero_divide_pc
+            + self.accepted_address_error_pc
     }
 }
 
@@ -756,6 +761,51 @@ fn is_exact_zero_divide_pc_difference(
         })
 }
 
+/// The corpus stacks too low a PC for most address errors. A 68000 stacks the
+/// one its microcode has reached, 2 or 4 bytes further on. A jump to an odd
+/// address stacks a PC within the jump, and `BSR` the odd target. fx68k and the `SingleStepTests/m68000` corpus, both made
+/// from the microcode, agree on it, and the loader of European Demos (Atari ST,
+/// 1991) needs it. Drop that difference from an address-error frame, and say
+/// whether there was one, so that the rest of the row is still compared.
+fn take_address_error_pc_difference(
+    mismatches: &mut Vec<Mismatch>,
+    memory: &SparseMem,
+    initial: &Value,
+    final_state: &Value,
+    is_instruction_fetch: bool,
+) -> bool {
+    let frame = final_state["ssp"].as_u64().unwrap() as u32;
+    let vector = u32::from(memory.read_word(12)) << 16 | u32::from(memory.read_word(14));
+    if final_state["pc"].as_u64().unwrap() as u32 != vector {
+        return false;
+    }
+    let long = |offset: u32, byte: &dyn Fn(u32) -> Option<u8>| {
+        (offset..offset + 4).try_fold(0u32, |value, offset| {
+            Some(value << 8 | u32::from(byte(frame.wrapping_add(offset) & MASK_24)?))
+        })
+    };
+    let ours = |offset| long(offset, &|address| Some(memory.read_byte(address)));
+    let theirs = |offset| long(offset, &|address| fixture_ram_byte(final_state, address));
+    let (Some(our_pc), Some(their_pc)) = (ours(10), theirs(10)) else {
+        return false;
+    };
+    let start = initial["pc"].as_u64().unwrap() as u32;
+    let expected = if is_instruction_fetch {
+        matches!(our_pc.wrapping_sub(start), 2 | 4 | 6) || Some(our_pc) == ours(2)
+    } else {
+        matches!(our_pc.wrapping_sub(their_pc), 2 | 4)
+    };
+    if !expected || our_pc == their_pc {
+        return false;
+    }
+    mismatches.retain(|mismatch| {
+        !(10..14).any(|offset| {
+            mismatch.field == format!("mem[${:06X}]", frame.wrapping_add(offset) & MASK_24)
+        })
+    });
+    true
+}
+
 fn is_exact_instruction_fetch_ae_in_difference(
     mismatches: &[Mismatch],
     memory: &SparseMem,
@@ -793,6 +843,7 @@ fn run_fixture(path: &Path) -> Result<FixtureResult, String> {
     let mut accepted_instruction_fetch_ae_in = 0;
     let mut accepted_instruction_fetch_ae_in_by_kind = [0; 8];
     let mut accepted_zero_divide_pc = 0;
+    let mut accepted_address_error_pc = 0;
     let mut compatibility_fingerprint = CompatibilityFingerprint::default();
     let mut skipped = 0;
     let mut first_fail: Option<(String, Vec<Mismatch>)> = None;
@@ -830,7 +881,14 @@ fn run_fixture(path: &Path) -> Result<FixtureResult, String> {
             continue;
         }
 
-        let mismatches = compare_final(&cpu, &mem, final_state);
+        let mut mismatches = compare_final(&cpu, &mem, final_state);
+        let address_error_pc = take_address_error_pc_difference(
+            &mut mismatches,
+            &mem,
+            initial,
+            final_state,
+            instruction_fetch_address_error.is_some(),
+        );
         match pc_relative_address_error {
             Some(kind) if is_exact_pc_relative_ae_fc_difference(&mismatches, &mem, final_state) => {
                 match kind {
@@ -878,6 +936,7 @@ fn run_fixture(path: &Path) -> Result<FixtureResult, String> {
                 ));
             }
             _ if instruction_fetch_address_error.is_some() && mismatches.is_empty() => {}
+            _ if mismatches.is_empty() && address_error_pc => accepted_address_error_pc += 1,
             _ if mismatches.is_empty() => passed += 1,
             _ if is_exact_zero_divide_pc_difference(&mismatches, &mem, initial, final_state) => {
                 accepted_zero_divide_pc += 1;
@@ -896,6 +955,7 @@ fn run_fixture(path: &Path) -> Result<FixtureResult, String> {
         accepted_instruction_fetch_ae_in,
         accepted_instruction_fetch_ae_in_by_kind,
         accepted_zero_divide_pc,
+        accepted_address_error_pc,
         compatibility_fingerprint,
         skipped,
         first_fail,
@@ -991,6 +1051,7 @@ fn harte_smoke() {
     let mut total_accepted = 0;
     let mut total_accepted_instruction_fetch_ae_in = 0;
     let mut total_accepted_zero_divide_pc = 0;
+    let mut total_accepted_address_error_pc = 0;
     let mut total_tests = 0;
     let mut fail_count = 0;
 
@@ -1003,6 +1064,7 @@ fn harte_smoke() {
         total_accepted += r.accepted_pc_relative_ae();
         total_accepted_instruction_fetch_ae_in += r.accepted_instruction_fetch_ae_in;
         total_accepted_zero_divide_pc += r.accepted_zero_divide_pc;
+        total_accepted_address_error_pc += r.accepted_address_error_pc;
         total_tests += r.total;
         if r.successful() != r.total {
             fail_count += 1;
@@ -1013,7 +1075,8 @@ fn harte_smoke() {
     let successful = total_passed
         + total_accepted
         + total_accepted_instruction_fetch_ae_in
-        + total_accepted_zero_divide_pc;
+        + total_accepted_zero_divide_pc
+        + total_accepted_address_error_pc;
     let rate = (successful as f64 / total_tests as f64) * 100.0;
     println!(
         "SMOKE TOTAL: {}/{} ({:.1}%) — {} opcodes with failures",
@@ -1076,6 +1139,7 @@ fn harte_full_sweep() {
     let mut total_accepted_pc_indexed_ae = 0usize;
     let mut total_accepted_instruction_fetch_ae_in = 0usize;
     let mut total_accepted_zero_divide_pc = 0usize;
+    let mut total_accepted_address_error_pc = 0usize;
     let mut total_accepted_instruction_fetch_ae_in_by_kind = [0usize; 8];
     let mut compatibility_fingerprint = CompatibilityFingerprint::default();
     let mut total_tests = 0usize;
@@ -1093,6 +1157,7 @@ fn harte_full_sweep() {
         total_accepted_pc_indexed_ae += r.accepted_pc_indexed_ae;
         total_accepted_instruction_fetch_ae_in += r.accepted_instruction_fetch_ae_in;
         total_accepted_zero_divide_pc += r.accepted_zero_divide_pc;
+        total_accepted_address_error_pc += r.accepted_address_error_pc;
         for (total, fixture) in total_accepted_instruction_fetch_ae_in_by_kind
             .iter_mut()
             .zip(r.accepted_instruction_fetch_ae_in_by_kind)
@@ -1115,10 +1180,12 @@ fn harte_full_sweep() {
     let successful = total_passed
         + total_accepted
         + total_accepted_instruction_fetch_ae_in
-        + total_accepted_zero_divide_pc;
+        + total_accepted_zero_divide_pc
+        + total_accepted_address_error_pc;
     let rate = (successful as f64 / total_tests as f64) * 100.0;
     println!("FULL TOTAL: {}/{} ({:.2}%)", successful, total_tests, rate);
     println!("  exact agreements: {}", total_passed);
+    println!("  accepted address-error PC divergences: {total_accepted_address_error_pc}");
     println!(
         "  accepted PC-relative AE FC divergences: {} (d16,PC {}, d8,PC,Xn {})",
         total_accepted, total_accepted_pc_displacement_ae, total_accepted_pc_indexed_ae
@@ -1167,6 +1234,10 @@ fn harte_full_sweep() {
     assert_eq!(
         total_accepted_zero_divide_pc, EXPECTED_ZERO_DIVIDE_PC_DIVERGENCES,
         "divide-by-zero PC divergences changed"
+    );
+    assert_eq!(
+        total_accepted_address_error_pc, EXPECTED_ADDRESS_ERROR_PC_DIVERGENCES,
+        "address-error PC divergences changed"
     );
     assert_eq!(
         total_accepted, EXPECTED_PC_RELATIVE_AE_DIVERGENCES,
@@ -1226,6 +1297,7 @@ fn harte_focus_remaining() {
     let mut total_accepted = 0usize;
     let mut total_accepted_instruction_fetch_ae_in = 0usize;
     let mut total_accepted_zero_divide_pc = 0usize;
+    let mut total_accepted_address_error_pc = 0usize;
     let mut total_tests = 0usize;
     let mut fail_count = 0usize;
     let mut total_skipped = 0usize;
@@ -1239,6 +1311,7 @@ fn harte_focus_remaining() {
         total_accepted += r.accepted_pc_relative_ae();
         total_accepted_instruction_fetch_ae_in += r.accepted_instruction_fetch_ae_in;
         total_accepted_zero_divide_pc += r.accepted_zero_divide_pc;
+        total_accepted_address_error_pc += r.accepted_address_error_pc;
         total_tests += r.total;
         total_skipped += r.skipped;
         if r.successful() != r.total {
@@ -1250,7 +1323,8 @@ fn harte_focus_remaining() {
     let successful = total_passed
         + total_accepted
         + total_accepted_instruction_fetch_ae_in
-        + total_accepted_zero_divide_pc;
+        + total_accepted_zero_divide_pc
+        + total_accepted_address_error_pc;
     let rate = (successful as f64 / total_tests as f64) * 100.0;
     println!(
         "FOCUS TOTAL: {}/{} ({:.2}%) — {} opcodes with failures",

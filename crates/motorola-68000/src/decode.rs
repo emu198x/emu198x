@@ -215,6 +215,17 @@ impl Cpu68000 {
                 0
             });
 
+        // The groups below assume a valid opcode, and would run many invalid
+        // ones as their neighbours. The later CPUs' own opcodes and modes go
+        // through the variant hook, so they are not held to these rules.
+        if self.mc68000_timing()
+            && !self.mc68010_timing()
+            && crate::legality::is_illegal_on_68000(opcode)
+        {
+            self.begin_group1_exception(4, self.instr_start_pc);
+            return;
+        }
+
         // --- MOVE.b/w/l (0x1xxx, 0x2xxx, 0x3xxx) ---
         // Top 2 bits = 00, next 2 bits encode size (non-zero)
         if (opcode & 0xC000) == 0 && (opcode & 0x3000) != 0 {

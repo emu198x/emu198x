@@ -176,6 +176,28 @@ fn untrapped(opcodes: impl Iterator<Item = u16>) -> Vec<String> {
     failures
 }
 
+/// The whole opcode space, checked against the spec in both directions.
+/// EXTB.L ($49C0-$49C7) is in the disassembler's table but came with the
+/// 68020. fx68k, built from the 68000's microcode, gives the same answers.
+#[test]
+fn exactly_the_opcodes_outside_the_spec_are_illegal() {
+    let failures = untrapped(0..=0xFFFF);
+    assert!(
+        failures.is_empty(),
+        "{} opcodes did not trap:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+    let illegal: Vec<u16> = (0..0xA000)
+        .chain(0xB000..0xF000)
+        .filter(|&opcode| execute(opcode) == (handler(4), CODE))
+        .collect();
+    assert_eq!(illegal.len(), 11_529);
+    for opcode in 0x49C0..=0x49C7 {
+        assert!(illegal.contains(&opcode), "EXTB.L ${opcode:04X}");
+    }
+}
+
 /// ILLEGAL ($4AFC) shares TAS's opcode row, as do TAS's invalid
 /// destinations: An, PC-relative and immediate.
 #[test]

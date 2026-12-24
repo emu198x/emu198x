@@ -17,6 +17,10 @@
 //! `we` events with the core's internal rejected-transfer observation, then
 //! reports exception-frame and final-state agreement separately.
 //!
+//! The stacked PC agrees on 54,668 of the 55,606 address errors. The other 938
+//! are `DBcc` and indexed `MOVEM` loads, where fx68k, also built from the
+//! 68000's microcode, stacks a PC 2 and 4 bytes lower. The core follows fx68k.
+//!
 //! None of the tests compares ordered normal bus transactions. The focused
 //! sweep does not compare the no-AS event's data-bus value or claim external
 //! address-strobe timing.
@@ -52,7 +56,7 @@ const EXPECTED_WRITE_ADDRESS_ERROR_ROWS: usize = 2_446;
 const EXPECTED_ADDRESS_ERROR_ACCESS_INFORMATION_MATCHES: usize = 55_486;
 const EXPECTED_ADDRESS_ERROR_IR_MATCHES: usize = 55_486;
 const EXPECTED_ADDRESS_ERROR_SR_MATCHES: usize = 55_354;
-const EXPECTED_ADDRESS_ERROR_PC_MATCHES: usize = 17_689;
+const EXPECTED_ADDRESS_ERROR_PC_MATCHES: usize = 54_668;
 const EXPECTED_DIVERGENT_GROUP_ROWS: usize = 14_304;
 const EXPECTED_TRACED_STOP_ROWS: usize = 598;
 const EXPECTED_AGREEMENT_ROWS: usize = 241_992;
@@ -682,15 +686,13 @@ impl PreparedFrameDifferences {
         program_counter: true,
         ..Self::NONE
     };
-    const STATUS_REGISTER_AND_PROGRAM_COUNTER: Self = Self {
+    const STATUS_REGISTER: Self = Self {
         status_register: true,
-        program_counter: true,
         ..Self::NONE
     };
-    const ACCESS_INFORMATION_INSTRUCTION_REGISTER_AND_PROGRAM_COUNTER: Self = Self {
+    const ACCESS_INFORMATION_AND_INSTRUCTION_REGISTER: Self = Self {
         access_information: true,
         instruction_register: true,
-        program_counter: true,
         ..Self::NONE
     };
 
@@ -1406,10 +1408,10 @@ fn run_sweep(mode: SweepMode) {
 enum AddressErrorOutcome {
     CompleteAgreement,
     FrameProgramCounterOnly,
-    FrameProgramCounterAndAddressRegister,
+    AddressRegister,
     FrameProgramCounterAndDataRegister,
-    FrameStatusRegisterAndProgramCounter,
-    FrameAccessInformationInstructionRegisterAndProgramCounter,
+    StatusRegister,
+    AccessInformationAndInstructionRegister,
 }
 
 impl AddressErrorOutcome {
@@ -1417,10 +1419,10 @@ impl AddressErrorOutcome {
         match self {
             Self::CompleteAgreement => 0,
             Self::FrameProgramCounterOnly => 1,
-            Self::FrameProgramCounterAndAddressRegister => 2,
+            Self::AddressRegister => 2,
             Self::FrameProgramCounterAndDataRegister => 3,
-            Self::FrameStatusRegisterAndProgramCounter => 4,
-            Self::FrameAccessInformationInstructionRegisterAndProgramCounter => 5,
+            Self::StatusRegister => 4,
+            Self::AccessInformationAndInstructionRegister => 5,
         }
     }
 }
@@ -1447,25 +1449,23 @@ fn classify_address_error_outcome(
         {
             Ok(AddressErrorOutcome::FrameProgramCounterOnly)
         }
-        PreparedFrameDifferences::PROGRAM_COUNTER
-            if final_differences.is_one_address_register_only() =>
-        {
-            Ok(AddressErrorOutcome::FrameProgramCounterAndAddressRegister)
+        PreparedFrameDifferences::NONE if final_differences.is_one_address_register_only() => {
+            Ok(AddressErrorOutcome::AddressRegister)
         }
         PreparedFrameDifferences::PROGRAM_COUNTER
             if final_differences.is_one_data_register_only() =>
         {
             Ok(AddressErrorOutcome::FrameProgramCounterAndDataRegister)
         }
-        PreparedFrameDifferences::STATUS_REGISTER_AND_PROGRAM_COUNTER
+        PreparedFrameDifferences::STATUS_REGISTER
             if final_differences == SelectedFinalDifferences::STATUS_REGISTER_ONLY =>
         {
-            Ok(AddressErrorOutcome::FrameStatusRegisterAndProgramCounter)
+            Ok(AddressErrorOutcome::StatusRegister)
         }
-        PreparedFrameDifferences::ACCESS_INFORMATION_INSTRUCTION_REGISTER_AND_PROGRAM_COUNTER
+        PreparedFrameDifferences::ACCESS_INFORMATION_AND_INSTRUCTION_REGISTER
             if final_differences == SelectedFinalDifferences::NONE =>
         {
-            Ok(AddressErrorOutcome::FrameAccessInformationInstructionRegisterAndProgramCounter)
+            Ok(AddressErrorOutcome::AccessInformationAndInstructionRegister)
         }
         _ => Err(format!(
             "unclassified address-error outcome: prepared={prepared:?} final={final_differences:?}"
@@ -1477,10 +1477,10 @@ fn classify_address_error_outcome(
 struct AddressErrorOutcomeCounts {
     complete_agreement: usize,
     frame_program_counter_only: usize,
-    frame_program_counter_and_address_register: usize,
+    address_register: usize,
     frame_program_counter_and_data_register: usize,
-    frame_status_register_and_program_counter: usize,
-    frame_access_information_instruction_register_and_program_counter: usize,
+    status_register: usize,
+    access_information_and_instruction_register: usize,
 }
 
 impl AddressErrorOutcomeCounts {
@@ -1490,17 +1490,17 @@ impl AddressErrorOutcomeCounts {
             AddressErrorOutcome::FrameProgramCounterOnly => {
                 self.frame_program_counter_only += 1;
             }
-            AddressErrorOutcome::FrameProgramCounterAndAddressRegister => {
-                self.frame_program_counter_and_address_register += 1;
+            AddressErrorOutcome::AddressRegister => {
+                self.address_register += 1;
             }
             AddressErrorOutcome::FrameProgramCounterAndDataRegister => {
                 self.frame_program_counter_and_data_register += 1;
             }
-            AddressErrorOutcome::FrameStatusRegisterAndProgramCounter => {
-                self.frame_status_register_and_program_counter += 1;
+            AddressErrorOutcome::StatusRegister => {
+                self.status_register += 1;
             }
-            AddressErrorOutcome::FrameAccessInformationInstructionRegisterAndProgramCounter => {
-                self.frame_access_information_instruction_register_and_program_counter += 1;
+            AddressErrorOutcome::AccessInformationAndInstructionRegister => {
+                self.access_information_and_instruction_register += 1;
             }
         }
     }
@@ -1508,66 +1508,62 @@ impl AddressErrorOutcomeCounts {
     fn add(&mut self, other: Self) {
         self.complete_agreement += other.complete_agreement;
         self.frame_program_counter_only += other.frame_program_counter_only;
-        self.frame_program_counter_and_address_register +=
-            other.frame_program_counter_and_address_register;
+        self.address_register += other.address_register;
         self.frame_program_counter_and_data_register +=
             other.frame_program_counter_and_data_register;
-        self.frame_status_register_and_program_counter +=
-            other.frame_status_register_and_program_counter;
-        self.frame_access_information_instruction_register_and_program_counter +=
-            other.frame_access_information_instruction_register_and_program_counter;
+        self.status_register += other.status_register;
+        self.access_information_and_instruction_register +=
+            other.access_information_and_instruction_register;
     }
 
     const fn total(self) -> usize {
         self.complete_agreement
             + self.frame_program_counter_only
-            + self.frame_program_counter_and_address_register
+            + self.address_register
             + self.frame_program_counter_and_data_register
-            + self.frame_status_register_and_program_counter
-            + self.frame_access_information_instruction_register_and_program_counter
+            + self.status_register
+            + self.access_information_and_instruction_register
     }
 }
 
 const EXPECTED_ADDRESS_ERROR_OUTCOMES: AddressErrorOutcomeCounts = AddressErrorOutcomeCounts {
-    complete_agreement: 17_689,
-    frame_program_counter_only: 32_071,
-    frame_program_counter_and_address_register: 4_842,
+    complete_agreement: 49_454,
+    frame_program_counter_only: 306,
+    address_register: 4_842,
     frame_program_counter_and_data_register: 632,
-    frame_status_register_and_program_counter: 252,
-    frame_access_information_instruction_register_and_program_counter: 120,
+    status_register: 252,
+    access_information_and_instruction_register: 120,
 };
 
 const EXPECTED_READ_ADDRESS_ERROR_OUTCOMES: AddressErrorOutcomeCounts = AddressErrorOutcomeCounts {
-    complete_agreement: 17_689,
-    frame_program_counter_only: 30_105,
-    frame_program_counter_and_address_register: 4_734,
+    complete_agreement: 47_488,
+    frame_program_counter_only: 306,
+    address_register: 4_734,
     frame_program_counter_and_data_register: 632,
-    frame_status_register_and_program_counter: 0,
-    frame_access_information_instruction_register_and_program_counter: 0,
+    status_register: 0,
+    access_information_and_instruction_register: 0,
 };
 
 const EXPECTED_WRITE_ADDRESS_ERROR_OUTCOMES: AddressErrorOutcomeCounts =
     AddressErrorOutcomeCounts {
-        complete_agreement: 0,
-        frame_program_counter_only: 1_966,
-        frame_program_counter_and_address_register: 108,
+        complete_agreement: 1_966,
+        frame_program_counter_only: 0,
+        address_register: 108,
         frame_program_counter_and_data_register: 0,
-        frame_status_register_and_program_counter: 252,
-        frame_access_information_instruction_register_and_program_counter: 120,
+        status_register: 252,
+        access_information_and_instruction_register: 120,
     };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ProgramCounterDelta {
     MinusTwo,
     MinusFour,
-    OddTransferTarget,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct ProgramCounterDeltaCounts {
     minus_two: usize,
     minus_four: usize,
-    odd_transfer_target: usize,
 }
 
 impl ProgramCounterDeltaCounts {
@@ -1575,37 +1571,32 @@ impl ProgramCounterDeltaCounts {
         match delta {
             ProgramCounterDelta::MinusTwo => self.minus_two += 1,
             ProgramCounterDelta::MinusFour => self.minus_four += 1,
-            ProgramCounterDelta::OddTransferTarget => self.odd_transfer_target += 1,
         }
     }
 
     fn add(&mut self, other: Self) {
         self.minus_two += other.minus_two;
         self.minus_four += other.minus_four;
-        self.odd_transfer_target += other.odd_transfer_target;
     }
 
     const fn total(self) -> usize {
-        self.minus_two + self.minus_four + self.odd_transfer_target
+        self.minus_two + self.minus_four
     }
 }
 
 const EXPECTED_ADDRESS_ERROR_PC_DELTAS: ProgramCounterDeltaCounts = ProgramCounterDeltaCounts {
-    minus_two: 19_126,
-    minus_four: 12_036,
-    odd_transfer_target: 6_755,
+    minus_two: 632,
+    minus_four: 306,
 };
 const EXPECTED_READ_ADDRESS_ERROR_PC_DELTAS: ProgramCounterDeltaCounts =
     ProgramCounterDeltaCounts {
-        minus_two: 18_296,
-        minus_four: 10_420,
-        odd_transfer_target: 6_755,
+        minus_two: 632,
+        minus_four: 306,
     };
 const EXPECTED_WRITE_ADDRESS_ERROR_PC_DELTAS: ProgramCounterDeltaCounts =
     ProgramCounterDeltaCounts {
-        minus_two: 830,
-        minus_four: 1_616,
-        odd_transfer_target: 0,
+        minus_two: 0,
+        minus_four: 0,
     };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1652,7 +1643,7 @@ impl TaxonomyFingerprint {
 }
 
 const EXPECTED_ADDRESS_ERROR_TAXONOMY_FINGERPRINT: TaxonomyFingerprint =
-    TaxonomyFingerprint(0xEFBD_F3E9_3D42_81CA);
+    TaxonomyFingerprint(0xF77C_1A03_A365_EB77);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum RequestAddressRelation {
@@ -1749,27 +1740,20 @@ impl AddressErrorOutcomeTaxonomy {
                 ));
             }
         };
-        let pc_delta = if outcome == AddressErrorOutcome::CompleteAgreement {
+        let pc_delta = if observation.frame_pc == expected_frame.program_counter {
             None
         } else {
+            // The two microcode-based models differ on these. We follow fx68k.
+            let ir = observation.frame_ir;
+            let is_dbcc = ir & 0xF0F8 == 0x50C8;
+            let is_indexed_movem_load =
+                ir & 0xFF80 == 0x4C80 && (ir & 0x38 == 0x30 || ir & 0x3F == 0x3B);
             let delta = observation
                 .frame_pc
                 .wrapping_sub(expected_frame.program_counter) as i32;
             Some(match delta {
-                -2 => ProgramCounterDelta::MinusTwo,
-                -4 => ProgramCounterDelta::MinusFour,
-                _ if delta & 1 != 0
-                    && access == SourceAddressErrorAccess::Read
-                    && request_relation == RequestAddressRelation::SameAsFrame
-                    && matches!(
-                        observation.function_code,
-                        FunctionCode::UserProgram | FunctionCode::SupervisorProgram
-                    )
-                    && observation.requested_address & 1 != 0
-                    && observation.frame_pc == observation.requested_address.wrapping_sub(4) =>
-                {
-                    ProgramCounterDelta::OddTransferTarget
-                }
+                -2 if is_dbcc => ProgramCounterDelta::MinusTwo,
+                -4 if is_indexed_movem_load => ProgramCounterDelta::MinusFour,
                 _ => return Err(format!("unclassified prepared-PC delta {delta}")),
             })
         };
@@ -1830,7 +1814,6 @@ impl AddressErrorOutcomeTaxonomy {
             None => 0,
             Some(ProgramCounterDelta::MinusTwo) => 1,
             Some(ProgramCounterDelta::MinusFour) => 2,
-            Some(ProgramCounterDelta::OddTransferTarget) => 3,
         });
 
         self.total.record(outcome);
@@ -2320,18 +2303,14 @@ fn run_address_error_sweep() {
         "    complete={} pc-only={} pc+address-register={} pc+data-register={} sr+pc={} access+ir+pc={}",
         taxonomy.total.complete_agreement,
         taxonomy.total.frame_program_counter_only,
-        taxonomy.total.frame_program_counter_and_address_register,
+        taxonomy.total.address_register,
         taxonomy.total.frame_program_counter_and_data_register,
-        taxonomy.total.frame_status_register_and_program_counter,
-        taxonomy
-            .total
-            .frame_access_information_instruction_register_and_program_counter,
+        taxonomy.total.status_register,
+        taxonomy.total.access_information_and_instruction_register,
     );
     println!(
-        "    PC deltas among non-complete rows: -2={} -4={} odd-transfer-target={}",
-        taxonomy.pc_deltas.minus_two,
-        taxonomy.pc_deltas.minus_four,
-        taxonomy.pc_deltas.odd_transfer_target,
+        "    PC deltas among non-complete rows: -2={} -4={}",
+        taxonomy.pc_deltas.minus_two, taxonomy.pc_deltas.minus_four,
     );
     println!(
         "    raw request relation: same-as-frame={} frame-is-request+2={}",
@@ -2386,7 +2365,7 @@ fn run_address_error_sweep() {
         taxonomy.write_pc_deltas,
         EXPECTED_WRITE_ADDRESS_ERROR_PC_DELTAS
     );
-    assert_eq!(taxonomy.pc_deltas.total(), 37_917);
+    assert_eq!(taxonomy.pc_deltas.total(), 938);
     assert_eq!(
         taxonomy.request_relations,
         EXPECTED_ADDRESS_ERROR_REQUEST_RELATIONS
