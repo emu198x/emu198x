@@ -90,10 +90,14 @@ def main():
         options.select = select if manifest == "Cargo.toml" else ["--all-features"]
         wanted = linked(manifest, options)
         metadata = json.loads(
-            cargo("metadata", "--locked", "--format-version", "1", "--manifest-path", manifest)
+            # Every feature: an optional library is left out of the list otherwise.
+            cargo("metadata", "--locked", "--all-features", "--format-version", "1",
+                  "--manifest-path", manifest)
         )
+        unknown = set(wanted)
         for package in metadata["packages"]:
             key = (package["name"], "v" + package["version"])
+            unknown.discard(key)
             ours = package["source"] is None or FAMILY.match(package["name"])
             if key not in wanted or ours:
                 continue
@@ -103,6 +107,8 @@ def main():
                 missing.append(f"{label} {package['repository']}")
             for text in texts:
                 found.setdefault(text, set()).add(label)
+
+        missing += [f"{name} {version} (not in cargo's metadata)" for name, version in unknown]
 
     if missing:
         sys.exit("no licence notice in:\n  " + "\n  ".join(sorted(set(missing))))
