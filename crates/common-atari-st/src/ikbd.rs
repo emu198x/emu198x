@@ -24,7 +24,7 @@
 //!   inquiry, mouse off, and the Y-axis direction.
 //! - Joystick event packets (`$FE`/`$FF` and the stick byte), interrogation
 //!   mode and its inquiry, and joysticks off.
-//! - Pause and resume output (`$13`/`$11`).
+//! - Pause and resume output (`$13`/`$11`). Any other command resumes it too.
 //! - The time-of-day clock: set (`$1B`) and read (`$1C`, answered with `$FC`
 //!   and six BCD bytes), advancing once a second.
 //! - Status inquiries (`$87`–`$9A`), answered with `$F6` and seven bytes.
@@ -163,6 +163,11 @@ impl Ikbd {
     }
 
     fn execute(&mut self, c: &[u8]) {
+        // Any valid command resumes paused output, not only $11 (Sanders, The
+        // Atari Compendium, 1994, IKBD command $11).
+        if matches!(c[0], 0x07..=0x22 | 0x80 | 0x87..=0x9A) {
+            self.paused = false;
+        }
         match c[0] {
             0x80 => {
                 if c[1] == 0x01 {
@@ -196,7 +201,6 @@ impl Ikbd {
             }
             0x0F => self.y_down = false,
             0x10 => self.y_down = true,
-            0x11 => self.paused = false,
             0x12 => self.mouse_mode = MouseMode::Off,
             0x13 => self.paused = true,
             0x14 => self.joystick_mode = JoystickMode::Event,
@@ -381,6 +385,24 @@ fn be16(c: &[u8], offset: usize) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn any_valid_command_resumes_paused_output() {
+        for (command, reply) in [
+            (&[0x11][..], &[][..]),
+            (&[0x12], &[]),
+            (&[0x16], &[0xFD, 0, 0]),
+        ] {
+            let mut ikbd = Ikbd::new(8_000_000);
+            ikbd.receive(0x13);
+            ikbd.key(0x10, true);
+            assert!(drain(&mut ikbd).is_empty(), "paused");
+            ikbd.receive(0x55);
+            assert!(drain(&mut ikbd).is_empty(), "$55 is not a command");
+            command.iter().for_each(|&byte| ikbd.receive(byte));
+            assert_eq!(drain(&mut ikbd), [&[0x10], reply].concat(), "{command:?}");
+        }
+    }
 
     fn drain(ikbd: &mut Ikbd) -> Vec<u8> {
         std::iter::from_fn(|| ikbd.next_output()).collect()
