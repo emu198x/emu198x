@@ -1143,7 +1143,8 @@ fn ordinary_data_read_bus_error_still_selects_vector_2_and_builds_group0_frame()
     assert_eq!(mem.read_word(0x07F8), 0x3039);
     assert_eq!(mem.read_word(0x07FA), 0x2700);
     assert_eq!(mem.read_word(0x07FC), 0x0000);
-    assert_eq!(mem.read_word(0x07FE), 0x0100);
+    // Past the instruction, so that a handler's RTE steps over it.
+    assert_eq!(mem.read_word(0x07FE), 0x0106);
 }
 
 #[test]
