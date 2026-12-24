@@ -644,3 +644,57 @@ fn read_loop_cycles(address: u16) -> u64 {
 fn the_mfp_answers_four_cycles_later_than_ram() {
     assert_eq!(read_loop_cycles(0xFA09), read_loop_cycles(0x0100) + 4);
 }
+
+/// How late, in cycles, the handler for `vector` starts each time a program
+/// waits for it with `STOP`, from the first of the latest onwards.
+fn blank_interrupt_delays(vector: u32, mask: u8) -> Vec<u16> {
+    const HANDLER: u32 = 0xFC_0020;
+    let mut rom = loop_rom();
+    // loop: stop #mask; bra.s loop
+    rom[8..14].copy_from_slice(&[0x4E, 0x72, mask, 0x00, 0x60, 0xFA]);
+    rom[0x20..0x22].copy_from_slice(&[0x4E, 0x73]); // rte
+    let mut machine =
+        AtariSt::new(Model::St520, VideoStandard::Pal, Monitor::Colour, rom).expect("192 KB ROM");
+    for vector in [0x68, 0x70] {
+        for (address, byte) in (vector..).zip(HANDLER.to_be_bytes()) {
+            machine.poke(address, byte);
+        }
+    }
+    let mut entries = Vec::new();
+    let mut starts = 0;
+    while entries.len() < 16 {
+        machine.tick();
+        let cpu = &machine.cpu;
+        if cpu.instruction_starts != starts {
+            starts = cpu.instruction_starts;
+            let (line, cycle) = machine.glue.position();
+            // Line 0 has both interrupts, so the line one skips it.
+            if cpu.instr_start_pc == HANDLER && (line == 0) == (vector == 0x70) {
+                entries.push(cycle);
+            }
+        }
+    }
+    let earliest = *entries.iter().min().expect("entries");
+    let mut delays: Vec<u16> = entries.iter().map(|entry| entry - earliest).collect();
+    let first = delays.iter().position(|&cycles| cycles == 8).expect("8");
+    delays.drain(..first);
+    delays.truncate(10);
+    delays
+}
+
+/// The 68000 waits for its E clock before it takes a blank interrupt, and
+/// neither a line nor a frame is a whole number of E cycles. On a real ST the
+/// delay after a `STOP` repeats 8, 0, 4, 0, 4 (atari-forum.com, post 78364):
+/// the vertical blank's order here. The horizontal blank's delays are the same
+/// five in the order a 512-cycle line gives.
+#[test]
+fn blank_interrupts_wait_for_the_e_clock() {
+    assert_eq!(
+        blank_interrupt_delays(0x70, 0x23),
+        [8, 0, 4, 0, 4, 8, 0, 4, 0, 4]
+    );
+    assert_eq!(
+        blank_interrupt_delays(0x68, 0x21),
+        [8, 4, 4, 0, 0, 8, 4, 4, 0, 0]
+    );
+}

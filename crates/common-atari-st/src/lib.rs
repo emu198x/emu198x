@@ -72,12 +72,17 @@
 //! place them two cycles off the rhythm with an `EXG` before the write, and the
 //! result differs on hardware: Troed of SYNC's WSDETECT (2015) relies on it.
 //!
+//! The horizontal and vertical blank interrupts have no vector of their own, so
+//! the GLUE answers with VPA and the 68000 waits for its E clock, which runs at
+//! a tenth of the CPU clock and never stops (MC68000 data sheet, "Enable"). The
+//! acknowledge takes 9 to 18 cycles instead of 4, so the handler starts up to
+//! 8 cycles later on some lines and frames than on others. E can start in any
+//! phase at power-on; here it is always the same one.
+//!
 //! # Not modelled
 //!
 //! - The extra wait states of the 6800-style ACIA accesses, and the four the
 //!   DMA registers add. ACIA and DMA accesses follow the four-cycle rule only.
-//! - The wait for the 68000's E clock when it acknowledges a horizontal or
-//!   vertical blank interrupt, which has no vector of its own.
 //! - The CPU cycles DMA bursts steal.
 //! - What the Shifter does with a line whose length is not a multiple of four
 //!   words. Hardware can carry the spare words into the next line and shift its
@@ -147,6 +152,10 @@ const IKBD_SCAN_CYCLES: u32 = 80_000;
 const MFP_WAIT_CYCLES: u8 = 4;
 /// The CPU cycle counter's mask for the four-cycle bus rhythm.
 const BUS_PHASE: u64 = 3;
+/// CPU cycles in one cycle of the 68000's E clock.
+const E_CLOCK_CYCLES: u64 = 10;
+/// The fewest cycles an autovectored acknowledge takes, counted from zero.
+const AUTOVECTOR_LEAST: u8 = 8;
 
 /// An ST model.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -808,6 +817,16 @@ impl AtariSt {
         let is_mfp =
             matches!(addr & 0x00FF_FFFF, 0xFF_FA00..=0xFF_FA3F) && fc != FunctionCode::InterruptAck;
         let least = if is_mfp { 3 + MFP_WAIT_CYCLES } else { 3 };
+        if fc == FunctionCode::InterruptAck && interrupt_acknowledge_level(addr) != 6 {
+            // An autovector waits for the E clock and nothing else.
+            self.cpu.bus_status =
+                if cycle_count >= AUTOVECTOR_LEAST && self.cycle.is_multiple_of(E_CLOCK_CYCLES) {
+                    self.acknowledge(interrupt_acknowledge_level(addr))
+                } else {
+                    BusStatus::Wait
+                };
+            return;
+        }
         if cycle_count < least || (self.cycle & BUS_PHASE != BUS_PHASE && !glue_write) {
             self.cpu.bus_status = BusStatus::Wait;
             return;
