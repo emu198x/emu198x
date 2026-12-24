@@ -37,3 +37,7 @@ listed save must not. Run the board baseline test with
 `EMU198X_SAMPLE_POINT_CAPTURE` set to print the line for a changed save.
 
 Re-captured: `atari-1040st-ntsc-colour` (final, restored-final, state); `atari-1040st-ntsc-mono` (final, restored-final, state); `atari-1040st-pal-colour` (final, restored-final, state); `atari-1040st-pal-mono` (final, restored-final, state); `atari-520st-ntsc-colour` (final, restored-final, state); `atari-520st-ntsc-mono` (final, restored-final, state); `atari-520st-pal-colour` (final, restored-final, state); `atari-520st-pal-mono` (final, restored-final, state).
+
+They were captured again for the YM2149's extra cycle on each access, which
+moves the CPU within the frame. With that cycle switched off, all 24 lines
+match their previous values.

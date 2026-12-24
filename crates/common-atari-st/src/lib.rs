@@ -71,6 +71,7 @@
 //! Writes to the GLUE's sync and resolution registers do not wait. Programs
 //! place them two cycles off the rhythm with an `EXG` before the write, and the
 //! result differs on hardware: Troed of SYNC's WSDETECT (2015) relies on it.
+//! The YM2149 does not wait either, but takes one cycle longer to answer.
 //!
 //! The horizontal and vertical blank interrupts have no vector of their own, so
 //! the GLUE answers with VPA and the 68000 waits for its E clock, which runs at
@@ -150,6 +151,10 @@ const IKBD_SCAN_CYCLES: u32 = 80_000;
 /// of Dark Side of the Spoon decrypts itself with the video counter, and only
 /// this figure gives real code.
 const MFP_WAIT_CYCLES: u8 = 4;
+/// How many more CPU cycles than RAM the YM2149 takes to answer. The full-screen
+/// loop of Dark Side of the Spoon (1991) has a `MOVE.L` and a `MOVEP.L` to it on
+/// every other line, and lasts 512 cycles a line only with this figure.
+const PSG_WAIT_CYCLES: u8 = 1;
 /// The CPU cycle counter's mask for the four-cycle bus rhythm.
 const BUS_PHASE: u64 = 3;
 /// CPU cycles in one cycle of the 68000's E clock.
@@ -819,7 +824,16 @@ impl AtariSt {
         let glue_write = !is_read && matches!(addr & 0x00FF_FFFE, 0xFF_820A | 0xFF_8260);
         let is_mfp =
             matches!(addr & 0x00FF_FFFF, 0xFF_FA00..=0xFF_FA3F) && fc != FunctionCode::InterruptAck;
-        let least = if is_mfp { 3 + MFP_WAIT_CYCLES } else { 3 };
+        // Nor does the sound chip, which takes a cycle longer to answer.
+        let is_psg =
+            matches!(addr & 0x00FF_FFFF, 0xFF_8800..=0xFF_88FF) && fc != FunctionCode::InterruptAck;
+        let least = if is_mfp {
+            3 + MFP_WAIT_CYCLES
+        } else if is_psg {
+            3 + PSG_WAIT_CYCLES
+        } else {
+            3
+        };
         if fc == FunctionCode::InterruptAck && interrupt_acknowledge_level(addr) != 6 {
             // An autovector waits for the E clock and nothing else.
             self.cpu.bus_status =
@@ -830,7 +844,7 @@ impl AtariSt {
                 };
             return;
         }
-        if cycle_count < least || (self.cycle & BUS_PHASE != BUS_PHASE && !glue_write) {
+        if cycle_count < least || (self.cycle & BUS_PHASE != BUS_PHASE && !glue_write && !is_psg) {
             self.cpu.bus_status = BusStatus::Wait;
             return;
         }
@@ -874,8 +888,8 @@ impl AtariSt {
     fn read(&mut self, address: u32, is_word: bool, supervisor: bool) -> Option<u16> {
         let even = address & !1;
         let word = match address {
-            0x00_0000..=0x00_0007 => self.rom_word(even)?,
-            0x00_0008..=0x3F_FFFF => {
+            0x00_0000..=0x00_0007 if supervisor => self.rom_word(even)?,
+            0x00_0000..=0x3F_FFFF => {
                 if address < 0x800 && !supervisor {
                     return None;
                 }

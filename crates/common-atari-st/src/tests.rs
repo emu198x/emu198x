@@ -84,6 +84,8 @@ fn supervisor_io_and_bus_errors_follow_the_stf_map() {
     assert_eq!(machine.read(0xFF_8A00, true, true), None, "no blitter");
     assert_eq!(machine.read(0xFF_8240, true, false), None, "user I/O");
     assert_eq!(machine.read(0x400, true, false), None, "user low RAM");
+    // The loader of European Demos (1991) relies on this one.
+    assert_eq!(machine.read(0, true, false), None, "user reset vector");
     assert_eq!(
         machine.read(0xFA_0000, true, false),
         Some(0xFFFF),
@@ -648,10 +650,13 @@ fn wsdetect_finds_each_wakestate() {
     }
 }
 
-/// The CPU cycles one pass of `move.b address.w,d0; bra.s` takes.
-fn read_loop_cycles(address: u16) -> u64 {
+const MOVE_B: u8 = 0x10;
+const MOVE_L: u8 = 0x20;
+
+/// The CPU cycles one pass of `move address.w,d0; bra.s` takes.
+fn read_loop_cycles(size: u8, address: u16) -> u64 {
     let mut rom = loop_rom();
-    rom[8..14].copy_from_slice(&[0x10, 0x38, (address >> 8) as u8, address as u8, 0x60, 0xFA]);
+    rom[8..14].copy_from_slice(&[size, 0x38, (address >> 8) as u8, address as u8, 0x60, 0xFA]);
     let mut machine =
         AtariSt::new(Model::St520, VideoStandard::Pal, Monitor::Colour, rom).expect("192 KB ROM");
     let mut passes = Vec::new();
@@ -673,7 +678,23 @@ fn read_loop_cycles(address: u16) -> u64 {
 /// video counter while they read the MFP. Only four extra cycles give code.
 #[test]
 fn the_mfp_answers_four_cycles_later_than_ram() {
-    assert_eq!(read_loop_cycles(0xFA09), read_loop_cycles(0x0100) + 4);
+    assert_eq!(
+        read_loop_cycles(MOVE_B, 0xFA09),
+        read_loop_cycles(MOVE_B, 0x0100) + 4
+    );
+}
+
+/// The sound chip takes one cycle longer than RAM for each access, and the
+/// next instruction waits for the four-cycle rhythm. So a long access costs no
+/// more than a byte, which the full-screen loop of Dark Side of the Spoon needs.
+#[test]
+fn the_sound_chip_answers_one_cycle_later_than_ram() {
+    for size in [MOVE_B, MOVE_L] {
+        assert_eq!(
+            read_loop_cycles(size, 0x8800),
+            read_loop_cycles(size, 0x0100) + 4
+        );
+    }
 }
 
 /// How late, in cycles, the handler for `vector` starts each time a program
