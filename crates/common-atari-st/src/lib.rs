@@ -994,6 +994,9 @@ impl AtariSt {
         }
         match offset {
             0x260 => Some(self.shifter.read_resolution()),
+            // Games set the screen base with one long write to $FF8200, so the
+            // even bytes beside it must not fault (Robocop 3, Sabotage).
+            0x200 | 0x202 => Some(0xFF),
             0x261 | 0x20B | 0x20D | 0x20F | 0x60F | 0x262..=0x27F => Some(0xFF),
             _ => None,
         }

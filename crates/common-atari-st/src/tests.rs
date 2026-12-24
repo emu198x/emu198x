@@ -115,6 +115,15 @@ fn supervisor_io_and_bus_errors_follow_the_stf_map() {
         .write(0xFF_8201, false, 0x12, true)
         .expect("video base high");
     assert_eq!(machine.read(0xFF_8201, false, true), Some(0x12));
+    // One long write to $FF8200 sets the whole screen base (Robocop 3).
+    machine
+        .write(0xFF_8200, true, 0x0007, true)
+        .expect("video base, high word");
+    machine
+        .write(0xFF_8202, true, 0x0080, true)
+        .expect("video base, middle word");
+    assert_eq!(machine.read(0xFF_8201, false, true), Some(0x07));
+    assert_eq!(machine.read(0xFF_8203, false, true), Some(0x80));
     machine
         .write(0xFF_8260, false, 0x01, true)
         .expect("resolution");
