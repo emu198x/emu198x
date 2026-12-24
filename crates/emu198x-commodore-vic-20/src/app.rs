@@ -1,15 +1,17 @@
 //! The Commodore VIC-20 as a [`MachineApp`]: its flags, runtime, and report fields.
 
 use emu198x_runtime_commodore_vic_20::{
-    BASIC_FIRMWARE_ID, CHAR_FIRMWARE_ID, KERNAL_FIRMWARE_ID, Model, Vic20RamExpansion,
-    Vic20Runtime, Vic20SessionQueryProvider,
+    BASIC_FIRMWARE_ID, CHAR_FIRMWARE_ID, DRIVE_1541_FIRMWARE_ID, KERNAL_FIRMWARE_ID, Model,
+    Vic20RamExpansion, Vic20Runtime, Vic20SessionQueryProvider,
 };
+use emu198x_shell::export::write_new_file;
 use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
 use emu198x_shell::{
-    FirmwareOverrides, HeadlessSession, MediaKind, build_variant, build_variant_or_blank,
+    ControlCommand, FirmwareOverrides, HeadlessSession, MachineCore, MediaImage, MediaKind,
+    MediaSet, MediaTransportAction, MediaTransportCommand, build_variant, build_variant_or_blank,
 };
 use serde_json::{Map, Value};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// The machine configuration the flags build up.
 #[derive(Debug, PartialEq, Eq)]
@@ -21,6 +23,16 @@ pub struct Vic20 {
     pub prg: Option<PathBuf>,
     /// `--prg-sys`: launch the program with SYS (machine code) instead of RUN.
     pub prg_sys: bool,
+    /// `--tape PATH`: a TAP image in the Datasette.
+    pub tape: Option<PathBuf>,
+    /// `--start-tape`: press PLAY at startup.
+    pub start_tape: bool,
+    /// `--disk PATH`: a D64 or G64 image in drive 8.
+    pub disk: Option<PathBuf>,
+    /// `--save-tape PATH`: record on a blank tape and write it after the run.
+    pub save_tape: Option<PathBuf>,
+    /// `--save-disk PATH`: make `--disk` writable and write it after the run.
+    pub save_disk: Option<PathBuf>,
     /// `--esp-at-tcp`: attach an ESP-AT modem with a real TCP bridge.
     pub esp_at_tcp: bool,
 }
@@ -33,6 +45,11 @@ impl Default for Vic20 {
             ram_expansion: Vic20RamExpansion::NONE,
             prg: None,
             prg_sys: false,
+            tape: None,
+            start_tape: false,
+            disk: None,
+            save_tape: None,
+            save_disk: None,
             esp_at_tcp: false,
         }
     }
@@ -40,7 +57,18 @@ impl Default for Vic20 {
 
 impl Vic20 {
     fn configure_runtime(&self, mut runtime: Vic20Runtime) -> Result<Vic20Runtime, LaunchError> {
+        self.check_media_flags()?;
+        if runtime.machine().is_some()
+            && runtime.drive8().is_none()
+            && self.firmware.dir.is_none()
+            && let Some(rom) = c64_folder_dos_rom()
+        {
+            runtime
+                .attach_drive_1541(rom)
+                .map_err(|err| LaunchError::Run(err.to_string()))?;
+        }
         runtime.set_ram_expansion(self.ram_expansion);
+        self.insert_media(&mut runtime)?;
         if self.esp_at_tcp {
             let cycles_per_bit = match self.model {
                 Model::Vic20Pal => 115,
@@ -66,6 +94,65 @@ impl Vic20 {
         }
         Ok(runtime)
     }
+
+    /// Refuse media flags that contradict each other.
+    fn check_media_flags(&self) -> Result<(), LaunchError> {
+        let usage = |message: &str| Err(LaunchError::Usage(message.to_owned()));
+        if self.start_tape && self.tape.is_none() {
+            return usage("--start-tape requires --tape PATH");
+        }
+        if self.save_tape.is_some() && self.tape.is_some() {
+            return usage("--save-tape records on a blank tape, so it can't be used with --tape");
+        }
+        if self.save_disk.is_some() && self.disk.is_none() {
+            return usage("--save-disk requires --disk PATH");
+        }
+        Ok(())
+    }
+
+    /// Put the tape and disk in, and press PLAY if asked.
+    fn insert_media(&self, runtime: &mut Vic20Runtime) -> Result<(), LaunchError> {
+        let load = |runtime: &mut Vic20Runtime, image: MediaImage<'_>| {
+            let mut media = MediaSet::new();
+            media.push(image);
+            runtime
+                .load_media(&media)
+                .map_err(|err| LaunchError::Run(err.to_string()))
+        };
+        if let Some(path) = &self.tape {
+            let bytes = read_rom(path, "--tape")?;
+            load(runtime, MediaImage::new("tape-1", MediaKind::Tape, &bytes))?;
+        } else if self.save_tape.is_some() {
+            let blank = MediaImage::new("tape-1", MediaKind::Tape, &[]).writable(true);
+            load(runtime, blank)?;
+        }
+        if let Some(path) = &self.disk {
+            let bytes = read_rom(path, "--disk")?;
+            let disk = MediaImage::new("drive-8", MediaKind::Disk, &bytes)
+                .writable(self.save_disk.is_some());
+            load(runtime, disk)?;
+        }
+        if self.start_tape {
+            runtime
+                .command(&ControlCommand::MediaTransport(MediaTransportCommand::new(
+                    "tape-1",
+                    MediaTransportAction::Start,
+                )))
+                .map_err(|err| LaunchError::Run(err.to_string()))?;
+        }
+        Ok(())
+    }
+}
+
+/// The 1541's DOS ROM from the C64's folder, where most people already have it.
+fn c64_folder_dos_rom() -> Option<Vec<u8>> {
+    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
+    std::fs::read(Path::new(&home).join(".emu198x/roms/commodore-c64/1541.rom")).ok()
+}
+
+fn write_image(path: &Path, bytes: &[u8]) -> Result<(), LaunchError> {
+    write_new_file(path, bytes)
+        .map_err(|err| LaunchError::Run(format!("failed to write {}: {err}", path.display())))
 }
 
 impl MachineApp for Vic20 {
@@ -74,12 +161,16 @@ impl MachineApp for Vic20 {
 
     const BIN_NAME: &'static str = "emu198x-commodore-vic-20";
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
+    const SCRIPT_FLAGS: &'static [&'static str] = &["--save-tape", "--save-disk"];
     const MACHINE_OPTIONS: &'static str = "    --kernal PATH   KERNAL ROM (8 KB)
     --basic PATH    BASIC ROM (8 KB)
     --char PATH     character ROM (4 KB)
                     ROM defaults: $EMU198X_VIC20_{KERNAL,BASIC,CHAR}, then
                     ~/.emu198x/roms/commodore-vic-20/{kernal,basic,chargen}.rom
-    --rom ID=PATH   pin one of the three catalogue ROM images
+    --drive-rom PATH  1541 DOS ROM (16 KB), needed for disks. Default:
+                    1541.rom in the VIC-20's ROM folder, then in
+                    ~/.emu198x/roms/commodore-c64
+    --rom ID=PATH   pin one of the catalogue ROM images
     --rom-dir DIR   firmware directory (or EMU198X_VIC20_ROM_DIR)
     --model ID      commodore-vic-20-ntsc | commodore-vic-20-pal
     --region MODE   ntsc | pal [default: pal]
@@ -94,12 +185,22 @@ impl MachineApp for Vic20 {
                     named by --ram-expansion are kept
     --prg-sys       launch the --prg with SYS <load-addr> (machine
                     code) instead of RUN (BASIC)
+    --tape PATH     put a TAP image in the tape deck
+    --start-tape    press PLAY on the --tape at startup
+    --disk PATH     put a D64 or G64 image in drive 8
+    --save-tape PATH
+                    put a blank tape in, with RECORD pressed, and write
+                    what SAVE recorded to a new .tap (headless)
+    --save-disk PATH
+                    let the machine write to the --disk, and write the
+                    changed disk to a new file (headless)
     --esp-at-tcp    attach an ESP-AT modem (9600 baud initially,
                     with AT+UART_CUR support); CIPSTART opens a real
                     TCP connection (64-byte frame reassembly)";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
     Cmd/Ctrl+Shift+R  hard reset
     Cmd/Ctrl+P      pause / resume
+    Cmd/Ctrl+T      start / stop tape
     A-Z 0-9 etc.    the VIC-20 keyboard
     Right / Down    the two cursor keys; Tab = RUN/STOP, Alt = Commodore
     Gamepad         joystick (single control port)";
@@ -113,6 +214,7 @@ impl MachineApp for Vic20 {
             "--kernal" => self.firmware.pin(KERNAL_FIRMWARE_ID, args.path(flag)?),
             "--basic" => self.firmware.pin(BASIC_FIRMWARE_ID, args.path(flag)?),
             "--char" => self.firmware.pin(CHAR_FIRMWARE_ID, args.path(flag)?),
+            "--drive-rom" => self.firmware.pin(DRIVE_1541_FIRMWARE_ID, args.path(flag)?),
             "--rom-dir" => self.firmware.dir = Some(args.path(flag)?),
             "--rom" => self
                 .firmware
@@ -161,10 +263,42 @@ impl MachineApp for Vic20 {
             }
             "--prg" => self.prg = Some(args.path(flag)?),
             "--prg-sys" => self.prg_sys = true,
+            "--tape" => self.tape = Some(args.path(flag)?),
+            "--start-tape" => self.start_tape = true,
+            "--disk" => self.disk = Some(args.path(flag)?),
+            "--save-tape" => self.save_tape = Some(args.path(flag)?),
+            "--save-disk" => self.save_disk = Some(args.path(flag)?),
             "--esp-at-tcp" => self.esp_at_tcp = true,
             _ => return Ok(false),
         }
         Ok(true)
+    }
+
+    /// A saved tape or disk is a capture: with nothing to run it would be
+    /// written unchanged and read as a success.
+    fn requests_capture(&self) -> bool {
+        self.save_tape.is_some() || self.save_disk.is_some()
+    }
+
+    fn after_run(
+        &self,
+        session: &mut HeadlessSession<Vic20Runtime, Vic20SessionQueryProvider>,
+    ) -> Result<(), LaunchError> {
+        let runtime = session.machine();
+        if let Some(path) = &self.save_tape {
+            let tape = runtime
+                .flush_tape_image()
+                .map_err(LaunchError::Run)?
+                .ok_or_else(|| LaunchError::Run("--save-tape: no tape was recorded".to_owned()))?;
+            write_image(path, &tape)?;
+        }
+        if let Some(path) = &self.save_disk {
+            let disk = runtime.flush_drive8_image().ok_or_else(|| {
+                LaunchError::Run("--save-disk: there is no disk in drive 8".to_owned())
+            })?;
+            write_image(path, &disk)?;
+        }
+        Ok(())
     }
 
     fn frame_ticks(&self) -> u64 {
@@ -327,6 +461,24 @@ mod tests {
     fn removed_ram_expansion_kb_flag_is_a_usage_error() {
         let err = parse::<Vic20>(&args(&["--ram-expansion-kb", "11"])).expect_err("rejects");
         assert!(matches!(err, LaunchError::Usage(message) if message.contains("--ram-expansion")));
+    }
+
+    #[test]
+    fn media_flags_that_cannot_work_together_are_refused() {
+        for flags in [
+            &["--start-tape"][..],
+            &["--save-disk", "out.d64"],
+            &["--tape", "in.tap", "--save-tape", "out.tap"],
+        ] {
+            assert!(
+                matches!(app(flags).check_media_flags(), Err(LaunchError::Usage(_))),
+                "{flags:?}"
+            );
+        }
+        let app = app(&["--disk", "in.d64", "--save-disk", "out.d64"]);
+        assert!(app.check_media_flags().is_ok());
+        assert!(app.requests_capture());
+        assert!(!Vic20::default().requests_capture());
     }
 
     #[test]

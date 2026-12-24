@@ -111,6 +111,12 @@ impl UiSystem for Vic20System {
         Ok(())
     }
 
+    fn tape_playing(&self, runtime: &Self::Runtime) -> bool {
+        runtime
+            .machine()
+            .is_some_and(|machine| machine.datasette().is_playing())
+    }
+
     fn button_map(&self) -> &'static ButtonInputMap {
         &VIC20_BUTTON_MAP
     }
@@ -218,6 +224,7 @@ mod tests {
                 prg: Some(dir.join("sys.prg")),
                 prg_sys: true,
                 esp_at_tcp: true,
+                ..Vic20::default()
             };
             let mut runtime = app.build_ui_runtime().expect("runtime");
             let mut system = app.ui_system();
