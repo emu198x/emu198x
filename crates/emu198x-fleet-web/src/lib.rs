@@ -265,6 +265,15 @@ impl<R: FamilyRuntime + 'static, Q: SessionQueryProvider<R> + 'static> Host for 
             }
             .ok_or_else(|| "Nothing to export from this slot".into());
         }
+        #[cfg(feature = "commodore-vic-20")]
+        if let Some(r) = runtime.downcast_ref::<emu198x_runtime_commodore_vic_20::Vic20Runtime>() {
+            return match slot {
+                "drive-8" => r.flush_drive8_image(),
+                "tape-1" => r.flush_tape_image()?,
+                _ => None,
+            }
+            .ok_or_else(|| "Nothing to export from this slot".into());
+        }
         #[cfg(feature = "sinclair-zx-spectrum")]
         if let Some(r) =
             runtime.downcast_ref::<emu198x_runtime_sinclair_zx_spectrum::SpectrumRuntimeKind>()

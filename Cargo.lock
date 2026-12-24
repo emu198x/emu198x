@@ -1072,6 +1072,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "emu198x-commodore-datasette"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "50e51f2ea7edcacbdeccc5f326f03d38447cf0be55dd1f7f7b4e40b690772dc7"
+dependencies = [
+ "format198x-commodore-c64-tap",
+ "serde",
+]
+
+[[package]]
 name = "emu198x-commodore-denise-aga"
 version = "0.1.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1368,13 +1378,16 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-commodore-vic-20"
-version = "0.53.4"
+version = "0.53.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b976a825592d7714a2baffab79454aae18915e2b801e10ec0d54471262b5b1bc"
+checksum = "4d453b1b53d8fd955dbb5966869e5f546b368240fbb744fa99d1aedc33823706"
 dependencies = [
+ "emu198x-commodore-datasette",
+ "emu198x-common-commodore-iec",
  "emu198x-mos-6502",
  "emu198x-mos-via-6522",
  "emu198x-mos-vic-i",
+ "format198x-commodore-c64-tap",
  "format198x-commodore-vic-20-crt",
  "serde",
  "serde-big-array",
@@ -2152,18 +2165,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-commodore-vic-20-ntsc"
-version = "0.53.4"
+version = "0.53.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b31ff5fd9a06d25085e4d8041caef3e48f1ac00bf612d6e3631270a56f8d6998"
+checksum = "11816bf262d0e7af43d475a6ea6ed4067f344b1a47b3c292ba52bb7b974349d5"
 dependencies = [
  "emu198x-common-commodore-vic-20",
 ]
 
 [[package]]
 name = "emu198x-machine-commodore-vic-20-pal"
-version = "0.53.4"
+version = "0.53.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3c92f8247d8ca75ceaa18992d38a85a751faa2dd8f05596f68e7ecf486b1bc9d"
+checksum = "611ef78da70f4d042fcd3a3cb4d0c4a9f460c1f1344957ae7838cb53c229d82d"
 dependencies = [
  "emu198x-common-commodore-vic-20",
 ]
@@ -3506,16 +3519,20 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-commodore-vic-20"
-version = "0.54.0"
+version = "0.54.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cf239f6c533158711059bd9ee01f8b4ef42be6dffab3788744c9440b6b2d7b0d"
+checksum = "3a8bb2be2a98d3d7eac7b1945c0da5cc93a7ea6488133e78e373cbc3def28ecc"
 dependencies = [
+ "emu198x-commodore-datasette",
+ "emu198x-common-commodore-iec",
  "emu198x-common-commodore-vic-20",
  "emu198x-esp-at-modem",
+ "emu198x-machine-commodore-1541",
  "emu198x-machine-commodore-vic-20-ntsc",
  "emu198x-machine-commodore-vic-20-pal",
  "emu198x-mos-vic-i",
  "emu198x-shell",
+ "format198x-commodore-c64-g64",
  "postcard",
  "serde",
  "serde_json",
