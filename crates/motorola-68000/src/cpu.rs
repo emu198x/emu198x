@@ -3071,12 +3071,75 @@ impl Cpu68000 {
             self.micro_ops.push(MicroOp::Execute);
         } else {
             // 68000-style: reuse the AE tag chain.
-            self.data = self.instr_start_pc;
+            self.data = self.bus_error_frame_pc(fault_addr, is_read, fc);
             self.followup_tag = TAG_AE_PUSH_SR;
             self.micro_ops.push(MicroOp::PushLongHi);
             self.micro_ops.push(MicroOp::PushLongLo);
             self.micro_ops.push(MicroOp::Execute);
         }
+    }
+
+    /// The PC a 68000 stacks for a bus error.
+    ///
+    /// It is the program counter as the microcode left it, which is past the
+    /// opcode and often past the whole instruction. Handlers that return with
+    /// `RTE` rely on that to step over a probe of missing hardware. The 68000
+    /// fills its prefetch queue at a different point for each kind of operand,
+    /// so our counter, which always runs ahead, is corrected by the mode.
+    ///
+    /// Checked against fx68k, Jorge Cwik's core built from the 68000's own
+    /// microcode, for the operand forms of the instructions that access memory
+    /// and the jumps. Stack pushes and `UNLK` were not checked.
+    fn bus_error_frame_pc(&self, fault_addr: u32, is_read: bool, fc: FunctionCode) -> u32 {
+        let ir = self.opcode_at_start;
+        let is_program = matches!(
+            fc,
+            FunctionCode::UserProgram | FunctionCode::SupervisorProgram
+        );
+        if is_program {
+            // Instruction fetches. A jump fails at its target before the
+            // counter takes the new address; BSR has already taken it.
+            let from_start = match ir {
+                0x4EB9 => Some(6),
+                0x4EA8..=0x4EBB => Some(4),
+                0x4E73 | 0x4E75 | 0x4E77 | 0x4E80..=0x4EFF => Some(2),
+                0x6100..=0x61FF => return fault_addr,
+                0x6000..=0x6FFF => Some(2),
+                _ => None,
+            };
+            if let Some(offset) = from_start {
+                return self.instr_start_pc.wrapping_add(offset);
+            }
+            if fault_addr == self.regs.pc {
+                return fault_addr;
+            }
+        }
+        let is_movem = ir & 0xFB80 == 0x4880 && ir & 0x38 != 0;
+        let is_cmpm = ir & 0xF138 == 0xB108 && ir & 0xC0 != 0xC0;
+        let is_movep = ir & 0xF138 == 0x0108;
+        let is_move = matches!(ir >> 12, 1..=3);
+        let ahead = if is_movem || is_cmpm {
+            0
+        } else if is_movep {
+            4
+        } else if is_move && !is_read {
+            match (ir >> 6) & 7 {
+                2 | 3 => 0,
+                _ => 2,
+            }
+        } else if !is_read {
+            2
+        } else {
+            match (ir >> 3 & 7, ir & 7) {
+                // Mode 1 here is the `-(Ay),-(Ax)` form of ADDX, SUBX, ABCD
+                // and SBCD.
+                (1, _) => 0,
+                (4, _) if self.size != Size::Long => 0,
+                (5 | 6, _) | (7, 2 | 3) => 4,
+                _ => 2,
+            }
+        };
+        self.regs.pc.wrapping_sub(ahead)
     }
 
     /// Compute the frame PC for an address error exception.
