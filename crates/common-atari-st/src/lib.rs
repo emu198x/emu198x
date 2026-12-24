@@ -229,6 +229,18 @@ pub struct AtariSt {
     printer_joysticks: Option<[Stick; 2]>,
 }
 
+/// CPU cycles from the last floppy command to the motor stopping: 9
+/// revolutions at 300 RPM (Western Digital WD177X-00 data sheet).
+fn motor_off_cycles(standard: VideoStandard) -> u32 {
+    (master_hz(standard) / 4 * 9 / 5) as u32
+}
+
+fn new_fdc(standard: VideoStandard) -> Wd1770 {
+    let mut fdc = Wd1770::new();
+    fdc.set_motor_off_cycles(motor_off_cycles(standard));
+    fdc
+}
+
 impl AtariSt {
     /// An ST of `model` and `standard` with `monitor` attached, running
     /// `tos` (192 KB or 256 KB), powered on.
@@ -255,7 +267,7 @@ impl AtariSt {
             acia_keyboard: Acia6850::new(),
             acia_midi: Acia6850::new(),
             psg,
-            fdc: Wd1770::new(),
+            fdc: new_fdc(standard),
             dma: Dma::default(),
             ikbd: Ikbd::new(cpu_hz),
             model,
@@ -305,7 +317,7 @@ impl AtariSt {
         self.audio_error = 0;
         self.audio_pending = 0;
         let disks: Vec<Option<Disk>> = (0..2).map(|d| self.fdc.eject_disk(d)).collect();
-        self.fdc = Wd1770::new();
+        self.fdc = new_fdc(self.standard);
         for (drive, disk) in disks.into_iter().enumerate() {
             if let Some(disk) = disk {
                 self.fdc.insert_disk(drive, disk);
@@ -316,8 +328,8 @@ impl AtariSt {
         self.drive_gpip();
     }
 
-    /// Re-apply what a snapshot does not carry: TOS and the sound chip's
-    /// variant. Call after deserialising.
+    /// Re-apply what a snapshot does not carry: TOS, the sound chip's variant
+    /// and the floppy controller's motor-off delay. Call after deserialising.
     ///
     /// # Errors
     ///
@@ -326,6 +338,8 @@ impl AtariSt {
         self.rom_base = rom_base(tos.len())?;
         self.rom = tos;
         self.psg.set_variant(Variant::Ym2149);
+        self.fdc
+            .set_motor_off_cycles(motor_off_cycles(self.standard));
         Ok(())
     }
 
