@@ -1665,9 +1665,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-ferranti-ula-6c001e"
-version = "0.3.0"
+version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ea0d16f378f9c598d4a3766c8e693755f99ceedf881abc8f880b642d26c47bbe"
+checksum = "a74e253c0a4e1036e59ddd749d5d946d60a90cd712046c4bf1d93cb69cecdac5"
 dependencies = [
  "emu198x-bus-sinclair-zx-spectrum",
  "emu198x-sinclair-zx-spectrum-ula",
@@ -3050,9 +3050,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-nec-upd765a"
-version = "0.1.5"
+version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7e02b17b11b0a352f11c042ea930e21095b7c6de34e520498054232be7e1ea39"
+checksum = "0ef465b38f50dcddb05884d8cc9f2a1ce2ba49203ac18bbdd335a4bbed1346ba"
 dependencies = [
  "format198x-amstrad-cpc-dsk",
  "serde",
