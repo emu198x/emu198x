@@ -3156,10 +3156,12 @@ impl Cpu68000 {
                     (0x8000, 3) => {
                         // DIVU: unsigned word divide
                         if src_word == 0 {
+                            // The frame holds the address of the next instruction, as
+                            // fx68k's microcode saves it.
                             // 68000 exception frames capture the divider state after the
                             // instruction has invalidated NZVC, while preserving X.
                             self.regs.sr &= !0x000F;
-                            self.begin_group1_exception(5, self.instr_start_pc);
+                            self.begin_group1_exception(5, self.irc_addr);
                             return;
                         }
                         let dividend = self.regs.d[dn];
@@ -3206,7 +3208,7 @@ impl Cpu68000 {
                         if src_word == 0 {
                             // Match DIVU.W divide-by-zero frame semantics on 68000.
                             self.regs.sr &= !0x000F;
-                            self.begin_group1_exception(5, self.instr_start_pc);
+                            self.begin_group1_exception(5, self.irc_addr);
                             return;
                         }
                         let dividend = self.regs.d[dn] as i32;
