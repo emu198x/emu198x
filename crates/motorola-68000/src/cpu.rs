@@ -2987,7 +2987,11 @@ impl Cpu68000 {
 
         // Frame PC: complex formula that depends on instruction type,
         // addressing modes, access size, and read/write direction.
-        let frame_pc = self.compute_ae_frame_pc(is_read);
+        let frame_pc = if self.variant_format_a_group0 {
+            self.compute_ae_frame_pc(is_read)
+        } else {
+            self.address_error_frame_pc(fault_addr, is_read, fc)
+        };
 
         self.address_error_observation = Some(AddressErrorObservation {
             requested_address: fault_addr,
@@ -3142,7 +3146,30 @@ impl Cpu68000 {
         self.regs.pc.wrapping_sub(ahead)
     }
 
-    /// Compute the frame PC for an address error exception.
+    /// The PC a 68000 stacks for an address error: the one it stacks when the
+    /// same access ends in a bus error, but for three instructions.
+    ///
+    /// Checked against fx68k for 778 forms with an odd address. The
+    /// SingleStepTests corpus has lower values for most forms, and they are
+    /// wrong: the loader of European Demos (Overlanders, Atari ST, 1991) runs
+    /// `CLR.W $70FFF` and carries on from the stacked PC, which has to be the
+    /// next instruction.
+    fn address_error_frame_pc(&self, fault_addr: u32, is_read: bool, fc: FunctionCode) -> u32 {
+        let ir = self.opcode_at_start;
+        let is_unlk = ir & 0xFFF8 == 0x4E58;
+        let is_indexed_movem_load =
+            ir & 0xFF80 == 0x4C80 && (ir & 0x38 == 0x30 || ir & 0x3F == 0x3B);
+        if is_read && (is_unlk || is_indexed_movem_load) {
+            return self.instr_start_pc.wrapping_add(4);
+        }
+        let is_dbcc = ir & 0xF0F8 == 0x50C8;
+        if is_dbcc {
+            return self.instr_start_pc.wrapping_add(2);
+        }
+        self.bus_error_frame_pc(fault_addr, is_read, fc)
+    }
+
+    /// Compute the frame PC for an address error exception on the 68020 and up.
     ///
     /// The current compatibility result depends on:
     /// - Instruction type (MOVE vs non-MOVE)
@@ -3405,6 +3432,7 @@ mod tests {
         cpu.ir = 0x303A;
         cpu.opcode_at_start = 0x303A;
         cpu.instr_start_pc = 0x1000;
+        cpu.regs.pc = 0x1006;
         cpu.addr = 0xFF12_3457;
         cpu.program_space_access = true;
 

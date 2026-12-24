@@ -41,11 +41,18 @@ Emu198x keeps two separate comparisons:
   function code, while separately pinning frame-field and final-state
   agreement.
 
-The address-error sweep currently has 17,689 complete frame and final-state
-agreements. The remaining rows are classified rather than accepted as
-correct: most differ in frame PC, with smaller address-register,
-data-register, status and instruction-word classes. The row-stable
-taxonomy fingerprint is `efbdf3e93d4281ca`.
+The address-error sweep has 49,454 complete frame and final-state
+agreements. The stacked PC agrees on 54,668 rows. The other 938 are `DBcc` and
+indexed `MOVEM` loads, where fx68k, also built from the chip's microcode, stacks
+a lower PC; the core follows fx68k. The remaining rows are classified rather
+than accepted as correct, in smaller address-register, data-register, status and
+instruction-word classes. The row-stable taxonomy fingerprint is
+`f77c1a03a365eb77`.
+
+The older `680x0` corpus stacks a different PC for 94,713 address errors. Two
+microcode-based models and the loader of European Demos (Atari ST, 1991)
+contradict it, so its sweep counts those rows separately and still compares
+everything else in them.
 
 This corpus is another software oracle. Agreement strengthens regression
 coverage, especially around an internally rejected transfer that the

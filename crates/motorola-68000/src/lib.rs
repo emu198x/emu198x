@@ -35,6 +35,7 @@ pub mod ea;
 pub mod execute;
 pub mod icache;
 pub mod interrupt_sample;
+mod legality;
 mod loop_mode;
 pub mod snapshot_layout;
 
