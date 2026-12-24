@@ -514,3 +514,24 @@ fn printer_port_joysticks_ground_the_lines_games_read() {
         assert_eq!(read(&mut machine), (0xFF, 0xFF, 1));
     }
 }
+
+/// *Gauntlet II* waits for the WD1772 to stop the motor before it goes on.
+#[test]
+fn the_floppy_motor_stops_after_nine_idle_revolutions() {
+    const MOTOR_ON: u8 = 0x80;
+    for standard in [VideoStandard::Pal, VideoStandard::Ntsc] {
+        let mut machine = st(Model::St520, standard, Monitor::Colour);
+        machine.reset();
+        machine.finish_restore(loop_rom()).expect("192 KB ROM");
+        machine.fdc.write(0, 0x00); // Restore.
+        let revolution = machine.cpu_hz() / 5;
+        let mut run = |revolutions: u64| {
+            for _ in 0..revolutions * revolution {
+                machine.fdc.tick();
+            }
+            machine.fdc.peek_status() & MOTOR_ON != 0
+        };
+        assert!(run(8), "{standard:?}: still turning");
+        assert!(!run(2), "{standard:?}: stopped");
+    }
+}
