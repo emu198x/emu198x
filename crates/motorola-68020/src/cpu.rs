@@ -443,17 +443,12 @@ fn execute_unpk(cpu: &mut Cpu68000, opcode: u16) -> bool {
 /// already consumed; stash it and fetch the 32-bit source operand
 /// through the shared `TAG_FETCH_SRC_*` EA pipeline. The variant
 /// continue hook reclaims `TAG_FETCH_SRC_DATA` (queues the long read)
-/// and finishes at `TAG_V_MULDIV_MEM_EXEC`. Immediate source
-/// (`#<data>`) is not handled here — it has no EA address for the
-/// long read — and takes ILLEGAL pending a follow-up.
+/// and finishes at `TAG_V_MULDIV_MEM_EXEC`. An immediate source
+/// (`#<data>`) comes from the instruction stream instead, a word at a
+/// time, and joins the same final step.
 fn begin_muldiv_mem_source(cpu: &mut Cpu68000, opcode: u16, ext: u16) -> bool {
     let ea_mode = ((opcode >> 3) & 7) as u8;
     let ea_reg = (opcode & 7) as u8;
-    // Immediate (mode 7 / reg 4) — deferred.
-    if ea_mode == 7 && ea_reg == 4 {
-        cpu.begin_group1_exception(4, cpu.instr_start_pc);
-        return true;
-    }
     cpu.variant_ext_word = ext;
     let Some(mode) = cpu.ea_mode(ea_mode, ea_reg) else {
         return true;
@@ -461,6 +456,14 @@ fn begin_muldiv_mem_source(cpu: &mut Cpu68000, opcode: u16, ext: u16) -> bool {
     cpu.src_mode = Some(mode);
     cpu.size = motorola_68000::alu::Size::Long;
     cpu.in_followup = true;
+    if mode == motorola_68k_common::addressing::AddrMode::Immediate {
+        // Two words follow the spec word, high half first. The spec word's
+        // refill has to finish before the first can be read.
+        cpu.src_val = 2;
+        cpu.followup_tag = TAG_V_MULDIV_IMM_READ;
+        cpu.micro_ops.push(MicroOp::Execute);
+        return true;
+    }
     cpu.followup_tag = motorola_68000::cpu::TAG_FETCH_SRC_EA;
     cpu.continue_instruction();
     true
@@ -2920,7 +2923,7 @@ use motorola_68000::cpu::{
     TAG_V_CAS2_COMPUTE, TAG_V_CAS2_GATHER, TAG_V_CAS2_READ2, TAG_V_CAS2_WRITE_DONE,
     TAG_V_CAS2_WRITE2, TAG_V_CHK2_LOWER, TAG_V_CHK2_UPPER, TAG_V_FBCC_L, TAG_V_FDBCC,
     TAG_V_FMOVEM_STEP, TAG_V_FP_IMM_READ, TAG_V_FP_MEM_EXEC, TAG_V_FP_MEM_READ, TAG_V_FP_MEM_WRITE,
-    TAG_V_FRESTORE_READ, TAG_V_FSAVE_WRITE, TAG_V_MULDIV_MEM_EXEC,
+    TAG_V_FRESTORE_READ, TAG_V_FSAVE_WRITE, TAG_V_MULDIV_IMM_READ, TAG_V_MULDIV_MEM_EXEC,
 };
 use motorola_68000::microcode::MicroOp;
 use motorola_68010::continue_68010_opcode;
@@ -3248,6 +3251,16 @@ pub fn continue_68020_opcode(cpu: &mut Cpu68000) -> bool {
         TAG_V_CAS2_WRITE_DONE => {
             cpu.in_followup = false;
             cpu.followup_tag = 0;
+            true
+        }
+        // `src_val` counts the constant's words still to come.
+        TAG_V_MULDIV_IMM_READ => {
+            cpu.data = (cpu.data << 16) | u32::from(cpu.consume_irc());
+            cpu.src_val -= 1;
+            if cpu.src_val == 0 {
+                cpu.followup_tag = TAG_V_MULDIV_MEM_EXEC;
+            }
+            cpu.micro_ops.push(MicroOp::Execute);
             true
         }
         TAG_V_MULDIV_MEM_EXEC => {

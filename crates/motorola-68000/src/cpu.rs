@@ -357,6 +357,8 @@ pub const TAG_V_FSAVE_WRITE: u8 = 131;
 /// in, dispatch on the frame version (null reset / idle / format error)
 /// and consume any remaining frame bytes.
 pub const TAG_V_FRESTORE_READ: u8 = 132;
+/// 68020+ MUL.L / DIV.L immediate source: read one word of the constant.
+pub const TAG_V_MULDIV_IMM_READ: u8 = 144;
 
 /// CPU state machine state.
 #[derive(Clone, Serialize, Deserialize)]

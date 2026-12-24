@@ -1,4 +1,4 @@
-//! Memory-source MUL.L / DIV.L ($4C00 / $4C40) — 68020 (#114).
+//! Memory- and immediate-source MUL.L / DIV.L ($4C00 / $4C40) — 68020 (#114).
 //!
 //! The register-source forms were already implemented; this exercises
 //! the memory-source path, which fetches the 32-bit operand through the
@@ -258,4 +258,46 @@ fn divl_d16_odd_an_plus_odd_disp_reads_even_ea() {
         }
     }
     assert_eq!(cpu.regs.d[0], 7, "EA = 0x2001 + (-1) = 0x2000");
+}
+
+#[test]
+fn mulu_l_immediate_source() {
+    // MULU.L #$3A,D4, as Big Time Sensuality (Axis, 1994) uses it.
+    let r = run(&[0x4C3C, 0x4004, 0x0000, 0x003A], 0, |cpu| {
+        cpu.regs.d[4] = 0x0002_0003;
+    });
+    assert_eq!(r.d[4], 0x0002_0003 * 0x3A);
+    assert_eq!(r.next_pc, PC + 8, "opcode, spec word and a long constant");
+}
+
+#[test]
+fn immediate_source_uses_both_halves_of_the_constant() {
+    // MULU.L #$00012345,D1:D0 (64-bit result), then DIVU.L #$00012345,D0.
+    let r = run(&[0x4C3C, 0x0401, 0x0001, 0x2345], 0, |cpu| {
+        cpu.regs.d[0] = 0x0010_0000;
+    });
+    assert_eq!((r.d[1], r.d[0]), (0x12, 0x3450_0000));
+    let r = run(&[0x4C7C, 0x0001, 0x0001, 0x2345], 0, |cpu| {
+        cpu.regs.d[0] = 0x0001_2345 * 9 + 5;
+    });
+    assert_eq!((r.d[0], r.d[1]), (9, 5), "quotient, remainder");
+    assert_eq!(r.next_pc, PC + 8);
+}
+
+#[test]
+fn divs_l_immediate_source_is_signed() {
+    // DIVS.L #-6,D0: 42 / -6 = -7.
+    let r = run(&[0x4C7C, 0x0800, 0xFFFF, 0xFFFA], 0, |cpu| {
+        cpu.regs.d[0] = 42;
+    });
+    assert_eq!(r.d[0] as i32, -7);
+}
+
+#[test]
+fn divu_l_by_an_immediate_zero_traps_vector_5() {
+    let r = run(&[0x4C7C, 0x0000, 0x0000, 0x0000], 0, |cpu| {
+        cpu.regs.d[0] = 42;
+    });
+    assert_eq!(r.vector_pc, Some(0x0000_3000));
+    assert_eq!(r.d[0], 42, "the dividend is left alone");
 }
