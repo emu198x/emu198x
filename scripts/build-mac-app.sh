@@ -114,6 +114,13 @@ EMU198X_APPLE_TARGETS=aarch64-apple-darwin \
     EMU198X_APPLE_FEATURES=$features \
     scripts/build-apple-xcframework.sh
 
+echo "== notices"
+# The Help menu shows these. Xcode copies the folder's files into the app.
+python3 scripts/third-party-notices.py --target aarch64-apple-darwin \
+    --package emu198x-apple --no-default-features --features "$features" \
+    --extra packaging/notices/program.txt --extra packaging/notices/mac-app.txt \
+    --output apple/Emu198x/macOS/Acknowledgements.txt
+
 echo "== $name $version"
 sign=(CODE_SIGN_IDENTITY="$identity" CODE_SIGN_STYLE=Manual)
 if [[ $identity != - ]]; then
@@ -137,6 +144,10 @@ grep -Eq 'flags=0x[0-9a-f]+\([^)]*runtime' <<<"$details" || {
     echo "the app has no hardened runtime" >&2
     exit 1
 }
+if [[ ! -s "$app/Contents/Resources/Acknowledgements.txt" ]]; then
+    echo "the app has no acknowledgements" >&2
+    exit 1
+fi
 built=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
 if [[ $built != "$version" ]]; then
     echo "the app says $built, not $version" >&2

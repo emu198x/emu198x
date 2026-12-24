@@ -150,6 +150,8 @@ final class SharpRenderer: NSObject, MTKViewDelegate {
                                     texture2d<float> frame [[texture(0)]],
                                     sampler smooth [[sampler(0)]],
                                     constant Uniforms &u [[buffer(0)]]) {
+        // The sharp-bilinear formula, as in MAME's "prescale" effect. See
+        // packaging/notices/mac-app.txt.
         float2 scale = max(u.scale, 1.0);
         float2 texel = in.uv * u.source_size;
         float2 offset = fract(texel) - 0.5;

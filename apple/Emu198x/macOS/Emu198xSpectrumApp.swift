@@ -26,6 +26,12 @@ struct Emu198xSpectrumApp: App {
         .windowResizability(.contentSize)
         // The Help menu opens it, so the Window menu needs no second item.
         .commandsRemoved()
+
+        Window("Acknowledgements", id: AcknowledgementsView.windowID) {
+            AcknowledgementsView()
+        }
+        .defaultSize(width: 640, height: 640)
+        .commandsRemoved()
     }
 }
 
