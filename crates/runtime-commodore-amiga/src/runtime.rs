@@ -717,9 +717,19 @@ impl<M: AmigaMachine + AmigaLiveAccess> MachineCore for AmigaRuntime<M> {
     }
 
     fn export_media(&self, slot: &str, format: &str) -> Result<Vec<u8>, MachineError> {
+        if format == "adf" {
+            let unit = floppy_unit(slot)?;
+            return self
+                .floppy_media(unit)
+                .0
+                .ok_or_else(|| MachineError::InvalidMedia {
+                    slot: slot.into(),
+                    reason: "there is no disk in the drive".into(),
+                });
+        }
         if self.model() != Model::A1200AgaPal || format != "hdf" {
             return Err(MachineError::UnsupportedOperation {
-                operation: "export_media: HDF export requires the PAL A1200 and hdf format",
+                operation: "export_media: a floppy exports as adf, and the PAL A1200's hard disk as hdf",
             });
         }
         if slot != crate::variants::HDF_SLOT {

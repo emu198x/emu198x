@@ -181,6 +181,11 @@ cargo run --release -p emu198x-msx -- --bios ~/.emu198x/roms/microsoft-msx/msx.r
 cargo run --release -p emu198x-atari-800xl -- --mcp
 ```
 
+Amiga disks are write-protected, and some games will not start that way. Add
+`--disk-writable` to let the machine write to them. Your files never change:
+export the disk with the `export_media` script action or MCP tool to keep what
+was saved.
+
 On the PAL A1200, add `--hdf qualify.hdf` to attach a 2 MiB raw IDE disk.
 See [PAL A1200 IDE hard disks](docs/amiga-hdf.md) for writable export,
 save states, and the Workbench boot recipe.

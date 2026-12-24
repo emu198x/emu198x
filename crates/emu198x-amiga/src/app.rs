@@ -42,6 +42,9 @@ pub struct Amiga {
     pub rom_dir: Option<PathBuf>,
     pub kickstart: Option<PathBuf>,
     pub disk: Option<PathBuf>,
+    /// Whether the disks named on the command line have their write-protect
+    /// tabs off (`--disk-writable`). The host's files are never changed.
+    pub disk_writable: bool,
     pub hdf: Option<PathBuf>,
     pub hdf_writable: bool,
     /// Disks for DF1 to DF3 (`--disk1` to `--disk3`); each fits its drive.
@@ -63,6 +66,7 @@ impl Default for Amiga {
             rom_dir: None,
             kickstart: None,
             disk: None,
+            disk_writable: false,
             hdf: None,
             hdf_writable: false,
             external_disks: [None, None, None],
@@ -115,7 +119,7 @@ impl Amiga {
         let disks = self.read_disks()?;
         let mut media = MediaSet::new();
         for (slot, bytes) in &disks {
-            media.push(MediaImage::new(*slot, MediaKind::Disk, bytes));
+            media.push(MediaImage::new(*slot, MediaKind::Disk, bytes).writable(self.disk_writable));
         }
         runtime.load_media(&media).map_err(|err| err.to_string())?;
         self.load_hdf(runtime)
@@ -182,6 +186,9 @@ impl MachineApp for Amiga {
     --disk1 PATH         insert an ADF into DF1:, fitting that drive
     --disk2 PATH         insert an ADF into DF2:, fitting that drive
     --disk3 PATH         insert an ADF into DF3:, fitting that drive
+    --disk-writable      let the machine write to its disks, in memory: some
+                         games will not start from a write-protected disk.
+                         The files are never changed [default: protected]
     --hdf PATH           attach a 2 MiB raw HDF on the PAL A1200
     --hdf-writable       allow guest IDE writes in memory (requires --hdf)
     --drives N           fit N drives, DF0 included, even if empty (1-4)
@@ -234,6 +241,7 @@ impl MachineApp for Amiga {
                 });
             }
             "--disk" => self.disk = Some(args.path(flag)?),
+            "--disk-writable" => self.disk_writable = true,
             "--hdf" => self.hdf = Some(args.path(flag)?),
             "--hdf-writable" => self.hdf_writable = true,
             "--disk1" => self.external_disks[0] = Some(args.path(flag)?),
@@ -381,6 +389,14 @@ mod tests {
         assert_eq!(common.screenshot, Some(PathBuf::from("frame.png")));
         assert_eq!(common.audio_capture, Some(PathBuf::from("audio.wav")));
         assert_eq!(mode, Mode::Script);
+    }
+
+    #[test]
+    fn disks_are_write_protected_unless_asked() {
+        let (app, _, _) = parsed(&["--disk", "game.adf"]);
+        assert!(!app.disk_writable);
+        let (app, _, _) = parsed(&["--disk", "game.adf", "--disk-writable"]);
+        assert!(app.disk_writable);
     }
 
     #[test]
