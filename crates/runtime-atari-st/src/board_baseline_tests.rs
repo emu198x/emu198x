@@ -242,7 +242,8 @@ fn restored_disks_and_monitor_survive_reset_and_monitor_replacement() {
     }
 }
 
-/// Saves re-captured for the 68000 interrupt sample point.
+/// Saves re-captured for the 68000 interrupt sample point, and again for the
+/// E clock wait and the blank interrupts' places in the line.
 ///
 /// Taking interrupts at the final prefetch, through the input synchronizer,
 /// changes the guest CPU's registers and counters in some cases while every
