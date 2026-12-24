@@ -589,6 +589,37 @@ fn a_seek_takes_as_long_as_the_drive_does() {
     }
 }
 
+/// *Strider* (1989) hangs if a seek always ends at the same point between
+/// TOS's reads of the drive's status, so a verify ends wherever the disk is.
+/// Reset leaves the disk turning, and a saved state carries on exactly.
+#[test]
+fn a_verify_ends_where_the_disk_is_after_a_reset_and_a_restore() {
+    let verify = |machine: &mut AtariSt| {
+        machine.fdc.write(0, 0x04);
+        (1..20_000_000u32)
+            .find(|_| {
+                machine.tick();
+                machine.fdc.intrq()
+            })
+            .expect("the verify ends")
+    };
+    let started_after = |ticks: u32| {
+        let mut machine = st(Model::St520, VideoStandard::Pal, Monitor::Colour);
+        machine.insert_disk(0, blank_disk());
+        for _ in 0..ticks {
+            machine.tick();
+        }
+        machine.reset();
+        let json = serde_json::to_string(&machine).expect("serialise");
+        let mut restored: AtariSt = serde_json::from_str(&json).expect("deserialise");
+        restored.finish_restore(loop_rom()).expect("ROM");
+        let taken = verify(&mut machine);
+        assert_eq!(verify(&mut restored), taken);
+        taken
+    };
+    assert_eq!(started_after(1_000) - started_after(6_000), 5_000);
+}
+
 /// WSDETECT 1.0 by Troed of SYNC (2015, CC0), which tells a real ST's four
 /// wakestates apart by the length of one line. It locks to the video counter,
 /// then changes the sync and resolution registers at counted cycles, some of
