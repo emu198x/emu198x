@@ -544,3 +544,31 @@ fn the_floppy_motor_stops_after_nine_idle_revolutions() {
         assert!(!run(2), "{standard:?}: stopped");
     }
 }
+
+/// WSDETECT 1.0 by Troed of SYNC (2015, CC0), which tells a real ST's four
+/// wakestates apart by the length of one line. It locks to the video counter,
+/// then changes the sync and resolution registers at counted cycles, some of
+/// them two off the four-cycle rhythm. The program and its expected lengths
+/// are the author's; `wsdetect.s` adds only a start-up and stores the result.
+#[test]
+fn wsdetect_finds_each_wakestate() {
+    use emu198x_atari_st_glue_mmu::Wakestate;
+    let program = include_bytes!("wsdetect.bin");
+    for (state, bytes) in [
+        (Wakestate::One, 162),
+        (Wakestate::Two, 54),
+        (Wakestate::Three, 206),
+        (Wakestate::Four, 204),
+    ] {
+        let mut rom = vec![0; 0x3_0000];
+        rom[..program.len()].copy_from_slice(program);
+        let mut machine =
+            AtariSt::new(Model::St1040, VideoStandard::Pal, Monitor::Colour, rom).expect("ROM");
+        machine.glue.set_wakestate(state);
+        for _ in 0..5 {
+            machine.run_frame();
+        }
+        let length = u16::from_be_bytes([machine.peek(0x600), machine.peek(0x601)]);
+        assert_eq!(length, bytes, "{state:?}");
+    }
+}
