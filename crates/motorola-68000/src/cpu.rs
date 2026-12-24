@@ -359,6 +359,10 @@ pub const TAG_V_FSAVE_WRITE: u8 = 131;
 pub const TAG_V_FRESTORE_READ: u8 = 132;
 /// 68020+ MUL.L / DIV.L immediate source: read one word of the constant.
 pub const TAG_V_MULDIV_IMM_READ: u8 = 144;
+/// 68020+ PACK / UNPK `-(Ax),-(Ay)`: a source byte has been read.
+pub const TAG_V_PACK_READ: u8 = 145;
+/// 68020+ PACK / UNPK `-(Ax),-(Ay)`: write the next destination byte.
+pub const TAG_V_PACK_WRITE: u8 = 146;
 
 /// CPU state machine state.
 #[derive(Clone, Serialize, Deserialize)]

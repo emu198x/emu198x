@@ -1,5 +1,5 @@
 //! PACK / UNPK ($8140 / $8180 + adjustment word) — 68020 BCD ↔ ASCII
-//! conversion (#114). Register forms `Dy,Dx,#adj`.
+//! conversion (#114), between registers and through `-(Ax),-(Ay)`.
 //!
 //! No fixtures cover these; expected values are hand-computed from
 //! M68000PRM § 6.2.27:
@@ -47,6 +47,7 @@ fn service_bus(cpu: &mut Cpu68020, mem: &mut Mem) {
         addr,
         is_read,
         is_word,
+        data,
         cycle_count,
         ..
     } = &cpu.state
@@ -60,6 +61,12 @@ fn service_bus(cpu: &mut Cpu68020, mem: &mut Mem) {
                 };
                 BusStatus::Ready(v)
             } else {
+                let v = data.unwrap();
+                if *is_word {
+                    mem.write_word(*addr, v);
+                } else {
+                    mem.bytes.insert(*addr & 0x00FF_FFFF, v as u8);
+                }
                 BusStatus::Ready(0)
             }
         } else {
@@ -181,4 +188,69 @@ fn pack_does_not_touch_flags() {
         }
     }
     assert_eq!(cpu.regs.sr & 0x1F, 0x1F, "PACK must not change the CCR");
+}
+
+/// Run one `-(Ax),-(Ay)` instruction with A1 as the source and A2 as the
+/// destination, both one past the end of their operand.
+fn run_mem(opcode: u16, adj: u16, operand: &[u8]) -> (Cpu68020, Mem) {
+    let mut cpu = Cpu68020::new();
+    let mut mem = Mem::new();
+    mem.write_word(PC, opcode);
+    mem.write_word(PC + 2, adj);
+    for k in 0..3 {
+        mem.write_word(PC + 4 + k * 2, 0x4E71);
+    }
+    for (i, b) in operand.iter().enumerate() {
+        mem.bytes.insert(SRC + i as u32, *b);
+    }
+    for a in DST - 4..DST + 4 {
+        mem.bytes.insert(a, 0xEE);
+    }
+    cpu.regs.sr = 0x2000 | 0x1F; // all CCR bits set
+    cpu.regs.set_a(1, SRC + operand.len() as u32);
+    cpu.regs.set_a(2, DST);
+    cpu.regs.pc = PC + 4;
+    cpu.setup_prefetch(opcode, adj);
+    let start = cpu.instruction_starts;
+    for _ in 0..400 {
+        service_bus(&mut cpu, &mut mem);
+        cpu.tick();
+        if cpu.instruction_starts > start {
+            assert_eq!(cpu.instr_start_pc, PC + 4, "runs on past the adjustment");
+            assert_eq!(cpu.regs.sr & 0x1F, 0x1F, "the CCR is untouched");
+            return (cpu, mem);
+        }
+    }
+    panic!("instruction did not complete");
+}
+
+// Odd addresses, because every access is a byte.
+const SRC: u32 = 0x0000_2001;
+const DST: u32 = 0x0000_3003;
+
+#[test]
+fn pack_memory_joins_two_bytes_into_one() {
+    // The Primer's ASCII adjustment, -$3030: '5','9' becomes $59.
+    let (cpu, mem) = run_mem(pack(2, 1) | 8, 0xCFD0, b"59");
+    assert_eq!(mem.bytes[&(DST - 1)], 0x59);
+    assert_eq!(mem.bytes[&(DST - 2)], 0xEE, "only one byte is written");
+    assert_eq!(cpu.regs.a(1), SRC, "the source steps back two bytes");
+    assert_eq!(cpu.regs.a(2), DST - 1, "the destination steps back one");
+}
+
+#[test]
+fn unpk_memory_spreads_one_byte_over_two() {
+    let (cpu, mem) = run_mem(unpk(2, 1) | 8, 0x3030, &[0x59]);
+    assert_eq!(mem.bytes[&(DST - 2)], b'5');
+    assert_eq!(mem.bytes[&(DST - 1)], b'9');
+    assert_eq!(mem.bytes[&(DST - 3)], 0xEE, "only two bytes are written");
+    assert_eq!(cpu.regs.a(1), SRC, "the source steps back one byte");
+    assert_eq!(cpu.regs.a(2), DST - 2, "the destination steps back two");
+}
+
+#[test]
+fn pack_memory_carries_the_adjustment_between_bytes() {
+    // $00FF + $0101 = $0200: the sum is 16 bits wide, not two of 8.
+    let (_, mem) = run_mem(pack(2, 1) | 8, 0x0101, &[0x00, 0xFF]);
+    assert_eq!(mem.bytes[&(DST - 1)], 0x20);
 }
