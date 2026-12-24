@@ -211,6 +211,12 @@ fn emutos() -> Option<Vec<u8>> {
     std::fs::read(path).ok()
 }
 
+/// A formatted 720 KB disk with nothing on it. EmuTOS spends 20 seconds or more
+/// retrying an empty drive before it shows the desktop.
+fn blank_disk() -> Disk {
+    Disk::new(vec![0; 737_280], 80, 2, 9, 512)
+}
+
 /// The fraction of `pixels` equal to `colour`.
 fn share(pixels: &[u32], colour: u32) -> f64 {
     pixels.iter().filter(|&&p| p == colour).count() as f64 / pixels.len() as f64
@@ -225,6 +231,7 @@ fn emutos_boots_to_the_colour_desktop() {
     };
     let mut machine =
         AtariSt::new(Model::St520, VideoStandard::Pal, Monitor::Colour, rom).expect("EmuTOS");
+    machine.fdc.insert_disk(0, blank_disk());
     for _ in 0..50 * 12 {
         machine.run_frame();
     }
@@ -260,6 +267,7 @@ fn emutos_boots_to_the_mono_desktop() {
     };
     let mut machine =
         AtariSt::new(Model::St1040, VideoStandard::Pal, Monitor::Mono, rom).expect("EmuTOS");
+    machine.fdc.insert_disk(0, blank_disk());
     for _ in 0..71 * 12 {
         machine.run_frame();
     }
@@ -327,6 +335,7 @@ fn emutos_runs_a_floppy_boot_sector_through_the_dma_chip() {
     };
     let mut machine =
         AtariSt::new(Model::St520, VideoStandard::Pal, Monitor::Colour, rom).expect("EmuTOS");
+    machine.fdc.insert_disk(0, blank_disk());
     machine.insert_disk(0, disk_from_st(&boot_disk()).expect("720 KB"));
     for _ in 0..50 * 10 {
         machine.run_frame();
@@ -388,6 +397,7 @@ fn emutos_answers_line_a_init_and_its_vdi_follows_the_mouse() {
     };
     let mut machine =
         AtariSt::new(Model::St520, VideoStandard::Pal, Monitor::Colour, rom).expect("EmuTOS");
+    machine.fdc.insert_disk(0, blank_disk());
     for _ in 0..50 * 12 {
         machine.run_frame();
     }
@@ -532,7 +542,7 @@ fn the_floppy_motor_stops_after_nine_idle_revolutions() {
         let mut machine = st(Model::St520, standard, Monitor::Colour);
         machine.reset();
         machine.finish_restore(loop_rom()).expect("192 KB ROM");
-        machine.fdc.write(0, 0x00); // Restore.
+        machine.fdc.write(0, 0x08); // Restore, without waiting for the motor.
         let revolution = machine.cpu_hz() / 5;
         let mut run = |revolutions: u64| {
             for _ in 0..revolutions * revolution {
@@ -542,6 +552,40 @@ fn the_floppy_motor_stops_after_nine_idle_revolutions() {
         };
         assert!(run(8), "{standard:?}: still turning");
         assert!(!run(2), "{standard:?}: stopped");
+    }
+}
+
+/// *Froggies Over the Fence* sends a seek, and only then enables the interrupt
+/// it waits for. The motor takes six turns to start and each track 6 ms.
+#[test]
+fn a_seek_takes_as_long_as_the_drive_does() {
+    for standard in [VideoStandard::Pal, VideoStandard::Ntsc] {
+        let mut machine = st(Model::St520, standard, Monitor::Colour);
+        for restored in [false, true] {
+            if restored {
+                machine.finish_restore(loop_rom()).expect("192 KB ROM");
+            } else {
+                machine.reset();
+            }
+            let ms = machine.cpu_hz() / 1000;
+            let mut seek = |track: u8| {
+                machine.fdc.read(0);
+                machine.fdc.write(3, track);
+                machine.fdc.write(0, 0x10);
+                (1..100_000_000u64)
+                    .find(|_| {
+                        machine.fdc.tick();
+                        machine.fdc.intrq()
+                    })
+                    .expect("the seek finishes")
+                    / ms
+            };
+            if !restored {
+                assert_eq!(seek(0), 1200, "{standard:?}: from a stopped motor");
+            }
+            assert_eq!(seek(10), 60, "{standard:?}, restored: {restored}");
+            assert_eq!(seek(0), 60, "{standard:?}, restored: {restored}");
+        }
     }
 }
 

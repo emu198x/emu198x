@@ -97,6 +97,7 @@ pub use emu198x_atari_st_shifter::Shifter;
 pub use emu198x_gi_ay_3_8910::{Ay3_8910, Variant};
 pub use emu198x_motorola_acia_6850::Acia6850;
 pub use emu198x_motorola_mfp_68901::{Mfp68901, TimerId};
+use emu198x_western_digital_wd1770::HeadTiming;
 pub use emu198x_western_digital_wd1770::{Disk, Wd1770};
 pub use motorola_68000::Cpu68000;
 use motorola_68000::bus::{BusStatus, FunctionCode, interrupt_acknowledge_level};
@@ -250,8 +251,16 @@ fn motor_off_cycles(standard: VideoStandard) -> u32 {
 
 fn new_fdc(standard: VideoStandard) -> Wd1770 {
     let mut fdc = Wd1770::new();
-    fdc.set_motor_off_cycles(motor_off_cycles(standard));
+    set_fdc_timing(&mut fdc, standard);
     fdc
+}
+
+/// Give the controller a WD1772's motor and head times. Saved states leave
+/// them out.
+fn set_fdc_timing(fdc: &mut Wd1770, standard: VideoStandard) {
+    fdc.set_motor_off_cycles(motor_off_cycles(standard));
+    let cycles_per_ms = (master_hz(standard) / 4 / 1000) as u32;
+    fdc.set_head_timing(HeadTiming::wd1772(cycles_per_ms));
 }
 
 impl AtariSt {
@@ -351,8 +360,7 @@ impl AtariSt {
         self.rom_base = rom_base(tos.len())?;
         self.rom = tos;
         self.psg.set_variant(Variant::Ym2149);
-        self.fdc
-            .set_motor_off_cycles(motor_off_cycles(self.standard));
+        set_fdc_timing(&mut self.fdc, self.standard);
         Ok(())
     }
 

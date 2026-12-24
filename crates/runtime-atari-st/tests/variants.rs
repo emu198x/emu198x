@@ -165,7 +165,12 @@ fn emutos_boots_through_the_runtime() {
     let Some(tos) = common::emutos() else {
         emu198x_test_skip::skip!("EmuTOS 192K image not in ~/.emu198x/test-data/emutos");
     };
-    let runtime = AtariStRuntime::new(Model::St520Pal, tos).expect("EmuTOS");
+    let mut runtime = AtariStRuntime::new(Model::St520Pal, tos).expect("EmuTOS");
+    // A formatted 720 KB disk with nothing on it. EmuTOS spends 20 seconds or
+    // more retrying an empty drive before it shows the desktop.
+    let disk = vec![0; 737_280];
+    let images = vec![MediaImage::new("floppy-0", MediaKind::Disk, &disk)];
+    runtime.load_media(&MediaSet { images }).expect("disk");
     let ticks = Model::St520Pal.frame_ticks(Monitor::Colour);
     let mut session = HeadlessSession::new(runtime, ticks);
     session.run_frames(50 * 12).expect("run");
