@@ -1025,7 +1025,10 @@ mod pointer_tests {
         let mut sync = PointerSync::default();
         assert_eq!(pointer_correction(&mut sync, at(0.0, 0.0)), None);
         sync.set_target(Some((300.0, 100.0)));
-        assert_eq!(pointer_correction(&mut sync, None), None);
+        // Hidden for a second, longer than a desktop takes to redraw.
+        for _ in 0..50 {
+            assert_eq!(pointer_correction(&mut sync, None), None);
+        }
         assert!(!sync.is_active(), "a vanished pointer stops the loop");
     }
 }
