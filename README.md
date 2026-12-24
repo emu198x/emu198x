@@ -8,8 +8,8 @@ The current source of truth for system usability is [`docs/status/current-system
 
 ## Homebrew
 
-Install individual machines on macOS (Apple Silicon or Intel) or Linux
-(ARM64 or x86-64):
+Install individual machines on macOS (Apple silicon) or Linux (ARM64 or
+x86-64):
 
 ```sh
 brew install emu198x/tap/emu198x-spectrum
@@ -19,6 +19,9 @@ brew install emu198x/tap/emu198x-amiga
 
 Each released machine has its own formula. ROM requirements are unchanged;
 Homebrew installs the emulator, not copyrighted firmware or games.
+
+macOS 15 and later are supported. The last version for Intel Macs is
+[0.71.0](https://github.com/emu198x/emu198x/releases/tag/v0.71.0).
 
 On Linux the window has a menu bar when GTK 4.6 or later is installed, as it is
 on GNOME desktops. Without GTK it opens a plain window, and every command is

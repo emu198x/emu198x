@@ -161,7 +161,7 @@ codegen-units = 1
 # .github/workflows/release.yml, a caller of the shared binary-release workflow
 # in stevehill1981/198x-workflows; dist does not regenerate it (allow-dirty
 # below). A suite `v*` tag push triggers a build of every
-# distable emulator binary at that version across five targets and attaches the
+# distable emulator binary at that version across four targets and attaches the
 # archives to a single GitHub Release. The catalogue tool opts out of the
 # release via `dist = false` in its own Cargo.toml.
 [workspace.metadata.dist]
@@ -170,7 +170,7 @@ ci = "github"
 installers = ["homebrew"]
 tap = "emu198x/homebrew-tap"
 publish-jobs = ["homebrew"]
-targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu", "x86_64-pc-windows-msvc"]
+targets = ["aarch64-apple-darwin", "x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu", "x86_64-pc-windows-msvc"]
 pr-run-mode = "upload"
 # gzip rather than dist's default xz for the Unix archives. Once LTO left the
 # dist profile, xz packaging was the largest fixed cost of a release build:
@@ -223,14 +223,6 @@ libasound2-dev = { version = "*", stage = ["build"] }
 libgtk-4-dev = { version = "*", stage = ["build"] }
 libudev-dev = { version = "*", stage = ["build"] }
 pkg-config = { version = "*", stage = ["build"] }
-
-# GitHub's Apple Silicon Macs are scarce enough to hold up a release: v0.55.0
-# found none on six of its eight attempts. Apple's toolchain builds both
-# architectures, so an Intel Mac builds this target too.
-# See decisions/producer-source-locks.md.
-[workspace.metadata.dist.github-custom-runners.aarch64-apple-darwin]
-runner = "macos-15-intel"
-host = "x86_64-apple-darwin"
 
 [workspace.metadata.dist.github-custom-runners.aarch64-unknown-linux-gnu]
 runner = "ubuntu-22.04-arm"

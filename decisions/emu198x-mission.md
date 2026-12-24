@@ -96,9 +96,10 @@ hasn't been named in any of them:
   (CoreAudio direct, Metal direct, GameController.framework
   direct) are deliberately not taken.
 - **cargo-dist release artifacts** ship for `aarch64-apple-darwin`,
-  `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu`,
+  `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu` and
   `x86_64-pc-windows-msvc`. The four-target matrix is the
-  mission expressed as release artifact.
+  mission expressed as release artifact. Intel Macs were dropped on
+  2026-12-24, because macOS 27 is the first version that does not run on them.
 
 ### 3. System breadth that serves multiple consumers
 

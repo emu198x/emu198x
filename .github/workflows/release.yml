@@ -38,7 +38,7 @@ permissions:
 # If there's a prerelease-style suffix to the version, then the release(s)
 # will be marked as a prerelease.
 on:
-  # Every PR runs the cheap plan. The full 5-target build and qualification
+  # Every PR runs the cheap plan. The full four-target build and qualification
   # runs on each merge to main and on release tags; to run it on a PR branch
   # first, dispatch this workflow there: `gh workflow run release.yml --ref
   # <branch>` (the 198x family's plan *Faster CI without losing what it proves* (private), A3).
@@ -65,6 +65,8 @@ jobs:
       # The Apple secrets belong to the organisation. One this repository can't
       # read arrives empty, and the release would be unsigned; this stops it.
       require-release-secrets: true
+      # Homebrew sends an Intel Mac to this version, the last built for one.
+      last-intel-mac-version: 0.71.0
       # The notes keep the changes and link to the site's downloads page, which
       # lists every emulator's files, including those released from a family's
       # own repository. cargo-dist's per-binary install sections ran to 64 KB.
