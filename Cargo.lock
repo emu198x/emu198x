@@ -946,9 +946,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-atari-st-glue-mmu"
-version = "0.1.4"
+version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3d8fb62c270859b6a4a1df1783e5d491cc33a603e54a733023e78c483037c5e4"
+checksum = "131c6b25806c1411c27a85538a63b32faedeeabeae9a2ec0c3584af2fd3be1bd"
 dependencies = [
  "serde",
 ]
