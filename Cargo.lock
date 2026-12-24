@@ -3229,9 +3229,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-peripheral-sinclair-zx-spectrum-divmmc"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e0f2dc239b147c40a2a18eb77cc6fb8a7f1d842be27aef2dae8bedd7cc6fd8c9"
+checksum = "2e91b191c323ab65d9464f6fec9efca586769709723194075bbdebd6cf8e203d"
 dependencies = [
  "emu198x-bus-sinclair-zx-spectrum",
  "serde",
@@ -3239,9 +3239,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-peripheral-sinclair-zx-spectrum-interface1"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9febf92b5abe4d722865d02f393aab586b52ab2ec76e7420b9e5451489d810b8"
+checksum = "2820137bea5b5e3dd889945ae5ab9e6985eebb7a40c7fe7a43833352ac345694"
 dependencies = [
  "emu198x-bus-sinclair-zx-spectrum",
  "serde",
