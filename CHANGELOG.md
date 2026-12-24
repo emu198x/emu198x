@@ -4,6 +4,34 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.71.0] - 2026-12-24
+
+
+### Added
+
+- *(atari-st)* Let four joysticks play games that support the printer port adapter
+- Run Atari ST games that open the borders or sync scroll
+- Find symbols in the memory bank that is switched in
+
+
+### Fixed
+
+- *(atari-st)* Let any keyboard command resume paused output
+- *(atari-st)* Stop the floppy motor when the drive is idle
+- *(deps)* Use the ULA and Z80 written from hardware sources
+- *(motorola-68000)* Return to the next instruction after a divide by zero
+- *(atari-st)* Let games set the screen base with one long write
+- *(deps)* Use the DivMMC and Interface 1 written from hardware sources
+- *(deps)* Load Alien Storm and X-Out from +3 disks
+- *(motorola-68000)* Stack the right address after a bus error
+- *(atari-st)* Make the MFP answer four cycles later than RAM
+- *(atari-st)* Give the floppy drive realistic seek times
+- Take the Atari ST's blank interrupts when the hardware does
+- Stop Strider hanging on the Atari ST
+- Bring in the rewritten Spectrum chips, Scorpion and Z80 flags
+- *(68000)* Reject invalid opcodes and stack the right address error PC
+- *(atari-st)* Run three demos that lock to the display or trap their loader
+
 ## [0.70.0] - 2026-12-23
 
 
