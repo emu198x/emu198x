@@ -107,7 +107,7 @@ jobs:
           curl --proto '=https' --tlsv1.2 -LsSf "https://github.com/axodotdev/cargo-dist/releases/download/v${dist_version}/cargo-dist-installer.sh" -o "$RUNNER_TEMP/install-dist.sh"
           sh "$RUNNER_TEMP/install-dist.sh"
           mkdir -p target
-          bash scripts/build-gtk-window.sh "$PACKAGE_TARGET"
+          bash scripts/prepare-archives.sh "$PACKAGE_TARGET"
           dist build --artifacts=all --target "$PACKAGE_TARGET" --output-format=json > target/package-test-manifest.json
       - name: Fetch the actual release packages
         if: inputs.release_run != ''

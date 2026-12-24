@@ -56,6 +56,21 @@ struct HelpView: View {
     }
 }
 
+/// The licence notices of the libraries the app is built from.
+struct AcknowledgementsView: View {
+    static let windowID = "acknowledgements"
+
+    /// `scripts/build-mac-app.sh` writes the file, so a build made in Xcode has none.
+    static let text = Bundle.main.url(forResource: "Acknowledgements", withExtension: "txt")
+        .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+
+    var body: some View {
+        TextEditor(text: .constant(Self.text ?? ""))
+            .font(.system(.caption, design: .monospaced))
+            .frame(minWidth: 600, minHeight: 360)
+    }
+}
+
 /// The Help menu.
 struct HelpCommands: Commands {
     @Environment(\.openWindow) private var openWindow
@@ -67,6 +82,9 @@ struct HelpCommands: Commands {
             Divider()
             Link("Emu198x Website", destination: URL(string: "https://emu198x.github.io/")!)
             Link("Report a Problem…", destination: URL(string: "https://github.com/emu198x/emu198x/issues")!)
+            Divider()
+            Button("Acknowledgements") { openWindow(id: AcknowledgementsView.windowID) }
+                .disabled(AcknowledgementsView.text == nil)
         }
     }
 }

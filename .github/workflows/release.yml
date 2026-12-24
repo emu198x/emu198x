@@ -73,8 +73,8 @@ jobs:
       downloads-url: https://emu198x.github.io/downloads/
       # Every archive includes target/gtk-window/libexec; on Linux this puts
       # the published GTK window in it, elsewhere it stays empty. $TARGETS is the
-      # target triple dist is building. See scripts/build-gtk-window.sh.
-      pre-build: bash scripts/build-gtk-window.sh "$TARGETS"
+      # target triple dist is building. See scripts/prepare-archives.sh.
+      pre-build: bash scripts/prepare-archives.sh "$TARGETS"
       qualify-linux-packages: libasound2-dev libudev-dev pkg-config libgtk-4-dev
       # Every Linux package carries the GTK window, and the NES package gets a
       # frame test. test-linux-packages.yml passes the same two values.

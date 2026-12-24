@@ -189,7 +189,11 @@ unix-archive = ".tar.gz"
 # carry it empty. Homebrew installs it under the formula's share/ directory,
 # not bin/, so the formulae never collide over the one name
 # (decisions/gtk-window-process.md).
-include = ["packaging/emu198x.png", "target/gtk-window/libexec"]
+#
+# The notices are of the outside libraries built into the emulators, whose
+# licences ask for them to travel with a binary. scripts/prepare-archives.sh
+# writes them, and runs the GTK step above.
+include = ["packaging/emu198x.png", "target/gtk-window/libexec", "target/notices/THIRD-PARTY-NOTICES.txt"]
 # Discord announcements are a custom job of the shared binary-release workflow
 # (stevehill1981/198x-workflows), not a dist post-announce job: the release is
 # cut by `gh release create` with GITHUB_TOKEN, and a release created with that
