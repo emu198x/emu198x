@@ -572,3 +572,31 @@ fn wsdetect_finds_each_wakestate() {
         assert_eq!(length, bytes, "{state:?}");
     }
 }
+
+/// The CPU cycles one pass of `move.b address.w,d0; bra.s` takes.
+fn read_loop_cycles(address: u16) -> u64 {
+    let mut rom = loop_rom();
+    rom[8..14].copy_from_slice(&[0x10, 0x38, (address >> 8) as u8, address as u8, 0x60, 0xFA]);
+    let mut machine =
+        AtariSt::new(Model::St520, VideoStandard::Pal, Monitor::Colour, rom).expect("192 KB ROM");
+    let mut passes = Vec::new();
+    let mut starts = 0;
+    while passes.len() < 6 {
+        machine.tick();
+        let cpu = &machine.cpu;
+        if cpu.instruction_starts != starts {
+            starts = cpu.instruction_starts;
+            if cpu.instr_start_pc == 0xFC_0008 {
+                passes.push(machine.cycles());
+            }
+        }
+    }
+    passes[5] - passes[4]
+}
+
+/// Dark Side of the Spoon and Syntax Terror decrypt their loaders with the
+/// video counter while they read the MFP. Only four extra cycles give code.
+#[test]
+fn the_mfp_answers_four_cycles_later_than_ram() {
+    assert_eq!(read_loop_cycles(0xFA09), read_loop_cycles(0x0100) + 4);
+}

@@ -76,6 +76,8 @@
 //!
 //! - The extra wait states of the 6800-style ACIA accesses, and the four the
 //!   DMA registers add. ACIA and DMA accesses follow the four-cycle rule only.
+//! - The wait for the 68000's E clock when it acknowledges a horizontal or
+//!   vertical blank interrupt, which has no vector of its own.
 //! - The CPU cycles DMA bursts steal.
 //! - What the Shifter does with a line whose length is not a multiple of four
 //!   words. Hardware can carry the spare words into the next line and shift its
@@ -138,6 +140,10 @@ const BORDER_LINES: u16 = 29;
 const DMA_BYTE_CYCLES: u16 = 256;
 /// CPU cycles between IKBD scans of the mouse and sticks (100 Hz).
 const IKBD_SCAN_CYCLES: u32 = 80_000;
+/// How many more CPU cycles than RAM the MFP takes to answer. The boot loader
+/// of Dark Side of the Spoon decrypts itself with the video counter, and only
+/// this figure gives real code.
+const MFP_WAIT_CYCLES: u8 = 4;
 /// The CPU cycle counter's mask for the four-cycle bus rhythm.
 const BUS_PHASE: u64 = 3;
 
@@ -791,7 +797,10 @@ impl AtariSt {
         };
         // The GLUE's own registers do not wait for the MMU's turn.
         let glue_write = !is_read && matches!(addr & 0x00FF_FFFE, 0xFF_820A | 0xFF_8260);
-        if cycle_count < 3 || (self.cycle & BUS_PHASE != BUS_PHASE && !glue_write) {
+        let is_mfp =
+            matches!(addr & 0x00FF_FFFF, 0xFF_FA00..=0xFF_FA3F) && fc != FunctionCode::InterruptAck;
+        let least = if is_mfp { 3 + MFP_WAIT_CYCLES } else { 3 };
+        if cycle_count < least || (self.cycle & BUS_PHASE != BUS_PHASE && !glue_write) {
             self.cpu.bus_status = BusStatus::Wait;
             return;
         }
