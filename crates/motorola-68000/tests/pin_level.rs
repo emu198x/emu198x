@@ -1177,6 +1177,40 @@ fn trap_and_rte() {
 }
 
 #[test]
+fn divide_by_zero_returns_to_the_next_instruction() {
+    // fx68k's microcode stacks the address after the whole instruction, for
+    // every operand size. TOS relies on it: its handler is a bare RTE.
+    let forms: [(&str, &[u16]); 6] = [
+        ("DIVU D1,D2", &[0x84C1]),
+        ("DIVS D1,D2", &[0x85C1]),
+        ("DIVU #0,D2", &[0x84FC, 0x0000]),
+        ("DIVS #0,D2", &[0x85FC, 0x0000]),
+        ("DIVU $3000.L,D2", &[0x84F9, 0x0000, 0x3000]),
+        ("DIVS $3000.L,D2", &[0x85F9, 0x0000, 0x3000]),
+    ];
+    for (name, words) in forms {
+        let mut mem = TestMem::new(0x10000);
+        mem.write_long(5 * 4, 0x0000_0200);
+        mem.write_word(0x0200, 0x4E73); // RTE
+        mem.write_word(0x1000, 0x7200); // MOVEQ #0,D1
+        let mut next = 0x1002;
+        for &word in words {
+            mem.write_word(next, word);
+            next += 2;
+        }
+        mem.write_word(next, 0x7642); // MOVEQ #$42,D3
+        mem.write_word(next + 2, 0x60FE); // BRA.S *
+
+        let mut cpu = setup_cpu(&mut mem, 0x8000, 0x1000);
+        run_until_idle(&mut cpu, &mut mem, 0, 2000);
+
+        assert_eq!(mem.read_word(0x7FFC), 0, "{name}: stacked PC, high word");
+        assert_eq!(u32::from(mem.read_word(0x7FFE)), next, "{name}: stacked PC");
+        assert_eq!(cpu.regs.d[3], 0x42, "{name}: runs on after the RTE");
+    }
+}
+
+#[test]
 fn movem_push_pop_all_registers() {
     // MOVEM.L D0-D7/A0-A6,-(A7); clear regs; MOVEM.L (A7)+,D0-D7/A0-A6; BRA.S *
     // This is the exact pattern exec uses for context switch.
