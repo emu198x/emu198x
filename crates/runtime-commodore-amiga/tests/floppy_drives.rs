@@ -100,6 +100,33 @@ fn reset_keeps_fitted_drives_and_their_disks() {
 }
 
 #[test]
+fn every_model_exports_the_disk_in_a_drive() {
+    for model in MODELS {
+        let mut runtime = AmigaRuntimeKind::blank(model);
+        let bytes = disk(0x5A);
+        let mut media = MediaSet::new();
+        media.push(MediaImage::new("floppy-1", MediaKind::Disk, &bytes).writable(true));
+        runtime.load_media(&media).expect("DF1 takes an ADF");
+        for _ in 0..2 {
+            let exported = runtime.export_media("floppy-1", "adf");
+            assert_eq!(exported.expect("a disk to export"), bytes, "{model:?}");
+            runtime.reset(ResetKind::Hard);
+        }
+        assert!(
+            matches!(
+                runtime.export_media("floppy-0", "adf"),
+                Err(MachineError::InvalidMedia { .. })
+            ),
+            "{model:?}: DF0 is empty"
+        );
+        assert!(
+            runtime.export_media("floppy-1", "hdf").is_err(),
+            "{model:?}"
+        );
+    }
+}
+
+#[test]
 fn snapshot_restore_keeps_fitted_drives_and_their_disks() {
     for model in MODELS {
         let mut source = AmigaRuntimeKind::blank(model);

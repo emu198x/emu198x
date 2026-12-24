@@ -123,7 +123,7 @@ fn run_cli(cli: &Amiga, common: &CommonCli) -> Result<RunnerReport, LaunchError>
     let disks = cli.read_disks()?;
     let mut media = MediaSet::new();
     for (slot, bytes) in &disks {
-        media.push(MediaImage::new(*slot, MediaKind::Disk, bytes));
+        media.push(MediaImage::new(*slot, MediaKind::Disk, bytes).writable(cli.disk_writable));
     }
 
     session

@@ -3335,10 +3335,20 @@ impl emu198x_shell::MachineCore for AmigaRuntimeKind {
         format: &str,
     ) -> Result<Vec<u8>, emu198x_shell::MachineError> {
         match self {
-            Self::AgaPal(runtime) => runtime.export_media(slot, format),
-            _ => Err(emu198x_shell::MachineError::UnsupportedOperation {
-                operation: "export_media",
-            }),
+            Self::A1000Pal(rt) => rt.export_media(slot, format),
+            Self::A1000Ntsc(rt) => rt.export_media(slot, format),
+            Self::A500Rev5Pal(rt) => rt.export_media(slot, format),
+            Self::A500Rev5Ntsc(rt) => rt.export_media(slot, format),
+            Self::A500Rev6APal(rt) => rt.export_media(slot, format),
+            Self::A500Rev6ANtsc(rt) => rt.export_media(slot, format),
+            Self::A2000CrRev6Pal(rt) => rt.export_media(slot, format),
+            Self::A2000CrRev6Ntsc(rt) => rt.export_media(slot, format),
+            Self::A500PlusPal(rt) => rt.export_media(slot, format),
+            Self::A500PlusNtsc(rt) => rt.export_media(slot, format),
+            Self::A600Pal(rt) => rt.export_media(slot, format),
+            Self::A600Ntsc(rt) => rt.export_media(slot, format),
+            Self::AgaPal(rt) => rt.export_media(slot, format),
+            Self::AgaNtsc(rt) => rt.export_media(slot, format),
         }
     }
 

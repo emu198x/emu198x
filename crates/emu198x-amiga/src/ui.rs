@@ -20,27 +20,23 @@
 //!   RAM expansions and accelerator configurations named separately. Each
 //!   switch resolves the runtime's conventional firmware and rebuilds the
 //!   machine; inserted disks and launch overrides are not carried across.
-//! - **Reset**: [`after_reset`](UiSystem::after_reset) re-inserts the DF0 ADF so
-//!   Machine → Reset keeps the disk (the bespoke runner dropped it).
+//! - **Reset**: the runtime keeps the disks in their drives, with anything the
+//!   machine has written to them.
 //!
 //! Compiled only with the `ui` Cargo feature; the shared launcher opens the
 //! window when no automation flag is given, with the runtime `app.rs` built.
 
 use std::borrow::Cow;
-use std::path::PathBuf;
 use std::time::Duration;
 
-use emu198x_shell::{
-    FamilyRuntime, FirmwareOverrides, MachineCore, MachineError, MediaImage, MediaKind, MediaSet,
-    build_variant, read_media_asset,
-};
+use emu198x_shell::{FamilyRuntime, FirmwareOverrides, MachineCore, MachineError, build_variant};
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{
     ButtonInputMap, ButtonTarget, HostControl, KeyCode, PlayerInputMap, UiSystem, VariantInfo,
 };
 use runtime_commodore_amiga::{AmigaLiveAccess, AmigaRuntimeKind, Model};
 
-use crate::app::{Amiga, DEFAULT_FLOPPY_SLOT};
+use crate::app::Amiga;
 
 const DEFAULT_SCALE: u32 = 1;
 // `AmigaRuntime::run_until` publishes complete video fields. A sub-field
@@ -145,12 +141,10 @@ fn map_amiga_joystick_key(code: KeyCode) -> Option<HostControl> {
 // ---- The UiSystem ----------------------------------------------------------
 
 /// The Amiga as a [`UiSystem`]. Tracks the active model so the title and the
-/// Machine-menu radio follow live switches, the DF0 disk path (so a hard reset
-/// can re-insert it), and whether the arrow keys / Space currently drive the
+/// Machine-menu radio follow live switches, and whether the arrow keys / Space currently drive the
 /// port-2 joystick (Page Up).
 pub struct AmigaSystem {
     model: Model,
-    disk: Option<PathBuf>,
     keyboard_joystick: bool,
     /// Whether the four-player adapter is in the parallel port.
     four_joysticks: bool,
@@ -253,25 +247,6 @@ impl UiSystem for AmigaSystem {
         false
     }
 
-    fn after_reset(&mut self, runtime: &mut Self::Runtime) -> Result<(), MachineError> {
-        // Re-insert the DF0 ADF after a hard reset — the bespoke runner dropped
-        // the disk on reset; the harness's reset path runs this hook so the disk
-        // survives.
-        let Some(path) = &self.disk else {
-            return Ok(());
-        };
-        let disk = read_media_asset(path, MediaKind::Disk).map_err(|err| MachineError::Host {
-            reason: format!("failed to read disk {}: {err}", path.display()),
-        })?;
-        let mut media = MediaSet::new();
-        media.push(MediaImage::new(
-            DEFAULT_FLOPPY_SLOT,
-            MediaKind::Disk,
-            &disk.bytes,
-        ));
-        runtime.load_media(&media)
-    }
-
     fn variants(&self) -> Vec<VariantInfo> {
         Model::VARIANTS
             .iter()
@@ -321,7 +296,6 @@ impl UiApp for Amiga {
     fn ui_system(&self) -> AmigaSystem {
         AmigaSystem {
             model: self.model,
-            disk: self.disk.clone(),
             keyboard_joystick: false,
             four_joysticks: self.parallel_joysticks,
         }
@@ -391,7 +365,6 @@ mod tests {
     fn variants_list_covers_every_runtime_preset() {
         let system = AmigaSystem {
             model: Model::A500OcsPal,
-            disk: None,
             keyboard_joystick: false,
             four_joysticks: false,
         };
@@ -410,7 +383,6 @@ mod tests {
     fn menu_groups_presets_under_six_base_machines() {
         let system = AmigaSystem {
             model: Model::A500OcsPal,
-            disk: None,
             keyboard_joystick: false,
             four_joysticks: false,
         };
@@ -447,7 +419,6 @@ mod tests {
         // Even when the driver's launch model is PAL, the live runtime owns pacing.
         let system = AmigaSystem {
             model: Model::A500OcsPal,
-            disk: None,
             keyboard_joystick: false,
             four_joysticks: false,
         };
@@ -462,7 +433,6 @@ mod tests {
     fn whole_field_runtime_uses_one_input_slice() {
         let system = AmigaSystem {
             model: Model::A500OcsPal,
-            disk: None,
             keyboard_joystick: false,
             four_joysticks: false,
         };
@@ -474,7 +444,6 @@ mod tests {
     fn page_up_toggles_keyboard_joystick_on_keydown_only() {
         let mut system = AmigaSystem {
             model: Model::A500OcsPal,
-            disk: None,
             keyboard_joystick: false,
             four_joysticks: false,
         };
@@ -494,7 +463,6 @@ mod tests {
     fn keyboard_joystick_mode_steals_arrows_and_space_from_keyboard() {
         let mut system = AmigaSystem {
             model: Model::A500OcsPal,
-            disk: None,
             keyboard_joystick: false,
             four_joysticks: false,
         };
@@ -513,7 +481,6 @@ mod tests {
     fn window_title_reflects_keyboard_joystick_mode() {
         let mut system = AmigaSystem {
             model: Model::A500OcsPal,
-            disk: None,
             keyboard_joystick: false,
             four_joysticks: false,
         };
