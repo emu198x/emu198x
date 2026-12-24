@@ -61,23 +61,16 @@ assets, inspect that publication before choosing recovery, as before.
 `scripts/test_source_lock.py` (in `stevehill1981/198x-workflows`) fails if a
 verifier returns to the `custom-qualify-packages` job of `binary-release.yml`.
 
-## Apple Silicon packages are built on an Intel Mac
+## Apple silicon packages are built on Apple silicon
 
-Amended 2026-12-15. Every other target is still packaged on its own kind of
-machine. GitHub had no Apple Silicon runner for six of v0.55.0's eight attempts,
-while its Intel Macs stayed available.
+Amended 2026-12-24. From 2026-12-15 they were built on an Intel Mac, because
+GitHub had no Apple silicon runner for six of v0.55.0's eight attempts. That was
+a stopgap: GitHub is retiring its Intel Macs, and the 198x family no longer
+supports them. Every target is now packaged on its own kind of machine.
 
-`source_lock.py` accepts `aarch64-apple-darwin` on an Intel Mac and no other
-cross-build. It still reads each packaged binary's architecture from the file, so
-an Intel binary in an Apple Silicon package fails the build.
-
-What this gives up: no release job runs on an Apple Silicon Mac. None ran the
-packaged apps there before either. The trial's 36 packages were run on one by
-hand; in the Spectrum, C64 and NES apps, picture and sound were byte-identical to
-the v0.55.0 packages built on Apple Silicon.
-
-This is a stopgap. GitHub is retiring its Intel Macs. To go back, delete the
-`aarch64-apple-darwin` runner entry in `Cargo.toml`.
+A shortage can still delay a release. A job that never gets a runner is retried
+by `capacity-retry.yml`, which reruns only the unfinished jobs, up to five
+attempts in all. After that, rerun the failed jobs by hand.
 
 ## Release retries (until 2026-11-02)
 

@@ -73,12 +73,12 @@ record above preserves those as separate fields and agrees with the underlying
 journey report. Successful job transport alone did not establish acceptance.
 
 The [native package workflow](../../.github/workflows/test-linux-packages.yml)
-provides manual `installer_journey` and `macos_developer_journey` inputs.
-The checked-in [installer pins](../../scripts/installer-journey-inputs.json),
-[Intel archive pins](../../scripts/macos-developer-journey-inputs.json),
-[Spectrum verifier](../../scripts/windows-developer-journey.py) and
-[Amiga verifier](../../scripts/macos-amiga-journey.py) define the exact selected
-inputs and acceptance checks. Reproduction requires legitimately available
+provides a manual `installer_journey` input.
+The checked-in [installer pins](../../scripts/installer-journey-inputs.json) and
+[Spectrum verifier](../../scripts/windows-developer-journey.py) define the exact
+selected inputs and acceptance checks. The Intel Mac runs above can no longer be
+repeated from here: their jobs, pins and Amiga verifier were removed when Intel
+Mac support ended in December 2026, and remain in Git history. Reproduction requires legitimately available
 firmware and the workflow's existing private provisioning; no firmware is
 published with this document. The underlying acceptance implementation was
 merged in [PR #1805](https://github.com/emu198x/emu198x/pull/1805).

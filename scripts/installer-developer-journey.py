@@ -23,7 +23,7 @@ def archive_install_record(tool: dict, binary: Path) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--host', choices=['macos-intel', 'macos-arm', 'windows'], required=True)
+    parser.add_argument('--host', choices=['macos-arm', 'windows'], required=True)
     parser.add_argument('--samples-root', type=Path, required=True)
     parser.add_argument('--firmware', type=Path, required=True)
     parser.add_argument('--work', type=Path, required=True)
