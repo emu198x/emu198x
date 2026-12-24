@@ -36,7 +36,7 @@ LEFT_OUT = {
 
 def cargo(*arguments):
     return subprocess.run(
-        ["cargo", *arguments], check=True, stdout=subprocess.PIPE, text=True
+        ["cargo", *arguments], check=True, stdout=subprocess.PIPE, encoding="utf-8"
     ).stdout
 
 
