@@ -57,7 +57,7 @@ impl UiSystem for MtxSystem {
     type Runtime = MtxRuntime;
 
     fn window_title(&self) -> String {
-        "Emu198x Memotech MTX".to_owned()
+        "Emu198x | Memotech MTX".to_owned()
     }
 
     fn default_scale(&self) -> u32 {

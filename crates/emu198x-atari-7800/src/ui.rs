@@ -64,7 +64,7 @@ impl UiSystem for Atari7800System {
     type Runtime = Atari7800Runtime;
 
     fn window_title(&self) -> String {
-        "Emu198x Atari 7800".to_owned()
+        "Emu198x | Atari 7800".to_owned()
     }
 
     fn default_scale(&self) -> u32 {

@@ -188,7 +188,7 @@ impl UiSystem for AtariStSystem {
     type Runtime = AtariStRuntime;
 
     fn window_title(&self) -> String {
-        "Emu198x Atari ST".to_owned()
+        "Emu198x | Atari ST".to_owned()
     }
 
     fn default_scale(&self) -> u32 {

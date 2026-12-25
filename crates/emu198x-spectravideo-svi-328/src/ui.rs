@@ -61,7 +61,7 @@ impl UiSystem for Svi328System {
     type Runtime = Svi328Runtime;
 
     fn window_title(&self) -> String {
-        "Emu198x Spectravideo SVI-328".to_owned()
+        "Emu198x | Spectravideo SVI-328".to_owned()
     }
 
     fn default_scale(&self) -> u32 {

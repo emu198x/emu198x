@@ -57,7 +57,7 @@ impl UiSystem for SordM5System {
     type Runtime = M5Runtime;
 
     fn window_title(&self) -> String {
-        "Emu198x Sord M5".to_owned()
+        "Emu198x | Sord M5".to_owned()
     }
 
     fn default_scale(&self) -> u32 {

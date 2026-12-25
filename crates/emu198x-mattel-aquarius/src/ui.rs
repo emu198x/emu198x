@@ -50,7 +50,7 @@ impl UiSystem for AquariusSystem {
     type Runtime = AquariusRuntime;
 
     fn window_title(&self) -> String {
-        "Emu198x Mattel Aquarius".to_owned()
+        "Emu198x | Mattel Aquarius".to_owned()
     }
 
     fn default_scale(&self) -> u32 {

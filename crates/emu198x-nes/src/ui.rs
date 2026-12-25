@@ -118,7 +118,7 @@ impl UiSystem for NesSystem {
     }
 
     fn window_title(&self) -> String {
-        "Emu198x NES".to_owned()
+        "Emu198x | NES".to_owned()
     }
 
     fn default_scale(&self) -> u32 {

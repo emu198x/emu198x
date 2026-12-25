@@ -22,7 +22,7 @@ impl UiSystem for AppleIISystem {
     type Runtime = AppleIIRuntime;
 
     fn window_title(&self) -> String {
-        "Emu198x Apple II — original NTSC revision 0".into()
+        "Emu198x | Apple II — original NTSC revision 0".into()
     }
     fn framebuffer_size(&self, _runtime: &Self::Runtime) -> (u32, u32) {
         (560, 192)

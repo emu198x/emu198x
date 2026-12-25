@@ -67,7 +67,7 @@ impl UiSystem for ColecoSystem {
     type Runtime = CvRuntime;
 
     fn window_title(&self) -> String {
-        "Emu198x ColecoVision".to_owned()
+        "Emu198x | ColecoVision".to_owned()
     }
 
     fn default_scale(&self) -> u32 {

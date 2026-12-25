@@ -52,7 +52,7 @@ impl UiSystem for Atari5200System {
     type Runtime = Atari5200Runtime;
 
     fn window_title(&self) -> String {
-        "Emu198x Atari 5200".to_owned()
+        "Emu198x | Atari 5200".to_owned()
     }
 
     fn default_scale(&self) -> u32 {

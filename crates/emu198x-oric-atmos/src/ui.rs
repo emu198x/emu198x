@@ -54,7 +54,7 @@ impl UiSystem for OricSystem {
     type Runtime = OricRuntime;
 
     fn window_title(&self) -> String {
-        format!("Emu198x {}", self.model.display_name())
+        format!("Emu198x | {}", self.model.display_name())
     }
 
     fn default_scale(&self) -> u32 {

@@ -51,7 +51,7 @@ impl UiSystem for EinsteinSystem {
     type Runtime = EinsteinRuntime;
 
     fn window_title(&self) -> String {
-        "Emu198x Tatung Einstein".to_owned()
+        "Emu198x | Tatung Einstein".to_owned()
     }
 
     fn default_scale(&self) -> u32 {

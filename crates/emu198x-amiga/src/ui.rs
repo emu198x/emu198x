@@ -154,7 +154,7 @@ impl UiSystem for AmigaSystem {
     type Runtime = AmigaRuntimeKind;
 
     fn window_title(&self) -> String {
-        let mut title = "Emu198x Amiga".to_owned();
+        let mut title = "Emu198x | Amiga".to_owned();
         if self.keyboard_joystick {
             title.push_str(" | joy1 keys");
         }
@@ -484,9 +484,9 @@ mod tests {
             keyboard_joystick: false,
             four_joysticks: false,
         };
-        assert_eq!(system.window_title(), "Emu198x Amiga");
+        assert_eq!(system.window_title(), "Emu198x | Amiga");
         system.keyboard_joystick = true;
-        assert_eq!(system.window_title(), "Emu198x Amiga | joy1 keys");
+        assert_eq!(system.window_title(), "Emu198x | Amiga | joy1 keys");
     }
 
     /// A blank Amiga runtime for tests that only exercise host-side state (key

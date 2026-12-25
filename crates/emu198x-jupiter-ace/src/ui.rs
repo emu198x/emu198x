@@ -36,7 +36,7 @@ impl UiSystem for JupiterAceSystem {
     type Runtime = JupiterAceRuntime;
 
     fn window_title(&self) -> String {
-        "Emu198x Jupiter Ace".to_owned()
+        "Emu198x | Jupiter Ace".to_owned()
     }
 
     fn default_scale(&self) -> u32 {

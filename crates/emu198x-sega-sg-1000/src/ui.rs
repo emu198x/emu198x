@@ -66,7 +66,7 @@ impl UiSystem for Sg1000System {
     type Runtime = Sg1000Runtime;
 
     fn window_title(&self) -> String {
-        "Emu198x Sega SG-1000".to_owned()
+        "Emu198x | Sega SG-1000".to_owned()
     }
 
     fn default_scale(&self) -> u32 {
