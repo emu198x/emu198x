@@ -63,7 +63,7 @@ impl UiSystem for MsxSystem {
     type Runtime = MsxRuntime;
 
     fn window_title(&self) -> String {
-        "Emu198x MSX".to_owned()
+        "Emu198x | MSX".to_owned()
     }
 
     fn default_scale(&self) -> u32 {

@@ -83,7 +83,7 @@ impl UiSystem for SmsSystem {
     type Runtime = SmsRuntime;
 
     fn window_title(&self) -> String {
-        "Emu198x Sega Master System".to_owned()
+        "Emu198x | Sega Master System".to_owned()
     }
 
     fn default_scale(&self) -> u32 {

@@ -103,7 +103,7 @@ impl UiSystem for MegaDriveSystem {
     type Runtime = MegaDriveRuntime;
 
     fn window_title(&self) -> String {
-        "Emu198x Sega Mega Drive".to_owned()
+        "Emu198x | Sega Mega Drive".to_owned()
     }
 
     fn default_scale(&self) -> u32 {

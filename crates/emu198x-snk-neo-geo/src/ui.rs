@@ -62,7 +62,7 @@ impl UiSystem for NeoGeoSystem {
     type Runtime = NeoGeoRuntime;
 
     fn window_title(&self) -> String {
-        "Emu198x SNK Neo Geo".to_owned()
+        "Emu198x | SNK Neo Geo".to_owned()
     }
 
     fn default_scale(&self) -> u32 {

@@ -80,7 +80,7 @@ impl UiSystem for SnesSystem {
     type Runtime = SnesRuntime;
 
     fn window_title(&self) -> String {
-        "Emu198x Super NES".to_owned()
+        "Emu198x | Super NES".to_owned()
     }
 
     fn default_scale(&self) -> u32 {

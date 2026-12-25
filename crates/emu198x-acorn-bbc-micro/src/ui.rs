@@ -58,7 +58,7 @@ impl UiSystem for BbcSystem {
     type Runtime = BbcMicroRuntime;
 
     fn window_title(&self) -> String {
-        "Emu198x BBC Micro".to_owned()
+        "Emu198x | BBC Micro".to_owned()
     }
 
     fn default_scale(&self) -> u32 {

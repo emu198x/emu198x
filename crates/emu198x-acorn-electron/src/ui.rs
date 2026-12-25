@@ -41,7 +41,7 @@ impl UiSystem for ElectronSystem {
     type Runtime = ElectronRuntime;
 
     fn window_title(&self) -> String {
-        "Emu198x Acorn Electron".to_owned()
+        "Emu198x | Acorn Electron".to_owned()
     }
 
     fn default_scale(&self) -> u32 {

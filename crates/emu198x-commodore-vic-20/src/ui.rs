@@ -69,7 +69,7 @@ impl UiSystem for Vic20System {
     type Runtime = Vic20Runtime;
 
     fn window_title(&self) -> String {
-        "Emu198x Commodore VIC-20".to_owned()
+        "Emu198x | Commodore VIC-20".to_owned()
     }
 
     fn default_scale(&self) -> u32 {

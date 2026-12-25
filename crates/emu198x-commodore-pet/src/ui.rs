@@ -44,7 +44,7 @@ impl UiSystem for PetSystem {
     type Runtime = PetRuntime;
 
     fn window_title(&self) -> String {
-        "Emu198x Commodore PET".to_owned()
+        "Emu198x | Commodore PET".to_owned()
     }
 
     fn default_scale(&self) -> u32 {

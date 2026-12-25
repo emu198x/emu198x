@@ -43,7 +43,7 @@ impl UiSystem for Zx80System {
     type Runtime = Zx80Runtime;
 
     fn window_title(&self) -> String {
-        "Emu198x ZX80".to_owned()
+        "Emu198x | ZX80".to_owned()
     }
 
     fn default_scale(&self) -> u32 {

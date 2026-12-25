@@ -43,7 +43,7 @@ impl UiSystem for AtomSystem {
     type Runtime = AtomRuntime;
 
     fn window_title(&self) -> String {
-        "Emu198x Acorn Atom".to_owned()
+        "Emu198x | Acorn Atom".to_owned()
     }
 
     fn default_scale(&self) -> u32 {

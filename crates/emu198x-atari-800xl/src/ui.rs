@@ -51,7 +51,7 @@ impl UiSystem for Atari800xlSystem {
     type Runtime = Atari800xlRuntime;
 
     fn window_title(&self) -> String {
-        "Emu198x Atari 800XL".to_owned()
+        "Emu198x | Atari 800XL".to_owned()
     }
 
     fn default_scale(&self) -> u32 {

@@ -60,7 +60,7 @@ impl UiSystem for GameBoySystem {
     type Runtime = GameBoyRuntime;
 
     fn window_title(&self) -> String {
-        "Emu198x Game Boy".to_owned()
+        "Emu198x | Game Boy".to_owned()
     }
 
     fn default_scale(&self) -> u32 {
