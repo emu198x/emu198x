@@ -8,7 +8,7 @@ struct Emu198xSpectrumApp: App {
     @State private var opener = GameOpener()
 
     var body: some Scene {
-        Window("Emu198x Spectrum", id: "spectrum") {
+        Window("Emu198x | Spectrum", id: "spectrum") {
             ContentView(opener: opener)
         }
         // The first window shows a Spectrum's picture at 2×, under a title
