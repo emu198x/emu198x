@@ -37,7 +37,7 @@ use emu198x_shell::{
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{
     AxisInputMap, AxisTarget, ButtonInputMap, ButtonTarget, HostAxis, HostControl, KeyCode,
-    UiSystem, VariantInfo,
+    MediaEvent, UiSystem, VariantInfo,
 };
 
 use crate::app::Spectrum;
@@ -286,6 +286,11 @@ impl UiSystem for SpectrumSystem {
         })
     }
 
+    /// The recording is kept apart from the tape in the deck.
+    fn keeps_media(&self, slot: &str, _event: MediaEvent) -> bool {
+        slot == "tape-1"
+    }
+
     fn tape_playing(&self, runtime: &Self::Runtime) -> bool {
         runtime.tape_is_playing()
     }
@@ -480,6 +485,64 @@ mod tests {
             session
                 .wait_for_query_text_contains("screen.text.lines", expected, 120)
                 .expect(expected);
+        }
+    }
+
+    #[test]
+    #[ignore = "FIXTURE: requires configured local Spectrum 48K ROM"]
+    fn a_recording_outlives_a_reset_and_a_new_tape() {
+        std::thread::Builder::new()
+            .stack_size(8 * 1024 * 1024)
+            .spawn(check_recording_is_kept)
+            .expect("test thread")
+            .join()
+            .expect("recording kept");
+    }
+
+    fn check_recording_is_kept() {
+        use emu198x_shell::{InputEvent, MachineCore, ResetKind};
+        let system = SpectrumSystem {
+            current: Model::SpectrumIssue3Ram48kPal,
+            kempston_mouse: false,
+        };
+        let runtime = Spectrum::default().build_runtime().expect("configured ROM");
+        let ticks = u64::from(runtime.frame_halfcycles());
+        let mut session =
+            HeadlessSession::new_with_query_provider(runtime, ticks, SpectrumSessionQueryProvider);
+        session
+            .wait_for_boot(DEFAULT_TAPE_AUTOLOAD_BOOT_FRAMES)
+            .expect("boot");
+        // 10 PRINT, then SAVE "a", then a key at the tape prompt.
+        for ch in "10p\ns\"a\"\n ".chars() {
+            let names = system
+                .host_character_keys(session.machine(), ch)
+                .expect("representable character");
+            for pressed in [true, false] {
+                for name in &names {
+                    session.queue_input(InputEvent::Key {
+                        name: name.clone().into(),
+                        pressed,
+                    });
+                }
+                session
+                    .run_frames(if pressed { 3 } else { 30 })
+                    .expect("types");
+            }
+        }
+        session.run_frames(700).expect("saves");
+        let saved = system.export_tape(session.machine()).expect("recording");
+        for event in [MediaEvent::Eject, MediaEvent::Replace, MediaEvent::Reset] {
+            match event {
+                MediaEvent::Reset => session.machine_mut().reset(ResetKind::Hard),
+                MediaEvent::Eject => drop(session.machine_mut().eject_media("tape-1")),
+                _ => {
+                    let mut media = MediaSet::new();
+                    media.push(MediaImage::new("tape-1", MediaKind::Tape, &saved));
+                    session.load_media(&media).expect("inserts");
+                }
+            }
+            let kept = system.export_tape(session.machine()).ok() == Some(saved.clone());
+            assert_eq!(system.keeps_media("tape-1", event), kept, "{event:?}");
         }
     }
 

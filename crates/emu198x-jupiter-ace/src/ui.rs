@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use emu198x_runtime_jupiter_ace::{JupiterAceRuntime, Model};
 use emu198x_ui::launch::UiApp;
-use emu198x_ui::{ButtonInputMap, KeyCode, UiSystem, VariantInfo};
+use emu198x_ui::{ButtonInputMap, KeyCode, MediaEvent, UiSystem, VariantInfo};
 
 use crate::app::JupiterAce;
 
@@ -74,6 +74,11 @@ impl UiSystem for JupiterAceSystem {
             );
         }
         runtime.recorded_tape()
+    }
+
+    /// The recording is kept apart from the tape in the deck.
+    fn keeps_media(&self, slot: &str, _event: MediaEvent) -> bool {
+        slot == "tape-1"
     }
 
     fn tape_playing(&self, runtime: &Self::Runtime) -> bool {
@@ -204,6 +209,51 @@ mod tests {
                 .export_tape(&runtime)
                 .is_err_and(|error| error.contains("SAVE"))
         );
+    }
+
+    #[test]
+    #[ignore = "FIXTURE: needs the Jupiter Ace ROM — run with --ignored"]
+    fn a_recording_outlives_a_reset_and_a_new_tape() {
+        use emu198x_shell::launch::MachineApp;
+        use emu198x_shell::{
+            HeadlessSession, InputEvent, MachineCore, MediaImage, MediaKind, MediaSet, ResetKind,
+        };
+        let app = JupiterAce::default();
+        let system = app.ui_system();
+        let runtime = app.build_runtime().expect("ROM");
+        let ticks = runtime.native_frame_ticks();
+        let mut session = HeadlessSession::new(runtime, ticks);
+        session.run_frames(100).expect("boots");
+        // Save the ROM's first 16 bytes.
+        for ch in "0 16 bsave rom\n".chars() {
+            let name = match ch {
+                ' ' => "space".to_owned(),
+                '\n' => "enter".to_owned(),
+                other => other.to_string(),
+            };
+            for pressed in [true, false] {
+                session.queue_input(InputEvent::Key {
+                    name: name.clone().into(),
+                    pressed,
+                });
+                session.run_frames(4).expect("types");
+            }
+        }
+        session.run_frames(500).expect("saves");
+        let saved = system.export_tape(session.machine()).expect("recording");
+        for event in [MediaEvent::Eject, MediaEvent::Replace, MediaEvent::Reset] {
+            match event {
+                MediaEvent::Reset => session.machine_mut().reset(ResetKind::Hard),
+                MediaEvent::Eject => drop(session.machine_mut().eject_media("tape-1")),
+                _ => {
+                    let mut media = MediaSet::new();
+                    media.push(MediaImage::new("tape-1", MediaKind::Tape, &saved));
+                    session.load_media(&media).expect("inserts");
+                }
+            }
+            let kept = system.export_tape(session.machine()).ok() == Some(saved.clone());
+            assert_eq!(system.keeps_media("tape-1", event), kept, "{event:?}");
+        }
     }
 
     #[test]

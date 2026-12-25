@@ -13,7 +13,7 @@ set -euo pipefail
 
 # The window's source is in emu198x/platform, beside emu198x-ui. Raise this
 # when emu198x-ui's PROTOCOL_VERSION changes; the check below insists on it.
-window_version=0.61.15
+window_version=0.62.0
 
 target=${1:?usage: build-gtk-window.sh TARGET}
 out=target/gtk-window/libexec
