@@ -120,7 +120,7 @@ machines, or Spectrum clones.
 
 ## Licence
 
-The emulator is licensed under the terms in the Emu198x repository. The ROM is
+The emulator is licensed under MIT or Apache-2.0, whichever you prefer. The ROM is
 copyright Amstrad plc and is redistributed under the permission above; it is
 not covered by that licence.
 

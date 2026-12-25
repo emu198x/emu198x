@@ -1,13 +1,14 @@
 # Decision: Crate licensing — dual-license clean-room crates at publish time
 
 **Date:** 2026-07-03
-**Status:** **Superseded 2026-07-08 — GPL-2.0-or-later, all crates, all the
-way.** Licensing was relitigated: no dual-licensing, no clean-room carve-out
-at publish time. Publishing to crates.io (when it happens) is as
-GPL-2.0-or-later. The publish-time provenance-audit machinery this record
-defined is retired with it; provenance documentation per RULES.md rule 27
-continues regardless. See the 2026-07-08 log entry for the rationale; the
-body below is retained as the historical record of the dual-license intent.
+**Status:** **Replaced 2026-12-23.** Our code moves to MIT OR Apache-2.0, one
+crate at a time, once someone has read it for copied code and its repository
+records the check in `docs/provenance.md`. Copied code gets replaced, not
+reworded. A crate we haven't checked stays GPL-2.0-or-later, and so does
+anything that has to keep GPL code, such as the SID's tables from reSID. The
+Mac app's own crate and everything it links have moved. The other emulators
+here have not. The rest of this record is history.
+
 Was companion to
 [`versioning-strategy.md`](versioning-strategy.md) (lockstep by default, carve
 out at publish time) and
@@ -97,3 +98,4 @@ CONTRIBUTING when publishing starts).
 | 2026-07-03 | Captured. Decided in the best-in-class strategy session (see umbrella record): dual-license clean-room crates at publish time, ported crates and app tier stay GPL, per-crate provenance audit mandatory, cleanest crates publish first. |
 | 2026-07-03 | Rationale corrected same day (Steve): the GPL workspace default was never a burden — it was chosen deliberately to make non-clean-room ports frictionless, including planned asset lifts (FS-UAE drive noises). Framing adjusted: dual-licensing is a narrow reach tool, not an escape from copyleft; GPL binds assets as well as code. |
 | 2026-07-08 | **Superseded (Steve): GPL-2.0-or-later everywhere, dual-licensing dropped.** The decision is entirely because we're sourcing algorithms (and soon the FS-UAE drive sounds) from other emulators which are already GPL-2.0-or-later, and it's not worth the risk of legal hassle to try to use them under a different licence — which means the GPL is meeting its goals. The 2026-07-03 rationale-correction row above already carried the seed of this: the GPL default was deliberate; the reach carve-out didn't survive contact with the porting reality. First affected consumer decision: the tape master's tokeniser reuse (umbrella `tape-framing-vs-mastering.md`), corrected same day. |
+| 2026-12-23 | **Replaced (Steve): MIT OR Apache-2.0, crate by crate, after a recorded check.** The GPL was chosen because we couldn't do clean-room work, but its terms conflict with app stores, and the Spectrum crates held little copied code. It has been replaced with code written from hardware documents. |
