@@ -195,32 +195,24 @@ impl<M: AmigaMachine> AmigaRuntime<M> {
             self.rgba_framebuffer.resize(expected * 4, 0);
         }
 
+        // Whole pixels, and counts without branches, so that the compiler can
+        // convert several at once: this runs over every pixel of every frame.
+        const RGB: u32 = 0x00FF_FFFF;
         let mut non_black = 0u32;
         let mut non_white = 0u32;
-        let mut first_active_row: Option<u32> = None;
-
-        for (i, &pixel) in fb.iter().enumerate() {
-            let base = i * 4;
-            self.rgba_framebuffer[base] = ((pixel >> 16) & 0xFF) as u8; // R
-            self.rgba_framebuffer[base + 1] = ((pixel >> 8) & 0xFF) as u8; // G
-            self.rgba_framebuffer[base + 2] = (pixel & 0xFF) as u8; // B
-            self.rgba_framebuffer[base + 3] = ((pixel >> 24) & 0xFF) as u8; // A
-
-            let rgb = pixel & 0x00FF_FFFF;
-            if rgb != 0 {
-                non_black = non_black.saturating_add(1);
-                if first_active_row.is_none() {
-                    first_active_row = Some(i as u32 / M::CHIPSET_FB_WIDTH);
-                }
-            }
-            if rgb != 0x00FF_FFFF {
-                non_white = non_white.saturating_add(1);
-            }
+        let (rgba, _) = self.rgba_framebuffer.as_chunks_mut::<4>();
+        for (out, &argb) in rgba.iter_mut().zip(fb) {
+            *out = argb.rotate_left(8).to_be_bytes();
+            non_black += u32::from(argb & RGB != 0);
+            non_white += u32::from(argb & RGB != RGB);
         }
 
         self.non_black_pixels = non_black;
         self.non_white_pixels = non_white;
-        self.first_active_row = first_active_row;
+        self.first_active_row = fb
+            .iter()
+            .position(|&argb| argb & RGB != 0)
+            .map(|first| first as u32 / M::CHIPSET_FB_WIDTH);
     }
 
     // -----------------------------------------------------------------

@@ -545,7 +545,6 @@ impl<C: DeniseChip> Denise<C> {
 
         let in_visible_line = vertical_diw_active;
         let bpl_dma_on = dmacon & 0x0300 == 0x0300;
-        let bpu = agnus.num_bitplanes();
         let retain_lores_tail = C::RETAIN_LORES_PLAYFIELD_TAIL
             && bpl_dma_on
             && agnus.fmode & 3 == 0
@@ -700,7 +699,7 @@ impl<C: DeniseChip> Denise<C> {
             // End-of-line modulo — applied the moment hpos wraps to
             // zero (i.e. at the start of the next line).
             if hpos == 0 && self.bytes_this_line > 0 && bpl_dma_on {
-                for p in 0..bpu as usize {
+                for p in 0..agnus.num_bitplanes() as usize {
                     let modulo = if p & 1 == 0 {
                         i32::from(agnus.bpl1mod)
                     } else {
@@ -862,28 +861,21 @@ impl<C: DeniseChip> Denise<C> {
             // Resolve all retained samples, including the odd 35 ns samples
             // that the hires transport used to discard. A slower source is
             // held for the corresponding number of output samples.
-            let mut composed_pixels = [0xFF00_0000; 4];
-            for (sample, pixel) in composed_pixels
-                .iter_mut()
-                .enumerate()
-                .take(C::OUTPUT_SAMPLES_PER_LORES as usize)
-            {
-                let source = sample * usize::from(dbg.output_samples_per_fb_pixel)
-                    / C::OUTPUT_SAMPLES_PER_LORES as usize;
-                let (playfield, output, sprite) =
-                    if dbg.called && dbg.output_samples_per_fb_pixel != 0 {
-                        (
-                            dbg.quad_playfield_color_idx[source],
-                            dbg.quad_color_idx[source],
-                            dbg.quad_is_sprite[source],
-                        )
-                    } else {
-                        (0, 0, false)
-                    };
-                *pixel =
-                    self.ocs
-                        .resolve_output_sample_argb(playfield, output, sprite, sample as u8);
+            let samples = C::OUTPUT_SAMPLES_PER_LORES as usize;
+            let mut playfield = [0; 4];
+            let mut color = [0; 4];
+            let mut sprite = [false; 4];
+            if dbg.called && dbg.output_samples_per_fb_pixel != 0 {
+                for sample in 0..samples {
+                    let source = sample * usize::from(dbg.output_samples_per_fb_pixel) / samples;
+                    playfield[sample] = dbg.quad_playfield_color_idx[source];
+                    color[sample] = dbg.quad_color_idx[source];
+                    sprite[sample] = dbg.quad_is_sprite[source];
+                }
             }
+            let mut composed_pixels = self
+                .ocs
+                .resolve_output_samples_argb(playfield, color, sprite, samples);
             output_samples_advanced = true;
             let border_blanking =
                 border_gates.map(|gate| self.ocs.border_blanking_for_output(gate));
@@ -897,30 +889,23 @@ impl<C: DeniseChip> Denise<C> {
                     None => &[0, 1],
                 };
 
+                for (dx, pixel) in composed_pixels.iter_mut().enumerate().take(samples) {
+                    if border_blanking[dx * 4 / samples]
+                        || horizontal_blanking
+                            .contains_output_sample(dx as u8, C::OUTPUT_SAMPLES_PER_LORES)
+                    {
+                        *pixel = 0xFF00_0000;
+                    }
+                }
                 // Non-interlaced rendering duplicates the already-composed
                 // samples onto two host rows without advancing them twice.
                 for &row_offset in row_offsets {
                     let dy = local_y + row_offset;
-                    for (dx, composed_pixel) in composed_pixels
-                        [..C::OUTPUT_SAMPLES_PER_LORES as usize]
-                        .iter()
-                        .copied()
-                        .enumerate()
-                    {
-                        let pixel = if border_blanking
-                            [dx * 4 / C::OUTPUT_SAMPLES_PER_LORES as usize]
-                            || horizontal_blanking
-                                .contains_output_sample(dx as u8, C::OUTPUT_SAMPLES_PER_LORES)
-                        {
-                            0xFF00_0000
-                        } else {
-                            composed_pixel
-                        };
-                        let x = local_x * C::OUTPUT_SAMPLES_PER_LORES + dx as u32;
-                        let idx = (dy * Self::FRAMEBUFFER_WIDTH + x) as usize;
-                        if idx < self.framebuffer.len() {
-                            self.framebuffer[idx] = pixel;
-                        }
+                    let start = (dy * Self::FRAMEBUFFER_WIDTH
+                        + local_x * C::OUTPUT_SAMPLES_PER_LORES)
+                        as usize;
+                    if let Some(row) = self.framebuffer.get_mut(start..start + samples) {
+                        row.copy_from_slice(&composed_pixels[..samples]);
                     }
                 }
             }
