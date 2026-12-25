@@ -66,7 +66,7 @@ pub(crate) struct LoadedProgram {
 }
 
 /// The machine configuration the flags build up.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct C64 {
     pub model: C64Variant,
     /// Hold the C128's 40/80 key down from power-on and show the VDC's
@@ -78,6 +78,9 @@ pub struct C64 {
     pub chargen: Option<PathBuf>,
     pub load: Option<PathBuf>,
     pub disk: Option<PathBuf>,
+    /// Let the machine write to `--disk` in memory. The window does; it can
+    /// export the result. The file is never changed.
+    pub disk_writable: bool,
     pub tape: Option<PathBuf>,
     pub autoload_disk: bool,
     pub autoload_run: bool,
@@ -123,6 +126,7 @@ impl Default for C64 {
             chargen: None,
             load: None,
             disk: None,
+            disk_writable: false,
             tape: None,
             autoload_disk: false,
             autoload_run: false,
@@ -601,11 +605,10 @@ impl C64 {
             let loaded = read_media_asset(path, MediaKind::Disk)
                 .map_err(|err| format!("failed to load disk asset {}: {err}", path.display()))?;
             let mut media = MediaSet::new();
-            media.push(MediaImage::new(
-                DEFAULT_DISK_SLOT,
-                MediaKind::Disk,
-                &loaded.bytes,
-            ));
+            media.push(
+                MediaImage::new(DEFAULT_DISK_SLOT, MediaKind::Disk, &loaded.bytes)
+                    .writable(self.disk_writable),
+            );
             session
                 .load_media(&media)
                 .map_err(|err| format!("disk load failed: {err}"))?;
