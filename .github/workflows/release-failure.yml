@@ -13,3 +13,7 @@ jobs:
     permissions:
       issues: write
     uses: stevehill1981/198x-workflows/.github/workflows/release-failure.yml@v1
+    with:
+      one-issue: true
+      # The release workflows capacity-retry.yml watches.
+      retried: '["Release", "Mac app"]'
