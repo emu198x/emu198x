@@ -268,6 +268,14 @@ pub trait AmigaMachine {
     /// Agnus wraps while Denise still owns carried pixels from the prior row.
     fn video_field_count(&self) -> u64;
 
+    /// Let the display fall behind while the runtime only advances time.
+    ///
+    /// The runtime turns this off, which completes the picture, before it
+    /// reads the framebuffer or returns. A machine may ignore it.
+    fn set_display_deferral(&mut self, enabled: bool) {
+        let _ = enabled;
+    }
+
     /// Master CCK rate in Hz. Used by the runtime to downsample
     /// Paula audio to the host sample rate. PAL ≈ 3,546,895.
     fn cck_hz(&self) -> u64;
@@ -284,6 +292,10 @@ pub trait AmigaMachine {
     /// The runtime's resampler invokes this every machine tick so
     /// the sample stream is continuous across frame boundaries.
     fn mix_audio_stereo(&self) -> (f32, f32);
+
+    /// A value that only changes when [`Self::mix_audio_stereo`] might,
+    /// provided the host's audio controls stay the same.
+    fn audio_output_levels(&self) -> u64;
 
     /// Whether the switchable LED audio filter is currently engaged —
     /// CIA-A's power-LED line (PRA bit 1) is bright. The runtime feeds
@@ -1662,6 +1674,10 @@ impl<C: OcsConfiguration> AmigaMachine for OcsCore<C> {
         self.paula().mix_audio_stereo()
     }
 
+    fn audio_output_levels(&self) -> u64 {
+        self.paula().output_levels()
+    }
+
     fn led_filter_engaged(&self) -> bool {
         self.cia_a().power_led()
     }
@@ -2032,6 +2048,10 @@ impl<C: EcsConfiguration> AmigaMachine for EcsCore<C> {
 
     fn mix_audio_stereo(&self) -> (f32, f32) {
         self.paula().mix_audio_stereo()
+    }
+
+    fn audio_output_levels(&self) -> u64 {
+        self.paula().output_levels()
     }
 
     fn led_filter_engaged(&self) -> bool {
@@ -2416,6 +2436,10 @@ impl<C: A1200Configuration> AmigaMachine for A1200Core<C> {
         }
     }
 
+    fn set_display_deferral(&mut self, enabled: bool) {
+        A1200Core::<C>::set_display_deferral(self, enabled);
+    }
+
     fn video_field_count(&self) -> u64 {
         self.denise()
             .completed_display_field_count(self.agnus().vbl_count)
@@ -2437,6 +2461,10 @@ impl<C: A1200Configuration> AmigaMachine for A1200Core<C> {
 
     fn mix_audio_stereo(&self) -> (f32, f32) {
         self.paula().mix_audio_stereo()
+    }
+
+    fn audio_output_levels(&self) -> u64 {
+        self.paula().output_levels()
     }
 
     fn led_filter_engaged(&self) -> bool {

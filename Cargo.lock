@@ -1084,9 +1084,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-commodore-denise-aga"
-version = "0.1.10"
+version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3f770c69b46431ab120492f3435403d3e201824653d1ad5db02d8ac5a08e8bf5"
+checksum = "06e2aa12c4057c3fcbb808729f69611c1b41a8713c3c4963cd331075b7ed777d"
 dependencies = [
  "emu198x-commodore-denise-ecs",
  "emu198x-commodore-denise-ocs",
@@ -1095,9 +1095,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-commodore-denise-ecs"
-version = "0.1.9"
+version = "0.1.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d00f8b5890ce8e09f76a6c91e850cd7d9f0dd607b3cac7f0fb8e997c9c359a19"
+checksum = "57a7e3f53d72ba6d5deda3684853cd9703b05c58d802dda45a0ed6bcc2a98f27"
 dependencies = [
  "emu198x-commodore-denise-ocs",
  "serde",
@@ -1105,9 +1105,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-commodore-denise-ocs"
-version = "0.1.9"
+version = "0.1.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "68e5318736502b3f2ed4b15757f22514aa90f035f8472dc753114a6565b64dff"
+checksum = "a475420070c34a495ed2afc0ddcda6ddb9a67e45b23ca66160052bfeec57f71b"
 dependencies = [
  "serde",
  "serde-big-array",
@@ -1133,9 +1133,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-commodore-paula-8364"
-version = "0.7.3"
+version = "0.7.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "817109df169d19715408da1dd680a5fa09c2b633763b2e1b399c3aa88f075776"
+checksum = "4876229287153d1a57d136624bad29e1211e3aa9d1122d0d932f8f3e4135d3de"
 dependencies = [
  "serde",
 ]

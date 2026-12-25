@@ -9,9 +9,9 @@ repository.workspace = true
 
 [dependencies]
 emu198x-mos-cia-8520 = "0.1.0"
-emu198x-commodore-paula-8364 = "0.7.2"
-emu198x-commodore-denise-ocs = "0.1.9"
-emu198x-commodore-denise-ecs = "0.1.9"
+emu198x-commodore-paula-8364 = "0.7.4"
+emu198x-commodore-denise-ocs = "0.1.10"
+emu198x-commodore-denise-ecs = "0.1.10"
 emu198x-commodore-agnus-ocs = "0.2.3"
 motorola-68000 = { path = "../motorola-68000", version = "0.72.0" }
 motorola-68010 = { path = "../motorola-68010", version = "0.72.0" }
@@ -27,7 +27,7 @@ serde = { workspace = true }
 web-time = "1.1"
 
 [dev-dependencies]
-emu198x-commodore-denise-aga = "0.1.10"
+emu198x-commodore-denise-aga = "0.1.11"
 postcard = { workspace = true }
 
 [lints]

@@ -87,18 +87,7 @@ impl DeniseWindow {
         lisa: bool,
         phase: HorizontalDiwComparatorPhase,
     ) -> [bool; 4] {
-        let mut start = (self.diwstrt & 0xFF) * 4;
-        let mut stop = (self.diwstop & 0xFF) * 4;
-        if self.high_written {
-            start |= ((self.diwhigh >> 5) & 1) << 10;
-            stop |= ((self.diwhigh >> 13) & 1) << 10;
-            if lisa {
-                start |= (self.diwhigh >> 3) & 3;
-                stop |= (self.diwhigh >> 11) & 3;
-            }
-        } else {
-            stop |= 0x400;
-        }
+        let (start, stop) = self.edges(lisa);
         // Neither edge falls in this lores period unless its position does.
         let mut gates = [*active; 4];
         let edge_here = position == start / 4 || position == stop / 4;
@@ -118,6 +107,46 @@ impl DeniseWindow {
         };
         self.output_history = gates;
         output
+    }
+
+    /// The start and stop comparators in 35 ns positions.
+    fn edges(&self, lisa: bool) -> (u16, u16) {
+        let mut start = (self.diwstrt & 0xFF) * 4;
+        let mut stop = (self.diwstop & 0xFF) * 4;
+        if self.high_written {
+            start |= ((self.diwhigh >> 5) & 1) << 10;
+            stop |= ((self.diwhigh >> 13) & 1) << 10;
+            if lisa {
+                start |= (self.diwhigh >> 3) & 3;
+                stop |= (self.diwhigh >> 11) & 3;
+            }
+        } else {
+            stop |= 0x400;
+        }
+        (start, stop)
+    }
+
+    /// Whether a register write is still on its way to the comparators.
+    #[must_use]
+    pub fn write_in_flight(&self) -> bool {
+        !self.pending.is_empty()
+    }
+
+    /// How many lores positions from `position` come before the next edge.
+    #[must_use]
+    pub fn ticks_until_edge(&self, position: u16, lisa: bool) -> usize {
+        let (start, stop) = self.edges(lisa);
+        [start / 4, stop / 4]
+            .into_iter()
+            .filter(|&edge| edge >= position)
+            .map(|edge| usize::from(edge - position))
+            .min()
+            .unwrap_or(usize::MAX)
+    }
+
+    /// Hold the window level through output ticks that meet no edge.
+    pub fn pass_edgeless_ticks(&mut self, active: bool) {
+        self.output_history = [active; 4];
     }
 
     /// Reject impossible saved register deliveries before installing a state.
