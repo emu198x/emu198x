@@ -8,7 +8,10 @@
 //! `ui` Cargo feature; the shared launcher opens the window when no automation
 //! flag is given.
 
-use emu198x_shell::{FamilyRuntime, FirmwareOverrides, MachineError, build_replacement};
+use emu198x_shell::launch::{LaunchError, MachineApp};
+use emu198x_shell::{
+    FamilyRuntime, FirmwareOverrides, MachineCore, MachineError, build_replacement,
+};
 use std::borrow::Cow;
 use std::time::Duration;
 
@@ -42,6 +45,23 @@ impl UiApp for Vic20 {
 
     fn ui_system(&self) -> Vic20System {
         Vic20System { model: self.model }
+    }
+
+    /// The runtime for the window, whose `--disk` takes writes in memory so
+    /// that File → Export can keep them.
+    fn build_ui_runtime(&self) -> Result<Self::Runtime, LaunchError> {
+        let app = Self {
+            disk_writable: true,
+            ..self.clone()
+        };
+        let mut runtime = app.build_runtime()?;
+        let loaded = app.startup_media()?;
+        if !loaded.is_empty() {
+            runtime
+                .load_media(&emu198x_shell::startup_media::media_set(&loaded))
+                .map_err(|err| LaunchError::Run(format!("failed to load startup media: {err}")))?;
+        }
+        Ok(runtime)
     }
 }
 
@@ -115,6 +135,47 @@ impl UiSystem for Vic20System {
         runtime
             .machine()
             .is_some_and(|machine| machine.datasette().is_playing())
+    }
+
+    fn tape_export_filter(&self) -> Option<(&'static str, &'static str)> {
+        Some(("VIC-20 tape recording", "tap"))
+    }
+
+    fn export_tape(&self, runtime: &Self::Runtime) -> Result<Vec<u8>, String> {
+        runtime
+            .flush_tape_image()?
+            // A TAP file with nothing after its 20-byte header holds no recording.
+            .filter(|tap| tap.len() > 20)
+            .ok_or_else(|| "There is no tape recording to export. Insert a blank tape, press Play for RECORD and PLAY, and wait for SAVE to finish.".to_owned())
+    }
+
+    /// A tape, or a disk formatted for the 1541.
+    fn blank_media(&self, slot: &str) -> Option<Vec<u8>> {
+        match slot {
+            "tape-1" => Some(Vec::new()),
+            "drive-8" => format198x_commodore_c64_d64::master("BLANK", "01", &[]).ok(),
+            _ => None,
+        }
+    }
+
+    fn exports_disk(&self, slot: &str) -> bool {
+        slot == "drive-8"
+    }
+
+    fn export_disk(
+        &self,
+        runtime: &Self::Runtime,
+        _slot: &str,
+    ) -> Result<(Vec<u8>, &'static str), String> {
+        let disk = runtime
+            .flush_drive8_image()
+            .ok_or_else(|| "There is no disk in the drive to export.".to_owned())?;
+        let extension = if disk.starts_with(b"GCR-1541") {
+            "g64"
+        } else {
+            "d64"
+        };
+        Ok((disk, extension))
     }
 
     fn button_map(&self) -> &'static ButtonInputMap {
@@ -265,5 +326,141 @@ mod tests {
         assert_eq!(map_vic20_keys(KeyCode::ArrowDown), Some(&["crsr-down"][..]));
         // Up/left have no unshifted cursor key on the VIC-20.
         assert_eq!(map_vic20_keys(KeyCode::ArrowUp), None);
+    }
+
+    use emu198x_runtime_commodore_vic_20::Vic20SessionQueryProvider;
+    use emu198x_shell::{
+        ControlCommand, HeadlessSession, MediaImage, MediaKind, MediaSet, MediaTransportAction,
+        MediaTransportCommand,
+    };
+
+    type Session = HeadlessSession<Vic20Runtime, Vic20SessionQueryProvider>;
+
+    fn screen(session: &Session) -> String {
+        let machine = session.machine().machine().expect("machine");
+        let base = u16::from(machine.peek(0x0288)) << 8;
+        (0..506)
+            .map(|cell| match machine.peek(base + cell) & 0x7F {
+                code @ 1..=26 => char::from(code + 64),
+                code @ 32..=63 => char::from(code),
+                _ => ' ',
+            })
+            .collect()
+    }
+
+    fn poke(session: &mut Session, at: u16, byte: u8) {
+        let machine = session.machine_mut().machine_mut().expect("machine");
+        machine.poke(at, byte);
+    }
+
+    fn booted() -> Session {
+        let runtime = Vic20::default().build_ui_runtime().expect("ROMs");
+        let ticks = runtime.native_frame_ticks();
+        HeadlessSession::new_with_query_provider(runtime, ticks, Vic20SessionQueryProvider)
+    }
+
+    fn system() -> Vic20System {
+        Vic20::default().ui_system()
+    }
+
+    fn insert(session: &mut Session, slot: &'static str, kind: MediaKind, bytes: &[u8], new: bool) {
+        let mut media = MediaSet::new();
+        media.push(MediaImage::new(slot, kind, bytes).writable(new));
+        session.load_media(&media).expect("inserts");
+    }
+
+    fn play(session: &mut Session) {
+        let play = MediaTransportCommand::new("tape-1", MediaTransportAction::Start);
+        session
+            .command(&ControlCommand::MediaTransport(play))
+            .expect("PLAY");
+    }
+
+    fn wait_for(session: &mut Session, frames: u32, seen: impl Fn(&str) -> bool) {
+        for _ in 0..frames {
+            if seen(&screen(session)) {
+                return;
+            }
+            session.run_frames(1).expect("runs");
+        }
+        panic!("not seen in {frames} frames: {:?}", screen(session));
+    }
+
+    /// Type through the KERNAL's ten-character keyboard buffer.
+    fn type_text(session: &mut Session, text: &str) {
+        for part in text.as_bytes().chunks(10) {
+            for (at, &byte) in (0x0277u16..).zip(part) {
+                poke(session, at, byte);
+            }
+            poke(
+                session,
+                0xC6,
+                u8::try_from(part.len()).expect("at most ten"),
+            );
+            session.run_frames(20).expect("types");
+        }
+    }
+
+    /// Whether BASIC is ready again after SAVE.
+    fn saved(screen: &str) -> bool {
+        screen
+            .split("SAVING RT")
+            .nth(1)
+            .is_some_and(|after| after.contains("READY."))
+    }
+
+    #[test]
+    #[ignore = "FIXTURE: needs the machine's ROMs — run with --ignored"]
+    fn a_blank_tape_keeps_a_program() {
+        let system = system();
+        let mut session = booted();
+        wait_for(&mut session, 300, |text| text.contains("READY."));
+        assert!(system.export_tape(session.machine()).is_err(), "no tape");
+        let blank = system.blank_media("tape-1").expect("blank tape");
+        insert(&mut session, "tape-1", MediaKind::Tape, &blank, true);
+        assert!(system.export_tape(session.machine()).is_err(), "unrecorded");
+        play(&mut session);
+        type_text(&mut session, "10 PRINT\"ROUND\"+\"TRIP\"\rSAVE\"RT\"\r");
+        wait_for(&mut session, 3_300, saved);
+        let tap = system.export_tape(session.machine()).expect("recording");
+
+        let mut session = booted();
+        wait_for(&mut session, 300, |text| text.contains("READY."));
+        insert(&mut session, "tape-1", MediaKind::Tape, &tap, false);
+        play(&mut session);
+        type_text(&mut session, "LOAD\r");
+        wait_for(&mut session, 1_800, |text| text.contains("FOUND RT"));
+        type_text(&mut session, " ");
+        wait_for(&mut session, 3_000, |text| {
+            text.contains("LOADING") && text.matches("READY.").count() == 2
+        });
+        type_text(&mut session, "RUN\r");
+        wait_for(&mut session, 300, |text| text.contains("ROUNDTRIP"));
+    }
+
+    #[test]
+    #[ignore = "FIXTURE: needs the machine's and the 1541's ROMs — run with --ignored"]
+    fn a_blank_disk_keeps_a_program() {
+        let system = system();
+        let mut session = booted();
+        wait_for(&mut session, 300, |text| text.contains("READY."));
+        session.run_frames(100).expect("the drive starts");
+        assert!(system.export_disk(session.machine(), "drive-8").is_err());
+        let blank = system.blank_media("drive-8").expect("blank disk");
+        insert(&mut session, "drive-8", MediaKind::Disk, &blank, true);
+        type_text(&mut session, "10 PRINT\"ROUND\"+\"TRIP\"\rSAVE\"RT\",8\r");
+        wait_for(&mut session, 1_500, saved);
+        session.run_frames(100).expect("the drive finishes");
+        let (disk, extension) = system
+            .export_disk(session.machine(), "drive-8")
+            .expect("disk");
+        assert_eq!(extension, "d64");
+
+        let mut session = booted();
+        wait_for(&mut session, 300, |text| text.contains("READY."));
+        session.run_frames(100).expect("the drive starts");
+        insert(&mut session, "drive-8", MediaKind::Disk, &disk, false);
+        type_text(&mut session, "LOAD\"*\",8\rRUN\r");
+        wait_for(&mut session, 1_800, |text| text.contains("ROUNDTRIP"));
     }
 }

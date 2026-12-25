@@ -14,7 +14,7 @@ use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
 
 /// The machine configuration the flags build up.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Vic20 {
     pub firmware: FirmwareOverrides,
     pub model: Model,
@@ -29,6 +29,9 @@ pub struct Vic20 {
     pub start_tape: bool,
     /// `--disk PATH`: a D64 or G64 image in drive 8.
     pub disk: Option<PathBuf>,
+    /// Let the machine write to `--disk` in memory. The window does; it can
+    /// export the result. The file is never changed.
+    pub disk_writable: bool,
     /// `--save-tape PATH`: record on a blank tape and write it after the run.
     pub save_tape: Option<PathBuf>,
     /// `--save-disk PATH`: make `--disk` writable and write it after the run.
@@ -48,6 +51,7 @@ impl Default for Vic20 {
             tape: None,
             start_tape: false,
             disk: None,
+            disk_writable: false,
             save_tape: None,
             save_disk: None,
             esp_at_tcp: false,
@@ -129,7 +133,7 @@ impl Vic20 {
         if let Some(path) = &self.disk {
             let bytes = read_rom(path, "--disk")?;
             let disk = MediaImage::new("drive-8", MediaKind::Disk, &bytes)
-                .writable(self.save_disk.is_some());
+                .writable(self.disk_writable || self.save_disk.is_some());
             load(runtime, disk)?;
         }
         if self.start_tape {
@@ -201,6 +205,7 @@ impl MachineApp for Vic20 {
     Cmd/Ctrl+Shift+R  hard reset
     Cmd/Ctrl+P      pause / resume
     Cmd/Ctrl+T      start / stop tape
+    Cmd/Ctrl+Shift+E  export the tape recording to a new file
     A-Z 0-9 etc.    the VIC-20 keyboard
     Right / Down    the two cursor keys; Tab = RUN/STOP, Alt = Commodore
     Gamepad         joystick (single control port)";

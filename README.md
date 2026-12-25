@@ -156,6 +156,21 @@ and make another edit. The desktop File menu also provides the tape-slot picker;
 start playback with Tape → Play after issuing `LOAD ""` in BASIC. Linux's plain
 window, used where GTK is not installed, has no menu; use the export shortcut there.
 
+### Keeping a VIC-20 or C64 program
+
+To save on tape, choose **File → Insert Blank in Datasette**, then
+**Tape → Play**, which stands for RECORD and PLAY together. Enter
+`SAVE "GREETING"`. When BASIC says `READY.`, choose **Tape → Export Recording…**
+and pick a new `.tap` filename.
+
+To save on disk, open a disk or choose **File → Insert Blank in** drive 8, then
+enter `SAVE "GREETING",8`. When the drive has finished, choose **File → Export**
+for that drive and pick a new filename. The drive needs the 1541's ROM.
+
+Emu198x never changes the file you opened. **What you save stays in memory until
+you export it**, so export before you eject the tape or disk, change machine or
+close the window.
+
 Representative commands:
 
 ```bash

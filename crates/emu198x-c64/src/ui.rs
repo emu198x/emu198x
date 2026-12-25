@@ -34,6 +34,7 @@ use std::time::Duration;
 use emu198x_runtime_commodore_c64::{
     AsC64Runtime, C64Runtime, C64RuntimeKind, C64Variant, DriveKind,
 };
+use emu198x_shell::launch::{LaunchError, MachineApp};
 use emu198x_shell::{FirmwareOverrides, MachineError, build_variant};
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{
@@ -293,6 +294,47 @@ impl UiSystem for C64System {
             .is_some_and(|c64| c64.machine().tape_is_playing())
     }
 
+    fn tape_export_filter(&self) -> Option<(&'static str, &'static str)> {
+        Some(("C64 tape recording", "tap"))
+    }
+
+    fn export_tape(&self, runtime: &Self::Runtime) -> Result<Vec<u8>, String> {
+        runtime
+            .as_c64()
+            .map_or(Ok(None), |c64| c64.flush_tape_image())?
+            // A TAP file with nothing after its 20-byte header holds no recording.
+            .filter(|tap| tap.len() > 20)
+            .ok_or_else(|| "There is no tape recording to export. Insert a blank tape, press Play for RECORD and PLAY, and wait for SAVE to finish.".to_owned())
+    }
+
+    /// A tape, or a disk formatted for the 1541 and 1571.
+    fn blank_media(&self, slot: &str) -> Option<Vec<u8>> {
+        match slot {
+            "tape-1" => Some(Vec::new()),
+            "drive-8" => format198x_commodore_c64_d64::master("BLANK", "01", &[]).ok(),
+            _ => None,
+        }
+    }
+
+    fn exports_disk(&self, slot: &str) -> bool {
+        slot.starts_with("drive-")
+    }
+
+    fn export_disk(
+        &self,
+        runtime: &Self::Runtime,
+        slot: &str,
+    ) -> Result<(Vec<u8>, &'static str), String> {
+        let disk = slot
+            .strip_prefix("drive-")
+            .and_then(|device| device.parse().ok())
+            .zip(runtime.as_c64())
+            .and_then(|(device, c64)| c64.flush_drive_image(device))
+            .ok_or_else(|| "There is no disk in the drive to export.".to_owned())?;
+        let extension = disk_extension(&disk);
+        Ok((disk, extension))
+    }
+
     /// Capture host mouse motion as `mouse-1` so a 1351 plugged in with
     /// `--mouse-1351` is drivable from the window. When no mouse is attached
     /// the runtime drops the events; the cursor is never grabbed, so
@@ -388,6 +430,18 @@ impl UiSystem for C64System {
     }
 }
 
+/// The usual file extension for a disk image, told by its contents.
+fn disk_extension(disk: &[u8]) -> &'static str {
+    match disk.len() {
+        _ if disk.starts_with(b"GCR-1541") => "g64",
+        // 1581 disks hold 3,200 sectors and 1571 disks 1,366, some with an
+        // error byte for each.
+        819_200.. => "d81",
+        349_696.. => "d71",
+        _ => "d64",
+    }
+}
+
 /// The Drives-menu option id for a drive model (or `"none"` for an empty port).
 fn drive_kind_id(kind: Option<DriveKind>) -> &'static str {
     match kind {
@@ -430,6 +484,16 @@ impl UiApp for C64 {
             keyboard_joystick: false,
             four_joysticks: self.user_port_joysticks.is_some(),
         }
+    }
+
+    /// The runtime for the window, whose `--disk` takes writes in memory so
+    /// that File → Export can keep them.
+    fn build_ui_runtime(&self) -> Result<Self::Runtime, LaunchError> {
+        let app = Self {
+            disk_writable: true,
+            ..self.clone()
+        };
+        app.build_runtime()
     }
 }
 
@@ -648,5 +712,156 @@ mod tests {
         let size = system.framebuffer_size(&runtime);
         assert!(system.handle_key(&mut runtime, KeyCode::PageDown, true));
         assert_eq!(system.framebuffer_size(&runtime), size);
+    }
+
+    use emu198x_runtime_commodore_c64::C64SessionQueryProvider;
+    use emu198x_shell::{
+        ControlCommand, HeadlessSession, MediaImage, MediaKind, MediaSet, MediaTransportAction,
+        MediaTransportCommand,
+    };
+
+    type Session = HeadlessSession<C64RuntimeKind, C64SessionQueryProvider>;
+
+    fn screen(session: &Session) -> String {
+        let machine = session.machine().as_c64().expect("C64").machine();
+        (0x0400..0x07E8)
+            .map(|at| match machine.peek(at) & 0x7F {
+                code @ 1..=26 => char::from(code + 64),
+                code @ 32..=63 => char::from(code),
+                _ => ' ',
+            })
+            .collect()
+    }
+
+    fn poke(session: &mut Session, at: u16, byte: u8) {
+        let c64 = session.machine_mut().as_c64_mut().expect("C64");
+        c64.machine_mut().poke(at, byte);
+    }
+
+    fn booted() -> Session {
+        let app = C64::default();
+        let ticks = u64::from(app.model.timing().cycles_per_frame);
+        let runtime = app.build_ui_runtime().expect("ROMs");
+        HeadlessSession::new_with_query_provider(runtime, ticks, C64SessionQueryProvider)
+    }
+
+    fn system() -> C64System {
+        C64::default().ui_system()
+    }
+
+    #[test]
+    fn disk_extensions_follow_the_image() {
+        assert_eq!(disk_extension(b"GCR-1541 and more"), "g64");
+        for (size, extension) in [
+            (174_848, "d64"),
+            (175_531, "d64"),
+            (349_696, "d71"),
+            (351_062, "d71"),
+            (819_200, "d81"),
+            (822_400, "d81"),
+        ] {
+            assert_eq!(disk_extension(&vec![0; size]), extension);
+        }
+    }
+
+    fn insert(session: &mut Session, slot: &'static str, kind: MediaKind, bytes: &[u8], new: bool) {
+        let mut media = MediaSet::new();
+        media.push(MediaImage::new(slot, kind, bytes).writable(new));
+        session.load_media(&media).expect("inserts");
+    }
+
+    fn play(session: &mut Session) {
+        let play = MediaTransportCommand::new("tape-1", MediaTransportAction::Start);
+        session
+            .command(&ControlCommand::MediaTransport(play))
+            .expect("PLAY");
+    }
+
+    fn wait_for(session: &mut Session, frames: u32, seen: impl Fn(&str) -> bool) {
+        for _ in 0..frames {
+            if seen(&screen(session)) {
+                return;
+            }
+            session.run_frames(1).expect("runs");
+        }
+        panic!("not seen in {frames} frames: {:?}", screen(session));
+    }
+
+    /// Type through the KERNAL's ten-character keyboard buffer.
+    fn type_text(session: &mut Session, text: &str) {
+        for part in text.as_bytes().chunks(10) {
+            for (at, &byte) in (0x0277u16..).zip(part) {
+                poke(session, at, byte);
+            }
+            poke(
+                session,
+                0xC6,
+                u8::try_from(part.len()).expect("at most ten"),
+            );
+            session.run_frames(20).expect("types");
+        }
+    }
+
+    /// Whether BASIC is ready again after SAVE.
+    fn saved(screen: &str) -> bool {
+        screen
+            .split("SAVING RT")
+            .nth(1)
+            .is_some_and(|after| after.contains("READY."))
+    }
+
+    #[test]
+    #[ignore = "FIXTURE: needs the machine's ROMs — run with --ignored"]
+    fn a_blank_tape_keeps_a_program() {
+        let system = system();
+        let mut session = booted();
+        wait_for(&mut session, 300, |text| text.contains("READY."));
+        assert!(system.export_tape(session.machine()).is_err(), "no tape");
+        let blank = system.blank_media("tape-1").expect("blank tape");
+        insert(&mut session, "tape-1", MediaKind::Tape, &blank, true);
+        assert!(system.export_tape(session.machine()).is_err(), "unrecorded");
+        play(&mut session);
+        type_text(&mut session, "10 PRINT\"ROUND\"+\"TRIP\"\rSAVE\"RT\"\r");
+        wait_for(&mut session, 3_300, saved);
+        let tap = system.export_tape(session.machine()).expect("recording");
+
+        let mut session = booted();
+        wait_for(&mut session, 300, |text| text.contains("READY."));
+        insert(&mut session, "tape-1", MediaKind::Tape, &tap, false);
+        play(&mut session);
+        type_text(&mut session, "LOAD\r");
+        wait_for(&mut session, 1_800, |text| text.contains("FOUND RT"));
+        type_text(&mut session, " ");
+        wait_for(&mut session, 3_000, |text| {
+            text.contains("LOADING") && text.matches("READY.").count() == 2
+        });
+        type_text(&mut session, "RUN\r");
+        wait_for(&mut session, 300, |text| text.contains("ROUNDTRIP"));
+    }
+
+    #[test]
+    #[ignore = "FIXTURE: needs the machine's and the 1541's ROMs — run with --ignored"]
+    fn a_blank_disk_keeps_a_program() {
+        let system = system();
+        let mut session = booted();
+        wait_for(&mut session, 300, |text| text.contains("READY."));
+        session.run_frames(100).expect("the drive starts");
+        assert!(system.export_disk(session.machine(), "drive-8").is_err());
+        let blank = system.blank_media("drive-8").expect("blank disk");
+        insert(&mut session, "drive-8", MediaKind::Disk, &blank, true);
+        type_text(&mut session, "10 PRINT\"ROUND\"+\"TRIP\"\rSAVE\"RT\",8\r");
+        wait_for(&mut session, 1_500, saved);
+        session.run_frames(100).expect("the drive finishes");
+        let (disk, extension) = system
+            .export_disk(session.machine(), "drive-8")
+            .expect("disk");
+        assert_eq!(extension, "d64");
+
+        let mut session = booted();
+        wait_for(&mut session, 300, |text| text.contains("READY."));
+        session.run_frames(100).expect("the drive starts");
+        insert(&mut session, "drive-8", MediaKind::Disk, &disk, false);
+        type_text(&mut session, "LOAD\"*\",8\rRUN\r");
+        wait_for(&mut session, 1_800, |text| text.contains("ROUNDTRIP"));
     }
 }
