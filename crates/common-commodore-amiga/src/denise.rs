@@ -27,6 +27,7 @@ use crate::denise_chip::DeniseChip;
 #[cfg(test)]
 use crate::denise_chip::HorizontalDiwComparatorPhase;
 use crate::denise_counter::{DeniseHorizontalCounter, DeniseStrobe};
+use crate::denise_run::DeferredRun;
 use crate::denise_window::DeniseWindow;
 use crate::memory::Memory;
 
@@ -104,7 +105,7 @@ impl DeniseOutputSignals {
 /// Display context retained while the horizontal counter has wrapped but
 /// Denise is still completing the preceding raster row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-struct PriorLineRasterContext {
+pub(crate) struct PriorLineRasterContext {
     vpos: u16,
     line_ccks: u16,
     /// Linear scan position at physical wrap, retained through counter reset.
@@ -218,18 +219,77 @@ pub struct Denise<C: DeniseChip> {
     bytes_this_line: u32,
     /// vpos of the most recent `begin_beam_line()` call — guards
     /// against multiple resets per line.
-    last_begin_line: Option<u16>,
+    pub(crate) last_begin_line: Option<u16>,
     /// Previous physical line retained through the post-wrap interval before
     /// Denise reaches fixed HBLANK start and begins the new display line.
-    prior_line_raster: Option<PriorLineRasterContext>,
+    pub(crate) prior_line_raster: Option<PriorLineRasterContext>,
     /// COLOR writes cross Denise's early RGA stage after the current output
     /// tick. Lisa then applies its own one-hires-sample palette-output delay.
-    pending_early_writes: Vec<DenisePendingRegisterWrite>,
-    pending_bitplane_dma: Option<PendingBitplaneDma>,
-    horizontal_counter: DeniseHorizontalCounter,
+    pub(crate) pending_early_writes: Vec<DenisePendingRegisterWrite>,
+    pub(crate) pending_bitplane_dma: Option<PendingBitplaneDma>,
+    pub(crate) horizontal_counter: DeniseHorizontalCounter,
     /// Set/reset by horizontal DIW equality, independent of counter strobes.
-    horizontal_diw_active: bool,
-    horizontal_window: DeniseWindow,
+    pub(crate) horizontal_diw_active: bool,
+    pub(crate) horizontal_window: DeniseWindow,
+    /// Output ticks still to be drawn. Empty outside a run window.
+    #[serde(skip)]
+    pub(crate) deferred: DeferredRun,
+}
+
+/// What Denise's output takes from Agnus, all of which usually holds for a
+/// whole line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct LineInputs {
+    pub(crate) vpos: u16,
+    pub(crate) line_ccks: u16,
+    pub(crate) vertical_diw_active: bool,
+    pub(crate) dma_stages_started: bool,
+    pub(crate) bplcon0: u16,
+    pub(crate) fmode: u16,
+    pub(crate) dmacon: u16,
+    pub(crate) vstart: u16,
+    pub(crate) ddf_start: Option<u16>,
+    pub(crate) lof: bool,
+    pub(crate) vbl_count: u64,
+}
+
+impl LineInputs {
+    /// Whether all inputs are equal, without a branch for each: this runs on
+    /// every output tick.
+    #[inline]
+    pub(crate) fn same_as(&self, other: &Self) -> bool {
+        let differs = (self.vpos ^ other.vpos)
+            | (self.line_ccks ^ other.line_ccks)
+            | (self.bplcon0 ^ other.bplcon0)
+            | (self.fmode ^ other.fmode)
+            | (self.dmacon ^ other.dmacon)
+            | (self.vstart ^ other.vstart)
+            | (self.ddf_start.unwrap_or(u16::MAX) ^ other.ddf_start.unwrap_or(u16::MAX))
+            | u16::from(self.vertical_diw_active ^ other.vertical_diw_active)
+            | u16::from(self.dma_stages_started ^ other.dma_stages_started)
+            | u16::from(self.lof ^ other.lof);
+        differs == 0 && self.vbl_count == other.vbl_count
+    }
+
+    pub(crate) fn new(
+        agnus: &emu198x_commodore_agnus_ocs::Agnus,
+        vertical_diw_active: bool,
+        line_ccks: u16,
+    ) -> Self {
+        Self {
+            vpos: agnus.vpos,
+            line_ccks,
+            vertical_diw_active,
+            dma_stages_started: agnus.dma_pipeline().stages_started(),
+            bplcon0: agnus.bplcon0,
+            fmode: agnus.fmode,
+            dmacon: agnus.dmacon,
+            vstart: diw_vertical_window(agnus.diwstrt, agnus.diwstop).0,
+            ddf_start: agnus.ddf_start_match(),
+            lof: agnus.lof,
+            vbl_count: agnus.vbl_count,
+        }
+    }
 }
 
 impl<C: DeniseChip> Default for Denise<C> {
@@ -255,6 +315,7 @@ impl<C: DeniseChip> Denise<C> {
             horizontal_counter: DeniseHorizontalCounter::default(),
             horizontal_diw_active: false,
             horizontal_window: DeniseWindow::default(),
+            deferred: DeferredRun::default(),
         }
     }
 
@@ -263,6 +324,7 @@ impl<C: DeniseChip> Denise<C> {
     /// other registers retain their concrete-chip propagation rules, including
     /// Lisa's one-hires-sample COLOR delay.
     pub fn write_word(&mut self, offset: u16, val: u16) {
+        self.catch_up();
         if !self.horizontal_window.queue_write(
             offset,
             val,
@@ -279,6 +341,7 @@ impl<C: DeniseChip> Denise<C> {
     /// their separately measured display-side stages. Other registers keep
     /// their existing concrete-chip propagation rules.
     pub fn write_word_before_output_tick(&mut self, offset: u16, val: u16) {
+        self.catch_up();
         if self.horizontal_window.queue_write(
             offset,
             val,
@@ -312,6 +375,7 @@ impl<C: DeniseChip> Denise<C> {
     /// collision bits, cleared on read, with the fixed high bit set.
     /// The concrete chip keeps only the underlying collision latch.
     pub fn read_clxdat(&mut self) -> u16 {
+        self.catch_up();
         self.ocs.read_clxdat() | 0x8000
     }
 
@@ -375,6 +439,7 @@ impl<C: DeniseChip> Denise<C> {
 
     /// Capture the timing strobe actually delivered by the shared RGA service.
     pub fn service_timing_strobe(&mut self, strobe: DeniseStrobe) {
+        self.catch_up();
         self.horizontal_counter.service_strobe(strobe);
     }
 
@@ -530,25 +595,78 @@ impl<C: DeniseChip> Denise<C> {
             phase == 0 || !matches!(bitplane_dma_fetch, Some(BitplaneDmaInput::Serviced(_))),
             "bitplane DMA serviced twice in a CCK"
         );
-        let DeniseOutputSignals {
+        let hpos = agnus.hpos;
+        let mut fetched = None;
+        if phase == 0 {
+            // Bitplane fetch — the concrete Agnus/Alice grant already
+            // incorporates DMA enable, DDF cadence, and its variant's
+            // vertical display-window decode.
+            fetched =
+                bitplane_dma_fetch.map(|fetch| self.fetch_bitplane_words(fetch, agnus, memory));
+
+            // End-of-line modulo — applied the moment hpos wraps to
+            // zero (i.e. at the start of the next line).
+            if hpos == 0 && self.bytes_this_line > 0 && agnus.dmacon & 0x0300 == 0x0300 {
+                for p in 0..agnus.num_bitplanes() as usize {
+                    let modulo = if p & 1 == 0 {
+                        i32::from(agnus.bpl1mod)
+                    } else {
+                        i32::from(agnus.bpl2mod)
+                    };
+                    agnus.bpl_pt[p] = agnus.bpl_pt[p].wrapping_add(modulo as u32);
+                }
+                self.bytes_this_line = 0;
+            }
+        }
+        let line = LineInputs::new(agnus, output_signals.vertical_diw_active, line_ccks);
+        self.output_tick(
+            phase,
+            hpos,
+            line,
+            fetched,
+            output_signals.horizontal_blanking,
+        );
+    }
+
+    /// Whether this line keeps showing lores data past the vertical window.
+    pub(crate) fn retains_lores_tail(line: &LineInputs) -> bool {
+        C::RETAIN_LORES_PLAYFIELD_TAIL
+            && line.dmacon & 0x0300 == 0x0300
+            && line.fmode & 3 == 0
+            && line.bplcon0 & 0x8040 == 0
+    }
+
+    /// Output one lores pixel and advance every Denise stage by one tick.
+    pub(crate) fn output_tick(
+        &mut self,
+        phase: u8,
+        hpos: u16,
+        line: LineInputs,
+        fetched: Option<PendingBitplaneDma>,
+        horizontal_blanking: HorizontalBlanking,
+    ) {
+        let LineInputs {
+            vpos,
+            line_ccks,
             vertical_diw_active,
-            horizontal_blanking,
-        } = output_signals;
-        let denise_position = self.output_comparator_position_for(agnus, phase);
+            dma_stages_started,
+            bplcon0,
+            vstart,
+            ddf_start,
+            lof,
+            vbl_count,
+            ..
+        } = line;
+        let denise_position = if dma_stages_started {
+            self.output_comparator_position()
+        } else {
+            hpos * 2 + u16::from(phase)
+        };
         self.begin_counter_output_tick();
         self.horizontal_window.begin_output_tick();
-        let vpos = agnus.vpos;
-        let hpos = agnus.hpos;
-        let dmacon = agnus.dmacon;
-        let (vstart, _) = diw_vertical_window(agnus.diwstrt, agnus.diwstop);
-        let ddf_start = agnus.ddf_start_match();
 
         let in_visible_line = vertical_diw_active;
-        let bpl_dma_on = dmacon & 0x0300 == 0x0300;
-        let retain_lores_tail = C::RETAIN_LORES_PLAYFIELD_TAIL
-            && bpl_dma_on
-            && agnus.fmode & 3 == 0
-            && agnus.bplcon0 & 0x8040 == 0;
+        let retain_lores_tail = Self::retains_lores_tail(&line);
         const HBLANK_START_CCK: u16 = 0x12;
         // An ordinary DDFSTOP completes the active fetch unit containing
         // it and one additional unit; Agnus derives that unit from the
@@ -556,13 +674,13 @@ impl<C: DeniseChip> Denise<C> {
         // and passes only actual grants here.
         // Present the raw board mirror; Lisa retains a normal-stage copy
         // for serial output independently of Alice's DMA copy.
-        self.ocs.sync_bplcon0_input(agnus.bplcon0);
+        self.ocs.sync_bplcon0_input(bplcon0);
         // Mirror interlace state: Agnus toggles `lof` each frame when
         // BPLCON0 LACE (bit 2) is set; Denise consumes both for
         // per-field row interleaving.
-        let lace = (agnus.bplcon0 & 0x0004) != 0;
+        let lace = (bplcon0 & 0x0004) != 0;
         self.ocs.set_interlace_active(lace);
-        self.ocs.set_lof(agnus.lof);
+        self.ocs.set_lof(lof);
 
         let retired_bitplane_dma = if phase == 0 {
             self.pending_bitplane_dma.take()
@@ -574,7 +692,7 @@ impl<C: DeniseChip> Denise<C> {
         if phase == 0 {
             // Host scan rows follow the physical signal, even if a collided
             // STRHOR leaves Denise's comparator counter free-running.
-            if agnus.dma_pipeline().stages_started() && hpos >= HBLANK_START_CCK + 4 {
+            if dma_stages_started && hpos >= HBLANK_START_CCK + 4 {
                 self.prior_line_raster = None;
             }
             // Denise's display line begins at fixed HBLANK start, not when
@@ -585,7 +703,7 @@ impl<C: DeniseChip> Denise<C> {
             // contributes to the new line rather than being cleared as
             // previous-line state.
             if hpos >= HBLANK_START_CCK && denise_position >= HBLANK_START_CCK * 2 {
-                if !agnus.dma_pipeline().stages_started() {
+                if !dma_stages_started {
                     self.prior_line_raster = None;
                 }
                 if in_visible_line && self.last_begin_line != Some(vpos) {
@@ -602,112 +720,14 @@ impl<C: DeniseChip> Denise<C> {
                 }
             }
 
-            // Bitplane fetch — the concrete Agnus/Alice grant already
-            // incorporates DMA enable, DDF cadence, and its variant's
-            // vertical display-window decode.
-            if let Some(fetch) = bitplane_dma_fetch {
-                let (plane, width_words, addr, fmode, pointer_increment, legacy) = match fetch {
-                    BitplaneDmaInput::Granted(fetch) => (
-                        usize::from(fetch.plane),
-                        fetch.width_words,
-                        agnus.bpl_pt[usize::from(fetch.plane)],
-                        agnus.fmode,
-                        2 * i32::from(fetch.width_words),
-                        true,
-                    ),
-                    BitplaneDmaInput::Serviced(transfer) => {
-                        let (reservation, increment) = match transfer.target {
-                            emu198x_commodore_agnus_ocs::DmaTransferTarget::Display {
-                                reservation,
-                                pointer_modulo,
-                            } => (
-                                reservation,
-                                2 * i32::from(agnus.bpl_fetch_width()) + pointer_modulo,
-                            ),
-                            emu198x_commodore_agnus_ocs::DmaTransferTarget::DisplayRefresh {
-                                reservation,
-                                ..
-                            } => (reservation, 0),
-                            _ => panic!("non-display transfer passed to Denise bitplane service"),
-                        };
-                        let emu198x_commodore_agnus_ocs::DisplayDmaChannel::Bitplane(plane) =
-                            reservation.channel
-                        else {
-                            panic!("non-bitplane transfer passed to Denise bitplane service");
-                        };
-                        (
-                            usize::from(plane),
-                            agnus.bpl_fetch_width(),
-                            transfer.address,
-                            agnus.fmode,
-                            increment,
-                            false,
-                        )
-                    }
-                };
-                assert!(
-                    plane < 8 && matches!(width_words, 1 | 2 | 4),
-                    "invalid bitplane service"
-                );
-                let width = u32::from(width_words);
+            // Bitplane data that Agnus has just fetched for Denise.
+            if let Some(fetched) = fetched {
                 // WinUAE separates early BPL1DAT sprite enable from the copy;
                 // the parallel-copy enable follows via normal RGA in idx1.
-                if plane == 0 {
+                if fetched.plane == 0 {
                     self.ocs.enable_sprites_from_bpl1dat();
                 }
-                let mut words = [0; 4];
-                for (index, word) in words.iter_mut().take(width as usize).enumerate() {
-                    // Alice selects lanes within aligned bus transfers;
-                    // a word-aligned wide fetch need not read consecutive
-                    // words. FMODE=2 also repeats a 16-bit lane in page mode.
-                    // See the primary video-output observations and reference
-                    // custom.cpp::fetch32_bpl/fetch64.
-                    let index = index as u32;
-                    let word_addr = match width {
-                        2 => {
-                            let lane = if addr & 2 != 0 {
-                                2
-                            } else if fmode & 2 != 0 {
-                                0
-                            } else {
-                                index * 2
-                            };
-                            (addr & !3).wrapping_add(lane)
-                        }
-                        4 => {
-                            let pair = if addr & 4 != 0 { 4 } else { (index / 2) * 4 };
-                            let lane = if addr & 2 != 0 { 2 } else { (index % 2) * 2 };
-                            (addr & !7).wrapping_add(pair + lane)
-                        }
-                        _ => addr.wrapping_add(index * 2),
-                    };
-                    *word = memory.read_chip_ram_word(word_addr);
-                }
-                self.pending_bitplane_dma = Some(PendingBitplaneDma {
-                    plane: plane as u8,
-                    width_words,
-                    words,
-                });
-                agnus.bpl_pt[plane] = addr.wrapping_add(pointer_increment as u32);
-                // Staged transfers include their captured terminal MOD. Only
-                // the legacy path still needs the line-wrap fallback below.
-                if legacy {
-                    self.bytes_this_line += 2 * width;
-                }
-            }
-
-            // End-of-line modulo — applied the moment hpos wraps to
-            // zero (i.e. at the start of the next line).
-            if hpos == 0 && self.bytes_this_line > 0 && bpl_dma_on {
-                for p in 0..agnus.num_bitplanes() as usize {
-                    let modulo = if p & 1 == 0 {
-                        i32::from(agnus.bpl1mod)
-                    } else {
-                        i32::from(agnus.bpl2mod)
-                    };
-                    agnus.bpl_pt[p] = agnus.bpl_pt[p].wrapping_add(modulo as u32);
-                }
-                self.bytes_this_line = 0;
+                self.pending_bitplane_dma = Some(fetched);
             }
 
             // Sprite DMA is serviced per colour-clock slot by the machine
@@ -758,7 +778,7 @@ impl<C: DeniseChip> Denise<C> {
 
         let pipeline_y = u32::from(vpos.saturating_sub(vstart)) * 2;
         let interlace_row = if lace {
-            Some(if agnus.lof { 0 } else { 1 })
+            Some(if lof { 0 } else { 1 })
         } else {
             None
         };
@@ -778,7 +798,7 @@ impl<C: DeniseChip> Denise<C> {
         } else {
             Some((
                 vpos,
-                if agnus.dma_pipeline().stages_started() {
+                if dma_stages_started {
                     hpos.saturating_sub(4)
                 } else {
                     denise_position / 2
@@ -929,14 +949,7 @@ impl<C: DeniseChip> Denise<C> {
         // Retire after this tick's pixel: WinUAE tests the copy comparator
         // after output, while our chip checks before the following pixel.
         if let Some(pending) = retired_bitplane_dma {
-            let plane = usize::from(pending.plane);
-            self.ocs.load_bitplane(plane, pending.words[0]);
-            for &word in &pending.words[1..usize::from(pending.width_words)] {
-                self.ocs.push_bpl_fifo(plane, word);
-            }
-            if plane == 0 {
-                self.ocs.queue_shift_load_from_bpl1dat();
-            }
+            self.latch_bitplane_words(pending);
         }
         // COLOR writes become chip-visible only after this output tick. This
         // is Denise's early RGA stage; AGA Lisa's existing colour-output
@@ -956,12 +969,12 @@ impl<C: DeniseChip> Denise<C> {
             self.prior_line_raster = Some(PriorLineRasterContext {
                 vpos,
                 line_ccks,
-                horizontal_origin: if agnus.dma_pipeline().stages_started() {
+                horizontal_origin: if dma_stages_started {
                     line_ccks.saturating_sub(4) * 2
                 } else {
                     denise_position + 1
                 },
-                vbl_count: agnus.vbl_count,
+                vbl_count,
                 ddf_start,
                 pipeline_y,
                 vertical_diw_active: in_visible_line,
@@ -969,6 +982,110 @@ impl<C: DeniseChip> Denise<C> {
             });
         }
         self.end_counter_output_tick();
+    }
+
+    /// Put fetched words in Denise's holding registers.
+    pub(crate) fn latch_bitplane_words(&mut self, pending: PendingBitplaneDma) {
+        let plane = usize::from(pending.plane);
+        self.ocs.load_bitplane(plane, pending.words[0]);
+        for &word in &pending.words[1..usize::from(pending.width_words)] {
+            self.ocs.push_bpl_fifo(plane, word);
+        }
+        if plane == 0 {
+            self.ocs.queue_shift_load_from_bpl1dat();
+        }
+    }
+
+    /// Read the words a granted bitplane slot fetches, and step its pointer.
+    pub(crate) fn fetch_bitplane_words(
+        &mut self,
+        fetch: BitplaneDmaInput,
+        agnus: &mut emu198x_commodore_agnus_ocs::Agnus,
+        memory: &Memory,
+    ) -> PendingBitplaneDma {
+        let (plane, width_words, addr, fmode, pointer_increment, legacy) = match fetch {
+            BitplaneDmaInput::Granted(fetch) => (
+                usize::from(fetch.plane),
+                fetch.width_words,
+                agnus.bpl_pt[usize::from(fetch.plane)],
+                agnus.fmode,
+                2 * i32::from(fetch.width_words),
+                true,
+            ),
+            BitplaneDmaInput::Serviced(transfer) => {
+                let (reservation, increment) = match transfer.target {
+                    emu198x_commodore_agnus_ocs::DmaTransferTarget::Display {
+                        reservation,
+                        pointer_modulo,
+                    } => (
+                        reservation,
+                        2 * i32::from(agnus.bpl_fetch_width()) + pointer_modulo,
+                    ),
+                    emu198x_commodore_agnus_ocs::DmaTransferTarget::DisplayRefresh {
+                        reservation,
+                        ..
+                    } => (reservation, 0),
+                    _ => panic!("non-display transfer passed to Denise bitplane service"),
+                };
+                let emu198x_commodore_agnus_ocs::DisplayDmaChannel::Bitplane(plane) =
+                    reservation.channel
+                else {
+                    panic!("non-bitplane transfer passed to Denise bitplane service");
+                };
+                (
+                    usize::from(plane),
+                    agnus.bpl_fetch_width(),
+                    transfer.address,
+                    agnus.fmode,
+                    increment,
+                    false,
+                )
+            }
+        };
+        assert!(
+            plane < 8 && matches!(width_words, 1 | 2 | 4),
+            "invalid bitplane service"
+        );
+        let width = u32::from(width_words);
+        let mut words = [0; 4];
+        for (index, word) in words.iter_mut().take(width as usize).enumerate() {
+            // Alice selects lanes within aligned bus transfers;
+            // a word-aligned wide fetch need not read consecutive
+            // words. FMODE=2 also repeats a 16-bit lane in page mode.
+            // See the primary video-output observations and reference
+            // custom.cpp::fetch32_bpl/fetch64.
+            let index = index as u32;
+            let word_addr = match width {
+                2 => {
+                    let lane = if addr & 2 != 0 {
+                        2
+                    } else if fmode & 2 != 0 {
+                        0
+                    } else {
+                        index * 2
+                    };
+                    (addr & !3).wrapping_add(lane)
+                }
+                4 => {
+                    let pair = if addr & 4 != 0 { 4 } else { (index / 2) * 4 };
+                    let lane = if addr & 2 != 0 { 2 } else { (index % 2) * 2 };
+                    (addr & !7).wrapping_add(pair + lane)
+                }
+                _ => addr.wrapping_add(index * 2),
+            };
+            *word = memory.read_chip_ram_word(word_addr);
+        }
+        agnus.bpl_pt[plane] = addr.wrapping_add(pointer_increment as u32);
+        // Staged transfers include their captured terminal MOD. Only
+        // the legacy path still needs the line-wrap fallback below.
+        if legacy {
+            self.bytes_this_line += 2 * width;
+        }
+        PendingBitplaneDma {
+            plane: plane as u8,
+            width_words,
+            words,
+        }
     }
 }
 

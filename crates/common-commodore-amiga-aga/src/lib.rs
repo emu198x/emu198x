@@ -875,6 +875,13 @@ impl<C: Configuration> A1200Core<C> {
         &self.denise
     }
 
+    /// Let Lisa draw in runs while nothing looks at the display.
+    ///
+    /// Turn it off again before reading the framebuffer or Denise's state.
+    pub fn set_display_deferral(&mut self, enabled: bool) {
+        self.denise.set_deferral(enabled);
+    }
+
     /// Direct access to the underlying AGA Lisa chip — exposes
     /// BPLCON3 / BPLCON4 / palette_24 / sprite-width state that the
     /// generic `Denise` wrapper doesn't surface.
@@ -2769,8 +2776,10 @@ impl<C: Configuration> AmigaDriver for A1200Core<C> {
             let reg = 0x140 + (channel as u16) * 8 + if second_word { 2 } else { 0 };
             self.denise.write_word(reg, value as u16);
         } else if second_word {
+            self.denise.catch_up();
             self.denise.ocs.write_sprite_datb_wide(channel, value);
         } else {
+            self.denise.catch_up();
             self.denise.ocs.write_sprite_data_wide(channel, value);
         }
     }
@@ -2799,8 +2808,10 @@ impl<C: Configuration> AmigaDriver for A1200Core<C> {
                 let reg = 0x140 + (channel as u16) * 8 + if second_word { 2 } else { 0 };
                 self.denise.write_word(reg, value as u16);
             } else if second_word {
+                self.denise.catch_up();
                 self.denise.ocs.write_sprite_datb_wide(channel, value);
             } else {
+                self.denise.catch_up();
                 self.denise.ocs.write_sprite_data_wide(channel, value);
             }
         }
@@ -2816,8 +2827,28 @@ impl<C: Configuration> AmigaDriver for A1200Core<C> {
         bitplane_dma_fetch_plane: Option<u8>,
         serviced_bitplane: Option<emu198x_commodore_agnus_ocs::DmaTransfer>,
     ) {
-        let width_words = self.agnus.bpl_fetch_width();
         let vertical_diw_active = self.agnus.vertical_diw_active();
+        let line_ccks = self.agnus.current_line_ccks();
+        if bitplane_dma_fetch_plane.is_none() {
+            let blanking = emu198x_commodore_denise_ocs::BlankingRegisters {
+                bplcon0: self.agnus.bplcon0,
+                hbstrt: self.agnus.hbstrt(),
+                hbstop: self.agnus.hbstop(),
+            };
+            if self.denise.defer_tick(
+                phase,
+                serviced_bitplane.map(denise::BitplaneDmaInput::Serviced),
+                vertical_diw_active,
+                blanking,
+                &mut self.agnus,
+                &self.memory,
+                line_ccks,
+            ) {
+                return;
+            }
+        }
+        self.denise.catch_up();
+        let width_words = self.agnus.bpl_fetch_width();
         self.denise.prepare_output_timing_strobe();
         let next_denise_position = self
             .denise
@@ -2828,7 +2859,6 @@ impl<C: Configuration> AmigaDriver for A1200Core<C> {
             self.agnus.hbstrt(),
             self.agnus.hbstop(),
         );
-        let line_ccks = self.agnus.current_line_ccks();
         let bitplane_dma_fetch = serviced_bitplane
             .map(denise::BitplaneDmaInput::Serviced)
             .or_else(|| {

@@ -79,6 +79,8 @@ fn sweep<M: AmigaMachine + AmigaLiveAccess + AmigaDriver>(
                     .machine
                     .paula_mut()
                     .set_audio_channel_gain(PaulaChannel::Channel3, (-signal).max(0.0));
+                // A run window would do this after a change of gain.
+                runtime.audio_levels = None;
                 runtime.sample_audio_after_tick();
             }
             assert_eq!(runtime.audio_buffer.len(), 2 * (WARMUP + FRAMES));
@@ -266,6 +268,8 @@ fn benchmark_runtime_audio_conversion() {
                         if positive { 0.0 } else { 1.0 },
                     );
                     if band_limited {
+                        // A run window would do this after a change of gain.
+                        runtime.audio_levels = None;
                         runtime.sample_audio_after_tick();
                     } else {
                         // Historical v61 box conversion (461d92f4), retained only

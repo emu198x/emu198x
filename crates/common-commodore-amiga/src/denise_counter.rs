@@ -73,6 +73,21 @@ impl DeniseHorizontalCounter {
         self.second_tick = !self.second_tick;
     }
 
+    /// Whether a strobe is waiting anywhere in the stages.
+    #[must_use]
+    pub const fn strobe_in_flight(&self) -> bool {
+        self.incoming.is_some() || self.pending.is_some()
+    }
+
+    /// Pass `ticks` output ticks in which no strobe is in flight.
+    pub fn pass_output_ticks(&mut self, ticks: usize) {
+        debug_assert!(!self.strobe_in_flight());
+        for _ in 0..ticks {
+            self.begin_output_tick(false);
+            self.end_output_tick();
+        }
+    }
+
     #[must_use]
     pub const fn position(&self) -> u16 {
         self.current

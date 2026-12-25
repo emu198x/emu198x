@@ -97,6 +97,9 @@ pub struct AmigaRuntime<M: AmigaMachine> {
     audio_resampler: BandLimitedStereo,
     /// Last 48 sampled LED controls, aligned with the resampler delay.
     audio_led_history: u64,
+    /// Channel output last given to the resampler, if nothing but time has
+    /// passed since.
+    audio_levels: Option<u64>,
     audio_buffer: Vec<f32>,
     drive_sounds: Option<Box<DriveSounds>>,
     /// Tick rate in Hz (= 2 × cck_hz). Cached at construction so the
@@ -486,12 +489,16 @@ impl<M: AmigaMachine + AmigaLiveAccess> AmigaRuntime<M> {
         // Only changed levels add work to the finite correction ring.
         let rate = u64::from(AUDIO_SAMPLE_RATE_HZ);
         debug_assert!(self.tick_hz > rate);
-        let (left, right) = self.machine.mix_audio_stereo();
-        self.audio_resampler.observe(
-            [f64::from(left), f64::from(right)],
-            self.audio_sample_accumulator,
-            self.tick_hz,
-        );
+        let levels = Some(self.machine.audio_output_levels());
+        if levels != self.audio_levels {
+            self.audio_levels = levels;
+            let (left, right) = self.machine.mix_audio_stereo();
+            self.audio_resampler.observe(
+                [f64::from(left), f64::from(right)],
+                self.audio_sample_accumulator,
+                self.tick_hz,
+            );
+        }
         self.audio_sample_accumulator += rate;
         if self.audio_sample_accumulator >= self.tick_hz {
             self.audio_sample_accumulator -= self.tick_hz;
@@ -526,6 +533,7 @@ impl<M: AmigaMachine + AmigaLiveAccess> AmigaRuntime<M> {
     /// account only for complete ticks; the caller refreshes derived display
     /// output once its exact stepping span ends.
     pub(crate) fn account_debug_progress(&mut self, completed_ticks: u64) {
+        self.audio_levels = None;
         for _ in 0..completed_ticks {
             self.sample_audio_after_tick();
         }
@@ -540,6 +548,8 @@ impl<M: AmigaMachine + AmigaLiveAccess> AmigaRuntime<M> {
         one_frame: bool,
         host: &mut HostIo<'_>,
     ) -> Result<RunResult, MachineError> {
+        // Host audio controls may have changed since the last window.
+        self.audio_levels = None;
         // Apply queued input at the top of the run window. Keyboard,
         // mouse, and joystick are wired through the generic
         // `apply_input_event`; unknown event kinds are silently
@@ -565,6 +575,7 @@ impl<M: AmigaMachine + AmigaLiveAccess> AmigaRuntime<M> {
             let mut stable_field = self.machine.agnus().vpos == 0;
             let mut field_ticks = 0_u64;
             self.audio_buffer.clear();
+            self.machine.set_display_deferral(true);
             // One emulated second is a host safety policy, not a raster length.
             while self.machine.video_field_count() == starting_field
                 && (!one_frame || field_ticks < self.tick_hz)
@@ -583,6 +594,7 @@ impl<M: AmigaMachine + AmigaLiveAccess> AmigaRuntime<M> {
             // the next run starts on a complete CCK boundary.
             self.tick_and_sample_audio();
             field_ticks = field_ticks.saturating_add(1);
+            self.machine.set_display_deferral(false);
             let completed = self.machine.video_field_count() != starting_field;
             self.frame_count = self.frame_count.saturating_add(u64::from(completed));
             self.time = self.time.saturating_add(field_ticks);
@@ -926,6 +938,7 @@ impl<C: OcsConfiguration> AmigaRuntime<OcsCore<C>> {
             audio_sample_accumulator: 0,
             audio_resampler: BandLimitedStereo::default(),
             audio_led_history: 0,
+            audio_levels: None,
             drive_sounds: None,
             audio_buffer: Vec::with_capacity(audio_buffer_capacity_for_frame(tick_hz)),
             tick_hz,
@@ -1053,6 +1066,7 @@ impl<C: EcsConfiguration> AmigaRuntime<EcsCore<C>> {
             audio_sample_accumulator: 0,
             audio_resampler: BandLimitedStereo::default(),
             audio_led_history: 0,
+            audio_levels: None,
             drive_sounds: None,
             audio_buffer: Vec::with_capacity(audio_buffer_capacity_for_frame(tick_hz)),
             tick_hz,
@@ -1189,6 +1203,7 @@ impl<C: A1200Configuration> AmigaRuntime<A1200Core<C>> {
             audio_sample_accumulator: 0,
             audio_resampler: BandLimitedStereo::default(),
             audio_led_history: 0,
+            audio_levels: None,
             drive_sounds: None,
             audio_buffer: Vec::with_capacity(audio_buffer_capacity_for_frame(tick_hz)),
             tick_hz,
