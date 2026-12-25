@@ -111,7 +111,7 @@ struct LibraryView: View {
                     }
                 }
             }
-            .navigationTitle("Emu198x Spectrum")
+            .navigationTitle("Emu198x | Spectrum")
         }
     }
 
