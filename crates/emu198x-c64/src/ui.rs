@@ -38,8 +38,8 @@ use emu198x_shell::launch::{LaunchError, MachineApp};
 use emu198x_shell::{FirmwareOverrides, MachineError, build_variant};
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{
-    ButtonInputMap, ButtonTarget, DriveOption, DrivePortInfo, HostControl, KeyCode, PlayerInputMap,
-    UiSystem, VariantInfo,
+    ButtonInputMap, ButtonTarget, DriveOption, DrivePortInfo, HostControl, KeyCode, MediaEvent,
+    PlayerInputMap, UiSystem, VariantInfo,
 };
 
 use crate::app::C64;
@@ -314,6 +314,11 @@ impl UiSystem for C64System {
             "drive-8" => format198x_commodore_c64_d64::master("BLANK", "01", &[]).ok(),
             _ => None,
         }
+    }
+
+    /// The tape deck has no eject. A reset rebuilds the deck and the drives.
+    fn keeps_media(&self, slot: &str, event: MediaEvent) -> bool {
+        slot == "tape-1" && event == MediaEvent::Eject
     }
 
     fn exports_disk(&self, slot: &str) -> bool {
@@ -810,6 +815,39 @@ mod tests {
             .is_some_and(|after| after.contains("READY."))
     }
 
+    /// Whether `keeps_media` says what each event really does to a save.
+    fn check_what_is_kept(session: &mut Session, slot: &'static str, kind: MediaKind) {
+        use emu198x_shell::{MachineCore, ResetKind};
+        let system = system();
+        let contents = |session: &Session| match kind {
+            MediaKind::Tape => system.export_tape(session.machine()).ok(),
+            _ => system
+                .export_disk(session.machine(), slot)
+                .ok()
+                .map(|disk| disk.0),
+        };
+        let saved = contents(session).expect("something saved");
+        let state = session.machine().snapshot().expect("snapshot");
+        for event in [MediaEvent::Reset, MediaEvent::Eject, MediaEvent::Replace] {
+            session.machine_mut().restore(&state).expect("restore");
+            assert!(
+                contents(session).as_ref() == Some(&saved),
+                "a state lost it"
+            );
+            match event {
+                MediaEvent::Reset => session.machine_mut().reset(ResetKind::Hard),
+                // A deck that cannot eject keeps its tape.
+                MediaEvent::Eject => drop(session.machine_mut().eject_media(slot)),
+                _ => {
+                    let blank = system.blank_media(slot).expect("blank");
+                    insert(session, slot, kind, &blank, true);
+                }
+            }
+            let kept = contents(session).as_ref() == Some(&saved);
+            assert_eq!(system.keeps_media(slot, event), kept, "{slot} {event:?}");
+        }
+    }
+
     #[test]
     #[ignore = "FIXTURE: needs the machine's ROMs — run with --ignored"]
     fn a_blank_tape_keeps_a_program() {
@@ -824,6 +862,7 @@ mod tests {
         type_text(&mut session, "10 PRINT\"ROUND\"+\"TRIP\"\rSAVE\"RT\"\r");
         wait_for(&mut session, 3_300, saved);
         let tap = system.export_tape(session.machine()).expect("recording");
+        check_what_is_kept(&mut session, "tape-1", MediaKind::Tape);
 
         let mut session = booted();
         wait_for(&mut session, 300, |text| text.contains("READY."));
@@ -856,6 +895,7 @@ mod tests {
             .export_disk(session.machine(), "drive-8")
             .expect("disk");
         assert_eq!(extension, "d64");
+        check_what_is_kept(&mut session, "drive-8", MediaKind::Disk);
 
         let mut session = booted();
         wait_for(&mut session, 300, |text| text.contains("READY."));

@@ -171,8 +171,10 @@ enter `SAVE "GREETING",8`. When the drive has finished, choose **File → Export
 for that drive and pick a new filename. The drive needs the 1541's ROM.
 
 Emu198x never changes the file you opened. **What you save stays in memory until
-you export it**, so export before you eject the tape or disk, change machine or
-close the window.
+you export it.** If something would lose it, such as closing the window, ejecting
+the disk or changing machine, Emu198x asks first. The Spectrum's and Jupiter
+Ace's tape recordings are covered too. Emu198x can't ask when you quit from the
+Mac's Dock, log out or shut down, or on Linux without the GTK window.
 
 Representative commands:
 
