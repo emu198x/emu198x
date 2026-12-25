@@ -153,6 +153,16 @@ def write_difference(
     )
 
 
+def full_size_kickstart(kickstart: Path, folder: Path) -> Path:
+    """The image for a 512K ROM space: a 256K ROM such as 1.3 appears twice."""
+    rom = kickstart.read_bytes()
+    if len(rom) != 256 * 1024:
+        return kickstart
+    doubled = folder / "kickstart-512k.rom"
+    doubled.write_bytes(rom * 2)
+    return doubled
+
+
 def run_one(path: Path, args: argparse.Namespace) -> dict[str, object]:
     script = parse(path)
     row: dict[str, object] = {
@@ -177,12 +187,15 @@ def run_one(path: Path, args: argparse.Namespace) -> dict[str, object]:
     frames = round((script.seconds or 9) * (60 if script.ntsc else 50))
     with tempfile.TemporaryDirectory() as tmp:
         png = Path(tmp) / "frame.png"
+        kickstart = Path(args.kickstart)
+        if row["model"] == "a1200":
+            kickstart = full_size_kickstart(kickstart, Path(tmp))
         command = [
             args.binary,
             "--model",
             str(row["model"]),
             "--kickstart",
-            args.kickstart,
+            str(kickstart),
             "--disk",
             str(disks[0]),
             "--frames",
