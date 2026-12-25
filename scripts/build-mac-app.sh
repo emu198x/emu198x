@@ -185,12 +185,14 @@ echo "== disk image"
 mkdir "$work/image"
 ditto "$app" "$work/image/$name.app"
 ln -s /Applications "$work/image/Applications"
-cp LICENSE "$work/image/"
+# The app and everything it links may be used under either licence. The other
+# emulators in this repository are GPL, so its LICENSE file is not the app's.
+cp crates/emu198x-apple/LICENSE-MIT crates/emu198x-apple/LICENSE-APACHE "$work/image/"
 if [[ -n $rom ]]; then
     # The ROMs are not under the program's licence.
     cat >"$work/image/ROM copyright.txt" <<'TEXT'
 This app includes original Sinclair and Amstrad ZX Spectrum ROMs, unmodified.
-The ROMs are not covered by the licence in the LICENSE file.
+The ROMs are not covered by the licences in the LICENSE files.
 
 Amstrad have kindly given their permission for the redistribution of their
 copyrighted material but retain that copyright.

@@ -4,7 +4,8 @@ description = "Feature-selected browser bindings for the Emu198x runtime catalog
 edition.workspace = true
 version.workspace = true
 publish = false
-license.workspace = true
+# Our code only. A build that links a GPL machine is GPL as a whole.
+license = "MIT OR Apache-2.0"
 repository.workspace = true
 [lib]
 crate-type = ["cdylib", "rlib"]

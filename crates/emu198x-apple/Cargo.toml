@@ -4,7 +4,7 @@ description = "C interface over the Emu198x runtime catalogue for native Apple h
 edition.workspace = true
 version.workspace = true
 publish = false
-license.workspace = true
+license = "MIT OR Apache-2.0"
 repository.workspace = true
 
 [lib]

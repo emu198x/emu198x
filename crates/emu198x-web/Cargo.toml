@@ -4,7 +4,7 @@ description = "Generic browser host layer for Emu198x family runtimes"
 edition.workspace = true
 version.workspace = true
 publish = false
-license.workspace = true
+license = "MIT OR Apache-2.0"
 repository.workspace = true
 
 [dependencies]

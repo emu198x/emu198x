@@ -89,10 +89,10 @@ pkg["name"] = name
 if version:
     pkg["version"] = version
 
-# The crate is GPL-2.0-or-later and wasm-pack copies that through, but this
+# The crate is MIT OR Apache-2.0 and wasm-pack copies that through, but this
 # artifact is not: it also contains the Sinclair 48K ROM, which is copyright
 # Amstrad and redistributed by permission, not relicensed. Leaving a bare
-# SPDX id here tells every licence scanner the firmware is GPL, which is a
+# SPDX id here tells every licence scanner the firmware is too, which is a
 # false statement that tooling then acts on. npm's own escape hatch for a
 # package that is not one licence is to point at the file that explains it.
 pkg["license"] = "SEE LICENSE IN README.md"

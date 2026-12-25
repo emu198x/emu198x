@@ -4,7 +4,7 @@ description = "ZX Spectrum in the browser, published to npm as @emu198x/zx-spect
 edition.workspace = true
 version.workspace = true
 publish = false
-license.workspace = true
+license = "MIT OR Apache-2.0"
 repository.workspace = true
 
 [lib]

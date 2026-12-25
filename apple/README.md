@@ -123,3 +123,10 @@ for s in 32 64 128 256 512 1024; do
 done
 rsvg-convert -w 16 -h 16 art/AppIcon-small.svg -o $icons/icon-16.png
 ```
+
+## Licence
+
+The Swift code here and the Spectrum app built from it are licensed under MIT or
+Apache-2.0, whichever you prefer. The Spectrum ROMs in the app are Amstrad's, and
+aren't covered. A build with other machines in it, such as the Apple TV app,
+includes GPL-2.0-or-later crates, so the GPL applies to it as a whole.
