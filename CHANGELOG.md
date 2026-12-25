@@ -4,6 +4,24 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.73.0] - 2026-12-25
+
+
+### Added
+
+- *(ui)* Keep what a VIC-20 or C64 saves from the window
+- **Breaking** — *(spectrum)* Save each Microdrive's own fields
+- *(apple)* Require macOS 15 for the Mac Spectrum app
+- Separate Emu198x from the machine's name in window titles
+- *(apple)* Separate Emu198x from the machine's name in the Spectrum app's title
+- Ask before losing a tape or disk that isn't exported
+
+
+### Performance
+
+- Run the A1200 about 1.7 times as fast
+- Bring the A1200 up to about 50 frames a second
+
 ## [0.72.0] - 2026-12-25
 
 
