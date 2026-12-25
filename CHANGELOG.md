@@ -4,6 +4,24 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.72.0] - 2026-12-25
+
+
+### Added
+
+- *(amiga)* Let games write to their floppy disks
+- **Breaking** — End support for Intel Macs
+- *(vic-20)* Load and save tapes and disks
+- *(apple)* Offer the Mac Spectrum app under MIT or Apache-2.0
+
+
+### Fixed
+
+- *(spectrum)* Use the rewritten mouse and Microdrive packages
+- Keep steering a guest pointer that hides for a moment
+- *(68020)* Multiply and divide by a constant instead of trapping
+- *(68020)* Run PACK and UNPK on memory instead of trapping
+
 ## [0.71.0] - 2026-12-24
 
 
