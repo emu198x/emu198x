@@ -18,8 +18,9 @@
 #                           Naming any skips the parity checkpoints, which
 #                           only the Swift tests read.
 #
-# The deployment targets match the app: macOS 14 and tvOS 17, the first
-# releases with the Observation framework the Swift host uses.
+# The deployment targets match the app. macOS 15 is the oldest version the 198x
+# family supports. tvOS 17 is the first with the Observation framework the Swift
+# host uses.
 
 set -euo pipefail
 
@@ -30,7 +31,7 @@ features=${EMU198X_APPLE_FEATURES:-sinclair-zx-spectrum,commodore-c64,commodore-
 target_dir=${CARGO_TARGET_DIR:-$root/target}
 read -ra targets <<<"${EMU198X_APPLE_TARGETS:-aarch64-apple-darwin aarch64-apple-tvos aarch64-apple-tvos-sim}"
 
-export MACOSX_DEPLOYMENT_TARGET=14.0
+export MACOSX_DEPLOYMENT_TARGET=15.0
 export TVOS_DEPLOYMENT_TARGET=17.0
 
 sdk_for() {

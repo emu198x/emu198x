@@ -6,7 +6,7 @@ import PackageDescription
 // libraries rustc reports for it (recorded in apple/build/build.json).
 let package = Package(
     name: "Emu198xKit",
-    platforms: [.macOS(.v14), .tvOS(.v17)],
+    platforms: [.macOS(.v15), .tvOS(.v17)],
     products: [
         .library(name: "Emu198xKit", targets: ["Emu198xKit"]),
     ],
