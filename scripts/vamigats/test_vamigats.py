@@ -182,5 +182,17 @@ class GateTests(unittest.TestCase):
         self.assertIn("+800 A/x/a.retrosh (100 -> 900)", done.stdout)
 
 
+class KickstartTest(unittest.TestCase):
+    def test_a_256k_rom_fills_a_512k_space_and_others_are_used_as_they_are(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            rom = Path(tmp) / "kick.rom"
+            rom.write_bytes(bytes(range(256)) * 1024)
+            doubled = run.full_size_kickstart(rom, Path(tmp))
+            self.assertEqual(doubled.read_bytes(), rom.read_bytes() * 2)
+            self.assertEqual(run.full_size_kickstart(doubled, Path(tmp)), doubled)
+
+
 if __name__ == "__main__":
     unittest.main()
