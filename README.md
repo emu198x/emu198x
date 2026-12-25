@@ -76,11 +76,14 @@ Examples:
 
 ## Spectrum native save compatibility
 
-Spectrum-family native saves now use version 8 to preserve the floppy
-controller's independent Two Side input. Version 7 and earlier native saves
-are rejected before restoring any machine state; there is no migration.
-Keep the matching older emulator release if you need to resume an older save.
-This change concerns Emu198x native saves, not portable snapshot import formats.
+Emu198x v0.72.0 and earlier can't share native saves with later releases for the
+16K, 48K, 128K and +2. Those machines now use save version 26, which stores each
+Microdrive's own fields, and refuse older saves before changing anything. We have
+no converter: keep the older emulator if you need to resume an older save.
+
+The other Spectrum, Timex, Pentagon and Scorpion models keep their save versions.
+Portable snapshots (`.sna`, `.z80` and `.szx`) and Microdrive cartridge files
+aren't affected.
 
 ## Building
 
