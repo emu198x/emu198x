@@ -857,12 +857,14 @@ pub trait AmigaDriver {
                 }
                 let blitter_free = self.agnus().dma_pipeline().address().is_none()
                     && self.agnus().dma_enabled(bits::DMACON_BLTEN);
-                let cpu_competes = self.cpu_blitter_slowdown_asserted();
-                let may_preempt = self.agnus().blitter_nasty_active()
-                    || !self.agnus().next_blitter_progress_uses_bus();
-                let outcome = self
-                    .agnus_mut()
-                    .admit_blitter_dma_cck(blitter_free && (!cpu_competes || may_preempt));
+                // A waiting processor holds the blitter off unless the blitter
+                // has priority or needs no bus cell. An idle one asks for nothing.
+                let blitter_proceeds = blitter_free
+                    && self.agnus().blitter_busy
+                    && (!self.cpu_blitter_slowdown_asserted()
+                        || self.agnus().blitter_nasty_active()
+                        || !self.agnus().next_blitter_progress_uses_bus());
+                let outcome = self.agnus_mut().admit_blitter_dma_cck(blitter_proceeds);
                 if outcome.interrupt {
                     self.blitter_interrupt_stage_mut().finish(0);
                 }

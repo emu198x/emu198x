@@ -50,6 +50,9 @@ impl DeniseWindow {
 
     /// Retire register writes before comparison at this existing lores tick.
     pub fn begin_output_tick(&mut self) {
+        if self.pending.is_empty() {
+            return;
+        }
         for write in &mut self.pending {
             if write.ticks == 0 {
                 match write.register {
@@ -96,8 +99,10 @@ impl DeniseWindow {
         } else {
             stop |= 0x400;
         }
-        let mut gates = [false; 4];
-        for (sample, gate) in gates.iter_mut().enumerate() {
+        // Neither edge falls in this lores period unless its position does.
+        let mut gates = [*active; 4];
+        let edge_here = position == start / 4 || position == stop / 4;
+        for (sample, gate) in gates.iter_mut().enumerate().filter(|_| edge_here) {
             let counter = position * 4 + sample as u16;
             if counter == start {
                 *active = true;

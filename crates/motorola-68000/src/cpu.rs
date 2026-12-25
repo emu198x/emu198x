@@ -1829,6 +1829,9 @@ impl Cpu68000 {
     /// the instruction is internal clocks, nothing can queue more work, so
     /// the prefetch goes first.
     fn place_final_prefetch(&mut self) {
+        if !self.mc68000_timing() {
+            return;
+        }
         // Bcc not taken, DIVU/DIVS, CHK within its bounds and RESET spend
         // their clocks before the final prefetch, as an indexed LEA or PEA
         // spends its last two. For CHK, MAME's microcoded 68000, fx68k and
@@ -1851,8 +1854,7 @@ impl Cpu68000 {
                     || opcode & 0xFFF0 == 0x4E60
                     || matches!(opcode & 0xF000, 0x9000 | 0xB000 | 0xD000)
                     || matches!(opcode & 0xF1C0, 0x8080 | 0xC080));
-        if !self.mc68000_timing()
-            || clocks_first
+        if clocks_first
             || self.micro_ops.is_empty()
             || self.prefetch_ahead.is_some()
             || !matches!(self.state, State::Idle)

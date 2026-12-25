@@ -1386,14 +1386,15 @@ impl<C: Configuration> A1200Core<C> {
     /// custom-register mirror that KS 1.x uses for its slow-RAM
     /// probe. Installed slow RAM must mask this completely.
     fn slow_ram_hole_custom_offset(&self, addr24: u32) -> Option<u16> {
+        // The mask is the cheapest test, and turns most addresses away.
+        if (addr24 & 0x0000_F000) != 0x0000_F000 {
+            return None;
+        }
         if self.gary.decode(addr24) != ChipSelect::SlowRam {
             return None;
         }
         let slow_off = addr24.checked_sub(SLOW_RAM_BASE)? as usize;
         if slow_off < self.memory.slow_ram_size() {
-            return None;
-        }
-        if (addr24 & 0x0000_F000) != 0x0000_F000 {
             return None;
         }
         Some((addr24 & 0x1FE) as u16)
