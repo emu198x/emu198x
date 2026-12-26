@@ -15,6 +15,7 @@ use std::borrow::Cow;
 use std::time::Duration;
 
 use emu198x_runtime_msx::{Model, MsxRuntime};
+use emu198x_shell::launch::{LaunchError, MachineApp};
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{
     ButtonInputMap, ButtonTarget, HostControl, KeyCode, MediaEvent, PlayerInputMap, UiSystem,
@@ -57,6 +58,23 @@ impl UiApp for Msx {
 
     fn ui_system(&self) -> MsxSystem {
         MsxSystem { model: self.model }
+    }
+
+    /// The runtime for the window, whose `--disk` takes writes in memory so
+    /// that File → Export can keep them.
+    fn build_ui_runtime(&self) -> Result<Self::Runtime, LaunchError> {
+        let app = Self {
+            disk_writable: true,
+            ..self.clone()
+        };
+        let mut runtime = app.build_runtime()?;
+        let loaded = app.startup_media()?;
+        if !loaded.is_empty() {
+            runtime
+                .load_media(&emu198x_shell::startup_media::media_set(&loaded))
+                .map_err(|err| LaunchError::Run(format!("failed to load startup media: {err}")))?;
+        }
+        Ok(runtime)
     }
 }
 
@@ -142,12 +160,31 @@ impl UiSystem for MsxSystem {
     }
 
     fn blank_media(&self, slot: &str) -> Option<Vec<u8>> {
-        (slot == "tape-1").then(Vec::new)
+        // The runtime turns an empty disk image into a formatted one that suits
+        // the drive.
+        let blank = slot == "tape-1" || (slot == "disk-1" && self.model.built_in_drive().is_some());
+        blank.then(Vec::new)
     }
 
-    /// A reset leaves the tape in the recorder, as on a real MSX.
+    /// A reset leaves the tape in the recorder and the disk in the drive, as
+    /// on a real MSX.
     fn keeps_media(&self, slot: &str, event: MediaEvent) -> bool {
-        slot == "tape-1" && event == MediaEvent::Reset
+        matches!(slot, "tape-1" | "disk-1") && event == MediaEvent::Reset
+    }
+
+    fn exports_disk(&self, slot: &str) -> bool {
+        slot == "disk-1"
+    }
+
+    fn export_disk(
+        &self,
+        runtime: &Self::Runtime,
+        _slot: &str,
+    ) -> Result<(Vec<u8>, &'static str), String> {
+        let disk = runtime
+            .disk()
+            .ok_or_else(|| "There is no disk in the drive to export.".to_owned())?;
+        Ok((disk.data().to_vec(), "dsk"))
     }
 
     fn button_map(&self) -> &'static ButtonInputMap {
@@ -266,8 +303,7 @@ mod tests {
             cart2: Some(dir.join("cart.rom")),
             mapper: emu198x_runtime_msx::MapperType::KonamiScc,
             mapper2: emu198x_runtime_msx::MapperType::Ascii16,
-            tape: None,
-            save_tape: None,
+            ..Msx::default()
         };
         let runtime = app.build_ui_runtime().expect("window runtime");
         let mut system = app.ui_system();
@@ -323,6 +359,65 @@ mod tests {
             let kept = runtime.recording().is_some_and(|t| t.half_waves() > 0);
             assert_eq!(system.keeps_media("tape-1", event), kept, "{event:?}");
             assert!(system.export_tape(&runtime).is_err(), "no bytes were saved");
+        }
+    }
+
+    #[test]
+    fn a_reset_keeps_a_changed_disk_and_other_events_do_not() {
+        use emu198x_shell::{
+            FirmwareImage, FirmwareSet, HeadlessSession, MediaImage, MediaKind, MediaSet, ResetKind,
+        };
+        let no_drive = MsxSystem {
+            model: Model::SonyHb10p,
+        };
+        assert_eq!(no_drive.blank_media("disk-1"), None);
+        let system = MsxSystem {
+            model: Model::PhilipsVg8235,
+        };
+        assert_eq!(system.blank_media("disk-1"), Some(Vec::new()));
+        assert!(system.exports_disk("disk-1") && !system.exports_disk("tape-1"));
+
+        // The BIOS fills the disk's first sector with $5A, then stops: slot 3-3
+        // in page 1, drive A, sector 1, Write Sector, a byte for each request.
+        let mut bios = vec![
+            0xF3, 0x3E, 0x82, 0xD3, 0xAB, 0x3E, 0xCC, 0xD3, 0xA8, 0x3E, 0x8C, 0x32, 0xFF, 0xFF,
+            0x3E, 0xC4, 0x32, 0xFD, 0x7F, 0x3E, 0x01, 0x32, 0xFA, 0x7F, 0x3E, 0xA0, 0x32, 0xF8,
+            0x7F, 0x01, 0xFF, 0x7F, 0x0A, 0x87, 0xF2, 0x2E, 0x00, 0x38, 0xF9, 0x3E, 0x5A, 0x32,
+            0xFB, 0x7F, 0x18, 0xF2, 0x18, 0xFE,
+        ];
+        bios.resize(0x8000, 0);
+        let rom = vec![0; 0x4000];
+        let mut firmware = FirmwareSet::new();
+        firmware.push(FirmwareImage::new("msx1-bios", &bios));
+        firmware.push(FirmwareImage::new("msx2-sub-rom", &rom));
+        firmware.push(FirmwareImage::new("msx-disk-rom", &rom));
+        let blank = |runtime: &mut MsxRuntime| {
+            let mut media = MediaSet::new();
+            media.push(MediaImage::new("disk-1", MediaKind::Disk, &[]).writable(true));
+            runtime.load_media(&media).expect("blank disk");
+        };
+        for event in [MediaEvent::Reset, MediaEvent::Eject, MediaEvent::Replace] {
+            let mut runtime = MsxRuntime::from_firmware(system.model, &firmware).expect("runtime");
+            assert!(system.export_disk(&runtime, "disk-1").is_err());
+            blank(&mut runtime);
+            let mut session = HeadlessSession::new(runtime, system.model.frame_ticks());
+            session.run_frames(5).expect("run");
+            let (saved, extension) = system
+                .export_disk(session.machine(), "disk-1")
+                .expect("disk");
+            assert_eq!((extension, saved.len()), ("dsk", 368_640));
+            assert_eq!(saved[..512], [0x5A; 512]);
+
+            let runtime = session.machine_mut();
+            match event {
+                MediaEvent::Reset => runtime.reset(ResetKind::Hard),
+                MediaEvent::Eject => runtime.eject_media("disk-1").expect("eject"),
+                _ => blank(runtime),
+            }
+            let kept = system
+                .export_disk(runtime, "disk-1")
+                .is_ok_and(|(disk, _)| disk == saved);
+            assert_eq!(system.keeps_media("disk-1", event), kept, "{event:?}");
         }
     }
 

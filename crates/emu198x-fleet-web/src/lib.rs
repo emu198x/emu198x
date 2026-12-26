@@ -285,12 +285,13 @@ impl<R: FamilyRuntime + 'static, Q: SessionQueryProvider<R> + 'static> Host for 
                 .ok_or_else(|| "Nothing has been saved to tape".into());
         }
         #[cfg(any(feature = "msx", feature = "msx2"))]
-        if let Some(r) = runtime.downcast_ref::<emu198x_runtime_msx::MsxRuntime>()
-            && slot == "tape-1"
-        {
-            return r
-                .flush_tape_image()?
-                .ok_or_else(|| "Nothing has been saved to tape".into());
+        if let Some(r) = runtime.downcast_ref::<emu198x_runtime_msx::MsxRuntime>() {
+            return match slot {
+                "disk-1" => r.disk().map(|disk| disk.data().to_vec()),
+                "tape-1" => r.flush_tape_image()?,
+                _ => None,
+            }
+            .ok_or_else(|| "Nothing to export from this slot".into());
         }
         #[cfg(feature = "acorn-bbc-micro")]
         if let Some(r) = runtime.downcast_ref::<emu198x_runtime_acorn_bbc_micro::BbcMicroRuntime>()
@@ -1165,7 +1166,24 @@ mod msx_board_catalogue_tests {
         fleet.blank_tape("tape-1").expect("after boot");
         assert_eq!(
             fleet.export_media("tape-1"),
-            Err("Nothing has been saved to tape".to_owned())
+            Err("Nothing to export from this slot".to_owned())
         );
+    }
+
+    #[test]
+    fn a_disk_can_be_taken_out_again() {
+        let mut fleet = Fleet::new("msx2", "philips-vg-8235").expect("board");
+        for (id, size) in [
+            ("msx1-bios", 0x8000),
+            ("msx2-sub-rom", 0x4000),
+            ("msx-disk-rom", 0x4000),
+        ] {
+            fleet.firmware(id, &vec![0x76; size]).expect("ROM");
+        }
+        fleet.boot().expect("boot");
+        assert!(fleet.export_media("disk-1").is_err(), "no disk");
+        let image = vec![0x11; 368_640];
+        fleet.load("disk-1", &image).expect("disk");
+        assert_eq!(fleet.export_media("disk-1"), Ok(image));
     }
 }
