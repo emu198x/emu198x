@@ -11,6 +11,7 @@ use std::collections::VecDeque;
 use common_commodore_amiga::board::{
     BusResponse, BusTransaction, TICKS_PER_CCK, WatchingChipRamBus,
 };
+use common_commodore_amiga::denise_thread::BlankingInputs;
 use common_commodore_amiga::driver::{AmigaDriver, CpuBoundary};
 pub use common_commodore_amiga::{
     AMIGA_CPU_BOUNDARY_QUEUE_CAPACITY, AmigaInputDiagnosticSnapshot, AmigaMemoryWriteRecord,
@@ -837,6 +838,21 @@ impl<C: Configuration> EcsCore<C> {
     #[must_use]
     pub fn copper(&self) -> &Copper {
         &self.copper
+    }
+
+    /// Let Super Denise draw on a second thread, where the host has one to spare,
+    /// while nothing looks at the display.
+    ///
+    /// Turn it off again before reading the framebuffer or Denise's state.
+    pub fn set_display_deferral(&mut self, enabled: bool) {
+        self.denise.set_blanking_rule(|denise, _, phase, inputs| {
+            denise.advance_csync_blanking(phase, inputs.routed_level);
+            denise::HorizontalBlanking::from_level(denise.programmed_hblank_active())
+        });
+        if enabled {
+            self.denise.set_drawing_thread(true);
+        }
+        self.denise.set_deferral(enabled);
     }
 
     /// Read-only Denise access.
@@ -2664,9 +2680,17 @@ impl<C: Configuration> AmigaDriver for EcsCore<C> {
             let reg = 0x140 + (channel as u16) * 8 + if second_word { 2 } else { 0 };
             self.denise.write_word(reg, value as u16);
         } else if second_word {
-            self.denise.ocs.write_sprite_datb_wide(channel, value);
+            self.denise.change_chip(
+                |denise, channel, value| denise.write_sprite_datb_wide(channel, value),
+                channel,
+                value,
+            );
         } else {
-            self.denise.ocs.write_sprite_data_wide(channel, value);
+            self.denise.change_chip(
+                |denise, channel, value| denise.write_sprite_data_wide(channel, value),
+                channel,
+                value,
+            );
         }
     }
 
@@ -2694,9 +2718,17 @@ impl<C: Configuration> AmigaDriver for EcsCore<C> {
                 let reg = 0x140 + (channel as u16) * 8 + if second_word { 2 } else { 0 };
                 self.denise.write_word(reg, value as u16);
             } else if second_word {
-                self.denise.ocs.write_sprite_datb_wide(channel, value);
+                self.denise.change_chip(
+                    |denise, channel, value| denise.write_sprite_datb_wide(channel, value),
+                    channel,
+                    value,
+                );
             } else {
-                self.denise.ocs.write_sprite_data_wide(channel, value);
+                self.denise.change_chip(
+                    |denise, channel, value| denise.write_sprite_data_wide(channel, value),
+                    channel,
+                    value,
+                );
             }
         }
     }
@@ -2713,15 +2745,29 @@ impl<C: Configuration> AmigaDriver for EcsCore<C> {
     ) {
         let width_words = self.agnus.bpl_fetch_width();
         let vertical_diw_active = self.agnus.vertical_diw_active();
+        let line_ccks = self.agnus.current_line_ccks();
         let routed_blanking =
             self.agnus.programmed_hblank_routed_active() && self.agnus.blanken_enabled();
+        if bitplane_dma_fetch_plane.is_none()
+            && self.denise.queue_tick(
+                phase,
+                serviced_bitplane.map(denise::BitplaneDmaInput::Serviced),
+                vertical_diw_active,
+                BlankingInputs::from_routed_level(routed_blanking),
+                &mut self.agnus,
+                &self.memory,
+                line_ccks,
+            )
+        {
+            return;
+        }
+        self.denise.settled_chip();
         self.denise
             .ocs
             .advance_csync_blanking(phase, routed_blanking);
         let horizontal_blanking_active = self.denise.ocs.programmed_hblank_active();
         let horizontal_blanking =
             denise::HorizontalBlanking::from_level(horizontal_blanking_active);
-        let line_ccks = self.agnus.current_line_ccks();
         let bitplane_dma_fetch = serviced_bitplane
             .map(denise::BitplaneDmaInput::Serviced)
             .or_else(|| {

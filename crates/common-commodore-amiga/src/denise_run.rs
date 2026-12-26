@@ -11,6 +11,7 @@
 
 use crate::denise::{BitplaneDmaInput, Denise, FB_HEIGHT, LineInputs, PendingBitplaneDma};
 use crate::denise_chip::{DeniseChip, HorizontalDiwComparatorPhase};
+use crate::denise_thread::BlankingInputs;
 use crate::memory::Memory;
 use emu198x_commodore_denise_ocs::{BlankingRegisters, SteadyRun};
 
@@ -44,6 +45,10 @@ impl<C: DeniseChip> Denise<C> {
         self.renew_loans();
     }
 
+    pub(crate) const fn ticks_may_wait(&self) -> bool {
+        self.deferred.enabled
+    }
+
     /// Mark a stand-in for a lent chip as taking ticks.
     pub(crate) fn let_ticks_wait(&mut self) {
         self.deferred.enabled = true;
@@ -67,17 +72,15 @@ impl<C: DeniseChip> Denise<C> {
         if !self.deferred.enabled {
             return false;
         }
-        if self.has_drawing_thread()
-            && self.queue_tick(
-                phase,
-                fetch,
-                vertical_diw_active,
-                blanking,
-                agnus,
-                memory,
-                line_ccks,
-            )
-        {
+        if self.queue_tick(
+            phase,
+            fetch,
+            vertical_diw_active,
+            blanking.into(),
+            agnus,
+            memory,
+            line_ccks,
+        ) {
             return true;
         }
         // The last colour clock saves the line's context for the next one.
@@ -120,7 +123,7 @@ impl<C: DeniseChip> Denise<C> {
         first: u32,
         ticks: u32,
         line: LineInputs,
-        blanking: BlankingRegisters,
+        blanking: BlankingInputs,
         fetches: impl Iterator<Item = (u32, PendingBitplaneDma)>,
     ) {
         let last_cck = u32::from(line.line_ccks.saturating_sub(1)) * 2;
@@ -128,14 +131,15 @@ impl<C: DeniseChip> Denise<C> {
         let mut tick = 0;
         while tick < ticks {
             let position = first + tick;
-            if position >= u32::from(FIRST_DEFERRED_CCK) * 2
+            if self.blanking_rule.is_none()
+                && position >= u32::from(FIRST_DEFERRED_CCK) * 2
                 && position < last_cck
                 && self.can_start_run(&line)
             {
                 let run = ticks.min(last_cck - first) - tick;
                 self.deferred.first = position;
                 self.deferred.ticks = run;
-                self.deferred.inputs = Some((line, blanking));
+                self.deferred.inputs = Some((line, blanking.registers));
                 while let Some((at, words)) = fetches.next_if(|&(at, _)| at < tick + run) {
                     self.deferred.fetches.push((at - tick, words));
                 }
@@ -143,9 +147,14 @@ impl<C: DeniseChip> Denise<C> {
                 tick += run;
                 continue;
             }
-            self.prepare_output_timing_strobe();
-            let next = self.horizontal_counter.next_comparison_position();
-            let blanked = self.ocs.blanking_for_next_counter(next, blanking);
+            let blanked = if let Some(rule) = self.blanking_rule {
+                let counter = self.horizontal_counter.position();
+                rule(&mut self.ocs, counter, (position & 1) as u8, blanking)
+            } else {
+                self.prepare_output_timing_strobe();
+                let next = self.horizontal_counter.next_comparison_position();
+                self.ocs.blanking_for_next_counter(next, blanking.registers)
+            };
             let fetched = fetches
                 .next_if(|&(at, _)| at == tick)
                 .map(|(_, words)| words);

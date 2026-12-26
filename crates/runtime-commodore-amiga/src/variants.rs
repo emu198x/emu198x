@@ -1654,6 +1654,10 @@ impl<C: OcsConfiguration> AmigaMachine for OcsCore<C> {
         }
     }
 
+    fn set_display_deferral(&mut self, enabled: bool) {
+        OcsCore::<C>::set_display_deferral(self, enabled);
+    }
+
     fn video_field_count(&self) -> u64 {
         self.denise()
             .completed_display_field_count(self.agnus().vbl_count)
@@ -2028,6 +2032,10 @@ impl<C: EcsConfiguration> AmigaMachine for EcsCore<C> {
             AgnusRegion::Pal => crate::A500_PAL_FRAME_TICKS,
             AgnusRegion::Ntsc => crate::A500_NTSC_FRAME_TICKS,
         }
+    }
+
+    fn set_display_deferral(&mut self, enabled: bool) {
+        EcsCore::<C>::set_display_deferral(self, enabled);
     }
 
     fn video_field_count(&self) -> u64 {
