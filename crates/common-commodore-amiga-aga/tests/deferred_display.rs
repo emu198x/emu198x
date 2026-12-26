@@ -152,15 +152,24 @@ fn machine_with_random_display(random: &mut Random, rom: Vec<u8>) -> AmigaA1200 
     amiga
 }
 
+/// Two machines in the same state. They can't be built separately: each takes
+/// its battery-backed clock's time from the host.
+fn matching_machines(seed: u64, rom: &[u8]) -> (AmigaA1200, AmigaA1200) {
+    let first = machine_with_random_display(&mut Random(seed), rom.to_vec());
+    let mut second = AmigaA1200::new(rom.to_vec());
+    second
+        .restore_snapshot_state(first.snapshot_state())
+        .expect("the state should restore");
+    (first, second)
+}
+
 #[test]
 fn a_waiting_display_matches_one_drawn_every_tick() {
     let mut drawn_in_runs = 0;
     let mut drew = false;
     for seed in 1..=4_u64 {
         let start = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
-        let mut every_tick =
-            machine_with_random_display(&mut Random(start), collision_reading_rom());
-        let mut waiting = machine_with_random_display(&mut Random(start), collision_reading_rom());
+        let (mut every_tick, mut waiting) = matching_machines(start, &collision_reading_rom());
         let mut random = Random(!start);
 
         let mut ticks = 0;
@@ -204,8 +213,7 @@ fn a_waiting_display_matches_one_drawn_every_tick() {
 /// everything after each.
 fn thread_matches_every_tick(rom: &[u8], seed: u64) {
     let start = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
-    let mut every_tick = machine_with_random_display(&mut Random(start), rom.to_vec());
-    let mut threaded = machine_with_random_display(&mut Random(start), rom.to_vec());
+    let (mut every_tick, mut threaded) = matching_machines(start, rom);
     let fields = |amiga: &AmigaA1200| {
         amiga
             .denise()
