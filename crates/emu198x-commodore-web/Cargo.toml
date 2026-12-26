@@ -15,6 +15,7 @@ emu198x-web = { path = "../emu198x-web", version = "0.73.0" }
 emu198x-shell = { workspace = true }
 emu198x-pointer = "0.46.0"
 emu198x-runtime-commodore-c64 = "0.58.1"
+format198x-commodore-c64-d64 = "0.2.0"
 runtime-commodore-amiga = { path = "../runtime-commodore-amiga", version = "0.73.0" }
 common-commodore-amiga-ocs = { path = "../common-commodore-amiga-ocs", version = "0.73.0" }
 

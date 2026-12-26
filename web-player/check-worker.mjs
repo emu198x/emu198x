@@ -93,6 +93,29 @@ async function check(kind,roms,media) {
  } finally {for(const task of pending.values())clearTimeout(task.timer);await worker.terminate();}
 }
 await check('game-boy',{}, {format:'gb',bytes:fixture('nintendo-game-boy-logo.gb')});
+// What the player keeps of a visitor's work: a blank tape and disk go in, come
+// back out, and count as unexported only once something has been saved on them.
+// Blank ROMs save nothing, so here nothing ever is.
+for(const [kind,firmware,options,disk,length] of [
+ ['c64',{kernal:new Uint8Array(8192),basic:new Uint8Array(8192),chargen:new Uint8Array(4096),drive:new Uint8Array(16384)},undefined,'drive-8',174848],
+ ['fleet',{'msx1-bios':new Uint8Array(0x8000).fill(0x76),'msx2-sub-rom':new Uint8Array(0x4000),'msx-disk-rom':new Uint8Array(0x4000)},{family:'msx2',id:'sony-hb-f1xd'},'disk-1',737280],
+]) {
+ const worker=new Worker(bootstrap,{eval:true,workerData:pathToFileURL(path.join(dist,'worker.js')).href});let serial=0;const pending=new Map();
+ worker.on('message',({id,result,error})=>{const task=pending.get(id);pending.delete(id);error?task.reject(new Error(error)):task.resolve(result);});
+ worker.on('error',error=>{for(const task of pending.values())task.reject(error);});
+ const rpc=(command,...args)=>new Promise((resolve,reject)=>{const id=++serial;pending.set(id,{resolve,reject});worker.postMessage({id,command,args});});
+ try {
+  await rpc('boot',kind,firmware,null,48000,options);await rpc('step');
+  await rpc('keep','tape-1');assert.equal(await rpc('unexported','tape-1'),false);
+  await rpc('blank','tape-1','tape');assert.equal(await rpc('unexported','tape-1'),false);
+  await assert.rejects(rpc('exportMedia','tape-1'));
+  await rpc('transport','tape-1',true);await rpc('transport','tape-1',false);
+  await rpc('blank',disk,'disk');await rpc('step');assert.equal(await rpc('unexported',disk),false);
+  assert.equal((await rpc('exportMedia',disk)).length,length);
+  await assert.rejects(rpc('blank','tape-1','disk'));await assert.rejects(rpc('blank',disk,'tape'));
+  console.log(`${options?.family || kind}: blank tape and disk checked`);
+ } finally {await worker.terminate();}
+}
 await check('nes',{}, {format:'nes',bytes:fixture('nintendo-nes-logo.nes')});
 if(process.env.SPECTRUM_ROM)await check('spectrum',{rom:read(process.env.SPECTRUM_ROM)},null);
 // A build with the 48K ROM embedded must start every 48K board with no firmware
