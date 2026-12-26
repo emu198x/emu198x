@@ -17,7 +17,8 @@ use std::time::Duration;
 use emu198x_runtime_msx::{Model, MsxRuntime};
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{
-    ButtonInputMap, ButtonTarget, HostControl, KeyCode, PlayerInputMap, UiSystem, VariantInfo,
+    ButtonInputMap, ButtonTarget, HostControl, KeyCode, MediaEvent, PlayerInputMap, UiSystem,
+    VariantInfo,
 };
 
 use crate::app::Msx;
@@ -126,6 +127,27 @@ impl UiSystem for MsxSystem {
             })?;
         self.model = model;
         Ok(())
+    }
+
+    fn tape_export_filter(&self) -> Option<(&'static str, &'static str)> {
+        Some(("MSX tape recording", "cas"))
+    }
+
+    fn export_tape(&self, runtime: &Self::Runtime) -> Result<Vec<u8>, String> {
+        runtime.flush_tape_image()?.ok_or_else(|| {
+            "There is no tape recording to export. Insert a blank tape, then use CSAVE, \
+             SAVE\"CAS:\" or BSAVE\"CAS:\" and wait for Ok."
+                .to_owned()
+        })
+    }
+
+    fn blank_media(&self, slot: &str) -> Option<Vec<u8>> {
+        (slot == "tape-1").then(Vec::new)
+    }
+
+    /// A reset leaves the tape in the recorder, as on a real MSX.
+    fn keeps_media(&self, slot: &str, event: MediaEvent) -> bool {
+        slot == "tape-1" && event == MediaEvent::Reset
     }
 
     fn button_map(&self) -> &'static ButtonInputMap {
@@ -245,6 +267,7 @@ mod tests {
             mapper: emu198x_runtime_msx::MapperType::KonamiScc,
             mapper2: emu198x_runtime_msx::MapperType::Ascii16,
             tape: None,
+            save_tape: None,
         };
         let runtime = app.build_ui_runtime().expect("window runtime");
         let mut system = app.ui_system();
@@ -270,6 +293,37 @@ mod tests {
         assert!(system.switch_variant(&mut replacement, "unknown").is_err());
         assert_eq!(replacement.model(), Model::SonyHb10p);
         std::fs::remove_dir_all(dir).expect("cleanup");
+    }
+
+    #[test]
+    fn a_reset_keeps_a_blank_tape_and_other_events_do_not() {
+        use emu198x_shell::{MediaImage, MediaKind, MediaSet, ResetKind};
+        let system = MsxSystem {
+            model: Model::SonyHb10p,
+        };
+        assert_eq!(system.blank_media("tape-1"), Some(Vec::new()));
+        assert_eq!(system.blank_media("cartridge-1"), None);
+        let blank = |runtime: &mut MsxRuntime| {
+            let mut media = MediaSet::new();
+            media.push(MediaImage::new("tape-1", MediaKind::Tape, &[]).writable(true));
+            runtime.load_media(&media).expect("blank tape");
+        };
+        for event in [MediaEvent::Reset, MediaEvent::Eject, MediaEvent::Replace] {
+            let mut runtime = MsxRuntime::new(system.model, vec![0x76; 32768]).expect("runtime");
+            blank(&mut runtime);
+            let machine = runtime.machine_mut().expect("machine");
+            let tape = machine.recording_mut().as_mut().expect("blank tape");
+            tape.tick(true);
+            tape.tick(false);
+            match event {
+                MediaEvent::Reset => runtime.reset(ResetKind::Hard),
+                MediaEvent::Eject => runtime.eject_media("tape-1").expect("eject"),
+                _ => blank(&mut runtime),
+            }
+            let kept = runtime.recording().is_some_and(|t| t.half_waves() > 0);
+            assert_eq!(system.keeps_media("tape-1", event), kept, "{event:?}");
+            assert!(system.export_tape(&runtime).is_err(), "no bytes were saved");
+        }
     }
 
     #[test]

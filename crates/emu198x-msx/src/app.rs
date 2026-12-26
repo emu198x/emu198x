@@ -11,10 +11,11 @@ use std::path::PathBuf;
 use emu198x_runtime_msx::{
     BIOS_FIRMWARE_ID, MapperType, Model, MsxRuntime, MsxSessionQueryProvider, SUB_ROM_FIRMWARE_ID,
 };
+use emu198x_shell::export::write_new_file;
 use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
 use emu198x_shell::{
-    FirmwareOverrides, MachineCore, MediaImage, MediaKind, MediaSet, build_variant,
-    build_variant_or_blank,
+    FirmwareOverrides, HeadlessSession, MachineCore, MediaImage, MediaKind, MediaSet,
+    build_variant, build_variant_or_blank,
 };
 use serde_json::{Map, Value};
 
@@ -28,6 +29,8 @@ pub struct Msx {
     pub mapper2: MapperType,
     /// `--tape PATH`: a `.cas` image in the cassette recorder.
     pub tape: Option<PathBuf>,
+    /// `--save-tape PATH`: record on a blank tape and write it after the run.
+    pub save_tape: Option<PathBuf>,
     pub model: Model,
 }
 
@@ -40,6 +43,7 @@ impl Default for Msx {
             cart2: None,
             mapper2: MapperType::Plain,
             tape: None,
+            save_tape: None,
             model: Model::SonyHb10p,
         }
     }
@@ -58,6 +62,15 @@ impl Msx {
                 read_media(path, MediaKind::Cartridge, "--cart2")?,
                 self.mapper2,
             );
+        }
+        if self.save_tape.is_some() {
+            if self.tape.is_some() {
+                return Err(LaunchError::Usage(
+                    "--save-tape records on a blank tape, so it can't be used with --tape"
+                        .to_owned(),
+                ));
+            }
+            runtime.insert_blank_tape();
         }
         if let Some(path) = &self.tape {
             let bytes = read_media(path, MediaKind::Tape, "--tape")?;
@@ -94,6 +107,7 @@ impl MachineApp for Msx {
 
     const BIN_NAME: &'static str = "emu198x-msx";
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
+    const SCRIPT_FLAGS: &'static [&'static str] = &["--save-tape"];
     const MACHINE_OPTIONS: &'static str = "    --bios PATH     MSX main ROM (32 KB); default
                     ~/.emu198x/roms/microsoft-msx/msx.rom, or msx2.rom on an
                     MSX2 (or set EMU198X_MSX_BIOS)
@@ -112,11 +126,15 @@ impl MachineApp for Msx {
     --mapper2 KIND  slot-2 mapper [default: plain]
     --tape PATH     put a .cas tape, or a .zip of one, in the cassette
                     recorder; load it with RUN\"CAS:\", BLOAD\"CAS:\",R or CLOAD
+    --save-tape PATH
+                    put a blank tape in, with RECORD pressed, and write
+                    what the MSX saved to a new .cas (headless)
     --region MODE   retired; select a named board with --model";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
     Cmd/Ctrl+Shift+R  hard reset
     Cmd/Ctrl+P      pause / resume
     Cmd/Ctrl+T      stop / start the tape
+    Cmd/Ctrl+Shift+E  export the tape recording to a new file
     A-Z 0-9 etc.    the MSX keyboard (cursor keys are real MSX keys)
     Shift / Ctrl    the MSX SHIFT / CTRL keys (Alt = GRAPH)
     Gamepads        joysticks, one per player";
@@ -152,6 +170,7 @@ impl MachineApp for Msx {
             "--cart2" => self.cart2 = Some(args.path(flag)?),
             "--mapper2" => self.mapper2 = parse_mapper(flag, &args.value(flag)?)?,
             "--tape" => self.tape = Some(args.path(flag)?),
+            "--save-tape" => self.save_tape = Some(args.path(flag)?),
             "--region" => {
                 let _ = args.value(flag)?;
                 return Err(LaunchError::Usage(
@@ -163,6 +182,32 @@ impl MachineApp for Msx {
             _ => return Ok(false),
         }
         Ok(true)
+    }
+
+    /// A saved tape is a capture: with nothing to run it would hold nothing.
+    fn requests_capture(&self) -> bool {
+        self.save_tape.is_some()
+    }
+
+    fn after_run(
+        &self,
+        session: &mut HeadlessSession<MsxRuntime, MsxSessionQueryProvider>,
+    ) -> Result<(), LaunchError> {
+        let Some(path) = &self.save_tape else {
+            return Ok(());
+        };
+        let failed = |reason: &str| LaunchError::Run(format!("--save-tape: {reason}"));
+        let runtime = session.machine();
+        if runtime.machine().is_some_and(|m| m.cassette_motor_on()) {
+            return Err(failed(
+                "the MSX was still using the tape when the run ended",
+            ));
+        }
+        let tape = runtime
+            .flush_tape_image()
+            .map_err(|err| failed(&err))?
+            .ok_or_else(|| failed("nothing was saved"))?;
+        write_new_file(path, &tape).map_err(|err| failed(&format!("{}: {err}", path.display())))
     }
 
     fn frame_ticks(&self) -> u64 {
@@ -365,6 +410,25 @@ mod tests {
             .expect_err("refused");
         std::fs::remove_file(path).expect("cleanup");
         assert!(err.to_string().starts_with("--tape: "), "{err}");
+    }
+
+    #[test]
+    fn a_blank_tape_goes_in_to_save_on_but_not_over_another() {
+        let mut runtime = MsxRuntime::blank(Model::SonyHb10p);
+        let app = Msx {
+            save_tape: Some("out.cas".into()),
+            ..Msx::default()
+        };
+        app.install_media(&mut runtime).expect("blank tape");
+        assert!(runtime.recording().is_some());
+        let both = Msx {
+            tape: Some("in.cas".into()),
+            ..app
+        };
+        assert!(matches!(
+            both.install_media(&mut runtime),
+            Err(LaunchError::Usage(_))
+        ));
     }
 
     #[test]
