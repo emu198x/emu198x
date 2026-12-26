@@ -38,8 +38,15 @@ impl<C: DeniseChip> Denise<C> {
     /// Framebuffer, chip state and collisions are only current while nothing
     /// waits, so a caller must turn it off before looking at them.
     pub fn set_deferral(&mut self, enabled: bool) {
+        self.take_back();
         self.catch_up();
         self.deferred.enabled = enabled;
+        self.renew_loans();
+    }
+
+    /// Mark a stand-in for a lent chip as taking ticks.
+    pub(crate) fn let_ticks_wait(&mut self) {
+        self.deferred.enabled = true;
     }
 
     /// Take one output tick without drawing it, if it can wait.
@@ -57,8 +64,24 @@ impl<C: DeniseChip> Denise<C> {
         memory: &Memory,
         line_ccks: u16,
     ) -> bool {
+        if !self.deferred.enabled {
+            return false;
+        }
+        if self.has_drawing_thread()
+            && self.queue_tick(
+                phase,
+                fetch,
+                vertical_diw_active,
+                blanking,
+                agnus,
+                memory,
+                line_ccks,
+            )
+        {
+            return true;
+        }
         // The last colour clock saves the line's context for the next one.
-        if !self.deferred.enabled || agnus.hpos + 1 >= line_ccks {
+        if agnus.hpos + 1 >= line_ccks {
             return false;
         }
         let tick = u32::from(agnus.hpos) * 2 + u32::from(phase);
@@ -88,6 +111,53 @@ impl<C: DeniseChip> Denise<C> {
         }
         self.deferred.ticks += 1;
         true
+    }
+
+    /// Draw ticks from lores position `first` that share their inputs, with the
+    /// words fetched in them.
+    pub(crate) fn draw_ticks(
+        &mut self,
+        first: u32,
+        ticks: u32,
+        line: LineInputs,
+        blanking: BlankingRegisters,
+        fetches: impl Iterator<Item = (u32, PendingBitplaneDma)>,
+    ) {
+        let last_cck = u32::from(line.line_ccks.saturating_sub(1)) * 2;
+        let mut fetches = fetches.peekable();
+        let mut tick = 0;
+        while tick < ticks {
+            let position = first + tick;
+            if position >= u32::from(FIRST_DEFERRED_CCK) * 2
+                && position < last_cck
+                && self.can_start_run(&line)
+            {
+                let run = ticks.min(last_cck - first) - tick;
+                self.deferred.first = position;
+                self.deferred.ticks = run;
+                self.deferred.inputs = Some((line, blanking));
+                while let Some((at, words)) = fetches.next_if(|&(at, _)| at < tick + run) {
+                    self.deferred.fetches.push((at - tick, words));
+                }
+                self.draw_deferred_run();
+                tick += run;
+                continue;
+            }
+            self.prepare_output_timing_strobe();
+            let next = self.horizontal_counter.next_comparison_position();
+            let blanked = self.ocs.blanking_for_next_counter(next, blanking);
+            let fetched = fetches
+                .next_if(|&(at, _)| at == tick)
+                .map(|(_, words)| words);
+            self.output_tick(
+                (position & 1) as u8,
+                (position / 2) as u16,
+                line,
+                fetched,
+                blanked,
+            );
+            tick += 1;
+        }
     }
 
     /// Whether the board has nothing of its own in flight.

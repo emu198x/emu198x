@@ -28,6 +28,7 @@ use crate::denise_chip::DeniseChip;
 use crate::denise_chip::HorizontalDiwComparatorPhase;
 use crate::denise_counter::{DeniseHorizontalCounter, DeniseStrobe};
 use crate::denise_run::DeferredRun;
+use crate::denise_thread::Drawing;
 use crate::denise_window::DeniseWindow;
 use crate::memory::Memory;
 
@@ -234,6 +235,9 @@ pub struct Denise<C: DeniseChip> {
     /// Output ticks still to be drawn. Empty outside a run window.
     #[serde(skip)]
     pub(crate) deferred: DeferredRun,
+    /// Where the chip is drawn from a queue, if not here.
+    #[serde(skip)]
+    pub(crate) drawing: Drawing<C>,
 }
 
 /// What Denise's output takes from Agnus, all of which usually holds for a
@@ -305,8 +309,16 @@ impl<C: DeniseChip> Denise<C> {
     #[must_use]
     pub fn new() -> Self {
         Self {
-            ocs: C::new(),
             framebuffer: vec![0xFF00_0000; (Self::FRAMEBUFFER_WIDTH * FB_HEIGHT) as usize],
+            ..Self::without_framebuffer()
+        }
+    }
+
+    /// A chip that will never be drawn with.
+    pub(crate) fn without_framebuffer() -> Self {
+        Self {
+            ocs: C::new(),
+            framebuffer: Vec::new(),
             bytes_this_line: 0,
             last_begin_line: None,
             prior_line_raster: None,
@@ -316,7 +328,14 @@ impl<C: DeniseChip> Denise<C> {
             horizontal_diw_active: false,
             horizontal_window: DeniseWindow::default(),
             deferred: DeferredRun::default(),
+            drawing: Drawing::default(),
         }
+    }
+
+    /// Whether no line-wrap modulo is owed for words fetched without Agnus's
+    /// staged transfers.
+    pub(crate) fn has_no_line_modulo(&self) -> bool {
+        self.bytes_this_line == 0
     }
 
     /// CPU or debugger write to a Denise-owned custom register after the
@@ -324,6 +343,9 @@ impl<C: DeniseChip> Denise<C> {
     /// other registers retain their concrete-chip propagation rules, including
     /// Lisa's one-hires-sample COLOR delay.
     pub fn write_word(&mut self, offset: u16, val: u16) {
+        if self.queue_write(offset, val) {
+            return;
+        }
         self.catch_up();
         if !self.horizontal_window.queue_write(
             offset,
@@ -341,6 +363,9 @@ impl<C: DeniseChip> Denise<C> {
     /// their separately measured display-side stages. Other registers keep
     /// their existing concrete-chip propagation rules.
     pub fn write_word_before_output_tick(&mut self, offset: u16, val: u16) {
+        if self.queue_write_before_output(offset, val) {
+            return;
+        }
         self.catch_up();
         if self.horizontal_window.queue_write(
             offset,
@@ -375,8 +400,7 @@ impl<C: DeniseChip> Denise<C> {
     /// collision bits, cleared on read, with the fixed high bit set.
     /// The concrete chip keeps only the underlying collision latch.
     pub fn read_clxdat(&mut self) -> u16 {
-        self.catch_up();
-        self.ocs.read_clxdat() | 0x8000
+        self.settled_chip().read_clxdat() | 0x8000
     }
 
     /// Non-destructive CLXDAT read for the debug / inspection bus
@@ -439,6 +463,9 @@ impl<C: DeniseChip> Denise<C> {
 
     /// Capture the timing strobe actually delivered by the shared RGA service.
     pub fn service_timing_strobe(&mut self, strobe: DeniseStrobe) {
+        if self.queue_strobe(strobe) {
+            return;
+        }
         self.catch_up();
         self.horizontal_counter.service_strobe(strobe);
     }

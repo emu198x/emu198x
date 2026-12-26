@@ -1,8 +1,9 @@
 //! Drawing the display in runs must not show in anything a program, a saved
 //! state or the picture can tell.
 //!
-//! Two A1200s run the same random display: one draws every tick as it comes,
-//! the other lets it wait. Their whole state must match wherever they stop.
+//! A1200s run the same random display: one draws every tick as it comes, one
+//! lets it wait and one draws on a second thread. Their whole state must match
+//! wherever they stop.
 
 mod support;
 use support::AmigaA1200;
@@ -90,8 +91,17 @@ fn random_register(random: &mut Random) -> (u16, u16) {
     }
 }
 
-fn machine_with_random_display(random: &mut Random) -> AmigaA1200 {
-    let mut amiga = AmigaA1200::new(collision_reading_rom());
+/// A ROM whose program never looks at the display, so the drawing thread keeps
+/// the chip for whole fields.
+fn busy_rom() -> Vec<u8> {
+    let mut rom = collision_reading_rom();
+    rom[14..16].copy_from_slice(&0x60FE_u16.to_be_bytes()); // BRA.S *
+    rom[8..14].copy_from_slice(&[0x4E, 0x71, 0x4E, 0x71, 0x4E, 0x71]);
+    rom
+}
+
+fn machine_with_random_display(random: &mut Random, rom: Vec<u8>) -> AmigaA1200 {
+    let mut amiga = AmigaA1200::new(rom);
     for offset in (0..0x8000).step_by(2) {
         // Mixed with blank stretches, which are drawn differently.
         let word = if offset & 0x300 == 0 {
@@ -148,8 +158,9 @@ fn a_waiting_display_matches_one_drawn_every_tick() {
     let mut drew = false;
     for seed in 1..=4_u64 {
         let start = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
-        let mut every_tick = machine_with_random_display(&mut Random(start));
-        let mut waiting = machine_with_random_display(&mut Random(start));
+        let mut every_tick =
+            machine_with_random_display(&mut Random(start), collision_reading_rom());
+        let mut waiting = machine_with_random_display(&mut Random(start), collision_reading_rom());
         let mut random = Random(!start);
 
         let mut ticks = 0;
@@ -187,4 +198,83 @@ fn a_waiting_display_matches_one_drawn_every_tick() {
     assert!(drew, "every display was blank");
     // Otherwise the two machines took the same path and this proves nothing.
     assert!(drawn_in_runs > 0, "no pixels ever waited");
+}
+
+/// Run both machines as a host does, a field or less at a time, and compare
+/// everything after each.
+fn thread_matches_every_tick(rom: &[u8], seed: u64) {
+    let start = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    let mut every_tick = machine_with_random_display(&mut Random(start), rom.to_vec());
+    let mut threaded = machine_with_random_display(&mut Random(start), rom.to_vec());
+    let fields = |amiga: &AmigaA1200| {
+        amiga
+            .denise()
+            .completed_display_field_count(amiga.agnus().vbl_count)
+    };
+    let mut random = Random(!start);
+    let mut drew = false;
+    let mut away = 0;
+    for window in 0..12 {
+        threaded.set_drawing_thread(true);
+        threaded.set_display_deferral(true);
+        // Whole fields, and some that stop part of the way through.
+        let limit = if window % 3 == 2 {
+            1 + random.below(140_000)
+        } else {
+            300_000
+        };
+        let field = fields(&every_tick);
+        let mut tick = 0;
+        while tick < limit && fields(&every_tick) == field {
+            every_tick.tick();
+            threaded.tick();
+            assert_eq!(
+                fields(&threaded),
+                fields(&every_tick),
+                "field after tick {tick} of window {window} from seed {seed}"
+            );
+            if tick % 911 == 0 {
+                let (register, value) = random_register(&mut random);
+                every_tick.poke_word(0xDF_F000 + u32::from(register), value);
+                threaded.poke_word(0xDF_F000 + u32::from(register), value);
+            }
+            tick += 1;
+            away += u32::from(threaded.denise().framebuffer().is_empty());
+        }
+        threaded.set_display_deferral(false);
+        let picture = every_tick.denise().framebuffer();
+        drew |= picture.iter().any(|&pixel| pixel != picture[0]);
+        assert!(
+            threaded.denise().framebuffer() == picture,
+            "picture after window {window} from seed {seed}"
+        );
+        assert!(
+            threaded.debug_palette_log == every_tick.debug_palette_log,
+            "palette log after window {window} from seed {seed}"
+        );
+        assert!(
+            postcard::to_allocvec(&threaded.snapshot_state()).expect("the state should encode")
+                == postcard::to_allocvec(&every_tick.snapshot_state())
+                    .expect("the state should encode"),
+            "state after window {window} from seed {seed}"
+        );
+    }
+    assert!(drew, "every display was blank");
+    assert!(away > 0, "the drawing thread never had the chip");
+}
+
+#[test]
+fn a_display_drawn_on_a_thread_matches_one_drawn_every_tick() {
+    let rom = busy_rom();
+    for seed in 1..=3 {
+        thread_matches_every_tick(&rom, seed);
+    }
+}
+
+#[test]
+fn a_program_reading_collisions_sees_the_same_with_a_drawing_thread() {
+    let rom = collision_reading_rom();
+    for seed in 4..=6 {
+        thread_matches_every_tick(&rom, seed);
+    }
 }
