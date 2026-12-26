@@ -100,7 +100,7 @@ impl Msx {
             };
             if self.model.built_in_drive().is_none() {
                 return Err(LaunchError::Usage(format!(
-                    "{flag}: the {} has no disk drive; add --model philips-vg-8235",
+                    "{flag}: the {} has no disk drive; add --model sony-hb-f1xd",
                     self.model.display_name()
                 )));
             }
@@ -151,13 +151,15 @@ impl MachineApp for Msx {
                     MSX2 (or set EMU198X_MSX_BIOS)
     --sub-rom PATH  MSX2 SUB-ROM (16 KB); default msx2ext.rom
                     (or set EMU198X_MSX_SUB_ROM)
-    --disk-rom PATH  disk ROM (16 KB) for the philips-vg-8235's drive;
-                    default vg8235-00_disk.rom (or set EMU198X_MSX_DISK_ROM)
+    --disk-rom PATH  disk ROM (16 KB) for the model's drive; default
+                    hb-f1xd_disk.rom or vg8235-00_disk.rom
+                    (or set EMU198X_MSX_DISK_ROM)
     --rom PATH|ID=PATH  pin firmware (msx1-bios, msx2-sub-rom, msx-disk-rom)
     --rom-dir DIR   firmware directory (or EMU198X_MSX_ROM_DIR)
     --model ID      sony-hb-10p | toshiba-hx-10 | mitsubishi-ml-f80 |
                     yamaha-cx5m | mitsubishi-ml-fx1 | sony-hb-10 |
-                    philips-vg-8235 | sony-hb-f1 | panasonic-fs-a1
+                    philips-vg-8235 | sony-hb-f1 | panasonic-fs-a1 |
+                    sony-hb-f1xd
                     [default: sony-hb-10p]
     --cart PATH     cartridge ROM (slot 1), or a .zip of one
     --mapper KIND   cartridge mapper: plain | konami | konami-scc | ascii8 |
@@ -169,8 +171,9 @@ impl MachineApp for Msx {
     --save-tape PATH
                     put a blank tape in, with RECORD pressed, and write
                     what the MSX saved to a new .cas (headless)
-    --disk PATH     put a .dsk image, or a .zip of one, in the
-                    philips-vg-8235's drive, which reads one side (360 KB)
+    --disk PATH     put a .dsk image, or a .zip of one, in the drive of the
+                    sony-hb-f1xd, or of the philips-vg-8235, which reads
+                    one side (360 KB)
     --save-disk PATH
                     let the MSX write to the --disk, or to a blank one, and
                     write the changed disk to a new .dsk (headless)
@@ -524,7 +527,7 @@ mod tests {
         assert_eq!(
             err,
             LaunchError::Usage(
-                "--disk: the Sony HB-10P has no disk drive; add --model philips-vg-8235".to_owned()
+                "--disk: the Sony HB-10P has no disk drive; add --model sony-hb-f1xd".to_owned()
             )
         );
     }

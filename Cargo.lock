@@ -1426,9 +1426,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-msx"
-version = "0.53.8"
+version = "0.54.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fe4a8815830daa027550763ad0abfd9decacdb9fe9258a0c6aaf08f166d8218e"
+checksum = "333320fd737554dc5aac776805a0a9f1ec5681a144c0079e36fe31d9057646f8"
 dependencies = [
  "emu198x-gi-ay-3-8912",
  "emu198x-intel-8255",
@@ -2252,18 +2252,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-mitsubishi-ml-f80"
-version = "0.53.8"
+version = "0.54.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "884087c56c1df8da74b535d0899f1af5d4c32eb7646456a5af405180614bdad6"
+checksum = "13e4c74058758ac11e255999debb1587fc12ba078ac60f443497b193d10ff61b"
 dependencies = [
  "emu198x-common-msx",
 ]
 
 [[package]]
 name = "emu198x-machine-mitsubishi-ml-fx1"
-version = "0.53.8"
+version = "0.54.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2e9157c6c18ab8c075d6d346f5e0a99365e6c72cefe679611721a4a8e47d4974"
+checksum = "1dc0e42c3e80a4dfc31985c2e4d94b7a151baf6ba31edea6167cc48049bfd360"
 dependencies = [
  "emu198x-common-msx",
 ]
@@ -2374,9 +2374,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-panasonic-fs-a1"
-version = "0.53.8"
+version = "0.54.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2b8de2001638f470fe27da59546b0fd46b519813d9780859fe67cfecba192a38"
+checksum = "43fd56696bc7ffeba849af62264d9ad87bcf8c14c50601bdc71edc633dfa7818"
 dependencies = [
  "emu198x-common-msx",
 ]
@@ -2398,9 +2398,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-philips-vg-8235-00"
-version = "0.53.8"
+version = "0.54.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "779f19ce002bd7363d8af1608a227b4059b19f20879774f4d7712617ba3f4c05"
+checksum = "fa9179acfd1b0b444f9ec180d79f82812258f0859e2888d1f0c374247030a598"
 dependencies = [
  "emu198x-common-msx",
 ]
@@ -2698,27 +2698,36 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-sony-hb-10"
-version = "0.53.8"
+version = "0.54.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e9bc33bab3cf78a64a22ad3dc2143cfc6baa043d293402fd0b20db577d699a24"
+checksum = "bde142557ee38fbc8e8d9fa04b7bb528644255e280be5d3e8e67ff4d0fd69c01"
 dependencies = [
  "emu198x-common-msx",
 ]
 
 [[package]]
 name = "emu198x-machine-sony-hb-10p"
-version = "0.53.8"
+version = "0.54.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "182a0b9356443c8389d6387380bc76f67cf5f9227ee9f26f8dec4f655aac0b24"
+checksum = "0ed13e7a71c8b00b6ffefb27ab2fc6405be0913b13808c42c72d1ae9ff867eaf"
 dependencies = [
  "emu198x-common-msx",
 ]
 
 [[package]]
 name = "emu198x-machine-sony-hb-f1"
-version = "0.53.8"
+version = "0.54.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eb9e3aeb0c4361942b59d8731ca9ac2e83d3460e95f1f8a5dbf3db78d9dcff9f"
+checksum = "54bdce87aa6fdf6be16eac3abd3a47df4c95e1ebc24af463919d3abe881760fd"
+dependencies = [
+ "emu198x-common-msx",
+]
+
+[[package]]
+name = "emu198x-machine-sony-hb-f1xd"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a414d2ecca26cb46455a8343654cc7c1c156e3490525f1552a9dd2b0091f7afc"
 dependencies = [
  "emu198x-common-msx",
 ]
@@ -2836,18 +2845,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-toshiba-hx-10"
-version = "0.53.8"
+version = "0.54.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "17b66a862f0c89b514ac143119e28f6d9620a1b157ec9fb9404a2775e2a219cc"
+checksum = "d0c13526316c5b2040c25afb2ea41ecebc2863bb3be34b6920a7d7f4e48b665c"
 dependencies = [
  "emu198x-common-msx",
 ]
 
 [[package]]
 name = "emu198x-machine-yamaha-cx5m"
-version = "0.53.8"
+version = "0.54.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d38faea645ef8a8158b3ba8d01676cc57af8a12c840963f6e20d2b41c97f4bfd"
+checksum = "9829a24f76f1eec5ffd27923735eeeb7adba3c5a876574122da3ec4d10af89d3"
 dependencies = [
  "emu198x-common-msx",
 ]
@@ -3615,9 +3624,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-msx"
-version = "0.54.3"
+version = "0.56.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "257aeaceb1286d76f137a163ad88fa82821871ed3363662e03f0154c71905120"
+checksum = "364ba6cc1842cead95a41adf78c765ecd36200edbf5aff56adc1c4cc3eebced1"
 dependencies = [
  "emu198x-common-msx",
  "emu198x-machine-mitsubishi-ml-f80",
@@ -3627,6 +3636,7 @@ dependencies = [
  "emu198x-machine-sony-hb-10",
  "emu198x-machine-sony-hb-10p",
  "emu198x-machine-sony-hb-f1",
+ "emu198x-machine-sony-hb-f1xd",
  "emu198x-machine-toshiba-hx-10",
  "emu198x-machine-yamaha-cx5m",
  "emu198x-shell",

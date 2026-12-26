@@ -1125,7 +1125,12 @@ mod msx_board_catalogue_tests {
             ),
             (
                 "msx2",
-                &["philips-vg-8235", "sony-hb-f1", "panasonic-fs-a1"][..],
+                &[
+                    "philips-vg-8235",
+                    "sony-hb-f1",
+                    "panasonic-fs-a1",
+                    "sony-hb-f1xd",
+                ][..],
             ),
         ] {
             let entries: Vec<_> = catalogue()
