@@ -244,3 +244,12 @@ inherits = "release"
 # (Arm Linux) and 25 (Windows).
 # codegen-units = 1 stays: raising it added CPU (87 s) and 25% binary size.
 lto = "fat"
+
+[patch.crates-io]
+emu198x-app-icon = { git = "https://github.com/emu198x/platform", branch = "feat/picture-thread" }
+emu198x-native-video = { git = "https://github.com/emu198x/platform", branch = "feat/picture-thread" }
+emu198x-pointer = { git = "https://github.com/emu198x/platform", branch = "feat/picture-thread" }
+emu198x-shell = { git = "https://github.com/emu198x/platform", branch = "feat/picture-thread" }
+emu198x-test-skip = { git = "https://github.com/emu198x/platform", branch = "feat/picture-thread" }
+emu198x-ui = { git = "https://github.com/emu198x/platform", branch = "feat/picture-thread" }
+emu198x-win-menu = { git = "https://github.com/emu198x/platform", branch = "feat/picture-thread" }
