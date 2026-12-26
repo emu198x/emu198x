@@ -244,6 +244,7 @@ mod tests {
             cart2: Some(dir.join("cart.rom")),
             mapper: emu198x_runtime_msx::MapperType::KonamiScc,
             mapper2: emu198x_runtime_msx::MapperType::Ascii16,
+            tape: None,
         };
         let runtime = app.build_ui_runtime().expect("window runtime");
         let mut system = app.ui_system();

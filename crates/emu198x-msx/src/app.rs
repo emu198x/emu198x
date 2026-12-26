@@ -12,7 +12,10 @@ use emu198x_runtime_msx::{
     BIOS_FIRMWARE_ID, MapperType, Model, MsxRuntime, MsxSessionQueryProvider, SUB_ROM_FIRMWARE_ID,
 };
 use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
-use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant, build_variant_or_blank};
+use emu198x_shell::{
+    FirmwareOverrides, MachineCore, MediaImage, MediaKind, MediaSet, build_variant,
+    build_variant_or_blank,
+};
 use serde_json::{Map, Value};
 
 /// The machine configuration the flags build up.
@@ -23,6 +26,8 @@ pub struct Msx {
     pub mapper: MapperType,
     pub cart2: Option<PathBuf>,
     pub mapper2: MapperType,
+    /// `--tape PATH`: a `.cas` image in the cassette recorder.
+    pub tape: Option<PathBuf>,
     pub model: Model,
 }
 
@@ -34,13 +39,14 @@ impl Default for Msx {
             mapper: MapperType::Plain,
             cart2: None,
             mapper2: MapperType::Plain,
+            tape: None,
             model: Model::SonyHb10p,
         }
     }
 }
 
 impl Msx {
-    fn install_cartridges(&self, runtime: &mut MsxRuntime) -> Result<(), LaunchError> {
+    fn install_media(&self, runtime: &mut MsxRuntime) -> Result<(), LaunchError> {
         if let Some(path) = &self.cart {
             runtime.insert_cartridge1(
                 read_media(path, MediaKind::Cartridge, "--cart")?,
@@ -52,6 +58,14 @@ impl Msx {
                 read_media(path, MediaKind::Cartridge, "--cart2")?,
                 self.mapper2,
             );
+        }
+        if let Some(path) = &self.tape {
+            let bytes = read_media(path, MediaKind::Tape, "--tape")?;
+            let mut media = MediaSet::new();
+            media.push(MediaImage::new("tape-1", MediaKind::Tape, &bytes));
+            runtime
+                .load_media(&media)
+                .map_err(|err| LaunchError::Run(format!("--tape: {err}")))?;
         }
         Ok(())
     }
@@ -96,10 +110,13 @@ impl MachineApp for Msx {
                     ascii16 | fm-pac | sound-cartridge [default: plain]
     --cart2 PATH    cartridge ROM (slot 2), or a .zip of one
     --mapper2 KIND  slot-2 mapper [default: plain]
+    --tape PATH     put a .cas tape, or a .zip of one, in the cassette
+                    recorder; load it with RUN\"CAS:\", BLOAD\"CAS:\",R or CLOAD
     --region MODE   retired; select a named board with --model";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
     Cmd/Ctrl+Shift+R  hard reset
     Cmd/Ctrl+P      pause / resume
+    Cmd/Ctrl+T      stop / start the tape
     A-Z 0-9 etc.    the MSX keyboard (cursor keys are real MSX keys)
     Shift / Ctrl    the MSX SHIFT / CTRL keys (Alt = GRAPH)
     Gamepads        joysticks, one per player";
@@ -134,6 +151,7 @@ impl MachineApp for Msx {
             "--mapper" => self.mapper = parse_mapper(flag, &args.value(flag)?)?,
             "--cart2" => self.cart2 = Some(args.path(flag)?),
             "--mapper2" => self.mapper2 = parse_mapper(flag, &args.value(flag)?)?,
+            "--tape" => self.tape = Some(args.path(flag)?),
             "--region" => {
                 let _ = args.value(flag)?;
                 return Err(LaunchError::Usage(
@@ -158,7 +176,7 @@ impl MachineApp for Msx {
     fn build_runtime(&self) -> Result<MsxRuntime, LaunchError> {
         let mut runtime = build_variant::<MsxRuntime>(self.model, &self.firmware)
             .map_err(|err| LaunchError::Run(err.to_string()))?;
-        self.install_cartridges(&mut runtime)?;
+        self.install_media(&mut runtime)?;
         Ok(runtime)
     }
 
@@ -166,7 +184,7 @@ impl MachineApp for Msx {
         let mut runtime =
             build_variant_or_blank::<MsxRuntime>(self.model, &self.firmware, MsxRuntime::blank)
                 .map_err(|err| LaunchError::Run(err.to_string()))?;
-        self.install_cartridges(&mut runtime)?;
+        self.install_media(&mut runtime)?;
         Ok(runtime)
     }
 
@@ -189,6 +207,13 @@ impl MachineApp for Msx {
         report.insert(
             "cart2_loaded".to_owned(),
             runtime.cart2_bytes().is_some().into(),
+        );
+        report.insert(
+            "tape_loaded".to_owned(),
+            runtime
+                .machine()
+                .is_some_and(|m| m.tape().has_tape())
+                .into(),
         );
         report.insert("frames_run".to_owned(), frame_count.into());
     }
@@ -232,6 +257,8 @@ mod tests {
             "/tmp/other.rom",
             "--mapper2",
             "ascii16",
+            "--tape",
+            "/tmp/game.cas",
             "--model",
             "sony-hb-10p",
             "--frames",
@@ -258,6 +285,7 @@ mod tests {
         assert!(matches!(app.mapper, MapperType::KonamiScc));
         assert_eq!(app.cart2.as_deref(), Some(Path::new("/tmp/other.rom")));
         assert!(matches!(app.mapper2, MapperType::Ascii16));
+        assert_eq!(app.tape.as_deref(), Some(Path::new("/tmp/game.cas")));
         assert_eq!(app.model, Model::SonyHb10p);
         assert_eq!(common.frames, 120);
         assert_eq!(
@@ -322,6 +350,21 @@ mod tests {
             app.firmware.by_id.get(SUB_ROM_FIRMWARE_ID),
             Some(&PathBuf::from("/tmp/msx2ext.rom"))
         );
+    }
+
+    #[test]
+    fn a_tape_that_cannot_be_read_names_its_flag() {
+        let path = std::env::temp_dir().join(format!("msx-bad-tape-{}.cas", std::process::id()));
+        std::fs::write(&path, b"not a tape").expect("file");
+        let app = Msx {
+            tape: Some(path.clone()),
+            ..Msx::default()
+        };
+        let err = app
+            .install_media(&mut MsxRuntime::blank(app.model))
+            .expect_err("refused");
+        std::fs::remove_file(path).expect("cleanup");
+        assert!(err.to_string().starts_with("--tape: "), "{err}");
     }
 
     #[test]
