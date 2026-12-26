@@ -4,6 +4,32 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.74.0] - 2026-12-26
+
+
+### Added
+
+- Load .cas tapes on the MSX
+- Save to tape on the MSX
+- Use disks on the MSX
+- *(msx)* Add the Sony HB-F1XD, which reads 720 KB disks
+- *(web)* Let people keep the tapes and disks they save in the browser player
+
+
+### Fixed
+
+- *(msx)* Type the right symbols on Japanese MSXs
+
+
+### Performance
+
+- Build released emulators with full link-time optimisation
+- *(amiga)* Settle most processor bus polls without copying the cycle
+- *(amiga)* Draw the A1200's display in fewer steps
+- *(ui)* Show every frame, without holding up the machine
+- *(amiga)* Let sound channels sleep between samples
+- *(amiga)* Skip display and sprite work that no colour clock uses
+
 ## [0.73.0] - 2026-12-25
 
 
