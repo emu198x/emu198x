@@ -50,7 +50,15 @@
     <button id="import-save" type="button">Import save file</button>
     <input id="save-file" type="file" accept=".emu198x" hidden>
     <button id="forget-save" type="button" hidden>Delete device save</button>
-    <button id="export-media" type="button" hidden>Export disk image</button>
+  </div>
+  <div id="saving" hidden>
+    <p id="saving-help"></p>
+    <div class="toolbar">
+      <button id="blank-tape" type="button" hidden>Insert blank tape</button>
+      <button id="export-tape" type="button" hidden>Export tape</button>
+      <button id="blank-disk" type="button" hidden>Insert blank disk</button>
+      <button id="export-media" type="button" hidden>Export disk image</button>
+    </div>
   </div>
   <p id="save-status" role="status" aria-live="polite"></p>
 </details>
@@ -58,7 +66,7 @@
   <p id="help"></p>
   <div id="tape-controls" hidden><p>Type the machine’s LOAD command, then play the tape.</p><button id="tape-play" type="button">Play tape</button> <button id="tape-stop" type="button">Stop tape</button> <button id="tape-rewind" type="button" hidden>Rewind tape</button> <button id="tape-previous" type="button" hidden>Previous block</button> <button id="tape-next" type="button" hidden>Next block</button></div>
   <p id="firmware-credit" hidden></p>
-  <p>Unsaved progress and disk changes are discarded when you restart or leave. Save &amp; resume keeps a copy; exporting a disk always creates a new file.</p>
+  <p>Unsaved progress, disk changes and tape recordings are discarded when you restart or leave. Save &amp; resume keeps a copy; exporting a tape or disk always creates a new file.</p>
   <button id="step" type="button" disabled>Step one frame</button>
   <p class="credit">Powered by <a href="https://emu198x.github.io">Emu198x</a> · <a id="licence" href="./LICENSE.txt">Licence</a> · <a href="https://github.com/emu198x/emu198x/tree/main/web-player">Source</a></p>
 </details>

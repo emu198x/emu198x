@@ -23,6 +23,7 @@ trait Host {
     fn input(&mut self, event: InputEvent);
     fn load(&mut self, slot: &str, bytes: &[u8]) -> Result<(), String>;
     fn blank_tape(&mut self, slot: &str) -> Result<(), String>;
+    fn blank_disk(&mut self, slot: &str) -> Result<(), String>;
     fn transport(&mut self, slot: &str, playing: bool) -> Result<(), String>;
     fn save_state(&self) -> Result<Vec<u8>, String>;
     fn restore_state(&mut self, bytes: &[u8]) -> Result<(), String>;
@@ -59,6 +60,10 @@ fn pointer_correction(sync: &mut PointerSync, guest: Option<GuestPointer>) -> Op
         dy,
     })
 }
+/// The bytes of a Commodore TAP image before its pulses. A tape nothing has been
+/// saved on is these alone.
+#[cfg(any(feature = "commodore-c64", feature = "commodore-vic-20"))]
+const TAP_HEADER_LENGTH: usize = 20;
 /// The most one memory call moves. A whole 8-bit address space fits; a page
 /// asking for more has made a mistake.
 const MAX_MEMORY_LENGTH: u32 = 0x1_0000;
@@ -81,6 +86,36 @@ fn memory_range(address: u32, length: u32) -> Result<std::ops::Range<u32>, Strin
 /// Spectrum's tape autoload waits on `boot.detected` and `tape.loaded`.
 struct RuntimeHost<R: FamilyRuntime, Q = NoAdditionalQueries> {
     web: WebMachine<R, Q>,
+}
+impl<R: FamilyRuntime + 'static, Q: SessionQueryProvider<R> + 'static> RuntimeHost<R, Q> {
+    /// A blank disk for `slot`, formatted as the machine's own disk system
+    /// leaves one.
+    fn formatted_disk(&self, slot: &str) -> Result<Vec<u8>, String> {
+        let runtime = self.web.runtime() as &dyn std::any::Any;
+        #[cfg(feature = "commodore-c64")]
+        if runtime.is::<emu198x_runtime_commodore_c64::C64Runtime>() && slot == "drive-8" {
+            return format198x_commodore_c64_d64::master("BLANK", "01", &[])
+                .map_err(|e| e.to_string());
+        }
+        #[cfg(feature = "commodore-vic-20")]
+        if runtime.is::<emu198x_runtime_commodore_vic_20::Vic20Runtime>() {
+            return format198x_commodore_c64_d64::master("BLANK", "01", &[])
+                .map_err(|e| e.to_string());
+        }
+        #[cfg(feature = "acorn-bbc-micro")]
+        if runtime.is::<emu198x_runtime_acorn_bbc_micro::BbcMicroRuntime>() {
+            return format198x_acorn_dfs::Side::new(format198x_acorn_dfs::EIGHTY_TRACKS)
+                .write()
+                .map_err(|e| e.to_string());
+        }
+        // An MSX formats an empty image itself, to suit its drive.
+        #[cfg(any(feature = "msx", feature = "msx2"))]
+        if runtime.is::<emu198x_runtime_msx::MsxRuntime>() {
+            return Ok(Vec::new());
+        }
+        let _ = runtime;
+        Err(format!("no blank disk for this drive: {slot}"))
+    }
 }
 impl<R: FamilyRuntime + 'static, Q: SessionQueryProvider<R> + 'static> Host for RuntimeHost<R, Q> {
     fn step(&mut self) -> Result<(), String> {
@@ -232,6 +267,22 @@ impl<R: FamilyRuntime + 'static, Q: SessionQueryProvider<R> + 'static> Host for 
             .load_media_copy(slot, MediaKind::Tape, &[])
             .map_err(|e| e.to_string())
     }
+    fn blank_disk(&mut self, slot: &str) -> Result<(), String> {
+        let is_disk = self
+            .web
+            .runtime()
+            .profile()
+            .media_slots
+            .iter()
+            .any(|entry| entry.id == slot && entry.kind == MediaKind::Disk);
+        if !is_disk {
+            return Err(format!("not a disk drive: {slot}"));
+        }
+        let image = self.formatted_disk(slot)?;
+        self.web
+            .load_media_copy(slot, MediaKind::Disk, &image)
+            .map_err(|e| e.to_string())
+    }
     fn transport(&mut self, slot: &str, playing: bool) -> Result<(), String> {
         self.web
             .runtime_mut()
@@ -260,7 +311,9 @@ impl<R: FamilyRuntime + 'static, Q: SessionQueryProvider<R> + 'static> Host for 
                 "drive-9" => r.flush_drive_1581_image(),
                 // What has been SAVEd onto a blank tape. A corrupt
                 // recording is an error, not an empty slot.
-                "tape-1" => r.flush_tape_image()?,
+                "tape-1" => r
+                    .flush_tape_image()?
+                    .filter(|tap| tap.len() > TAP_HEADER_LENGTH),
                 _ => None,
             }
             .ok_or_else(|| "Nothing to export from this slot".into());
@@ -269,7 +322,9 @@ impl<R: FamilyRuntime + 'static, Q: SessionQueryProvider<R> + 'static> Host for 
         if let Some(r) = runtime.downcast_ref::<emu198x_runtime_commodore_vic_20::Vic20Runtime>() {
             return match slot {
                 "drive-8" => r.flush_drive8_image(),
-                "tape-1" => r.flush_tape_image()?,
+                "tape-1" => r
+                    .flush_tape_image()?
+                    .filter(|tap| tap.len() > TAP_HEADER_LENGTH),
                 _ => None,
             }
             .ok_or_else(|| "Nothing to export from this slot".into());
@@ -295,12 +350,17 @@ impl<R: FamilyRuntime + 'static, Q: SessionQueryProvider<R> + 'static> Host for 
         }
         #[cfg(feature = "acorn-bbc-micro")]
         if let Some(r) = runtime.downcast_ref::<emu198x_runtime_acorn_bbc_micro::BbcMicroRuntime>()
-            && slot == "tape-1"
         {
             use emu198x_shell::MachineCore as _;
             // A BBC records a SAVE whatever tape is in the deck. One still
             // being written isn't there to export yet.
-            return r.export_media(slot, "uef").map_err(|e| e.to_string());
+            return if slot == "tape-1" {
+                r.export_media(slot, "uef")
+            } else {
+                r.export_media(slot, "ssd")
+                    .or_else(|_| r.export_media(slot, "dsd"))
+            }
+            .map_err(|e| e.to_string());
         }
         #[cfg(feature = "commodore-amiga")]
         if let Some(r) = runtime.downcast_ref::<runtime_commodore_amiga::AmigaRuntimeKind>() {
@@ -527,6 +587,7 @@ pub fn find_spectrum_firmware(
 enum PendingMedia {
     Image(Vec<u8>),
     BlankTape,
+    BlankDisk,
 }
 
 /// Builds a machine from explicitly supplied firmware, then drives it in memory.
@@ -601,6 +662,7 @@ impl Fleet {
             match media {
                 PendingMedia::Image(bytes) => host.load(slot, bytes)?,
                 PendingMedia::BlankTape => host.blank_tape(slot)?,
+                PendingMedia::BlankDisk => host.blank_disk(slot)?,
             }
         }
         self.media.clear();
@@ -690,6 +752,20 @@ impl Fleet {
             return Ok(());
         }
         self.host_mut()?.blank_tape(slot)
+    }
+    /// Puts a blank disk in `slot`, formatted as the machine's own disk
+    /// system would leave it; `export_media` then gives it with whatever has
+    /// been saved. Before boot it waits, as `load` does.
+    ///
+    /// # Errors
+    /// rejects a slot that is not a disk drive, a machine there is no blank
+    /// disk for, and a drive without its ROM; at boot when given before it.
+    pub fn blank_disk(&mut self, slot: &str) -> Result<(), String> {
+        if self.host.is_none() {
+            self.media.push((slot.into(), PendingMedia::BlankDisk));
+            return Ok(());
+        }
+        self.host_mut()?.blank_disk(slot)
     }
     /// Queues a physical machine key.
     ///
@@ -1173,6 +1249,26 @@ mod msx_board_catalogue_tests {
             fleet.export_media("tape-1"),
             Err("Nothing to export from this slot".to_owned())
         );
+    }
+
+    #[test]
+    fn a_blank_disk_goes_in_formatted() {
+        let mut msx = Fleet::new("msx2", "sony-hb-f1xd").expect("board");
+        for (id, size) in [
+            ("msx1-bios", 0x8000),
+            ("msx2-sub-rom", 0x4000),
+            ("msx-disk-rom", 0x4000),
+        ] {
+            msx.firmware(id, &vec![0x76; size]).expect("ROM");
+        }
+        msx.blank_disk("disk-1").expect("before boot");
+        msx.boot().expect("boot");
+        let disk = msx.export_media("disk-1").expect("a disk");
+        assert_eq!(disk.len(), 737_280, "both sides");
+        assert_eq!(disk[0x200], 0xF9, "a FAT for a 720 KB disk");
+        msx.blank_disk("disk-1").expect("after boot");
+        assert!(msx.blank_disk("tape-1").is_err(), "a tape isn't a disk");
+        assert!(msx.blank_tape("disk-1").is_err(), "a disk isn't a tape");
     }
 
     #[test]

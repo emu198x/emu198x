@@ -13,7 +13,7 @@ crate-type = ["cdylib", "rlib"]
 default = ["nintendo-game-boy"]
 all-families = ["acorn-atom", "acorn-bbc-micro", "acorn-electron", "amstrad-cpc", "atari-2600", "atari-5200", "atari-7800", "atari-800xl", "atari-st", "coleco-colecovision", "commodore-amiga", "commodore-c64", "commodore-c128", "commodore-pet", "commodore-vic-20", "dragon", "jupiter-ace", "mattel-aquarius", "memotech-mtx", "msx", "msx2", "nintendo-game-boy", "nintendo-nes", "nintendo-snes", "oric-atmos", "sega-game-gear", "sega-master-system", "sega-mega-drive", "sega-sg-1000", "sinclair-zx-spectrum", "sinclair-zx80", "sinclair-zx81", "snk-neo-geo", "sord-m5", "spectravideo-svi-328", "tandy-coco", "tatung-einstein"]
 acorn-atom = ["dep:emu198x-runtime-acorn-atom"]
-acorn-bbc-micro = ["dep:emu198x-runtime-acorn-bbc-micro"]
+acorn-bbc-micro = ["dep:emu198x-runtime-acorn-bbc-micro", "dep:format198x-acorn-dfs"]
 acorn-electron = ["dep:emu198x-runtime-acorn-electron"]
 amstrad-cpc = ["dep:emu198x-runtime-amstrad-cpc"]
 atari-2600 = ["dep:emu198x-runtime-atari-2600"]
@@ -23,11 +23,11 @@ atari-800xl = ["dep:emu198x-runtime-atari-800xl"]
 atari-st = ["dep:runtime-atari-st"]
 coleco-colecovision = ["dep:emu198x-runtime-coleco-colecovision"]
 commodore-amiga = ["dep:runtime-commodore-amiga"]
-commodore-c64 = ["dep:emu198x-runtime-commodore-c64"]
+commodore-c64 = ["dep:emu198x-runtime-commodore-c64", "dep:format198x-commodore-c64-d64"]
 # The C128 runs in the C64 family runtime.
 commodore-c128 = ["dep:emu198x-runtime-commodore-c64"]
 commodore-pet = ["dep:emu198x-runtime-commodore-pet"]
-commodore-vic-20 = ["dep:emu198x-runtime-commodore-vic-20"]
+commodore-vic-20 = ["dep:emu198x-runtime-commodore-vic-20", "dep:format198x-commodore-c64-d64"]
 dragon = ["dep:emu198x-runtime-dragon"]
 jupiter-ace = ["dep:emu198x-runtime-jupiter-ace"]
 mattel-aquarius = ["dep:emu198x-runtime-mattel-aquarius"]
@@ -62,6 +62,9 @@ emu198x-web = { path = "../emu198x-web", version = "0.73.0" }
 emu198x-shell = { workspace = true }
 emu198x-pointer = "0.46.0"
 serde_json.workspace = true
+# Blank disks for people to save on.
+format198x-acorn-dfs = { version = "0.1.0", optional = true }
+format198x-commodore-c64-d64 = { version = "0.2.0", optional = true }
 emu198x-runtime-acorn-atom = { version = "0.54.0", optional = true }
 emu198x-runtime-acorn-bbc-micro = { version = "0.54.0", optional = true }
 emu198x-runtime-acorn-electron = { version = "0.54.0", optional = true }

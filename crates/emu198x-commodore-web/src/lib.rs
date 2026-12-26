@@ -3,7 +3,10 @@
 use common_commodore_amiga_ocs::ExtendedRomWindow;
 use emu198x_pointer::PointerSync;
 use emu198x_runtime_commodore_c64::{C64Runtime, Model as C64Model};
-use emu198x_shell::{InputEvent, MediaKind};
+use emu198x_shell::{
+    ControlCommand, InputEvent, MachineCore as _, MediaKind, MediaTransportAction,
+    MediaTransportCommand,
+};
 use emu198x_web::WebMachine;
 use runtime_commodore_amiga::{AmigaA500Rev5PalRuntime, AmigaRuntimeKind, Model as AmigaModel};
 #[cfg(target_arch = "wasm32")]
@@ -22,6 +25,9 @@ extern "C" {
 pub fn install_panic_hook() {
     std::panic::set_hook(Box::new(|info| report_panic(&info.to_string())));
 }
+
+/// The bytes of a TAP image before its pulses.
+const TAP_HEADER_LENGTH: usize = 20;
 
 enum Machine {
     C64(Box<WebMachine<C64Runtime>>),
@@ -99,13 +105,19 @@ impl Commodore {
         self.pointer.reset();
         with_machine!(&mut self.machine, m, m.restore_state(bytes)).map_err(|e| e.to_string())
     }
-    /// Exports a working disk image to a new downloadable file.
+    /// Exports a working disk image, or what has been saved to a blank tape,
+    /// to a new downloadable file.
     /// # Errors
-    /// Requires a loaded disk in the specified slot.
+    /// Requires a loaded disk in the specified slot, or a recording.
     pub fn export_media(&self, slot: &str) -> Result<Vec<u8>, String> {
         use runtime_commodore_amiga::AmigaMachine;
         let bytes = match (&self.machine, slot) {
             (Machine::C64(m), "drive-8") => m.runtime().flush_drive8_image(),
+            // A tape nothing has been saved on is a TAP header alone.
+            (Machine::C64(m), "tape-1") => m
+                .runtime()
+                .flush_tape_image()?
+                .filter(|tap| tap.len() > TAP_HEADER_LENGTH),
             (Machine::Amiga(m), "floppy-0") => match m.runtime() {
                 AmigaRuntimeKind::A1000Pal(r) => r.machine().floppy0_image_bytes(),
                 AmigaRuntimeKind::A1000Ntsc(r) => r.machine().floppy0_image_bytes(),
@@ -124,7 +136,7 @@ impl Commodore {
             },
             _ => None,
         };
-        bytes.ok_or_else(|| "No exportable disk in this slot".into())
+        bytes.ok_or_else(|| "Nothing to export from this slot".into())
     }
     /// Advances using the shared bounded wall-clock pacer.
     /// # Errors
@@ -234,7 +246,7 @@ impl Commodore {
         true
     }
 
-    /// Mounts a C64 D64/G64 or an Amiga ADF. C64 PRG imports use the existing
+    /// Mounts a C64 D64/G64/TAP or an Amiga ADF. C64 PRG imports use the existing
     /// direct RAM loader, after boot; type RUN or SYS afterwards as appropriate.
     /// # Errors
     /// Rejects unsupported formats, malformed media and absent drive firmware.
@@ -244,6 +256,10 @@ impl Commodore {
             (Machine::C64(m), "d64" | "g64") => m
                 .load_media_copy("drive-8", MediaKind::Disk, bytes)
                 .map_err(|e| e.to_string()),
+            // Write-protected: a writable tape is a blank one to record on.
+            (Machine::C64(m), "tap") => m
+                .load_media_bytes("tape-1", MediaKind::Tape, bytes)
+                .map_err(|e| e.to_string()),
             (Machine::Amiga(m), "adf") => m
                 .load_media_copy("floppy-0", MediaKind::Disk, bytes)
                 .map_err(|e| e.to_string()),
@@ -251,6 +267,54 @@ impl Commodore {
                 "unsupported media format for this machine: {format}"
             )),
         }
+    }
+
+    /// Puts a blank tape in the C64's recorder to SAVE onto.
+    /// # Errors
+    /// Rejects other slots, and the Amiga.
+    pub fn blank_tape(&mut self, slot: &str) -> Result<(), String> {
+        match (&mut self.machine, slot) {
+            (Machine::C64(m), "tape-1") => m
+                .load_media_copy(slot, MediaKind::Tape, &[])
+                .map_err(|e| e.to_string()),
+            _ => Err(format!("not a tape recorder: {slot}")),
+        }
+    }
+
+    /// Puts a blank formatted disk in the C64's 1541.
+    /// # Errors
+    /// Rejects other slots, the Amiga, and a C64 without its 1541 ROM.
+    pub fn blank_disk(&mut self, slot: &str) -> Result<(), String> {
+        match (&mut self.machine, slot) {
+            (Machine::C64(m), "drive-8") => {
+                let disk = format198x_commodore_c64_d64::master("BLANK", "01", &[])
+                    .map_err(|e| e.to_string())?;
+                m.load_media_copy(slot, MediaKind::Disk, &disk)
+                    .map_err(|e| e.to_string())
+            }
+            _ => Err(format!("no blank disk for this slot: {slot}")),
+        }
+    }
+
+    /// Presses PLAY on the C64's recorder, or RECORD & PLAY with a blank tape,
+    /// or stops it.
+    /// # Errors
+    /// Rejects other slots, and the Amiga.
+    pub fn transport(&mut self, slot: &str, playing: bool) -> Result<(), String> {
+        let Machine::C64(m) = &mut self.machine else {
+            return Err("this machine has no tape recorder".into());
+        };
+        let action = if playing {
+            MediaTransportAction::Start
+        } else {
+            MediaTransportAction::Stop
+        };
+        m.runtime_mut()
+            .command(&ControlCommand::MediaTransport(MediaTransportCommand::new(
+                slot.to_owned(),
+                action,
+            )))
+            .map_err(|e| e.to_string())
     }
 
     /// Configures interleaved stereo output at the browser's audio rate.
@@ -325,6 +389,32 @@ mod tests {
         assert_eq!(machine.guest_pointer(), None);
         assert!(!machine.pointer_target(10.0, 10.0));
         machine.pointer_leave();
+    }
+
+    #[test]
+    fn a_blank_tape_goes_in_the_c64() {
+        let mut machine =
+            Commodore::c64(&[0; 8192], &[0; 8192], &[0; 4096], &[]).expect("valid sizes");
+        assert!(machine.export_media("tape-1").is_err(), "no tape");
+        machine.blank_tape("tape-1").expect("a blank tape");
+        assert!(machine.export_media("tape-1").is_err(), "nothing saved");
+        machine.transport("tape-1", true).expect("RECORD & PLAY");
+        machine.transport("tape-1", false).expect("STOP");
+        assert!(machine.load("tap", b"not a tape").is_err());
+        assert!(machine.blank_tape("drive-8").is_err());
+        assert!(machine.blank_disk("drive-8").is_err(), "no 1541 ROM");
+    }
+
+    #[test]
+    fn a_blank_disk_goes_in_a_c64_with_a_1541() {
+        let mut machine =
+            Commodore::c64(&[0; 8192], &[0; 8192], &[0; 4096], &[0; 16384]).expect("valid sizes");
+        machine.blank_disk("drive-8").expect("a blank disk");
+        let disk = machine.export_media("drive-8").expect("the disk");
+        assert_eq!(disk.len(), 174_848);
+        // The directory track, the DOS version and the name.
+        assert_eq!(disk[0x16500..0x16503], [18, 1, 0x41]);
+        assert_eq!(&disk[0x16590..0x16595], b"BLANK");
     }
 
     #[test]

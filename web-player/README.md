@@ -221,8 +221,14 @@ Save import boots and validates a replacement worker before disposing of the
 current one. Invalid containers or runtime snapshots leave the current session
 available. Restores clear queued input/audio and reset wall-clock pacing.
 
-Disk export is available for C64 D64/D81, Amiga ADF and Dragon VDK working copies.
-G64 is read-only and has no export button. Other systems use their runtime's save
+**Save & resume** also keeps what someone saves inside the machine. It offers a
+blank tape or disk where the machine needs one first, and exports the result as
+a new file: C64 and VIC-20 TAP and D64 (C64 also D81), MSX CAS and DSK, BBC
+Micro UEF, SSD and DSD, ZX Spectrum TAP, Amiga ADF and Dragon VDK. The BBC and
+Spectrum record a `SAVE` whatever tape is loaded, so they need no blank tape. A
+Commodore needs **Play tape** for both `LOAD` and `SAVE`. Loaded tapes are
+write-protected. Replacing a tape or disk that holds unexported work takes a
+second press. G64 is read-only and has no export button. Other systems use their runtime's save
 state for persistence; the browser does not add unsupported disk-write commands.
 Downloads create new files. Remembered firmware and device saves never leave
 IndexedDB unless the visitor explicitly exports a save file.

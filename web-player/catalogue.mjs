@@ -7,17 +7,34 @@ const legacy=read('./src/catalog.json');
 const families=read('./families.json');
 const defaults={'commodore-amiga':'a500-a501','commodore-c64':'pal','nintendo-game-boy':'dmg','nintendo-nes':'nintendo-nes-ntsc','sega-mega-drive':'mega-drive-europe','sinclair-zx-spectrum':'spectrum_issue3_48k'};
 const formats={
- 'acorn-atom':{Tape:'.uef',Program:'.atm'},'acorn-bbc-micro':{Tape:'.uef'},'acorn-electron':{Tape:'.uef',Disk:'.adf,.adl'},
+ 'acorn-atom':{Tape:'.uef',Program:'.atm'},'acorn-bbc-micro':{Tape:'.uef',Disk:'.ssd,.dsd'},'acorn-electron':{Tape:'.uef',Disk:'.adf,.adl'},
  'amstrad-cpc':{Tape:'.cdt,.tzx'},'atari-2600':{Cartridge:'.a26,.bin'},'atari-5200':{Cartridge:'.a52,.bin'},'atari-7800':{Cartridge:'.a78,.bin'},
  'atari-800xl':{Cartridge:'.car,.rom,.bin',Program:'.xex',Disk:'.atr'},'coleco-colecovision':{Cartridge:'.col,.rom,.bin'},
  'commodore-amiga':{Disk:'.adf'},'commodore-c64':{Tape:'.tap',Disk:'.d64,.g64,.d71,.d81',Cartridge:'.crt'},
- 'commodore-pet':{Program:'.prg'},'commodore-vic-20':{Program:'.prg',Cartridge:'.prg,.rom,.bin'},
+ 'commodore-pet':{Program:'.prg'},'commodore-vic-20':{Tape:'.tap',Disk:'.d64',Program:'.prg',Cartridge:'.prg,.rom,.bin'},
  dragon:{Tape:'.cas',Cartridge:'.pak,.rom',Disk:'.vdk',Snapshot:'.sna',Program:'.bin'},'jupiter-ace':{Snapshot:'.ace'},
+ msx:{Cartridge:'.rom,.bin',Tape:'.cas'},msx2:{Cartridge:'.rom,.bin',Tape:'.cas',Disk:'.dsk'},
  'nintendo-game-boy':{Cartridge:'.gb'},'nintendo-nes':{Cartridge:'.nes'},'oric-atmos':{Tape:'.tap'},
  'sega-game-gear':{Cartridge:'.gg'},'sega-master-system':{Cartridge:'.sms'},'sega-mega-drive':{Cartridge:'.md,.gen,.bin,.smd,.sms'},'sega-sg-1000':{Cartridge:'.sg,.bin'},
  'sinclair-zx-spectrum':{Tape:'.tap,.tzx',Disk:'.dsk'},'sinclair-zx80':{Tape:'.o'},'sinclair-zx81':{Tape:'.p,.81'},
  'snk-neo-geo':{Cartridge:'.zip,.bin'},'spectravideo-svi-328':{Tape:'.cas'},'tandy-coco':{Tape:'.cas',Cartridge:'.pak,.rom'},'tatung-einstein':{Disk:'.dsk'},
 };
+// What each machine can save to: the formats a slot exports, and the format of a
+// blank tape or disk the player can put in it. A machine without `blank` for its
+// tape records a SAVE whatever tape is in, and keeps it when the tape changes.
+const saving={
+ 'acorn-bbc-micro':{Tape:{exports:['uef']},Disk:{exports:['ssd','dsd'],blank:'ssd'}},
+ 'commodore-amiga':{Disk:{exports:['adf'],slots:['floppy-0']}},
+ 'commodore-c64':{Tape:{exports:['tap'],blank:'tap'},'drive-8':{exports:['d64'],blank:'d64'},'drive-9':{exports:['d81']}},
+ 'commodore-vic-20':{Tape:{exports:['tap'],blank:'tap'},Disk:{exports:['d64'],blank:'d64'}},
+ dragon:{Disk:{exports:['vdk']}},
+ msx:{Tape:{exports:['cas'],blank:'cas'}},msx2:{Tape:{exports:['cas'],blank:'cas'},Disk:{exports:['dsk'],blank:'dsk'}},
+ 'sinclair-zx-spectrum':{Tape:{exports:['tap']}},
+};
+function savingFor(family,slot) {
+ const rule=saving[family]?.[slot.id] || saving[family]?.[slot.kind];
+ return rule && (!rule.slots || rule.slots.includes(slot.id)) ? {saves:{exports:rule.exports,blank:rule.blank}} : {};
+}
 // Families whose controls differ from the generic console wording.
 const help={
  // The runtime reads the cartridge header, so a Master System image goes
@@ -36,7 +53,7 @@ export function makeCatalogue(profiles,{bundledSpectrum48k=false}={}) {
  return families.map(({family,alias})=>{
   const old=legacy.find(entry=>entry.id===family);
   const models=profiles.filter(p=>p.family===family);
-  const variants=models.map(p=>({id:p.id,name:p.name,firmware:p.firmware,slots:p.slots.map(slot=>({...slot,accept:formats[family]?.[slot.kind] || '.rom,.bin'}))}));
+  const variants=models.map(p=>({id:p.id,name:p.name,firmware:p.firmware,slots:p.slots.map(slot=>({...slot,accept:formats[family]?.[slot.kind] || '.rom,.bin',...savingFor(family,slot)}))}));
   if(family==='commodore-c64')for(const variant of variants) {
     variant.slots.unshift({id:'prg',kind:'Program',display_name:'PRG program',accept:'.prg',required:false});
     variant.firmware=variant.firmware.filter(f=>f.id!=='commodore-1571-dos-rom');

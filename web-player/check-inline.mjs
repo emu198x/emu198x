@@ -14,7 +14,7 @@ globalThis.cancelAnimationFrame=id=>animations.delete(id);
 const workers=[];
 globalThis.Worker=class {
  constructor(url){this.url=url;this.calls=[];workers.push(this);}
- postMessage(message){this.calls.push(message);queueMicrotask(()=>this.onmessage?.({data:{id:message.id,result:message.command==='boot'?{frameMs:16.74}:undefined}}));}
+ postMessage(message){this.calls.push(message);const replies={boot:{frameMs:16.74},unexported:this.unexported,exportMedia:new Uint8Array(4)};queueMicrotask(()=>this.onmessage?.({data:{id:message.id,result:replies[message.command]}}));}
  terminate(){this.terminated=true;}
 };
 const dist=path.resolve(process.argv[2]);
@@ -131,6 +131,33 @@ assert.deepEqual(c64.worker.calls.at(-1).args[0],[['joystick','left',false]]);
 c64.player.cleanup();
 const game=await stick('commodore-c64',undefined,true);
 assert(game.$('joystick').checked);assert.deepEqual(game.press('ArrowLeft'),[['joystick','left',true]]);game.player.cleanup();
+// Each machine offers what it can save to: a blank tape or disk where one is
+// needed first, and an export. Work not yet exported is replaced only on a
+// second press.
+const settle=async done=>{for(let i=0;i<50 && !done();i++)await new Promise(resolve=>setTimeout(resolve,0));assert(done());};
+for(const [id,variant,shown] of [
+ ['commodore-c64',undefined,['blank-tape','export-tape','blank-disk']],['commodore-vic-20',undefined,['blank-tape','export-tape','blank-disk']],
+ ['msx',undefined,['blank-tape','export-tape']],['msx2','sony-hb-f1xd',['blank-tape','export-tape','blank-disk']],
+ ['acorn-bbc-micro',undefined,['export-tape']],['acorn-bbc-micro','acorn-bbc-micro-b-plus',['export-tape','blank-disk']],
+ ['sinclair-zx-spectrum',undefined,['export-tape']],['commodore-amiga',undefined,[]],
+]) {
+ const saver=await stick(id,variant);
+ const visible=()=>['blank-tape','export-tape','blank-disk','export-media'].filter(button=>!saver.$('saving').hidden && !saver.$(button).hidden);
+ assert.deepEqual(visible(),shown,`${id} ${variant || ''}`);
+ for(const medium of ['tape','disk'])if(shown.includes(`blank-${medium}`)) {
+  const blanks=()=>saver.worker.calls.filter(call=>call.command==='blank' && call.args[1]===medium).length;
+  saver.$(`blank-${medium}`).click();await settle(()=>saver.$('save-status').textContent.startsWith(`Blank ${medium} inserted`));assert.equal(blanks(),1);
+  saver.worker.unexported=true;
+  saver.$(`blank-${medium}`).click();await settle(()=>saver.$('save-status').textContent.includes('haven’t exported'));assert.equal(blanks(),1,'Unexported work must not be replaced at once');
+  saver.$(`blank-${medium}`).click();await settle(()=>blanks()===2);await settle(()=>saver.$('save-status').textContent.startsWith(`Blank ${medium} inserted`));
+  saver.worker.unexported=false;
+ }
+ if(shown.includes('blank-disk'))assert(visible().includes('export-media'),`${id}: a blank disk can be exported`);
+ saver.player.cleanup();
+}
+for(const [id,variant,slot,accept] of [['msx',undefined,'tape-1','.cas'],['msx2','sony-hb-f1xd','disk-1','.dsk'],['commodore-vic-20',undefined,'tape-1','.tap'],['commodore-vic-20',undefined,'drive-8','.d64'],['acorn-bbc-micro','acorn-bbc-micro-b-plus','drive-0','.ssd,.dsd']]) {
+ const player=mount(id,variant);player.$('slot').value=slot;player.$('slot').onchange();assert.equal(player.$('media').accept,accept,`${id} ${slot}`);player.cleanup();
+}
 const spectrum=mount('sinclair-zx-spectrum');assert(spectrum.$('joystick-label').hidden);spectrum.cleanup();
 const coleco=mount('coleco-colecovision');
 file(coleco.$('media'),'game.col');await coleco.$('media').onchange();

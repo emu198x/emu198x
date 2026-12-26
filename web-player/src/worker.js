@@ -19,6 +19,17 @@ function load(format, bytes) {
   if (!['tap','tzx'].includes(format)) throw new Error('Choose a TAP, TZX, SNA or Z80 file.');
   machine.load('tape-1', 'tape', bytes); machine.autoload(250);
 }
+// What a slot would export now, and what it held when it was last put in or
+// exported: a difference is work the visitor has not kept.
+const kept = new Map();
+function exported(slot) {
+  if (kind !== 'spectrum') return machine.export_media(slot);
+  const tape = machine.savedTape();
+  if (!tape.length) throw new Error('Nothing has been saved to tape.');
+  return tape;
+}
+function current(slot) { try { return exported(slot); } catch { return null; } }
+const same = (a,b) => Boolean(a && b) && a.length === b.length && a.every((byte,i) => byte === b[i]);
 // Serialize async module loading and commands so a late boot cannot replace a
 // newer machine. The page also replaces this entire worker on every restart.
 let commands = Promise.resolve();
@@ -85,7 +96,7 @@ async function handle({id, command, args = []}) {
       }
       else if (command === 'load') load(...args);
       // STOP and PLAY: the fleet's decks, and the 48K's since @emu198x/zx-spectrum 0.5.0.
-      else if (command === 'transport' && (kind==='fleet' || kind==='spectrum')) machine.transport(...args);
+      else if (command === 'transport' && ['fleet','spectrum','c64'].includes(kind)) machine.transport(...args);
       else if (command === 'rewind' && kind==='spectrum') machine.rewind(...args);
       else if (command === 'seek' && kind==='spectrum') {
         const [slot,direction]=args;
@@ -94,7 +105,11 @@ async function handle({id, command, args = []}) {
       }
       else if (command === 'save') { machine.step(); audio(); result=machine.save_state(); }
       else if (command === 'restore') machine.restore_state(args[0]);
-      else if (command === 'exportMedia') result=machine.export_media(args[0]);
+      else if (command === 'exportMedia') { result=exported(args[0]); kept.set(args[0],result.slice()); }
+      // A blank tape or disk to save on.
+      else if (command === 'blank') { const [slot,medium]=args; if(medium==='tape')machine.blank_tape(slot);else machine.blank_disk(slot); kept.set(slot,current(slot)); }
+      else if (command === 'keep') kept.set(args[0],current(args[0]));
+      else if (command === 'unexported') { const now=current(args[0]); result=Boolean(now) && !same(now,kept.get(args[0])); }
       else if (command === 'audioRate') configure(args[0]);
       else if (!['tick','step'].includes(command)) throw new Error('Unknown player command');
     }

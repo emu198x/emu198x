@@ -18,6 +18,9 @@ const cartridge = system.console ?? ['nes','game-boy'].includes(system.kind);
 let keymap={};
 const slots=fleet ? variant.slots : [];
 const slot=()=>slots.find(entry=>entry.id===$('slot').value) || slots[0];
+// The tapes and disks this machine can save to. The default C64 has no second drive.
+const savable=(variant?.slots || []).filter(entry=>entry.saves && (fleet || entry.id!=='drive-9'));
+let warned;
 const mouseMachine=system.family==='commodore-amiga' || system.kind==='amiga';
 const canvas = $('screen'), presenter = framePresenter(canvas);
 let worker, serial = 0, generation = 0, running = false, busy = false, last = 0;
@@ -68,7 +71,7 @@ function stop() {
   mouse.setEnabled(false); release(); generation++; running = false; busy = false;
   worker?.terminate(); worker = undefined;
   for (const {reject,timer} of pending.values()) { clearTimeout(timer); reject(new Error('Machine restarted.')); }
-  persistence?.stopped();
+  persistence?.stopped(); warned=undefined;
   pending.clear(); clearAudio(); $('pause').disabled = $('step').disabled = true;
 }
 function pause() {
@@ -137,6 +140,7 @@ async function startMachine(propagateErrors = false) {
     const bootArgs=[system.kind,roms,media,audioContext?.sampleRate || 48000,fleet ? {family:system.family,id:variant.id,...(bundledFirmware && {bundled:true})} : null];
     const boot=await rpc('boot',...bootArgs);
     sessionSeed=bootArgs; mounted={}; if(media)rememberMedia(media);
+    await keepAll();
     await persistence.remember(roms);
     keymap=boot?.keymap || {};
     if (current !== generation) return;
@@ -189,8 +193,8 @@ $('media').onchange=async()=>{
   if(cartridge || (fleet && slot()?.kind==='Cartridge')) { await startMachine(); return; }
   if(!worker) { status(missingRom() ? 'Media ready. Choose your ROM files, then press Start.' : 'Media ready. Press Start.'); return; }
   const current=generation;
-  try { const media=await mediaFile(); if(media && current===generation) { await rpc('load',media.slot || media.format,media.bytes); if(current===generation){rememberMedia(media);persistence.mediaChanged();status('Media loaded.');} } }
-  catch(error) { if(current===generation)status(String(error),true); }
+  try { const media=await mediaFile(); if(media && current===generation) { await replaceable(mediaSlot(media)); await rpc('load',media.slot || media.format,media.bytes); await rpc('keep',mediaSlot(media)); if(current===generation){rememberMedia(media);persistence.mediaChanged();status('Media loaded.');} } }
+  catch(error) { if(current===generation){$('media').value='';status(error.message || String(error),true);} }
 };
 // A key's input events, once the joystick has had first refusal.
 const joystick=joystickFor(system.family);
@@ -290,6 +294,7 @@ for(const button of root.querySelectorAll('#pad button')) {
 }
 // Which controller the on-screen pad copies. Everything else gets the NES pad's plain layout.
 const padShapes={'nintendo-nes':'nes','nintendo-game-boy':'game-boy','sega-mega-drive':'mega-drive-6','snk-neo-geo':'neo-geo','sega-master-system':'sega','sega-game-gear':'sega','sega-sg-1000':'sega','atari-2600':'joystick','atari-5200':'joystick','atari-7800':'joystick','coleco-colecovision':'joystick'};
+const commodoreTape='Type LOAD or SAVE. When the screen asks for PLAY, or RECORD & PLAY, choose Play tape. Insert a blank tape under Save & resume before saving.';
 function firmwareInput(id,label,optional=false) {
   const wrapper=document.createElement('label'); wrapper.textContent=label;
   const input=document.createElement('input'); input.type='file'; input.id=id; input.accept='.rom,.bin'; input.required=!optional; input.dataset.label=label;
@@ -334,10 +339,11 @@ if(fleet) {
   if(system.family==='nintendo-game-boy')$('help').textContent='Arrow keys move; X is A, Z is B, Enter is Start and right Shift is Select. These models start after the boot-ROM sequence. Super Game Boy models emulate the handheld core; SNES borders and host features are not included.';
   if(['sinclair-zx80','sinclair-zx81'].includes(system.family))$('help').append(' Display generation is currently simplified; some software will differ from real hardware.');
   const tape=slots.find(entry=>entry.kind==='Tape');
-  if(tape && ['acorn-bbc-micro','acorn-electron','commodore-c64','dragon','tandy-coco','sinclair-zx-spectrum','sinclair-zx80','sinclair-zx81'].includes(system.family)) {
+  if(tape && ['acorn-bbc-micro','acorn-electron','commodore-c64','commodore-vic-20','dragon','tandy-coco','sinclair-zx-spectrum','sinclair-zx80','sinclair-zx81'].includes(system.family)) {
     $('tape-controls').hidden=false;
     for(const [id,playing] of [['tape-play',true],['tape-stop',false]])$(id).onclick=async()=>{try {await rpc('transport',tape.id,playing);status(playing?'Tape playing.':'Tape stopped.');}catch(error){status(String(error),true);}};
   }
+  if(tape && ['commodore-c64','commodore-vic-20'].includes(system.family))$('tape-controls').querySelector('p').textContent=commodoreTape;
   if(!bundledFirmware)for(const firmware of variant.firmware){const input=firmwareInput(firmware.id,firmware.display_name+(firmware.optional && !firmware.display_name.includes('optional')?' (optional)':''),firmware.optional);if(firmware.accept)input.accept=firmware.accept;}
   for(const entry of slots) { const option=document.createElement('option'); option.value=entry.id; option.textContent=entry.display_name; $('slot').append(option); }
   $('slot-label').hidden=slots.length<2;
@@ -366,6 +372,10 @@ $('firmware-intro').textContent=root.querySelector('#firmware input[required]')
   ? `This ${machineWord} needs ROM files to start. We don’t supply them, so choose your own. They stay on your device.`
   : `This ${machineWord} can use your own ROM files. They stay on your device.`;
 
+if(!fleet && system.kind==='c64') {
+  $('tape-controls').hidden=false; $('tape-controls').querySelector('p').textContent=commodoreTape;
+  for(const [id,playing] of [['tape-play',true],['tape-stop',false]])$(id).onclick=async()=>{try {await rpc('transport','tape-1',playing);status(playing?'Tape playing.':'Tape stopped.');}catch(error){status(String(error),true);}};
+}
 // The 48K types LOAD "" itself. Stopping the tape is for changing a loader
 // before the rest arrives: MERGE "", stop at 0 OK, add a POKE, RUN, play.
 if(!fleet && system.kind==='spectrum') {
@@ -382,15 +392,38 @@ if(!fleet && system.kind==='spectrum') {
   }
 }
 
+function mediaSlot(media) {
+ return media.slot || (['tap','tzx'].includes(media.format)?'tape-1':system.kind==='amiga'?'floppy-0':system.kind==='c64'?(media.format==='prg'?'program':'drive-8'):'cartridge');
+}
 function rememberMedia(media) {
- const id=media.slot || (system.kind==='amiga'?'floppy-0':system.kind==='c64'?(media.format==='prg'?'program':'drive-8'):'cartridge');
+ const id=mediaSlot(media);
  mounted[id]={slot:id,name:media.name || `disk.${media.format}`,format:media.format};
 }
+// The chosen media slot goes first, for a machine with two drives.
+const savableSlots=kind=>savable.filter(entry=>entry.kind===kind).sort((a,b)=>(b.id===slot()?.id)-(a.id===slot()?.id));
 function mediaExport() {
- const family=system.family || system.id;
- const id=fleet?slot()?.id:system.kind==='amiga'?'floppy-0':'drive-8';
- const media=mounted[id];
- return media && ((family==='commodore-amiga' && media.format==='adf') || (family==='commodore-c64' && ['d64','d81'].includes(media.format)) || (family==='dragon' && media.format==='vdk'))?media:null;
+ const entry=savableSlots('Disk').find(entry=>entry.saves.exports.includes(mounted[entry.id]?.format));
+ return entry?mounted[entry.id]:null;
+}
+const saving={
+ tape:()=>savableSlots('Tape')[0],
+ blankDisk:()=>savableSlots('Disk').find(entry=>entry.saves.blank),
+ async insertBlank(entry) {
+  const medium=entry.kind.toLowerCase();
+  await replaceable(entry.id); await rpc('blank',entry.id,medium);
+  mounted[entry.id]={slot:entry.id,name:`blank.${entry.saves.blank}`,format:entry.saves.blank,blank:true}; persistence.mediaChanged();
+ },
+ exported(){warned=undefined;},
+};
+// What is in each slot now is where the visitor's own changes start from.
+async function keepAll() { for(const entry of savable)await rpc('keep',entry.id); }
+// Replacing a tape or disk with unexported work on it takes a second press.
+async function replaceable(id) {
+ const entry=savable.find(entry=>entry.id===id);
+ if(!entry || (entry.kind==='Tape' && !entry.saves.blank))return;
+ if(warned===id || !await rpc('unexported',id)) { warned=undefined; return; }
+ warned=id;
+ throw new Error(`You haven’t exported what is saved on this ${entry.kind.toLowerCase()}. Export it first, or do that again to replace it.`);
 }
 async function capture() {
  if(!worker || !sessionSeed)throw new Error('Start a machine before saving.');
@@ -425,10 +458,11 @@ async function restore(save) {
   sessionSeed=bootArgs;mounted=save.mounted || {};keymap=boot.keymap || {};
   $('pause').hidden=$('start').hidden=false;$('pause').disabled=false;$('standby').hidden=true;$('start').textContent='Restart';
   $('choose-media').hidden=fleet && !slots.length;askForRoms(false);
+  await keepAll();
   draw(frame);resume();persistence.started();status('Saved progress restored.');
  }finally{clearTimeout(timer);if(!installed)candidate.terminate();}
 }
-persistence=sessionControls({root,system,model:variant?.id || system.model,capture,restore,rpc,pause,mediaExport});
+persistence=sessionControls({root,system,model:variant?.id || system.model,capture,restore,rpc,pause,mediaExport,saving});
 
 async function loadExample(example) {
  const current=generation;
