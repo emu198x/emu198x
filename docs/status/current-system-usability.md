@@ -3,7 +3,7 @@
 
 # Current system usability
 
-Every Emu198x machine, where it ships from, and where the evidence for each one lives. 117 machines across 36 shipping crates. A crate with a repository beside it is built and released there, not here.
+Every Emu198x machine, where it ships from, and where the evidence for each one lives. 118 machines across 36 shipping crates. A crate with a repository beside it is built and released there, not here.
 
 ## How to read this
 
@@ -120,6 +120,7 @@ Every Emu198x machine, where it ships from, and where the evidence for each one 
 | `sony-hb-10` | `emu198x-msx` | 0 (board tests in [emu198x/msx](https://github.com/emu198x/msx)) | 1 | [system:msx](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+label%3Asystem%3Amsx) | [MSX 100%](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+milestone%3A%22MSX+100%25%22) |
 | `sony-hb-10p` | `emu198x-msx` | 0 (board tests in [emu198x/msx](https://github.com/emu198x/msx)) | 1 | [system:msx](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+label%3Asystem%3Amsx) | [MSX 100%](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+milestone%3A%22MSX+100%25%22) |
 | `sony-hb-f1` | `emu198x-msx` | 0 (board tests in [emu198x/msx](https://github.com/emu198x/msx)) | 1 | [system:msx2](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+label%3Asystem%3Amsx2) | [MSX2 100%](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+milestone%3A%22MSX2+100%25%22) |
+| `sony-hb-f1xd` | `emu198x-msx` | 0 (board tests in [emu198x/msx](https://github.com/emu198x/msx)) | 1 | [system:msx2](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+label%3Asystem%3Amsx2) | [MSX2 100%](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+milestone%3A%22MSX2+100%25%22) |
 | `sord-m5-ntsc` | `emu198x-sord-m5` | 0 (board tests in [emu198x/sord-m5](https://github.com/emu198x/sord-m5)) | 1 | [system:sord-m5](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+label%3Asystem%3Asord-m5) | [Sord M5 100%](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+milestone%3A%22Sord+M5+100%25%22) |
 | `sord-m5-pal` | `emu198x-sord-m5` | 0 (board tests in [emu198x/sord-m5](https://github.com/emu198x/sord-m5)) | 1 | [system:sord-m5](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+label%3Asystem%3Asord-m5) | [Sord M5 100%](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+milestone%3A%22Sord+M5+100%25%22) |
 | `spectravideo-svi-328-ntsc` | `emu198x-spectravideo-svi-328` | 0 (board tests in [emu198x/spectravideo-svi-328](https://github.com/emu198x/spectravideo-svi-328)) | 1 | [system:svi-328](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+label%3Asystem%3Asvi-328) | [SVI-328 100%](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+milestone%3A%22SVI-328+100%25%22) |

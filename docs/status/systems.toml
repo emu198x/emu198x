@@ -568,6 +568,14 @@ label = "system:msx2"
 milestone = "MSX2 100%"
 
 [[system]]
+machine_id = "sony-hb-f1xd"
+machine_crate = "emu198x-machine-sony-hb-f1xd"
+machine_repository = "emu198x/msx"
+crate = "emu198x-msx"
+label = "system:msx2"
+milestone = "MSX2 100%"
+
+[[system]]
 machine_id = "nintendo-game-boy"
 machine_crate = "emu198x-machine-nintendo-game-boy"
 machine_repository = "emu198x/nintendo-game-boy"
