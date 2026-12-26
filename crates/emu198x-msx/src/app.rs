@@ -9,7 +9,8 @@
 use std::path::PathBuf;
 
 use emu198x_runtime_msx::{
-    BIOS_FIRMWARE_ID, MapperType, Model, MsxRuntime, MsxSessionQueryProvider, SUB_ROM_FIRMWARE_ID,
+    BIOS_FIRMWARE_ID, DISK_ROM_FIRMWARE_ID, MapperType, Model, MsxRuntime, MsxSessionQueryProvider,
+    SUB_ROM_FIRMWARE_ID,
 };
 use emu198x_shell::export::write_new_file;
 use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
@@ -20,7 +21,7 @@ use emu198x_shell::{
 use serde_json::{Map, Value};
 
 /// The machine configuration the flags build up.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Msx {
     pub firmware: FirmwareOverrides,
     pub cart: Option<PathBuf>,
@@ -31,6 +32,14 @@ pub struct Msx {
     pub tape: Option<PathBuf>,
     /// `--save-tape PATH`: record on a blank tape and write it after the run.
     pub save_tape: Option<PathBuf>,
+    /// `--disk PATH`: a sector image in drive A.
+    pub disk: Option<PathBuf>,
+    /// Let the MSX write to `--disk` in memory. The window does; it can
+    /// export the result.
+    pub disk_writable: bool,
+    /// `--save-disk PATH`: make `--disk` writable, or put a blank disk in, and
+    /// write it after the run.
+    pub save_disk: Option<PathBuf>,
     pub model: Model,
 }
 
@@ -44,6 +53,9 @@ impl Default for Msx {
             mapper2: MapperType::Plain,
             tape: None,
             save_tape: None,
+            disk: None,
+            disk_writable: false,
+            save_disk: None,
             model: Model::SonyHb10p,
         }
     }
@@ -80,6 +92,32 @@ impl Msx {
                 .load_media(&media)
                 .map_err(|err| LaunchError::Run(format!("--tape: {err}")))?;
         }
+        if self.disk.is_some() || self.save_disk.is_some() {
+            let flag = if self.disk.is_some() {
+                "--disk"
+            } else {
+                "--save-disk"
+            };
+            if self.model.built_in_drive().is_none() {
+                return Err(LaunchError::Usage(format!(
+                    "{flag}: the {} has no disk drive; add --model philips-vg-8235",
+                    self.model.display_name()
+                )));
+            }
+            // An empty image that takes writes is a blank disk.
+            let bytes = match &self.disk {
+                Some(path) => read_media(path, MediaKind::Disk, flag)?,
+                None => Vec::new(),
+            };
+            let mut media = MediaSet::new();
+            media.push(
+                MediaImage::new("disk-1", MediaKind::Disk, &bytes)
+                    .writable(self.disk_writable || self.save_disk.is_some()),
+            );
+            runtime
+                .load_media(&media)
+                .map_err(|err| LaunchError::Run(format!("{flag}: {err}")))?;
+        }
         Ok(())
     }
 }
@@ -107,13 +145,15 @@ impl MachineApp for Msx {
 
     const BIN_NAME: &'static str = "emu198x-msx";
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
-    const SCRIPT_FLAGS: &'static [&'static str] = &["--save-tape"];
+    const SCRIPT_FLAGS: &'static [&'static str] = &["--save-tape", "--save-disk"];
     const MACHINE_OPTIONS: &'static str = "    --bios PATH     MSX main ROM (32 KB); default
                     ~/.emu198x/roms/microsoft-msx/msx.rom, or msx2.rom on an
                     MSX2 (or set EMU198X_MSX_BIOS)
     --sub-rom PATH  MSX2 SUB-ROM (16 KB); default msx2ext.rom
                     (or set EMU198X_MSX_SUB_ROM)
-    --rom PATH|ID=PATH  pin firmware (msx1-bios, msx2-sub-rom)
+    --disk-rom PATH  disk ROM (16 KB) for the philips-vg-8235's drive;
+                    default vg8235-00_disk.rom (or set EMU198X_MSX_DISK_ROM)
+    --rom PATH|ID=PATH  pin firmware (msx1-bios, msx2-sub-rom, msx-disk-rom)
     --rom-dir DIR   firmware directory (or EMU198X_MSX_ROM_DIR)
     --model ID      sony-hb-10p | toshiba-hx-10 | mitsubishi-ml-f80 |
                     yamaha-cx5m | mitsubishi-ml-fx1 | sony-hb-10 |
@@ -129,6 +169,11 @@ impl MachineApp for Msx {
     --save-tape PATH
                     put a blank tape in, with RECORD pressed, and write
                     what the MSX saved to a new .cas (headless)
+    --disk PATH     put a .dsk image, or a .zip of one, in the
+                    philips-vg-8235's drive, which reads one side (360 KB)
+    --save-disk PATH
+                    let the MSX write to the --disk, or to a blank one, and
+                    write the changed disk to a new .dsk (headless)
     --region MODE   retired; select a named board with --model";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
     Cmd/Ctrl+Shift+R  hard reset
@@ -147,6 +192,7 @@ impl MachineApp for Msx {
         match flag {
             "--bios" => self.firmware.pin(BIOS_FIRMWARE_ID, args.path(flag)?),
             "--sub-rom" => self.firmware.pin(SUB_ROM_FIRMWARE_ID, args.path(flag)?),
+            "--disk-rom" => self.firmware.pin(DISK_ROM_FIRMWARE_ID, args.path(flag)?),
             "--rom-dir" => self.firmware.dir = Some(args.path(flag)?),
             "--rom" => self
                 .firmware
@@ -171,6 +217,8 @@ impl MachineApp for Msx {
             "--mapper2" => self.mapper2 = parse_mapper(flag, &args.value(flag)?)?,
             "--tape" => self.tape = Some(args.path(flag)?),
             "--save-tape" => self.save_tape = Some(args.path(flag)?),
+            "--disk" => self.disk = Some(args.path(flag)?),
+            "--save-disk" => self.save_disk = Some(args.path(flag)?),
             "--region" => {
                 let _ = args.value(flag)?;
                 return Err(LaunchError::Usage(
@@ -184,15 +232,24 @@ impl MachineApp for Msx {
         Ok(true)
     }
 
-    /// A saved tape is a capture: with nothing to run it would hold nothing.
+    /// A saved tape or disk is a capture: with nothing to run it would hold
+    /// nothing.
     fn requests_capture(&self) -> bool {
-        self.save_tape.is_some()
+        self.save_tape.is_some() || self.save_disk.is_some()
     }
 
     fn after_run(
         &self,
         session: &mut HeadlessSession<MsxRuntime, MsxSessionQueryProvider>,
     ) -> Result<(), LaunchError> {
+        if let Some(path) = &self.save_disk {
+            let disk = session.machine().disk().ok_or_else(|| {
+                LaunchError::Run("--save-disk: there is no disk in the drive".to_owned())
+            })?;
+            write_new_file(path, disk.data()).map_err(|err| {
+                LaunchError::Run(format!("--save-disk: {}: {err}", path.display()))
+            })?;
+        }
         let Some(path) = &self.save_tape else {
             return Ok(());
         };
@@ -260,6 +317,7 @@ impl MachineApp for Msx {
                 .is_some_and(|m| m.tape().has_tape())
                 .into(),
         );
+        report.insert("disk_loaded".to_owned(), runtime.disk().is_some().into());
         report.insert("frames_run".to_owned(), frame_count.into());
     }
 }
@@ -429,6 +487,46 @@ mod tests {
             both.install_media(&mut runtime),
             Err(LaunchError::Usage(_))
         ));
+    }
+
+    #[test]
+    fn a_disk_goes_only_in_a_machine_with_a_drive() {
+        let Parsed::Run { app, mode, .. } = parse::<Msx>(&args(&[
+            "--model",
+            "philips-vg-8235",
+            "--disk-rom",
+            "disk.rom",
+            "--disk",
+            "in.dsk",
+            "--save-disk",
+            "out.dsk",
+            "--frames",
+            "1",
+        ]))
+        .expect("parses") else {
+            panic!("expected a run");
+        };
+        assert_eq!(mode, Mode::Script);
+        assert_eq!(app.disk.as_deref(), Some(Path::new("in.dsk")));
+        assert_eq!(app.save_disk.as_deref(), Some(Path::new("out.dsk")));
+        assert_eq!(
+            app.firmware.by_id.get(DISK_ROM_FIRMWARE_ID),
+            Some(&PathBuf::from("disk.rom"))
+        );
+
+        let no_drive = Msx {
+            disk: Some("in.dsk".into()),
+            ..Msx::default()
+        };
+        let err = no_drive
+            .install_media(&mut MsxRuntime::blank(Model::SonyHb10p))
+            .expect_err("no drive");
+        assert_eq!(
+            err,
+            LaunchError::Usage(
+                "--disk: the Sony HB-10P has no disk drive; add --model philips-vg-8235".to_owned()
+            )
+        );
     }
 
     #[test]
