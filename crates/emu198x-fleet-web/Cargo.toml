@@ -80,7 +80,7 @@ emu198x-runtime-dragon = { version = "0.55.0", optional = true }
 emu198x-runtime-jupiter-ace = { version = "0.49.2", optional = true }
 emu198x-runtime-mattel-aquarius = { version = "0.49.0", optional = true }
 emu198x-runtime-memotech-mtx = { version = "0.49.0", optional = true }
-emu198x-runtime-msx = { version = "0.56.0", optional = true }
+emu198x-runtime-msx = { version = "0.56.1", optional = true }
 emu198x-runtime-nintendo-game-boy = { version = "0.54.0", optional = true }
 emu198x-runtime-nintendo-nes = { version = "0.54.0", optional = true }
 emu198x-runtime-nintendo-snes = { version = "0.54.2", optional = true }
