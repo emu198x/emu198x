@@ -28,7 +28,7 @@ use crate::denise_chip::DeniseChip;
 use crate::denise_chip::HorizontalDiwComparatorPhase;
 use crate::denise_counter::{DeniseHorizontalCounter, DeniseStrobe};
 use crate::denise_run::DeferredRun;
-use crate::denise_thread::Drawing;
+use crate::denise_thread::{BlankingRule, Drawing};
 use crate::denise_window::DeniseWindow;
 use crate::memory::Memory;
 
@@ -235,6 +235,10 @@ pub struct Denise<C: DeniseChip> {
     /// Output ticks still to be drawn. Empty outside a run window.
     #[serde(skip)]
     pub(crate) deferred: DeferredRun,
+    /// How a board works out blanking when its chip can't from the registers
+    /// alone. Set by the board before each run window.
+    #[serde(skip)]
+    pub(crate) blanking_rule: Option<BlankingRule<C>>,
     /// Where the chip is drawn from a queue, if not here.
     #[serde(skip)]
     pub(crate) drawing: Drawing<C>,
@@ -328,6 +332,7 @@ impl<C: DeniseChip> Denise<C> {
             horizontal_diw_active: false,
             horizontal_window: DeniseWindow::default(),
             deferred: DeferredRun::default(),
+            blanking_rule: None,
             drawing: Drawing::default(),
         }
     }

@@ -406,6 +406,7 @@ dependencies = [
  "emu198x-peripheral-commodore-amiga-keyboard",
  "motorola-68000",
  "png",
+ "postcard",
  "serde",
  "zip",
 ]

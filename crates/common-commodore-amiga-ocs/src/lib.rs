@@ -17,6 +17,7 @@ use common_commodore_amiga::board::{
     PAL_SYSTEM_TICK_HZ, SizedBusResponse, SizedBusTransaction, SynchronizedMotherboardBridge,
     TICKS_PER_CCK, WatchingChipRamBus,
 };
+use common_commodore_amiga::denise_thread::BlankingInputs;
 use common_commodore_amiga::driver::AmigaDriver;
 pub use common_commodore_amiga::{
     AMIGA_CPU_BOUNDARY_QUEUE_CAPACITY, AmigaInputDiagnosticSnapshot, AmigaMemoryWriteRecord,
@@ -1013,6 +1014,23 @@ impl<C: Configuration> OcsCore<C> {
         &self.copper
     }
 
+    /// Let Denise draw on a second thread, where the host has one to spare,
+    /// while nothing looks at the display.
+    ///
+    /// Turn it off again before reading the framebuffer or Denise's state.
+    pub fn set_display_deferral(&mut self, enabled: bool) {
+        self.denise.set_blanking_rule(|denise, counter, _, _| {
+            denise.advance_fixed_hblank(counter);
+            common_commodore_amiga::denise::HorizontalBlanking::from_level(
+                denise.fixed_hblank_active(),
+            )
+        });
+        if enabled {
+            self.denise.set_drawing_thread(true);
+        }
+        self.denise.set_deferral(enabled);
+    }
+
     /// Read-only Denise access.
     #[must_use]
     pub fn denise(&self) -> &Denise {
@@ -1888,7 +1906,11 @@ impl<C: Configuration> OcsCore<C> {
                 self.agnus.write_bplcon0(val);
                 // Mirror into Denise so HIRES/HAM/DBLPF/LACE bits take
                 // effect at the next pixel, not only next tick.
-                self.denise.ocs.bplcon0 = val;
+                self.denise.change_chip(
+                    |denise, _, val| denise.bplcon0 = val as u16,
+                    0,
+                    u64::from(val),
+                );
                 if self.debug_bplcon0_log.len() < 8192 {
                     self.debug_bplcon0_log.push((
                         self.tick_count / TICKS_PER_CCK,
@@ -2915,9 +2937,17 @@ impl<C: Configuration> AmigaDriver for OcsCore<C> {
             let reg = 0x140 + (channel as u16) * 8 + if second_word { 2 } else { 0 };
             self.denise.write_word(reg, value as u16);
         } else if second_word {
-            self.denise.ocs.write_sprite_datb_wide(channel, value);
+            self.denise.change_chip(
+                |denise, channel, value| denise.write_sprite_datb_wide(channel, value),
+                channel,
+                value,
+            );
         } else {
-            self.denise.ocs.write_sprite_data_wide(channel, value);
+            self.denise.change_chip(
+                |denise, channel, value| denise.write_sprite_data_wide(channel, value),
+                channel,
+                value,
+            );
         }
     }
 
@@ -2949,10 +2979,18 @@ impl<C: Configuration> AmigaDriver for OcsCore<C> {
                 self.denise.write_word(reg, value as u16);
             } else if second_word {
                 // SPRxDATB — full FMODE width into the serial shifter.
-                self.denise.ocs.write_sprite_datb_wide(channel, value);
+                self.denise.change_chip(
+                    |denise, channel, value| denise.write_sprite_datb_wide(channel, value),
+                    channel,
+                    value,
+                );
             } else {
                 // SPRxDATA — full FMODE width into the serial shifter.
-                self.denise.ocs.write_sprite_data_wide(channel, value);
+                self.denise.change_chip(
+                    |denise, channel, value| denise.write_sprite_data_wide(channel, value),
+                    channel,
+                    value,
+                );
             }
         }
     }
@@ -2970,6 +3008,20 @@ impl<C: Configuration> AmigaDriver for OcsCore<C> {
         let width_words = self.agnus.bpl_fetch_width();
         let vertical_diw_active = self.agnus.vertical_diw_active();
         let line_ccks = self.agnus.current_line_ccks();
+        if bitplane_dma_fetch_plane.is_none()
+            && self.denise.queue_tick(
+                phase,
+                serviced_bitplane.map(denise::BitplaneDmaInput::Serviced),
+                vertical_diw_active,
+                BlankingInputs::from_routed_level(false),
+                self.agnus.base_mut(),
+                &self.memory,
+                line_ccks,
+            )
+        {
+            return;
+        }
+        self.denise.settled_chip();
         let counter = self
             .denise
             .output_comparator_position_for(&self.agnus, phase);

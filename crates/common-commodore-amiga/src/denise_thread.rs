@@ -1,4 +1,4 @@
-//! Drawing Lisa's picture on a second thread.
+//! Drawing the picture on a second thread.
 //!
 //! For most of a field the machine only sends to the display chip: register
 //! writes, strobes, bitplane words and the passing of time. So at the start of
@@ -12,7 +12,7 @@
 
 use std::sync::mpsc::{Receiver, Sender, channel};
 
-use emu198x_commodore_denise_ocs::BlankingRegisters;
+use emu198x_commodore_denise_ocs::{BlankingRegisters, HorizontalBlanking};
 
 use crate::denise::{BitplaneDmaInput, Denise, LineInputs, PendingBitplaneDma};
 use crate::denise_chip::DeniseChip;
@@ -27,6 +27,43 @@ const LOANS_PER_FIELD: u32 = 8;
 
 const BPLCON3: u16 = 0x106;
 
+/// What a board's horizontal blanking depends on for one output tick, besides
+/// the chip itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BlankingInputs {
+    pub registers: BlankingRegisters,
+    /// Level Agnus routes to the display chip, on boards that wire it.
+    pub routed_level: bool,
+}
+
+impl BlankingInputs {
+    /// For a board whose [`BlankingRule`] uses no Agnus registers.
+    #[must_use]
+    pub const fn from_routed_level(routed_level: bool) -> Self {
+        Self {
+            registers: BlankingRegisters {
+                bplcon0: 0,
+                hbstrt: 0,
+                hbstop: 0,
+            },
+            routed_level,
+        }
+    }
+}
+
+impl From<BlankingRegisters> for BlankingInputs {
+    fn from(registers: BlankingRegisters) -> Self {
+        Self {
+            registers,
+            routed_level: false,
+        }
+    }
+}
+
+/// Advance a chip's blanking to one output tick, given its comparison position
+/// and which half of the colour clock it is.
+pub type BlankingRule<C> = fn(&mut C, u16, u8, BlankingInputs) -> HorizontalBlanking;
+
 /// A change to the concrete chip, with the sprite channel and data it takes.
 pub type ChipChange<C> = fn(&mut C, usize, u64);
 
@@ -38,7 +75,7 @@ enum Job<C> {
         ticks: u32,
         fetches: usize,
         line: LineInputs,
-        blanking: BlankingRegisters,
+        blanking: BlankingInputs,
     },
     Write(u16, u16),
     WriteBeforeOutput(u16, u16),
@@ -161,20 +198,16 @@ impl<C: DeniseChip + Send + 'static> Denise<C> {
 }
 
 impl<C: DeniseChip> Denise<C> {
+    /// Use a board's own rule for horizontal blanking on the drawing thread.
+    pub fn set_blanking_rule(&mut self, rule: BlankingRule<C>) {
+        self.blanking_rule = Some(rule);
+    }
+
     /// Let the chip be lent again, at the start of a run window.
     pub(crate) fn renew_loans(&mut self) {
         if let Some(thread) = &mut self.drawing.0 {
             thread.loans = LOANS_PER_FIELD;
         }
-    }
-
-    pub(crate) fn has_drawing_thread(&self) -> bool {
-        self.drawing.0.is_some()
-    }
-
-    /// The field in progress on the drawing thread, if it has the chip.
-    fn lent_for(&self) -> Option<u64> {
-        self.drawing.0.as_ref().and_then(|thread| thread.lent_for)
     }
 
     /// Get the chip back with everything drawn, if it was lent.
@@ -216,11 +249,9 @@ impl<C: DeniseChip> Denise<C> {
     }
 
     /// Whether the chip can be lent on this tick.
-    fn can_lend(&self, line: &LineInputs) -> bool {
-        self.drawing
-            .0
-            .as_ref()
-            .is_some_and(|thread| thread.loans > 0)
+    fn can_lend(&self, thread: &DrawingThread<C>, line: &LineInputs) -> bool {
+        self.ticks_may_wait()
+            && thread.loans > 0
             && line.dma_stages_started
             && self.prior_line_raster.is_none()
             && self.has_no_line_modulo()
@@ -230,20 +261,23 @@ impl<C: DeniseChip> Denise<C> {
     /// if need be. Returns false, leaving the tick to the caller, if the chip
     /// has to stay here.
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn queue_tick(
+    pub fn queue_tick(
         &mut self,
         phase: u8,
         fetch: Option<BitplaneDmaInput>,
         vertical_diw_active: bool,
-        blanking: BlankingRegisters,
+        blanking: BlankingInputs,
         agnus: &mut emu198x_commodore_agnus_ocs::Agnus,
         memory: &Memory,
         line_ccks: u16,
     ) -> bool {
+        let Some(thread) = &self.drawing.0 else {
+            return false;
+        };
         let line = LineInputs::new(agnus, vertical_diw_active, line_ccks);
-        match self.lent_for() {
+        match thread.lent_for {
             None => {
-                if !self.can_lend(&line) {
+                if !self.can_lend(thread, &line) {
                     return false;
                 }
                 self.catch_up();

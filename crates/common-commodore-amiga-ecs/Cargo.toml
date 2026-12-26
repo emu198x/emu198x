@@ -24,6 +24,7 @@ emu198x-commodore-amiga-autoconfig = "0.1.1"
 serde = { workspace = true }
 
 [dev-dependencies]
+postcard = { workspace = true }
 png = { workspace = true }
 zip = { workspace = true }
 
