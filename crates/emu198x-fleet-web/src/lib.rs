@@ -284,6 +284,14 @@ impl<R: FamilyRuntime + 'static, Q: SessionQueryProvider<R> + 'static> Host for 
                 .flush_tape_image()?
                 .ok_or_else(|| "Nothing has been saved to tape".into());
         }
+        #[cfg(any(feature = "msx", feature = "msx2"))]
+        if let Some(r) = runtime.downcast_ref::<emu198x_runtime_msx::MsxRuntime>()
+            && slot == "tape-1"
+        {
+            return r
+                .flush_tape_image()?
+                .ok_or_else(|| "Nothing has been saved to tape".into());
+        }
         #[cfg(feature = "acorn-bbc-micro")]
         if let Some(r) = runtime.downcast_ref::<emu198x_runtime_acorn_bbc_micro::BbcMicroRuntime>()
             && slot == "tape-1"
@@ -1144,5 +1152,20 @@ mod msx_board_catalogue_tests {
         }
         assert!(Fleet::new("msx", "sony-hb-f1").is_err());
         assert!(Fleet::new("msx2", "sony-hb-10p").is_err());
+    }
+
+    #[test]
+    fn a_blank_tape_goes_in_and_exports_only_once_something_is_saved() {
+        let mut fleet = Fleet::new("msx", "toshiba-hx-10").expect("board");
+        fleet
+            .firmware("msx1-bios", &vec![0x76; 32768])
+            .expect("BIOS");
+        fleet.blank_tape("tape-1").expect("before boot");
+        fleet.boot().expect("boot");
+        fleet.blank_tape("tape-1").expect("after boot");
+        assert_eq!(
+            fleet.export_media("tape-1"),
+            Err("Nothing has been saved to tape".to_owned())
+        );
     }
 }
