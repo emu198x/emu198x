@@ -1176,6 +1176,9 @@ pub trait AmigaDriver {
     /// left this CCK's cell free. Runs once per CCK, before Denise's output.
     fn service_c1_access(&mut self) {
         debug_assert_eq!(self.cck_phase(), C1_ACCESS_CCK_PHASE);
+        if !self.cpu_is_stock_c1_processor() {
+            return;
+        }
         let State::BusCycle {
             addr,
             fc,
@@ -1188,8 +1191,7 @@ pub trait AmigaDriver {
         else {
             return;
         };
-        if !self.cpu_is_stock_c1_processor()
-            || !matches!(self.cpu_base().bus_status, BusStatus::Wait)
+        if !matches!(self.cpu_base().bus_status, BusStatus::Wait)
             || self.c1_bus_sync().answer_pending()
         {
             return;
@@ -1224,6 +1226,26 @@ pub trait AmigaDriver {
     /// ignore it; asynchronous accelerator bridges use it to admit at most one
     /// non-local completion on the slower motherboard clock.
     fn service_cpu_bus_with_motherboard_slot(&mut self, motherboard_slot: bool) {
+        // Most edges find no cycle, or one that is not due an answer. Settle
+        // those before copying anything out of the CPU.
+        let cpu = self.cpu_base_mut();
+        let State::BusCycle { cycle_count, .. } = cpu.state else {
+            return;
+        };
+        // The shared compatibility cycle reaches its response point at
+        // cycle 2. Complete on the first eligible poll at or after that
+        // point and hold the result steady.
+        if cycle_count < 2 {
+            cpu.bus_status = BusStatus::Wait;
+            return;
+        }
+        if matches!(
+            cpu.bus_status,
+            BusStatus::Ready(_) | BusStatus::ReadySized { .. } | BusStatus::Error
+        ) {
+            return;
+        }
+
         // Snapshot the bus-cycle parameters out of the CPU state so we
         // can mutate self.memory and other chips without borrowing the
         // CPU mutably across helper boundaries.
@@ -1255,19 +1277,6 @@ pub trait AmigaDriver {
             return;
         };
 
-        // The shared compatibility cycle reaches its response point at
-        // cycle 2. Complete on the first eligible poll at or after that
-        // point and hold the result steady.
-        if cycle_count < 2 {
-            self.cpu_base_mut().bus_status = BusStatus::Wait;
-            return;
-        }
-        if matches!(
-            self.cpu_base().bus_status,
-            BusStatus::Ready(_) | BusStatus::ReadySized { .. } | BusStatus::Error
-        ) {
-            return;
-        }
         if self.c1_bus_sync().answer_pending() {
             // The access was made at the start of this CCK. Its answer comes
             // one tick later, so the cycle ends two clocks after the access
