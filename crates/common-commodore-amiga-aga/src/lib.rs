@@ -882,6 +882,12 @@ impl<C: Configuration> A1200Core<C> {
         self.denise.set_deferral(enabled);
     }
 
+    /// Let Lisa draw on a second thread while [`Self::set_display_deferral`]
+    /// is on, where the host has one to spare.
+    pub fn set_drawing_thread(&mut self, enabled: bool) {
+        self.denise.set_drawing_thread(enabled);
+    }
+
     /// Direct access to the underlying AGA Lisa chip — exposes
     /// BPLCON3 / BPLCON4 / palette_24 / sprite-width state that the
     /// generic `Denise` wrapper doesn't surface.
@@ -2312,7 +2318,7 @@ impl<C: Configuration> A1200Core<C> {
                 // open bus). KS 3.1 reads $1FC during init — without
                 // this case it gets $FFFF where it expects 0.
                 0x1FC => self.agnus.fmode,
-                0x180..=0x1BE => self.denise.ocs.read_color_register(offset),
+                0x180..=0x1BE => self.denise.settled_chip().read_color_register(offset),
                 0x0A0..=0x0DA => paula_decode::audio_register(offset)
                     .map(|(ch, f)| self.paula.read_audio(ch, f))
                     .unwrap_or(0xFFFF),
@@ -2776,11 +2782,17 @@ impl<C: Configuration> AmigaDriver for A1200Core<C> {
             let reg = 0x140 + (channel as u16) * 8 + if second_word { 2 } else { 0 };
             self.denise.write_word(reg, value as u16);
         } else if second_word {
-            self.denise.catch_up();
-            self.denise.ocs.write_sprite_datb_wide(channel, value);
+            self.denise.change_chip(
+                |lisa, channel, value| lisa.write_sprite_datb_wide(channel, value),
+                channel,
+                value,
+            );
         } else {
-            self.denise.catch_up();
-            self.denise.ocs.write_sprite_data_wide(channel, value);
+            self.denise.change_chip(
+                |lisa, channel, value| lisa.write_sprite_data_wide(channel, value),
+                channel,
+                value,
+            );
         }
     }
 
@@ -2808,11 +2820,17 @@ impl<C: Configuration> AmigaDriver for A1200Core<C> {
                 let reg = 0x140 + (channel as u16) * 8 + if second_word { 2 } else { 0 };
                 self.denise.write_word(reg, value as u16);
             } else if second_word {
-                self.denise.catch_up();
-                self.denise.ocs.write_sprite_datb_wide(channel, value);
+                self.denise.change_chip(
+                    |lisa, channel, value| lisa.write_sprite_datb_wide(channel, value),
+                    channel,
+                    value,
+                );
             } else {
-                self.denise.catch_up();
-                self.denise.ocs.write_sprite_data_wide(channel, value);
+                self.denise.change_chip(
+                    |lisa, channel, value| lisa.write_sprite_data_wide(channel, value),
+                    channel,
+                    value,
+                );
             }
         }
     }
@@ -2847,7 +2865,7 @@ impl<C: Configuration> AmigaDriver for A1200Core<C> {
                 return;
             }
         }
-        self.denise.catch_up();
+        self.denise.settled_chip();
         let width_words = self.agnus.bpl_fetch_width();
         self.denise.prepare_output_timing_strobe();
         let next_denise_position = self

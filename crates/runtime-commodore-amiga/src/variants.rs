@@ -2437,6 +2437,9 @@ impl<C: A1200Configuration> AmigaMachine for A1200Core<C> {
     }
 
     fn set_display_deferral(&mut self, enabled: bool) {
+        if enabled {
+            A1200Core::<C>::set_drawing_thread(self, true);
+        }
         A1200Core::<C>::set_display_deferral(self, enabled);
     }
 

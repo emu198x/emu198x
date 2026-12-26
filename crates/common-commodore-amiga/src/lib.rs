@@ -25,6 +25,7 @@ pub mod denise;
 pub mod denise_chip;
 pub mod denise_counter;
 mod denise_run;
+mod denise_thread;
 pub mod denise_window;
 pub mod driver;
 pub mod extra_joysticks;
