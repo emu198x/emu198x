@@ -17,7 +17,7 @@ use common_commodore_amiga::board::{
     PAL_SYSTEM_TICK_HZ, SizedBusResponse, SizedBusTransaction, SynchronizedMotherboardBridge,
     TICKS_PER_CCK, WatchingChipRamBus,
 };
-use common_commodore_amiga::denise_thread::BlankingInputs;
+use common_commodore_amiga::denise_thread::{BlankingInputs, BlankingRule};
 use common_commodore_amiga::driver::AmigaDriver;
 pub use common_commodore_amiga::{
     AMIGA_CPU_BOUNDARY_QUEUE_CAPACITY, AmigaInputDiagnosticSnapshot, AmigaMemoryWriteRecord,
@@ -1014,21 +1014,26 @@ impl<C: Configuration> OcsCore<C> {
         &self.copper
     }
 
-    /// Let Denise draw on a second thread, where the host has one to spare,
-    /// while nothing looks at the display.
+    /// Let Denise draw in runs while nothing looks at the display.
     ///
     /// Turn it off again before reading the framebuffer or Denise's state.
     pub fn set_display_deferral(&mut self, enabled: bool) {
-        self.denise.set_blanking_rule(|denise, counter, _, _| {
-            denise.advance_fixed_hblank(counter);
-            common_commodore_amiga::denise::HorizontalBlanking::from_level(
-                denise.fixed_hblank_active(),
-            )
+        self.denise.set_blanking_rule(BlankingRule {
+            advance: |denise, counter, _, _| {
+                denise.advance_fixed_hblank(counter);
+                common_commodore_amiga::denise::HorizontalBlanking::from_level(
+                    denise.fixed_hblank_active(),
+                )
+            },
+            steady: |_, _| true,
         });
-        if enabled {
-            self.denise.set_drawing_thread(true);
-        }
         self.denise.set_deferral(enabled);
+    }
+
+    /// Let Denise draw on a second thread while [`Self::set_display_deferral`]
+    /// is on, where the host has one to spare.
+    pub fn set_drawing_thread(&mut self, enabled: bool) {
+        self.denise.set_drawing_thread(enabled);
     }
 
     /// Read-only Denise access.
@@ -3009,7 +3014,7 @@ impl<C: Configuration> AmigaDriver for OcsCore<C> {
         let vertical_diw_active = self.agnus.vertical_diw_active();
         let line_ccks = self.agnus.current_line_ccks();
         if bitplane_dma_fetch_plane.is_none()
-            && self.denise.queue_tick(
+            && self.denise.defer_tick(
                 phase,
                 serviced_bitplane.map(denise::BitplaneDmaInput::Serviced),
                 vertical_diw_active,

@@ -1655,6 +1655,9 @@ impl<C: OcsConfiguration> AmigaMachine for OcsCore<C> {
     }
 
     fn set_display_deferral(&mut self, enabled: bool) {
+        if enabled {
+            OcsCore::<C>::set_drawing_thread(self, true);
+        }
         OcsCore::<C>::set_display_deferral(self, enabled);
     }
 
@@ -2035,6 +2038,9 @@ impl<C: EcsConfiguration> AmigaMachine for EcsCore<C> {
     }
 
     fn set_display_deferral(&mut self, enabled: bool) {
+        if enabled {
+            EcsCore::<C>::set_drawing_thread(self, true);
+        }
         EcsCore::<C>::set_display_deferral(self, enabled);
     }
 

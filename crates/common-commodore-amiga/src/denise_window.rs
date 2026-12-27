@@ -132,16 +132,18 @@ impl DeniseWindow {
         !self.pending.is_empty()
     }
 
-    /// How many lores positions from `position` come before the next edge.
+    /// How many lores positions from `position` come before the next edge or
+    /// the counter's wrap at 512, past which an earlier edge can match.
     #[must_use]
     pub fn ticks_until_edge(&self, position: u16, lisa: bool) -> usize {
         let (start, stop) = self.edges(lisa);
         [start / 4, stop / 4]
             .into_iter()
             .filter(|&edge| edge >= position)
+            .chain([512])
             .map(|edge| usize::from(edge - position))
             .min()
-            .unwrap_or(usize::MAX)
+            .unwrap_or(0)
     }
 
     /// Hold the window level through output ticks that meet no edge.
@@ -231,6 +233,18 @@ mod tests {
                 std::array::from_fn(|sample| sample < usize::from(fine))
             );
         }
+    }
+
+    #[test]
+    fn a_run_stops_at_the_counter_wrap_before_an_early_start() {
+        let mut window = settled(None, false);
+        window.queue_write(0x08E, 0x03, true, true, false);
+        for _ in 0..4 {
+            window.begin_output_tick();
+        }
+        assert_eq!(window.ticks_until_edge(0, false), 3);
+        assert_eq!(window.ticks_until_edge(4, false), 0x1A1 - 4);
+        assert_eq!(window.ticks_until_edge(509, false), 3);
     }
 
     #[test]
