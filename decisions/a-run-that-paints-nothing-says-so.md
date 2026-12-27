@@ -28,7 +28,7 @@ silently true for the rest.
 **Report a single-colour final frame as an observation, say when the
 picture last changed, and do not fail the run.**
 
-The check is machine-agnostic: decode each emitted frame to RGBA and ask
+The check is machine-agnostic: compare resolved RGBA values directly and ask
 whether every pixel is the same. It needs no per-machine knowledge and
 would have caught every case found so far.
 
