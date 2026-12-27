@@ -1,13 +1,12 @@
 //! A random display to compare two ways of drawing it, for the tests of every
-//! chipset. Include it beside a `Machine` type and a `start_drawing_thread`
-//! function.
+//! chipset. Include it beside a `Machine` type.
 
-use super::{Machine, start_drawing_thread};
+use super::Machine;
 
 const COPPER_LIST: u32 = 0x1_0000;
 const DISPLAY_DATA: u32 = 0x2_0000;
 
-pub struct Random(pub u64);
+struct Random(u64);
 
 impl Random {
     fn next(&mut self) -> u32 {
@@ -17,7 +16,7 @@ impl Random {
         (self.0 >> 24) as u32
     }
 
-    pub fn below(&mut self, limit: u32) -> u32 {
+    fn below(&mut self, limit: u32) -> u32 {
         self.next() % limit
     }
 
@@ -50,7 +49,7 @@ pub fn collision_reading_rom() -> Vec<u8> {
 }
 
 /// A register that shapes the display, and a value worth giving it.
-pub fn random_register(random: &mut Random) -> (u16, u16) {
+fn random_register(random: &mut Random) -> (u16, u16) {
     let sprite = random.below(8) as u16 * 8;
     match random.below(25) {
         0..=2 => {
@@ -152,7 +151,7 @@ fn machine_with_random_display(random: &mut Random, rom: Vec<u8>) -> Machine {
 
 /// Two machines in the same state. They can't be built separately: each takes
 /// its battery-backed clock's time from the host.
-pub fn matching_machines(seed: u64, rom: &[u8]) -> (Machine, Machine) {
+fn matching_machines(seed: u64, rom: &[u8]) -> (Machine, Machine) {
     let first = machine_with_random_display(&mut Random(seed), rom.to_vec());
     let mut second = Machine::new(rom.to_vec());
     second
@@ -175,7 +174,8 @@ pub fn thread_matches_every_tick(rom: &[u8], seed: u64) {
     let mut drew = false;
     let mut away = 0;
     for window in 0..12 {
-        start_drawing_thread(&mut threaded);
+        threaded.set_drawing_thread(true);
+        threaded.set_display_deferral(true);
         // Whole fields, and some that stop part of the way through.
         let limit = if window % 3 == 2 {
             1 + random.below(140_000)
@@ -220,4 +220,50 @@ pub fn thread_matches_every_tick(rom: &[u8], seed: u64) {
     }
     assert!(drew, "every display was blank");
     assert!(away > 0, "the drawing thread never had the chip");
+}
+
+/// One machine lets its display wait and the other draws every tick.
+pub fn waiting_matches_every_tick() {
+    let mut drawn_in_runs = 0;
+    let mut drew = false;
+    for seed in 1..=4_u64 {
+        let start = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        let (mut every_tick, mut waiting) = matching_machines(start, &collision_reading_rom());
+        let mut random = Random(!start);
+
+        let mut ticks = 0;
+        while ticks < 200_000 {
+            waiting.set_display_deferral(true);
+            let run = 1 + random.below(20_000);
+            for tick in 0..run {
+                every_tick.tick();
+                waiting.tick();
+                if tick % 911 == 0 {
+                    let (register, value) = random_register(&mut random);
+                    every_tick.poke_word(0xDF_F000 + u32::from(register), value);
+                    waiting.poke_word(0xDF_F000 + u32::from(register), value);
+                }
+            }
+            ticks += run;
+            drawn_in_runs +=
+                u32::from(waiting.denise().framebuffer() != every_tick.denise().framebuffer());
+            waiting.set_display_deferral(false);
+
+            let picture = every_tick.denise().framebuffer();
+            drew |= picture.iter().any(|&pixel| pixel != picture[0]);
+            assert!(
+                waiting.denise().framebuffer() == every_tick.denise().framebuffer(),
+                "picture after {ticks} ticks from seed {seed}"
+            );
+            assert!(
+                postcard::to_allocvec(&waiting.snapshot_state()).expect("the state should encode")
+                    == postcard::to_allocvec(&every_tick.snapshot_state())
+                        .expect("the state should encode"),
+                "state after {ticks} ticks from seed {seed}"
+            );
+        }
+    }
+    assert!(drew, "every display was blank");
+    // Otherwise the two machines took the same path and this proves nothing.
+    assert!(drawn_in_runs > 0, "no pixels ever waited");
 }

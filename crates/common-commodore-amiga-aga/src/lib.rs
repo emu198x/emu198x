@@ -2857,7 +2857,7 @@ impl<C: Configuration> AmigaDriver for A1200Core<C> {
                 phase,
                 serviced_bitplane.map(denise::BitplaneDmaInput::Serviced),
                 vertical_diw_active,
-                blanking,
+                blanking.into(),
                 &mut self.agnus,
                 &self.memory,
                 line_ccks,

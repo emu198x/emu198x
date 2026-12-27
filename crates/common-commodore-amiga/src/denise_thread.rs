@@ -60,9 +60,24 @@ impl From<BlankingRegisters> for BlankingInputs {
     }
 }
 
-/// Advance a chip's blanking to one output tick, given its comparison position
-/// and which half of the colour clock it is.
-pub type BlankingRule<C> = fn(&mut C, u16, u8, BlankingInputs) -> HorizontalBlanking;
+/// How a board works out horizontal blanking when its chip can't from the
+/// registers alone.
+pub struct BlankingRule<C> {
+    /// Advance the chip to one output tick, given its comparison position and
+    /// which half of the colour clock it is.
+    pub advance: fn(&mut C, u16, u8, BlankingInputs) -> HorizontalBlanking,
+    /// Whether [`DeniseChip::output_steady_pixels`] can do that for the ticks
+    /// ahead, while these inputs hold.
+    pub steady: fn(&C, BlankingInputs) -> bool,
+}
+
+impl<C> Clone for BlankingRule<C> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<C> Copy for BlankingRule<C> {}
 
 /// A change to the concrete chip, with the sprite channel and data it takes.
 pub type ChipChange<C> = fn(&mut C, usize, u64);
@@ -198,7 +213,7 @@ impl<C: DeniseChip + Send + 'static> Denise<C> {
 }
 
 impl<C: DeniseChip> Denise<C> {
-    /// Use a board's own rule for horizontal blanking on the drawing thread.
+    /// Use a board's own rule for horizontal blanking when drawing late.
     pub fn set_blanking_rule(&mut self, rule: BlankingRule<C>) {
         self.blanking_rule = Some(rule);
     }

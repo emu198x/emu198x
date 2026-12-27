@@ -11,7 +11,7 @@ use std::collections::VecDeque;
 use common_commodore_amiga::board::{
     BusResponse, BusTransaction, TICKS_PER_CCK, WatchingChipRamBus,
 };
-use common_commodore_amiga::denise_thread::BlankingInputs;
+use common_commodore_amiga::denise_thread::{BlankingInputs, BlankingRule};
 use common_commodore_amiga::driver::{AmigaDriver, CpuBoundary};
 pub use common_commodore_amiga::{
     AMIGA_CPU_BOUNDARY_QUEUE_CAPACITY, AmigaInputDiagnosticSnapshot, AmigaMemoryWriteRecord,
@@ -840,19 +840,27 @@ impl<C: Configuration> EcsCore<C> {
         &self.copper
     }
 
-    /// Let Super Denise draw on a second thread, where the host has one to spare,
-    /// while nothing looks at the display.
+    /// Let Super Denise draw in runs while nothing looks at the display.
     ///
     /// Turn it off again before reading the framebuffer or Denise's state.
     pub fn set_display_deferral(&mut self, enabled: bool) {
-        self.denise.set_blanking_rule(|denise, _, phase, inputs| {
-            denise.advance_csync_blanking(phase, inputs.routed_level);
-            denise::HorizontalBlanking::from_level(denise.programmed_hblank_active())
+        self.denise.set_blanking_rule(BlankingRule {
+            advance: |denise, _, phase, inputs| {
+                denise.advance_csync_blanking(phase, inputs.routed_level);
+                denise::HorizontalBlanking::from_level(denise.programmed_hblank_active())
+            },
+            steady: |denise, inputs| {
+                denise.csync_blanking_settled()
+                    && denise.csync_blanking().output_level == inputs.routed_level
+            },
         });
-        if enabled {
-            self.denise.set_drawing_thread(true);
-        }
         self.denise.set_deferral(enabled);
+    }
+
+    /// Let Super Denise draw on a second thread while [`Self::set_display_deferral`]
+    /// is on, where the host has one to spare.
+    pub fn set_drawing_thread(&mut self, enabled: bool) {
+        self.denise.set_drawing_thread(enabled);
     }
 
     /// Read-only Denise access.
@@ -2749,7 +2757,7 @@ impl<C: Configuration> AmigaDriver for EcsCore<C> {
         let routed_blanking =
             self.agnus.programmed_hblank_routed_active() && self.agnus.blanken_enabled();
         if bitplane_dma_fetch_plane.is_none()
-            && self.denise.queue_tick(
+            && self.denise.defer_tick(
                 phase,
                 serviced_bitplane.map(denise::BitplaneDmaInput::Serviced),
                 vertical_diw_active,
