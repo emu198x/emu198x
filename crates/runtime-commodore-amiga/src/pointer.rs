@@ -6,8 +6,9 @@
 //! display does. A host front end uses the position to keep the guest's
 //! pointer under its own cursor.
 
-use crate::AmigaRuntimeKind;
 use crate::live_access::AmigaLiveAccess;
+use crate::variants::AmigaMachine;
+use crate::{AmigaRuntime, AmigaRuntimeKind};
 
 /// First beam colour clock the framebuffer shows, as Denise's viewport sets it.
 const FIRST_VISIBLE_CCK: f64 = 0x2C as f64;
@@ -41,6 +42,10 @@ pub(crate) fn sprite_framebuffer_position(
     (lores_x * samples_per_lores, y)
 }
 
+fn framebuffer_width<M: AmigaMachine>(_: &AmigaRuntime<M>) -> u32 {
+    M::CHIPSET_FB_WIDTH
+}
+
 impl AmigaRuntimeKind {
     /// Where the guest's mouse pointer — hardware sprite 0 — was last drawn,
     /// in framebuffer pixels, or `None` when no pointer is on screen.
@@ -50,76 +55,90 @@ impl AmigaRuntimeKind {
     /// for itself.
     #[must_use]
     pub fn mouse_pointer(&self) -> Option<(f64, f64)> {
-        let (snapshot, frame, seen) = match self {
+        let (snapshot, frame, seen, width) = match self {
             Self::A1000Pal(rt) => (
                 rt.machine().denise_diagnostic_snapshot(),
                 rt.frame_count(),
                 &rt.pointer_seen,
+                framebuffer_width(rt),
             ),
             Self::A1000Ntsc(rt) => (
                 rt.machine().denise_diagnostic_snapshot(),
                 rt.frame_count(),
                 &rt.pointer_seen,
+                framebuffer_width(rt),
             ),
             Self::A500Rev5Pal(rt) => (
                 rt.machine().denise_diagnostic_snapshot(),
                 rt.frame_count(),
                 &rt.pointer_seen,
+                framebuffer_width(rt),
             ),
             Self::A500Rev5Ntsc(rt) => (
                 rt.machine().denise_diagnostic_snapshot(),
                 rt.frame_count(),
                 &rt.pointer_seen,
+                framebuffer_width(rt),
             ),
             Self::A500Rev6APal(rt) => (
                 rt.machine().denise_diagnostic_snapshot(),
                 rt.frame_count(),
                 &rt.pointer_seen,
+                framebuffer_width(rt),
             ),
             Self::A500Rev6ANtsc(rt) => (
                 rt.machine().denise_diagnostic_snapshot(),
                 rt.frame_count(),
                 &rt.pointer_seen,
+                framebuffer_width(rt),
             ),
             Self::A2000CrRev6Pal(rt) => (
                 rt.machine().denise_diagnostic_snapshot(),
                 rt.frame_count(),
                 &rt.pointer_seen,
+                framebuffer_width(rt),
             ),
             Self::A2000CrRev6Ntsc(rt) => (
                 rt.machine().denise_diagnostic_snapshot(),
                 rt.frame_count(),
                 &rt.pointer_seen,
+                framebuffer_width(rt),
             ),
             Self::A500PlusPal(rt) => (
                 rt.machine().denise_diagnostic_snapshot(),
                 rt.frame_count(),
                 &rt.pointer_seen,
+                framebuffer_width(rt),
             ),
             Self::A500PlusNtsc(rt) => (
                 rt.machine().denise_diagnostic_snapshot(),
                 rt.frame_count(),
                 &rt.pointer_seen,
+                framebuffer_width(rt),
             ),
             Self::A600Pal(rt) => (
                 rt.machine().denise_diagnostic_snapshot(),
                 rt.frame_count(),
                 &rt.pointer_seen,
+                framebuffer_width(rt),
             ),
             Self::A600Ntsc(rt) => (
                 rt.machine().denise_diagnostic_snapshot(),
                 rt.frame_count(),
                 &rt.pointer_seen,
+                framebuffer_width(rt),
             ),
             Self::AgaPal(rt) => (
                 rt.machine().denise_diagnostic_snapshot(),
                 rt.frame_count(),
                 &rt.pointer_seen,
+                framebuffer_width(rt),
             ),
             Self::AgaNtsc(rt) => (
                 rt.machine().denise_diagnostic_snapshot(),
                 rt.frame_count(),
                 &rt.pointer_seen,
+                framebuffer_width(rt),
             ),
         };
         let sprite = snapshot.sprites[0];
@@ -135,7 +154,7 @@ impl AmigaRuntimeKind {
         Some(sprite_framebuffer_position(
             sprite.last_shown_position,
             sprite.last_shown_control,
-            snapshot.raster_width,
+            width,
         ))
     }
 }
@@ -177,5 +196,61 @@ mod tests {
     fn a_superhires_framebuffer_doubles_the_horizontal_scale() {
         let pos = (99 << 8) | (156 >> 1);
         assert_eq!(sprite_framebuffer_position(pos, 0, 1536).0, 276.0);
+    }
+
+    #[test]
+    fn the_reported_pointer_is_where_the_picture_shows_it() {
+        const RED: u32 = 0xFFFF_0000;
+        for model in [crate::Model::A500OcsPal, crate::Model::A1200AgaPal] {
+            let mut runtime = AmigaRuntimeKind::blank(model);
+            // One blank bitplane, so that sprites show, and a red sprite 0
+            // armed by hand at HSTART 156. It then shows on every line.
+            let registers = [
+                (0x08E, 0x2C81),
+                (0x090, 0x2CC1),
+                (0x092, 0x0038),
+                (0x094, 0x00D0),
+                (0x100, 0x1200),
+                (0x0E0, 0x0001),
+                (0x0E2, 0x0000),
+                (0x096, 0x8300),
+                (0x1A2, 0x0F00),
+                (0x140, (99 << 8) | (156 >> 1)),
+                (0x142, 115 << 8),
+                (0x146, 0x0000),
+                (0x144, 0x8000),
+            ];
+            let frame = |runtime: &mut AmigaRuntimeKind| match runtime {
+                AmigaRuntimeKind::A500Rev5Pal(rt) => frame_with(rt, &registers),
+                AmigaRuntimeKind::AgaPal(rt) => frame_with(rt, &registers),
+                _ => unreachable!("the two models under test"),
+            };
+            frame(&mut runtime);
+            let (pixels, width) = frame(&mut runtime);
+            let shown = pixels
+                .iter()
+                .position(|&pixel| pixel == RED)
+                .expect("the sprite is in the picture");
+            let (x, _) = runtime.mouse_pointer().expect("sprite 0 is on screen");
+            assert_eq!(x, (shown % width) as f64, "{model:?}");
+        }
+    }
+
+    fn frame_with<M: AmigaMachine + AmigaLiveAccess>(
+        runtime: &mut AmigaRuntime<M>,
+        registers: &[(u32, u16)],
+    ) -> (Vec<u32>, usize) {
+        for &(register, value) in registers {
+            runtime
+                .machine_mut()
+                .poke_word(0x00DF_F000 + register, value);
+        }
+        for _ in 0..142_102 {
+            runtime.tick_traced();
+        }
+        (
+            runtime.machine().chipset_framebuffer().to_vec(),
+            M::CHIPSET_FB_WIDTH as usize,
+        )
     }
 }
