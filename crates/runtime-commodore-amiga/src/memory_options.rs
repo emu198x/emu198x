@@ -25,8 +25,10 @@
 //! - **A GVP A530 holds its own fast RAM:** 1, 2, 4 or 8 MiB (*A530 Turbo User's
 //!   Guide*, 1992).
 //!
-//! Except on the A530, fast RAM is modelled as a 16-bit Zorro II board. An
-//! A1200's CPU slot took faster 32-bit RAM, which is not modelled yet.
+//! Fast RAM is a 16-bit Zorro II board, except on two models. The A530 has its
+//! own 32-bit RAM. An A1200's goes in its CPU slot, which is also 32 bits wide.
+//! Commodore gave that slot 4 MiB, and 4 MiB of 16-bit RAM to the PCMCIA slot;
+//! here the CPU slot takes all 8 MiB.
 
 use gvp_a530::{A530Config, A530RamSize};
 

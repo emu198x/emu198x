@@ -2375,11 +2375,40 @@ impl<C: Configuration> A1200Core<C> {
         }
     }
 
+    /// A1200 fast RAM is 32 bits wide.
+    ///
+    /// The A1200 has no Zorro slots. "Up to 4 MB of 32-bit Fast RAM can be
+    /// added using the CPU slot" (Commodore, *A1200 User's Guide*, 1992). The
+    /// bytes never cross the chip bus, so its last value stays.
+    fn dispatch_sized_fast_ram(&mut self, tx: &SizedBusTransaction) -> Option<SizedBusResponse> {
+        let port = DataPortSize::Long;
+        let board = self.autoconfig.as_mut()?;
+        board.read_ram_byte(tx.addr)?;
+        let transferred = dynamic_transfer_bytes(tx.remaining, tx.addr, port);
+
+        let data = if tx.is_read {
+            let mut value = 0u32;
+            for offset in 0..u32::from(transferred) {
+                value = (value << 8) | u32::from(board.read_ram_byte(tx.addr + offset)?);
+            }
+            place_dynamic_read_data(value, transferred, tx.addr, port)
+        } else {
+            let value = extract_dynamic_bus_data(tx.data, transferred, tx.addr, port);
+            for offset in 0..transferred {
+                let shift = u32::from(transferred - offset - 1) * 8;
+                board.write_ram_byte(tx.addr + u32::from(offset), (value >> shift) as u8);
+            }
+            0
+        };
+
+        Some(SizedBusResponse { data, port })
+    }
+
     /// A1200 chip RAM is connected through Alice's 32-bit data path.
     ///
-    /// This is the only dynamic-sized region enabled initially. OVL reads
-    /// continue through the ROM compatibility path, and MMIO remains legacy
-    /// until each device's lanes and external response width are pinned down.
+    /// OVL reads continue through the ROM compatibility path, and MMIO
+    /// remains legacy until each device's lanes and external response width
+    /// are pinned down.
     fn dispatch_sized_chip_ram(&mut self, tx: &SizedBusTransaction) -> Option<SizedBusResponse> {
         let is_chip_ram = tx.addr < 0x0020_0000 && (!tx.is_read || !self.memory.overlay());
         if !is_chip_ram {
@@ -3027,6 +3056,7 @@ impl<C: Configuration> AmigaDriver for A1200Core<C> {
 
     fn dispatch_sized_bus(&mut self, tx: &SizedBusTransaction) -> Option<SizedBusResponse> {
         self.dispatch_sized_chip_ram(tx)
+            .or_else(|| self.dispatch_sized_fast_ram(tx))
     }
 }
 
@@ -4188,6 +4218,57 @@ mod bus_plan_dispatch_tests {
             amiga.debug_watch_writes, first_watch_writes,
             "a held response must not duplicate diagnostic side effects"
         );
+    }
+
+    #[test]
+    fn fast_ram_moves_a_long_word_in_one_phase() {
+        const BASE: u32 = 0x0020_0000;
+        const VALUE: u32 = 0x1234_5678;
+        let transfer = |addr, is_read, data| SizedBusTransaction {
+            addr,
+            is_read,
+            remaining: TransferSize::Long,
+            data,
+        };
+
+        let mut amiga = AmigaA1200::with_ram_config(
+            vec![0; 512 * 1024],
+            RamConfig {
+                chip_kb: 2048,
+                slow_kb: 0,
+                fast_kb: 1024,
+            },
+        );
+        let read = transfer(BASE, true, 0);
+        assert!(
+            amiga.dispatch_sized_bus(&read).is_none(),
+            "a board without an address does not answer"
+        );
+        amiga.poke_word(AUTOCONFIG_BASE + 0x4A, 0x0000);
+        amiga.poke_word(AUTOCONFIG_BASE + 0x48, 0x2000);
+
+        let write = transfer(BASE, false, VALUE);
+        let answer = amiga.dispatch_sized_bus(&write).expect("fast RAM answers");
+        assert_eq!(answer.port, DataPortSize::Long);
+        let answer = amiga.dispatch_sized_bus(&read).expect("fast RAM answers");
+        assert_eq!((answer.data, answer.port), (VALUE, DataPortSize::Long));
+        assert_eq!(amiga.autoconfig_fast_ram_read_word(BASE), Some(0x1234));
+        assert_eq!(amiga.autoconfig_fast_ram_read_word(BASE + 2), Some(0x5678));
+
+        // From an odd address, a phase takes only the three bytes that are
+        // left in the long word.
+        let write = transfer(
+            BASE + 5,
+            false,
+            dynamic_write_data(VALUE, TransferSize::Long, 1),
+        );
+        amiga.dispatch_sized_bus(&write).expect("fast RAM answers");
+        assert_eq!(amiga.autoconfig_fast_ram_read_word(BASE + 4), Some(0x0012));
+        assert_eq!(amiga.autoconfig_fast_ram_read_word(BASE + 6), Some(0x3456));
+        assert_eq!(amiga.autoconfig_fast_ram_read_byte(BASE + 8), Some(0));
+
+        let after = transfer(BASE + 1024 * 1024, true, 0);
+        assert!(amiga.dispatch_sized_bus(&after).is_none(), "past the board");
     }
 
     #[test]
