@@ -206,8 +206,11 @@ fn continuation(runtime: &mut AmigaRuntimeKind) -> Vec<u8> {
     ];
     assert_eq!(runtime.read_word(0x1202), 0, "guest saw released joystick");
     assert_ne!(runtime.read_word(0x00BF_E001) & 0x40, 0, "released mouse");
-    postcard::to_allocvec(&(fields, digest(&runtime.snapshot().expect("final v66 save"))))
-        .expect("native observations")
+    postcard::to_allocvec(&(
+        fields,
+        digest(&runtime.snapshot_in_v78_layout().expect("final save")),
+    ))
+    .expect("native observations")
 }
 fn diagnose(name: &str, actual: &[u8], expected: &[u8]) {
     let (a, final_a): (Vec<Field>, [u8; 32]) =
@@ -350,7 +353,7 @@ fn verify_original_continuations(debug_cut: bool) {
             );
             legacy_v66::assert_migrated_save(
                 &original,
-                &restored.snapshot().expect("reencoded v67"),
+                &restored.snapshot_in_v78_layout().expect("reencoded v78"),
                 rtc_added,
             );
             let actual = continuation(&mut restored);
@@ -365,7 +368,9 @@ fn verify_original_continuations(debug_cut: bool) {
                 original_hash,
                 "original complete final state hash"
             );
-            let current_final = restored.snapshot().expect("current final envelope");
+            let current_final = restored
+                .snapshot_in_v78_layout()
+                .expect("current final envelope");
             assert_eq!(digest(&current_final), actual_hash);
             let expected = refrozen.expected(&name, &expected, &actual, |expected, refrozen| {
                 let (expected_fields, expected_hash): (Vec<Field>, [u8; 32]) =

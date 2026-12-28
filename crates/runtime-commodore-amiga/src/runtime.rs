@@ -132,6 +132,13 @@ impl<M: AmigaMachine> AmigaRuntime<M> {
         snapshot::encode_in_v68_layout(self)
     }
 
+    /// This runtime's save as Emu198x wrote it before version 81, which holds
+    /// Denise's unused raster framebuffer. Tests compare it with frozen saves.
+    #[doc(hidden)]
+    pub fn snapshot_in_v78_layout(&self) -> Result<Vec<u8>, MachineError> {
+        snapshot::encode_in_v78_layout(self)
+    }
+
     // The host descriptor and emitted signal describe the same native samples.
     fn output_pixel_clock_hz(&self) -> f64 {
         self.tick_hz as f64 * 2.0 * f64::from(M::CHIPSET_FB_WIDTH) / f64::from(DISPLAY_WIDTH)

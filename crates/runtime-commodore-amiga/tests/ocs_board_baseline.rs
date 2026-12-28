@@ -268,8 +268,11 @@ fn continuation(runtime: &mut AmigaRuntimeKind) -> Vec<u8> {
     ];
     assert_eq!(runtime.read_word(0x1202), 0, "guest saw released joystick");
     assert_ne!(runtime.read_word(0x00BF_E001) & 0x40, 0, "released mouse");
-    postcard::to_allocvec(&(fields, digest(&runtime.snapshot().expect("final v67 save"))))
-        .expect("native observations")
+    postcard::to_allocvec(&(
+        fields,
+        digest(&runtime.snapshot_in_v78_layout().expect("final save")),
+    ))
+    .expect("native observations")
 }
 fn diagnose(name: &str, actual: &[u8], expected: &[u8]) {
     let (a, final_a): (Vec<Field>, [u8; 32]) =
@@ -424,7 +427,7 @@ fn original_v67_native_and_boot_phase_continuations_remain_exact() {
                     let rtc_added = matches!(model, Model::A2000OcsPal | Model::A2000OcsNtsc);
                     legacy_v67::assert_migrated_save(
                         &original,
-                        &restored.snapshot().expect("reencoded v68"),
+                        &restored.snapshot_in_v78_layout().expect("reencoded v78"),
                         rtc_added,
                     );
                     assert_eq!(
@@ -435,7 +438,9 @@ fn original_v67_native_and_boot_phase_continuations_remain_exact() {
                     let (original_fields, original_final_hash): (Vec<Field>, [u8; 32]) =
                         postcard::from_bytes(&original_output).expect("original packets");
                     assert_eq!(digest(&final_state), original_final_hash);
-                    let current_final = restored.snapshot().expect("complete resumed save");
+                    let current_final = restored
+                        .snapshot_in_v78_layout()
+                        .expect("complete resumed save");
                     let (actual_fields, actual_hash): (Vec<Field>, [u8; 32]) =
                         postcard::from_bytes(&actual).expect("current packets");
                     assert_eq!(digest(&current_final), actual_hash);

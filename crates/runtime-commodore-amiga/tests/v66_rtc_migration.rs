@@ -7,7 +7,7 @@ fn already_valid_v66_payloads_restore_for_every_existing_profile() {
     for model in Model::VARIANTS {
         let source = AmigaRuntimeKind::blank(model);
         let current = source.snapshot().expect("v72 state");
-        assert_eq!(current[0], 78);
+        assert_eq!(current[0], 81);
         let mut old = source.snapshot_in_v68_layout().expect("v68 layout");
         old[0] = 66;
         let mut restored = AmigaRuntimeKind::blank(model);
@@ -15,6 +15,19 @@ fn already_valid_v66_payloads_restore_for_every_existing_profile() {
         assert!(
             restored.snapshot().expect("resaved v72") == current,
             "{model:?}: every payload byte"
+        );
+
+        let v78 = source.snapshot_in_v78_layout().expect("v78 layout");
+        assert_eq!(v78[0], 78);
+        let mut restored = AmigaRuntimeKind::blank(model);
+        restored.restore(&v78).expect("v78 reader");
+        assert!(
+            restored.snapshot().expect("resaved v78") == current,
+            "{model:?}: every byte of a v78 save"
+        );
+        assert!(
+            v78.len() - current.len() > 5_600_000,
+            "{model:?}: no raster"
         );
     }
 }

@@ -338,7 +338,7 @@ fn verify_original_continuations(debug_cut: bool) {
             );
             legacy_v66::assert_migrated_save(
                 &original,
-                &restored.snapshot().expect("reencoded v68"),
+                &restored.snapshot_in_v78_layout().expect("reencoded v78"),
                 false,
             );
             let actual = continuation(&mut restored);

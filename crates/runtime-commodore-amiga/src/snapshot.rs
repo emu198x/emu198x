@@ -89,7 +89,11 @@ use motorola_68000::interrupt_sample::InterruptLevelHistory;
 // Version 80 appends the IDE state, if any, then the joysticks beyond control
 // port 2. We write it only when a joystick in control port 1 has a switch
 // held, or the four-player adapter is fitted.
-const SNAPSHOT_VERSION: u32 = 80;
+// Version 81 drops Denise's raster framebuffer, which nothing drew to, from the
+// body: about 5.7 MB of black. It always carries the version-80 tail.
+const SNAPSHOT_VERSION: u32 = 81;
+/// The version that first appended the joysticks beyond control port 2.
+const JOYSTICK_TAIL: u32 = 80;
 const IDE_TAIL: u32 = 79;
 const INTERRUPT_HISTORY_TAIL: u32 = 78;
 /// The version that first appended the display gate delay.
@@ -179,9 +183,16 @@ fn interrupt_history_parts(history: InterruptLevelHistory) -> (u32, u8) {
     (history.levels(), history.lookback())
 }
 
-/// Run `f` with the machine payload in its version-68 layout, which leaves
-/// out everything the tail carries.
+/// Run `f` with the machine payload in the layout versions 68 to 80 used.
 fn in_body_layout<R>(f: impl FnOnce() -> R) -> R {
+    emu198x_commodore_denise_ocs::snapshot_layout::with_layout_before_raster_removal(|| {
+        in_lean_layout(f)
+    })
+}
+
+/// Run `f` with the machine payload in its current layout, which leaves out
+/// everything the tail carries.
+fn in_lean_layout<R>(f: impl FnOnce() -> R) -> R {
     let _c1 = EnvelopeCarriesC1Sync::enter();
     motorola_68000::snapshot_layout::with_layout_before_prefetch_latch(|| {
         common_commodore_amiga::paula_ipl::with_layout_before_paula_ipl_stage(|| {
@@ -228,6 +239,21 @@ fn validate_hdf_profile(model: Model, ide: &GayleIdeState) -> Result<(), Machine
 /// Encode a runtime as postcard bytes. Caller-side error type is
 /// [`MachineError::InvalidSnapshot`] with the postcard reason.
 pub(crate) fn encode<M: AmigaMachine>(runtime: &AmigaRuntime<M>) -> Result<Vec<u8>, MachineError> {
+    encode_as(runtime, false)
+}
+
+/// Encode a runtime as Emu198x did before version 81: as version 78, 79 or 80,
+/// by what it has fitted. Only tests use it, to compare with frozen saves.
+pub(crate) fn encode_in_v78_layout<M: AmigaMachine>(
+    runtime: &AmigaRuntime<M>,
+) -> Result<Vec<u8>, MachineError> {
+    encode_as(runtime, true)
+}
+
+fn encode_as<M: AmigaMachine>(
+    runtime: &AmigaRuntime<M>,
+    before_v81: bool,
+) -> Result<Vec<u8>, MachineError> {
     let ide = runtime.machine().ide_snapshot();
     let joysticks = runtime.machine().extra_joysticks();
     if let Some(ide) = &ide {
@@ -239,8 +265,10 @@ pub(crate) fn encode<M: AmigaMachine>(runtime: &AmigaRuntime<M>) -> Result<Vec<u
         (floppy_bytes[unit], floppy_writable[unit]) = runtime.floppy_media(unit);
     }
     let envelope = SnapshotEnvelopeV68::<M> {
-        version: if joysticks != ExtraJoysticks::default() {
+        version: if !before_v81 {
             SNAPSHOT_VERSION
+        } else if joysticks != ExtraJoysticks::default() {
+            JOYSTICK_TAIL
         } else if ide.is_some() {
             IDE_TAIL
         } else {
@@ -269,7 +297,7 @@ pub(crate) fn encode<M: AmigaMachine>(runtime: &AmigaRuntime<M>) -> Result<Vec<u
     let copper_pending_jump = M::snapshot_copper_pending_jump(&envelope.machine);
     let b_shift = BShiftTail::from_latch(M::snapshot_blitter_b_shift_latch(&envelope.machine));
     let sprite_enable = M::snapshot_sprite_enable_history(&envelope.machine);
-    in_body_layout(|| {
+    let write = || {
         let bytes = postcard::to_allocvec(&(
             &envelope,
             tail,
@@ -281,14 +309,19 @@ pub(crate) fn encode<M: AmigaMachine>(runtime: &AmigaRuntime<M>) -> Result<Vec<u
             M::snapshot_display_gate_delay(&envelope.machine),
             interrupt_history_parts(M::snapshot_interrupt_level_history(&envelope.machine)),
         ))?;
-        if envelope.version == SNAPSHOT_VERSION {
+        if envelope.version >= JOYSTICK_TAIL {
             return postcard::to_extend(&(ide, joysticks), bytes);
         }
         match ide {
             Some(ide) => postcard::to_extend(&ide, bytes),
             None => Ok(bytes),
         }
-    })
+    };
+    if before_v81 {
+        in_body_layout(write)
+    } else {
+        in_lean_layout(write)
+    }
     .map_err(|reason| MachineError::InvalidSnapshot {
         reason: reason.to_string(),
     })
@@ -302,7 +335,7 @@ pub(crate) fn encode_in_v68_layout<M: AmigaMachine>(
 ) -> Result<Vec<u8>, MachineError> {
     let bytes = encode(runtime)?;
     let (envelope, _) =
-        in_body_layout(|| postcard::from_bytes::<(SnapshotEnvelopeV68<M>, EnvelopeTail)>(&bytes))
+        in_lean_layout(|| postcard::from_bytes::<(SnapshotEnvelopeV68<M>, EnvelopeTail)>(&bytes))
             .map_err(|reason| MachineError::InvalidSnapshot {
             reason: reason.to_string(),
         })?;
@@ -350,50 +383,12 @@ pub(crate) fn decode<M: AmigaMachine>(
     let mut interrupt_history = None;
     let mut ide = None;
     let mut joysticks = ExtraJoysticks::default();
-    let (mut envelope, tail, ersy_beam_readback, copper_pending_jump, b_shift) =
-        in_body_layout(|| match version {
-            SNAPSHOT_VERSION | IDE_TAIL | INTERRUPT_HISTORY_TAIL => {
-                let (
-                    (envelope, tail, readback, jump, b_shift, history, interrupt, delay, levels),
-                    rest,
-                ) = postcard::take_from_bytes::<(
-                    SnapshotEnvelopeV68<M>,
-                    EnvelopeTail,
-                    Option<[u16; 2]>,
-                    Option<u8>,
-                    BShiftTail,
-                    [bool; 2],
-                    BlitterInterruptStage,
-                    u8,
-                    (u32, u8),
-                )>(bytes)?;
-                let trailing = match version {
-                    SNAPSHOT_VERSION => {
-                        let ((state, extra), trailing) = postcard::take_from_bytes::<(
-                            Option<GayleIdeState>,
-                            ExtraJoysticks,
-                        )>(rest)?;
-                        ide = state;
-                        joysticks = extra;
-                        trailing
-                    }
-                    IDE_TAIL => {
-                        let (state, trailing) = postcard::take_from_bytes::<GayleIdeState>(rest)?;
-                        ide = Some(state);
-                        trailing
-                    }
-                    _ => &[],
-                };
-                if !trailing.is_empty() {
-                    return Err(postcard::Error::DeserializeBadEncoding);
-                }
-                sprite_enable = Some(history);
-                blitter_interrupt = interrupt;
-                display_gate_delay = Some(delay);
-                interrupt_history = Some(levels);
-                Ok((envelope, tail, readback, jump, b_shift))
-            }
-            DISPLAY_GATE_TAIL => postcard::from_bytes::<(
+    let read = || match version {
+        SNAPSHOT_VERSION | JOYSTICK_TAIL | IDE_TAIL | INTERRUPT_HISTORY_TAIL => {
+            let (
+                (envelope, tail, readback, jump, b_shift, history, interrupt, delay, levels),
+                rest,
+            ) = postcard::take_from_bytes::<(
                 SnapshotEnvelopeV68<M>,
                 EnvelopeTail,
                 Option<[u16; 2]>,
@@ -402,103 +397,144 @@ pub(crate) fn decode<M: AmigaMachine>(
                 [bool; 2],
                 BlitterInterruptStage,
                 u8,
-            )>(bytes)
-            .map(
-                |(envelope, tail, readback, jump, b_shift, history, interrupt, delay)| {
-                    sprite_enable = Some(history);
-                    blitter_interrupt = interrupt;
-                    display_gate_delay = Some(delay);
-                    (envelope, tail, readback, jump, b_shift)
-                },
-            ),
-            BLITTER_INTERRUPT_TAIL => postcard::from_bytes::<(
-                SnapshotEnvelopeV68<M>,
-                EnvelopeTail,
-                Option<[u16; 2]>,
-                Option<u8>,
-                BShiftTail,
-                [bool; 2],
-                BlitterInterruptStage,
-            )>(bytes)
-            .map(
-                |(envelope, tail, readback, jump, b_shift, history, interrupt)| {
-                    sprite_enable = Some(history);
-                    blitter_interrupt = interrupt;
-                    (envelope, tail, readback, jump, b_shift)
-                },
-            ),
-            SPRITE_ENABLE_TAIL => postcard::from_bytes::<(
-                SnapshotEnvelopeV68<M>,
-                EnvelopeTail,
-                Option<[u16; 2]>,
-                Option<u8>,
-                BShiftTail,
-                [bool; 2],
-            )>(bytes)
-            .map(|(envelope, tail, readback, jump, b_shift, history)| {
-                sprite_enable = Some(history);
-                (envelope, tail, readback, jump, b_shift)
-            }),
-            OWN_CELL_TAIL => postcard::from_bytes::<(
-                SnapshotEnvelopeV68<M>,
-                EnvelopeTail,
-                Option<[u16; 2]>,
-                Option<u8>,
-                BShiftTail,
-            )>(bytes),
-            B_SHIFT_TAIL => postcard::from_bytes::<(
-                SnapshotEnvelopeV68<M>,
-                EnvelopeTailV70,
-                Option<[u16; 2]>,
-                Option<u8>,
-                BShiftTail,
-            )>(bytes)
-            .map(|(envelope, tail, readback, jump, b_shift)| {
-                (envelope, tail.into(), readback, jump, b_shift)
-            }),
-            COPPER_JUMP_TAIL => postcard::from_bytes::<(
-                SnapshotEnvelopeV68<M>,
-                EnvelopeTailV70,
-                Option<[u16; 2]>,
-                Option<u8>,
-            )>(bytes)
-            .map(|(envelope, tail, readback, jump)| {
-                (envelope, tail.into(), readback, jump, BShiftTail::default())
-            }),
-            ERSY_TAIL => {
-                postcard::from_bytes::<(SnapshotEnvelopeV68<M>, EnvelopeTailV70, Option<[u16; 2]>)>(
-                    bytes,
-                )
-                .map(|(envelope, tail, readback)| {
-                    (envelope, tail.into(), readback, None, BShiftTail::default())
-                })
+                (u32, u8),
+            )>(bytes)?;
+            let trailing = match version {
+                SNAPSHOT_VERSION | JOYSTICK_TAIL => {
+                    let ((state, extra), trailing) =
+                        postcard::take_from_bytes::<(Option<GayleIdeState>, ExtraJoysticks)>(rest)?;
+                    ide = state;
+                    joysticks = extra;
+                    trailing
+                }
+                IDE_TAIL => {
+                    let (state, trailing) = postcard::take_from_bytes::<GayleIdeState>(rest)?;
+                    ide = Some(state);
+                    trailing
+                }
+                _ => &[],
+            };
+            if !trailing.is_empty() {
+                return Err(postcard::Error::DeserializeBadEncoding);
             }
-            IPL_TAIL => postcard::from_bytes::<(SnapshotEnvelopeV68<M>, EnvelopeTailV70)>(bytes)
-                .map(|(envelope, tail)| (envelope, tail.into(), None, None, BShiftTail::default())),
-            C1_TAIL => postcard::from_bytes::<(SnapshotEnvelopeV68<M>, C1BusSyncV69)>(bytes).map(
-                |(envelope, (pending_answer, _))| {
-                    (
-                        envelope,
-                        EnvelopeTail {
-                            c1_bus_sync: C1BusSync::with_pending_answer(pending_answer),
-                            ..EnvelopeTail::default()
-                        },
-                        None,
-                        None,
-                        BShiftTail::default(),
-                    )
-                },
-            ),
-            _ => postcard::from_bytes::<SnapshotEnvelopeV68<M>>(bytes).map(|envelope| {
+            sprite_enable = Some(history);
+            blitter_interrupt = interrupt;
+            display_gate_delay = Some(delay);
+            interrupt_history = Some(levels);
+            Ok((envelope, tail, readback, jump, b_shift))
+        }
+        DISPLAY_GATE_TAIL => postcard::from_bytes::<(
+            SnapshotEnvelopeV68<M>,
+            EnvelopeTail,
+            Option<[u16; 2]>,
+            Option<u8>,
+            BShiftTail,
+            [bool; 2],
+            BlitterInterruptStage,
+            u8,
+        )>(bytes)
+        .map(
+            |(envelope, tail, readback, jump, b_shift, history, interrupt, delay)| {
+                sprite_enable = Some(history);
+                blitter_interrupt = interrupt;
+                display_gate_delay = Some(delay);
+                (envelope, tail, readback, jump, b_shift)
+            },
+        ),
+        BLITTER_INTERRUPT_TAIL => postcard::from_bytes::<(
+            SnapshotEnvelopeV68<M>,
+            EnvelopeTail,
+            Option<[u16; 2]>,
+            Option<u8>,
+            BShiftTail,
+            [bool; 2],
+            BlitterInterruptStage,
+        )>(bytes)
+        .map(
+            |(envelope, tail, readback, jump, b_shift, history, interrupt)| {
+                sprite_enable = Some(history);
+                blitter_interrupt = interrupt;
+                (envelope, tail, readback, jump, b_shift)
+            },
+        ),
+        SPRITE_ENABLE_TAIL => postcard::from_bytes::<(
+            SnapshotEnvelopeV68<M>,
+            EnvelopeTail,
+            Option<[u16; 2]>,
+            Option<u8>,
+            BShiftTail,
+            [bool; 2],
+        )>(bytes)
+        .map(|(envelope, tail, readback, jump, b_shift, history)| {
+            sprite_enable = Some(history);
+            (envelope, tail, readback, jump, b_shift)
+        }),
+        OWN_CELL_TAIL => postcard::from_bytes::<(
+            SnapshotEnvelopeV68<M>,
+            EnvelopeTail,
+            Option<[u16; 2]>,
+            Option<u8>,
+            BShiftTail,
+        )>(bytes),
+        B_SHIFT_TAIL => postcard::from_bytes::<(
+            SnapshotEnvelopeV68<M>,
+            EnvelopeTailV70,
+            Option<[u16; 2]>,
+            Option<u8>,
+            BShiftTail,
+        )>(bytes)
+        .map(|(envelope, tail, readback, jump, b_shift)| {
+            (envelope, tail.into(), readback, jump, b_shift)
+        }),
+        COPPER_JUMP_TAIL => postcard::from_bytes::<(
+            SnapshotEnvelopeV68<M>,
+            EnvelopeTailV70,
+            Option<[u16; 2]>,
+            Option<u8>,
+        )>(bytes)
+        .map(|(envelope, tail, readback, jump)| {
+            (envelope, tail.into(), readback, jump, BShiftTail::default())
+        }),
+        ERSY_TAIL => {
+            postcard::from_bytes::<(SnapshotEnvelopeV68<M>, EnvelopeTailV70, Option<[u16; 2]>)>(
+                bytes,
+            )
+            .map(|(envelope, tail, readback)| {
+                (envelope, tail.into(), readback, None, BShiftTail::default())
+            })
+        }
+        IPL_TAIL => postcard::from_bytes::<(SnapshotEnvelopeV68<M>, EnvelopeTailV70)>(bytes)
+            .map(|(envelope, tail)| (envelope, tail.into(), None, None, BShiftTail::default())),
+        C1_TAIL => postcard::from_bytes::<(SnapshotEnvelopeV68<M>, C1BusSyncV69)>(bytes).map(
+            |(envelope, (pending_answer, _))| {
                 (
                     envelope,
-                    EnvelopeTail::default(),
+                    EnvelopeTail {
+                        c1_bus_sync: C1BusSync::with_pending_answer(pending_answer),
+                        ..EnvelopeTail::default()
+                    },
                     None,
                     None,
                     BShiftTail::default(),
                 )
-            }),
-        })
+            },
+        ),
+        _ => postcard::from_bytes::<SnapshotEnvelopeV68<M>>(bytes).map(|envelope| {
+            (
+                envelope,
+                EnvelopeTail::default(),
+                None,
+                None,
+                BShiftTail::default(),
+            )
+        }),
+    };
+    let (mut envelope, tail, ersy_beam_readback, copper_pending_jump, b_shift) =
+        if version == SNAPSHOT_VERSION {
+            in_lean_layout(read)
+        } else {
+            in_body_layout(read)
+        }
         .map_err(invalid)?;
     M::set_snapshot_c1_bus_sync(&mut envelope.machine, tail.c1_bus_sync);
     M::restore_snapshot_prefetch_interrupt_level(
@@ -664,7 +700,7 @@ mod tests {
 
     /// Decode the body and version-70 prefix of an encoded runtime.
     fn open_envelope(bytes: &[u8]) -> (SnapshotEnvelopeV68<AmigaOcs>, EnvelopeTail) {
-        in_body_layout(|| postcard::from_bytes(bytes)).expect("decode internal envelope")
+        in_lean_layout(|| postcard::from_bytes(bytes)).expect("decode internal envelope")
     }
 
     /// The tail a version 70 to 73 save of the same machine carried.
@@ -676,18 +712,23 @@ mod tests {
     }
 
     /// Re-encode an envelope the way `encode` writes the current version.
-    fn seal_envelope(envelope: &SnapshotEnvelopeV68<AmigaOcs>, tail: EnvelopeTail) -> Vec<u8> {
-        in_body_layout(|| {
+    fn seal_envelope(
+        envelope: &SnapshotEnvelopeV68<AmigaOcs>,
+        tail: EnvelopeTail,
+        copper_pending_jump: Option<u8>,
+    ) -> Vec<u8> {
+        in_lean_layout(|| {
             postcard::to_allocvec(&(
                 envelope,
                 tail,
                 Option::<[u16; 2]>::None,
-                Option::<u8>::None,
+                copper_pending_jump,
                 BShiftTail::default(),
                 [false; 2],
                 BlitterInterruptStage::default(),
                 0_u8,
                 (0_u32, 0_u8),
+                (Option::<GayleIdeState>::None, ExtraJoysticks::default()),
             ))
         })
         .expect("encode internal envelope")
@@ -715,9 +756,9 @@ mod tests {
         let mut source = AmigaA500PlusPalRuntime::blank();
         press(&mut source, 3, "up", true);
         assert_eq!(
-            encode(&source).expect("encode")[0],
-            INTERRUPT_HISTORY_TAIL as u8,
-            "with no adapter, port 3 is dropped and the layout is unchanged"
+            encode(&source).expect("encode"),
+            encode(&AmigaA500PlusPalRuntime::blank()).expect("encode"),
+            "with no adapter, port 3 is dropped"
         );
 
         source.set_parallel_joysticks(true);
@@ -757,13 +798,13 @@ mod tests {
 
         let mut runtime = AmigaRuntimeKind::blank(Model::A1200AgaPal);
         let old_state = runtime.snapshot().expect("unmounted snapshot");
-        assert_eq!(old_state[0], INTERRUPT_HISTORY_TAIL as u8);
+        assert_eq!(old_state[0], SNAPSHOT_VERSION as u8);
         runtime
             .mount_read_only_hdf(vec![0; 2 * 1024 * 1024])
             .expect("valid HDF size");
         runtime.reset(ResetKind::Hard);
         let saved = runtime.snapshot().expect("mounted snapshot");
-        assert_eq!(saved[0], IDE_TAIL as u8);
+        assert_eq!(saved[0], SNAPSHOT_VERSION as u8);
 
         let mut restored = AmigaRuntimeKind::blank(Model::A1200AgaPal);
         restored.restore(&saved).expect("restore mounted disk");
@@ -993,7 +1034,7 @@ mod tests {
         in_flight.end_system_tick(5);
         tail.prefetch_interrupt_level = Some(6);
         tail.paula_ipl_stage = in_flight;
-        let saved = seal_envelope(&envelope, tail);
+        let saved = seal_envelope(&envelope, tail, None);
 
         let mut restored = crate::AmigaA500Rev5PalRuntime::blank_with_config(config)
             .expect("matching fixed owner");
@@ -1002,7 +1043,7 @@ mod tests {
         assert_eq!(resaved, tail, "the latch and the stage survive a restore");
 
         tail.prefetch_interrupt_level = Some(8);
-        let forged = seal_envelope(&envelope, tail);
+        let forged = seal_envelope(&envelope, tail, None);
         let mut target = crate::AmigaA500Rev5PalRuntime::blank_with_config(config)
             .expect("matching fixed owner");
         assert!(
@@ -1157,7 +1198,7 @@ mod tests {
         let (envelope, tail): (
             SnapshotEnvelopeV68<machine_commodore_amiga_a500_plus_pal::AmigaA500Plus>,
             EnvelopeTail,
-        ) = in_body_layout(|| postcard::from_bytes(&saved)).expect("decode internal envelope");
+        ) = in_lean_layout(|| postcard::from_bytes(&saved)).expect("decode internal envelope");
         let seal = |version: u32, levels: Option<(u32, u8)>| {
             let mut envelope = in_body_layout(|| {
                 postcard::from_bytes::<
@@ -1239,7 +1280,7 @@ mod tests {
         assert_eq!(delay(&restored), delay(&source));
 
         let (mut envelope, tail): (SnapshotEnvelopeV68<AmigaA500Plus>, EnvelopeTail) =
-            in_body_layout(|| postcard::from_bytes(&saved)).expect("decode internal envelope");
+            in_lean_layout(|| postcard::from_bytes(&saved)).expect("decode internal envelope");
         envelope.version = BLITTER_INTERRUPT_TAIL;
         let v76 = in_body_layout(|| {
             postcard::to_allocvec(&(
@@ -1347,18 +1388,7 @@ mod tests {
         assert_eq!(pending(&restored), None);
 
         let (envelope, tail) = open_envelope(&saved);
-        let forged = in_body_layout(|| {
-            postcard::to_allocvec(&(
-                &envelope,
-                tail,
-                ersy,
-                Some(3_u8),
-                BShiftTail::default(),
-                [false; 2],
-                BlitterInterruptStage::default(),
-            ))
-        })
-        .expect("encode a jump to a third list");
+        let forged = seal_envelope(&envelope, tail, Some(3));
         assert!(
             matches!(
                 decode(&mut restored, &forged),
@@ -1382,7 +1412,7 @@ mod tests {
         let encoded = encode(&source).expect("encode source snapshot");
         let (mut envelope, tail) = open_envelope(&encoded);
         envelope.audio_sample_accumulator = u64::MAX;
-        let forged = seal_envelope(&envelope, tail);
+        let forged = seal_envelope(&envelope, tail, None);
 
         let mut target =
             crate::AmigaA500Rev5PalRuntime::blank_with_config(Model::A500OcsPal.config())
@@ -1409,7 +1439,7 @@ mod tests {
         let encoded = encode(&stock).expect("encode stock snapshot");
         let (mut envelope, tail) = open_envelope(&encoded);
         envelope.config = Model::A500OcsPalGvpA530.config();
-        let forged = seal_envelope(&envelope, tail);
+        let forged = seal_envelope(&envelope, tail, None);
 
         let mut target =
             crate::AmigaA500Rev5PalRuntime::blank_with_config(Model::A500OcsPalGvpA530.config())
@@ -1475,7 +1505,7 @@ mod tests {
         let encoded = encode(&source).expect("encode source snapshot");
         let (mut envelope, tail) = open_envelope(&encoded);
         envelope.floppy_bytes[1] = Some(vec![0; DD.len()]);
-        let forged = seal_envelope(&envelope, tail);
+        let forged = seal_envelope(&envelope, tail, None);
 
         let mut target =
             crate::AmigaA500Rev5PalRuntime::blank_with_config(Model::A500OcsPal.config())
@@ -1500,7 +1530,7 @@ mod tests {
         let encoded = encode(&source).expect("encode source snapshot");
         let (mut envelope, tail) = open_envelope(&encoded);
         envelope.floppy_bytes[0] = Some(vec![0; 17]);
-        let forged = seal_envelope(&envelope, tail);
+        let forged = seal_envelope(&envelope, tail, None);
 
         let mut target =
             crate::AmigaA500Rev5PalRuntime::blank_with_config(Model::A500OcsPal.config())
@@ -1602,7 +1632,7 @@ mod tests {
                 13 => envelope.audio_resampler.pending[95][0] = f64::NAN,
                 _ => unreachable!(),
             }
-            let forged = seal_envelope(&envelope, tail);
+            let forged = seal_envelope(&envelope, tail, None);
             let mut target =
                 crate::AmigaA500Rev5PalRuntime::blank_with_config(Model::A500OcsPal.config())
                     .expect("matching fixed owner");
