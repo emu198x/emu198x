@@ -4,6 +4,29 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.75.0] - 2026-12-28
+
+
+### Added
+
+- *(amiga)* Choose how much memory each Amiga has
+- *(amiga)* Run the A1200's fast memory at its full 32-bit speed
+
+
+### Fixed
+
+- *(web)* Run NTSC Amigas and Super Nintendos at the right speed
+- *(nes)* Restore the backgrounds in Castlevania III
+- *(amiga)* Report the mouse pointer where it is drawn
+
+
+### Performance
+
+- Run the Mega Drive with about a quarter fewer processor cycles
+- **Breaking** — *(amiga)* Leave the unused raster out of saved states. The queries denise.raster_width, denise.raster_height and denise.framebuffer_pixels are gone. They described the unused buffer, not the picture.
+- *(c64)* Run the C64 with 5% fewer processor cycles
+- *(nes)* Run the NES with 10-13% fewer processor cycles
+
 ## [0.74.0] - 2026-12-27
 
 
