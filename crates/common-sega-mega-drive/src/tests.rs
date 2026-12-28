@@ -392,3 +392,67 @@ fn peek_and_poke_reach_rom_and_both_rams_without_side_effects() {
     assert_eq!(md.peek(0x400), 0xAB, "ROM is read-only");
     assert_eq!(md.peek(0xC0_0004), 0xFF, "ports are not read");
 }
+
+/// Passing over the quiet clocks leaves the whole machine exactly as running
+/// every clock does: the 68000 taking V-ints and starting DMAs, the Z80
+/// running, and the display on.
+#[test]
+fn a_frame_matches_running_every_clock() {
+    let mut p = Asm::default();
+    p.move_w(0x8174, 0xC0_0004)
+        .move_w(0x8C81, 0xC0_0004)
+        .move_w(0x8F02, 0xC0_0004)
+        .set_sr(0x2000)
+        .halt();
+    let mut handler = Asm::default();
+    handler
+        .inc_w(RAM)
+        .move_w(0x9340, 0xC0_0004)
+        .move_w(0x9400, 0xC0_0004)
+        .move_w(0x9500, 0xC0_0004)
+        .move_w(0x9602, 0xC0_0004)
+        .move_w(0x9700, 0xC0_0004)
+        .move_l(0x4000_0080, 0xC0_0004) // VRAM write + DMA at 0
+        .rte();
+    for region in [Region::Americas, Region::Europe] {
+        let mut quick = MegaDriveState::new(cart(&p, Some(&handler), &[0x1234; 64]), region);
+        // LD HL,$1000; loop: INC (HL); JR loop
+        quick.z80_ram[..6].copy_from_slice(&[0x21, 0x00, 0x10, 0x34, 0x18, 0xFD]);
+        quick.z80_reset = false;
+        let bytes = postcard::to_allocvec(&quick).expect("encode");
+        let mut every: MegaDriveState = postcard::from_bytes(&bytes).expect("decode");
+        every.finish_restore();
+        for frame in 0..8 {
+            quick.run_frame();
+            let start = every.vdp.frames();
+            while every.vdp.frames() == start {
+                every.tick();
+            }
+            assert!(
+                postcard::to_allocvec(&quick).expect("encode")
+                    == postcard::to_allocvec(&every).expect("encode"),
+                "states differ after frame {frame}"
+            );
+            assert_eq!(quick.take_audio(), every.take_audio());
+        }
+        assert!(ram_word(&quick, RAM) >= 6, "V-ints ran");
+        assert_eq!(&quick.vdp.vram()[..2], &[0x12, 0x34], "the DMA ran");
+    }
+}
+
+/// An interrupt acknowledged on the clock before a quiet stretch counts as
+/// gone by the end of it, so one raised on the very next slot still pulses
+/// the Z80's /INT.
+#[test]
+fn passing_over_quiet_clocks_notices_an_acknowledged_interrupt() {
+    let mut p = Asm::default();
+    p.halt();
+    let mut s = MegaDriveState::new(cart(&p, None, &[]), Region::Americas);
+    s.tick();
+    assert!(!s.vdp.vint_pending());
+    s.vint_seen = true;
+    let before = s.mclk;
+    s.skip_quiet_clocks();
+    assert!(s.mclk > before, "there were quiet clocks to pass over");
+    assert!(!s.vint_seen);
+}
