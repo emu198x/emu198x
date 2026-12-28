@@ -183,7 +183,8 @@ impl MachineApp for C64 {
                          optional 1541/1571/1581 DOS ROMs.
                          A C128 reads VICE's C128 ROMs (kernal-318020-05.bin,
                          basiclo-318018-04.bin, basichi-318019-04.bin,
-                         chargen-390059-01.bin) there or from a c128/ inside it
+                         chargen-390059-01.bin) there, from a c128/ inside it,
+                         or from a commodore-c128/ next to it
     --kernal PATH        override KERNAL ROM path
     --basic PATH         override BASIC ROM path (C64 only)
     --chargen PATH       override character ROM path
