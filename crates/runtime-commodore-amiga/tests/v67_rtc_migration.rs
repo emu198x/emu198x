@@ -25,7 +25,7 @@ fn original_a2000_payloads_keep_every_field_apart_from_header_and_clock_decode()
             legacy[0] = version;
             let mut runtime = AmigaRuntimeKind::blank(model);
             runtime.restore(&legacy).expect("explicit legacy reader");
-            let current = runtime.snapshot().expect("v68 save");
+            let current = runtime.snapshot_in_v78_layout().expect("v78 save");
             legacy_v67::assert_migrated_save(&original, &current, true);
             assert!(runtime.gary_diagnostic_snapshot().rtc_present);
             let clock = runtime.rtc_diagnostic_snapshot();
@@ -34,9 +34,9 @@ fn original_a2000_payloads_keep_every_field_apart_from_header_and_clock_decode()
                 u16::from(clock.second % 10)
             );
             let mut restored = AmigaRuntimeKind::blank(model);
-            restored.restore(&current).expect("v68 reader");
+            restored.restore(&current).expect("v78 reader");
             assert_eq!(restored.rtc_diagnostic_snapshot(), clock);
-            assert!(restored.snapshot().expect("retained history") == current);
+            assert!(restored.snapshot_in_v78_layout().expect("retained history") == current);
         }
     }
 }
@@ -47,7 +47,7 @@ fn v68_cannot_remove_the_fitted_a2000_clock_and_failure_is_atomic() {
         let original = original_a2000(model);
         let mut runtime = AmigaRuntimeKind::blank(model);
         runtime.restore(&original).expect("original v67");
-        let current = runtime.snapshot().expect("correct v68");
+        let current = runtime.snapshot_in_v78_layout().expect("correct v78");
         legacy_v67::assert_migrated_save(&original, &current, true);
         let flag = original
             .iter()
@@ -62,7 +62,12 @@ fn v68_cannot_remove_the_fitted_a2000_clock_and_failure_is_atomic() {
             .restore(&malformed)
             .expect_err("unfitted clock is invalid v68");
         assert!(error.to_string().contains("onboard RTC must be present"));
-        assert!(runtime.snapshot().expect("after rejected restore") == current);
+        assert!(
+            runtime
+                .snapshot_in_v78_layout()
+                .expect("after rejected restore")
+                == current
+        );
     }
 }
 
@@ -71,7 +76,7 @@ fn already_fitted_v67_states_restore_for_every_existing_profile() {
     for model in Model::VARIANTS {
         let source = AmigaRuntimeKind::blank(model);
         let current = source.snapshot().expect("v72 save");
-        assert_eq!(current[0], 78);
+        assert_eq!(current[0], 81);
         let mut legacy = source.snapshot_in_v68_layout().expect("v68 layout");
         legacy[0] = 67;
         let mut restored = AmigaRuntimeKind::blank(model);

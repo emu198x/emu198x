@@ -757,9 +757,6 @@ macro_rules! amiga_variant_query_paths {
     "denise.palette_12",
     "denise.palette_24",
     "denise.palette_genlock",
-    "denise.raster_width",
-    "denise.raster_height",
-    "denise.framebuffer_pixels",
     "denise.interlace_active",
     "denise.long_frame",
     "denise.maximum_bitplanes",
@@ -2758,6 +2755,28 @@ impl AmigaRuntimeKind {
             Self::A600Ntsc(rt) => rt.snapshot_in_v68_layout(),
             Self::AgaPal(rt) => rt.snapshot_in_v68_layout(),
             Self::AgaNtsc(rt) => rt.snapshot_in_v68_layout(),
+        }
+    }
+
+    /// This runtime's save in the layout before version 81; see
+    /// [`AmigaRuntime::snapshot_in_v78_layout`].
+    #[doc(hidden)]
+    pub fn snapshot_in_v78_layout(&self) -> Result<Vec<u8>, emu198x_shell::MachineError> {
+        match self {
+            Self::A1000Pal(rt) => rt.snapshot_in_v78_layout(),
+            Self::A1000Ntsc(rt) => rt.snapshot_in_v78_layout(),
+            Self::A500Rev5Pal(rt) => rt.snapshot_in_v78_layout(),
+            Self::A500Rev5Ntsc(rt) => rt.snapshot_in_v78_layout(),
+            Self::A500Rev6APal(rt) => rt.snapshot_in_v78_layout(),
+            Self::A500Rev6ANtsc(rt) => rt.snapshot_in_v78_layout(),
+            Self::A2000CrRev6Pal(rt) => rt.snapshot_in_v78_layout(),
+            Self::A2000CrRev6Ntsc(rt) => rt.snapshot_in_v78_layout(),
+            Self::A500PlusPal(rt) => rt.snapshot_in_v78_layout(),
+            Self::A500PlusNtsc(rt) => rt.snapshot_in_v78_layout(),
+            Self::A600Pal(rt) => rt.snapshot_in_v78_layout(),
+            Self::A600Ntsc(rt) => rt.snapshot_in_v78_layout(),
+            Self::AgaPal(rt) => rt.snapshot_in_v78_layout(),
+            Self::AgaNtsc(rt) => rt.snapshot_in_v78_layout(),
         }
     }
 
