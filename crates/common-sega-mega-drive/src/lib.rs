@@ -190,6 +190,10 @@ pub struct MegaDriveState {
     vdp_behind: u32,
     #[serde(skip)]
     vdp_unseen: u32,
+    /// How many 68000 clocks the YM2612 is behind the machine: 0 except
+    /// within [`run_frame`](Self::run_frame).
+    #[serde(skip)]
+    ym_behind: u32,
 
     refresh_clocks: u32,
     refresh_due: bool,
@@ -247,6 +251,7 @@ impl MegaDriveState {
             vint_seen: false,
             vdp_behind: 0,
             vdp_unseen: 0,
+            ym_behind: 0,
             refresh_clocks: 0,
             refresh_due: false,
             refresh_wait: 0,
@@ -299,7 +304,7 @@ impl MegaDriveState {
         self.z80_busreq = false;
         self.z80_released = false;
         self.z80 = Z80::new();
-        self.ym2612.reset();
+        self.current_ym().reset();
     }
 
     fn rom_word(&self, address: u32) -> u16 {
@@ -331,6 +336,7 @@ impl MegaDriveState {
         self.vint_seen = vint;
         self.clock_processors();
         self.advance_clocks(1);
+        self.current_ym();
     }
 
     /// Clock whichever processors and sound chips are due on this master
@@ -338,7 +344,7 @@ impl MegaDriveState {
     fn clock_processors(&mut self) {
         if self.phase_68k == 0 && self.power_base.is_none() {
             self.tick_68000();
-            self.ym2612.tick();
+            self.ym_behind += 1;
             for port in &mut self.ports {
                 port.tick(u32::from(MCLKS_PER_68K));
             }
@@ -420,6 +426,12 @@ impl MegaDriveState {
         self.vdp.run(std::mem::take(&mut self.vdp_behind));
         self.vdp_unseen = 0;
         &mut self.vdp
+    }
+
+    /// The YM2612, caught up with the machine.
+    fn current_ym(&mut self) -> &mut Ym2612 {
+        self.ym2612.run(std::mem::take(&mut self.ym_behind));
+        &mut self.ym2612
     }
 
     /// Master clocks before the next one on which a processor is due.
@@ -660,7 +672,7 @@ impl MegaDriveState {
                 if address & 1 == 0 || is_word {
                     let reset = value & 0x0100 == 0;
                     if reset && !self.z80_reset {
-                        self.ym2612.reset();
+                        self.current_ym().reset();
                     }
                     if !reset && self.z80_reset {
                         self.z80 = Z80::new();
@@ -862,7 +874,7 @@ impl MegaDriveState {
     fn read_z80_space(&mut self, address: u16) -> u8 {
         match address {
             0x0000..=0x3FFF => self.z80_ram[usize::from(address) & 0x1FFF],
-            0x4000..=0x5FFF => self.ym2612.read((address & 3) as u8),
+            0x4000..=0x5FFF => self.current_ym().read((address & 3) as u8),
             0x7F00..=0x7FFF => {
                 let word = match address & 0x1F {
                     0x00..=0x03 => self.current_vdp().read_data().unwrap_or(0xFFFF),
@@ -892,7 +904,7 @@ impl MegaDriveState {
     fn write_z80_space(&mut self, address: u16, value: u8) {
         match address {
             0x0000..=0x3FFF => self.z80_ram[usize::from(address) & 0x1FFF] = value,
-            0x4000..=0x5FFF => self.ym2612.write((address & 3) as u8, value),
+            0x4000..=0x5FFF => self.current_ym().write((address & 3) as u8, value),
             0x6000..=0x60FF => {
                 self.z80_bank = ((self.z80_bank >> 1) | (u32::from(value & 1) << 8)) & 0x1FF;
             }

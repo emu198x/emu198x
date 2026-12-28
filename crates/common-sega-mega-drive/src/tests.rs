@@ -490,6 +490,49 @@ fn polling_the_vdp_matches_running_every_clock() {
     }
 }
 
+/// Both processors using the YM2612 in mid-frame, the 68000 resetting it on
+/// each H-int, get what running every clock gives.
+#[test]
+fn using_the_ym2612_matches_running_every_clock() {
+    let mut p = Asm::default();
+    p.move_w(0x8014, 0xC0_0004)
+        .move_w(0x8A20, 0xC0_0004)
+        .move_w(0x8174, 0xC0_0004)
+        .move_w(0x0100, 0xA1_1100) // take the Z80's bus
+        .move_w(0x0100, 0xA1_1200)
+        .set_sr(0x2000)
+        .move_b(0x2B, 0xA0_4000) // loop:
+        .move_b(0x80, 0xA0_4001)
+        .copy_b(0xA0_4000, RAM)
+        .move_b(0x2A, 0xA0_4000)
+        .copy_b(RAM + 5, 0xA0_4001)
+        .move_w(0x0000, 0xA1_1100) // let the Z80 run
+        .inc_w(RAM + 2)
+        .move_w(0x0100, 0xA1_1100);
+    p.0.push(0x60BC); // BRA.S loop
+    let mut handler = Asm::default();
+    handler
+        .inc_w(RAM + 4)
+        .move_w(0x0000, 0xA1_1200)
+        .move_w(0x0100, 0xA1_1200)
+        .rte();
+    let mut rom = cart(&p, Some(&handler), &[]);
+    rom[0x70..0x74].copy_from_slice(&0x300u32.to_be_bytes()); // H-int
+    for region in [Region::Americas, Region::Europe] {
+        let mut quick = MegaDriveState::new(rom.clone(), region);
+        // LD HL,$4000; loop: LD A,(HL); LD ($1000),A; LD (HL),$28; JR loop
+        quick.z80_ram[..11].copy_from_slice(&[
+            0x21, 0x00, 0x40, 0x7E, 0x32, 0x00, 0x10, 0x36, 0x28, 0x18, 0xF8,
+        ]);
+        let bytes = postcard::to_allocvec(&quick).expect("encode");
+        let mut every: MegaDriveState = postcard::from_bytes(&bytes).expect("decode");
+        every.finish_restore();
+        frames_match(&mut quick, &mut every);
+        assert!(ram_word(&quick, RAM + 4) > 20, "the resets ran");
+        assert!(ram_word(&quick, RAM + 2) > 1000, "the loop ran");
+    }
+}
+
 /// An interrupt acknowledged on the clock before a quiet stretch counts as
 /// gone by the end of it, so one raised on the very next slot still pulses
 /// the Z80's /INT.
