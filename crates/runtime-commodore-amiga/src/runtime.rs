@@ -34,6 +34,7 @@ use emu198x_shell::{
 use crate::drive_sounds::DriveSounds;
 use crate::input::apply_input_event;
 use crate::live_access::AmigaLiveAccess;
+use crate::memory_options::with_a530_ram;
 use crate::snapshot;
 use crate::variants::AmigaMachine;
 use crate::{
@@ -1386,12 +1387,12 @@ pub(crate) fn validate_config(
         });
     }
     let canonical = config.model().config();
-    if config.accelerator() == canonical.accelerator()
-        && is_socket_replacement(config.cpu(), canonical.cpu(), expected_chipset)
+    let accelerator_matches = is_same_accelerator(config.accelerator(), canonical.accelerator());
+    if accelerator_matches && is_socket_replacement(config.cpu(), canonical.cpu(), expected_chipset)
     {
         return Ok(());
     }
-    if config.cpu() != canonical.cpu() || config.accelerator() != canonical.accelerator() {
+    if config.cpu() != canonical.cpu() || !accelerator_matches {
         return Err(MachineError::InvalidRequest {
             reason: format!(
                 "processor or accelerator does not match model {:?}",
@@ -1400,6 +1401,16 @@ pub(crate) fn validate_config(
         });
     }
     Ok(())
+}
+
+/// Whether `fitted` is the model's own accelerator, whatever RAM is on it.
+fn is_same_accelerator(fitted: Option<Accelerator>, stock: Option<Accelerator>) -> bool {
+    match (fitted, stock) {
+        (Some(Accelerator::GvpA530(fitted)), Some(Accelerator::GvpA530(stock))) => {
+            fitted == with_a530_ram(stock, fitted.ram_size())
+        }
+        (fitted, stock) => fitted == stock,
+    }
 }
 
 /// Whether `cpu` can replace the model's `stock` processor in its socket.

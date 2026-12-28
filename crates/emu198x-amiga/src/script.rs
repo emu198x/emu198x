@@ -84,6 +84,7 @@ fn run_cli(cli: &Amiga, common: &CommonCli) -> Result<RunnerReport, LaunchError>
     }
 
     let model = cli.model;
+    let config = cli.config()?;
     let images = read_firmware::<AmigaRuntimeKind>(model, &cli.firmware_overrides())
         .map_err(|err| err.to_string())?;
     let mut firmware_report = Map::new();
@@ -99,7 +100,7 @@ fn run_cli(cli: &Amiga, common: &CommonCli) -> Result<RunnerReport, LaunchError>
 
     let machine = boot_machine(
         &artifacts,
-        |images| AmigaRuntimeKind::from_firmware_with_config(cli.config(), images),
+        |images| AmigaRuntimeKind::from_firmware_with_config(config, images),
         || AmigaRuntimeKind::blank(model),
     )
     .map_err(|err| format!("machine construction failed: {err}"))?;
