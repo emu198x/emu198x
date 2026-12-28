@@ -1483,9 +1483,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-nintendo-snes"
-version = "0.53.5"
+version = "0.53.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "962a8efae63ffc92a449268ea9a6ce25333b76fbcd7d36c13016126b7f886e3d"
+checksum = "d7b5df04a5f41678d18ab4d52c012f85a474e5711f9e397de626a27922e42691"
 dependencies = [
  "emu198x-nintendo-s-ppu",
  "emu198x-sony-s-dsp",
@@ -2331,18 +2331,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-nintendo-snes-ntsc"
-version = "0.53.5"
+version = "0.53.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1877d6e56e7fc1004851eb6d1ebfd87e3f0b725ded517918290136a9e407fb8b"
+checksum = "adbfd574f36081a3cb961a3296e0cbe9f303c8a2fb42d32602773d5deebe9c97"
 dependencies = [
  "emu198x-common-nintendo-snes",
 ]
 
 [[package]]
 name = "emu198x-machine-nintendo-snes-pal"
-version = "0.53.5"
+version = "0.53.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "88ef9341ff6b19de480c3a5ab3f0cfa0679d991b71d00d43599d4c065dc3c0f5"
+checksum = "d0b6dc989101a90e3d2b350e652a0f9ca1411e8cd2a1703a82962f010e0dc9e4"
 dependencies = [
  "emu198x-common-nintendo-snes",
 ]
@@ -3694,9 +3694,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-nintendo-snes"
-version = "0.54.2"
+version = "0.54.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c956dfa5b98f03f9c74b94c7f92a84e4fea6ed4b7a1bb5476987b73d69a4a9d0"
+checksum = "d0243be1faf28e24702f16346ea8b522bd143f0550b795e22e8bda760bfd5fd6"
 dependencies = [
  "emu198x-common-nintendo-snes",
  "emu198x-machine-nintendo-snes-ntsc",
