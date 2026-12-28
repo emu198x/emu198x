@@ -4370,9 +4370,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-yamaha-ym2612"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "db1e156d959be6b4a8e8e9ce3b28d834ff6b1e59d846d17fceb55700f39df696"
+checksum = "f83fa8b48d0713a7fccdd384d1c874aa721a993868c76a22178e8925a0f161ba"
 dependencies = [
  "serde",
 ]
