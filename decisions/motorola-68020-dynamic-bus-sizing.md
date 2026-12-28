@@ -83,8 +83,14 @@ The following accesses deliberately retain compatibility dispatch:
   external response behaviour is not yet fully represented;
 - unmapped cycles, which do not acquire an invented responder.
 
-Configured Zorro-II memory is the next safe width migration at 16 bits. It is
-not included in the initial chip-RAM slice.
+**Amended 2026-12-28:** A1200 fast RAM also returns a 32-bit sized response.
+This record first planned it as a 16-bit Zorro II board, but the A1200 has no
+Zorro slots. Commodore's *A1200 User's Guide* (1992) says that "up to 4 MB of
+32-bit Fast RAM can be added using the CPU slot", and another 4 MB of 16-bit
+memory in the PCMCIA slot. All fast RAM is modelled as CPU-slot memory, up to
+the 8 MiB that its address space holds. It still configures itself in the Zorro
+II address space, as before, and answers without wait states. Slower cards and
+PCMCIA memory are not modelled.
 
 The existing Amiga memory model retains a 16-bit floating-bus diagnostic
 latch. Sized chip-RAM phases project the accepted value into that latch as a
