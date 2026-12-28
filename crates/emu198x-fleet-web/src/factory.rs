@@ -40,7 +40,9 @@ pub(super) fn create(
             build::<emu198x_runtime_coleco_colecovision::CvRuntime>(variant, firmware)
         }
         #[cfg(feature = "commodore-amiga")]
-        "commodore-amiga" => build::<runtime_commodore_amiga::AmigaRuntimeKind>(variant, firmware),
+        "commodore-amiga" => {
+            build_by_frame::<runtime_commodore_amiga::AmigaRuntimeKind>(variant, firmware)
+        }
         #[cfg(feature = "commodore-c64")]
         // With the C64's own queries: tape autoload waits on `tape.loaded`
         // and the screen text.
@@ -84,7 +86,9 @@ pub(super) fn create(
         #[cfg(feature = "nintendo-nes")]
         "nintendo-nes" => build::<emu198x_runtime_nintendo_nes::NesRuntime>(variant, firmware),
         #[cfg(feature = "nintendo-snes")]
-        "nintendo-snes" => build::<emu198x_runtime_nintendo_snes::SnesRuntime>(variant, firmware),
+        "nintendo-snes" => {
+            build_by_frame::<emu198x_runtime_nintendo_snes::SnesRuntime>(variant, firmware)
+        }
         #[cfg(feature = "oric-atmos")]
         "oric-atmos" => build::<emu198x_runtime_oric_atmos::OricRuntime>(variant, firmware),
         #[cfg(feature = "sega-game-gear")]
