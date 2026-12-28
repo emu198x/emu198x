@@ -121,6 +121,8 @@ const PSG_GAIN: f32 = 0.25;
 pub const MCLKS_PER_68K: u8 = 7;
 /// Master clocks per Z80 clock.
 pub const MCLKS_PER_Z80: u8 = 15;
+/// The master clock within a Z80 clock on which its second half starts.
+const Z80_SECOND_HALF: u8 = 8;
 /// The Z80's /INT pulse at V-int: about 171.5 Z80 clocks, measured.
 const Z80_INT_PULSE_MCLKS: u64 = 2573;
 /// 68000 clocks between DRAM refreshes, and the clocks each takes.
@@ -313,7 +315,7 @@ impl MegaDriveState {
             let word = self.read_dma_source(address);
             self.vdp.dma_word(word);
         }
-        let vint = self.vdp.status() & 0x80 != 0;
+        let vint = self.vdp.vint_pending();
         if vint && !self.vint_seen {
             self.z80_int_until = self.mclk + Z80_INT_PULSE_MCLKS;
         }
@@ -330,16 +332,28 @@ impl MegaDriveState {
             }
         }
         // Two Z80 half-cycles per 15 master clocks.
-        if self.phase_z80 == 0 || self.phase_z80 == 8 {
+        if self.phase_z80 == 0 || self.phase_z80 == Z80_SECOND_HALF {
             self.tick_z80_half();
         }
         if self.phase_z80 == 0 {
             self.psg.tick();
         }
 
-        self.phase_68k = (self.phase_68k + 1) % MCLKS_PER_68K;
-        self.phase_z80 = (self.phase_z80 + 1) % MCLKS_PER_Z80;
-        self.mclk += 1;
+        self.advance_clocks(1);
+    }
+
+    /// Move the master clock and both processors' phases on by `mclks`, which
+    /// must not pass a point where either processor is due.
+    fn advance_clocks(&mut self, mclks: u8) {
+        self.phase_68k += mclks;
+        if self.phase_68k >= MCLKS_PER_68K {
+            self.phase_68k -= MCLKS_PER_68K;
+        }
+        self.phase_z80 += mclks;
+        if self.phase_z80 >= MCLKS_PER_Z80 {
+            self.phase_z80 -= MCLKS_PER_Z80;
+        }
+        self.mclk += u64::from(mclks);
     }
 
     /// Run until the VDP finishes a frame, returning the master clocks it
@@ -348,9 +362,30 @@ impl MegaDriveState {
         let start = self.vdp.frames();
         let start_mclk = self.mclk;
         while self.vdp.frames() == start {
+            self.skip_quiet_clocks();
             self.tick();
         }
         self.mclk - start_mclk
+    }
+
+    /// Pass over the master clocks before the next one on which the VDP
+    /// starts a slot or a processor is due, where only counters move.
+    fn skip_quiet_clocks(&mut self) {
+        let to_68k = (MCLKS_PER_68K - self.phase_68k) % MCLKS_PER_68K;
+        let to_z80 = match self.phase_z80 {
+            0 => 0,
+            phase @ 1..=Z80_SECOND_HALF => Z80_SECOND_HALF - phase,
+            phase => MCLKS_PER_Z80 - phase,
+        };
+        let to_cpu = to_68k.min(to_z80);
+        let quiet = to_cpu.min(u8::try_from(self.vdp.quiet_mclks()).unwrap_or(to_cpu));
+        if quiet == 0 {
+            return;
+        }
+        self.vdp.skip_quiet(u32::from(quiet));
+        // The 68000 may have acknowledged the interrupt on the last clock.
+        self.vint_seen = self.vdp.vint_pending();
+        self.advance_clocks(quiet);
     }
 
     fn master_hz_for(region: Region) -> u64 {
@@ -455,7 +490,7 @@ impl MegaDriveState {
             data,
             cycle_count,
             ..
-        } = self.cpu.state.clone()
+        } = self.cpu.state
         else {
             self.cpu.bus_status = BusStatus::Wait;
             return;
