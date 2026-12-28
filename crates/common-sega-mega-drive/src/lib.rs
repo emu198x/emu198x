@@ -183,6 +183,13 @@ pub struct MegaDriveState {
     z80_reset: bool,
     z80_int_until: u64,
     vint_seen: bool,
+    /// How many master clocks the VDP is behind the machine, and how many
+    /// more it may fall behind before it could change something the machine
+    /// sees. Both are 0 except within [`run_frame`](Self::run_frame).
+    #[serde(skip)]
+    vdp_behind: u32,
+    #[serde(skip)]
+    vdp_unseen: u32,
 
     refresh_clocks: u32,
     refresh_due: bool,
@@ -238,6 +245,8 @@ impl MegaDriveState {
             z80_reset: true,
             z80_int_until: 0,
             vint_seen: false,
+            vdp_behind: 0,
+            vdp_unseen: 0,
             refresh_clocks: 0,
             refresh_due: false,
             refresh_wait: 0,
@@ -310,7 +319,7 @@ impl MegaDriveState {
                 adapter.power_up();
             }
         }
-        self.vdp.tick();
+        self.current_vdp().tick();
         if let Some(address) = self.vdp.dma_read() {
             let word = self.read_dma_source(address);
             self.vdp.dma_word(word);
@@ -320,7 +329,13 @@ impl MegaDriveState {
             self.z80_int_until = self.mclk + Z80_INT_PULSE_MCLKS;
         }
         self.vint_seen = vint;
+        self.clock_processors();
+        self.advance_clocks(1);
+    }
 
+    /// Clock whichever processors and sound chips are due on this master
+    /// clock.
+    fn clock_processors(&mut self) {
         if self.phase_68k == 0 && self.power_base.is_none() {
             self.tick_68000();
             self.ym2612.tick();
@@ -338,8 +353,6 @@ impl MegaDriveState {
         if self.phase_z80 == 0 {
             self.psg.tick();
         }
-
-        self.advance_clocks(1);
     }
 
     /// Move the master clock and both processors' phases on by `mclks`, which
@@ -362,30 +375,62 @@ impl MegaDriveState {
         let start = self.vdp.frames();
         let start_mclk = self.mclk;
         while self.vdp.frames() == start {
-            self.skip_quiet_clocks();
-            self.tick();
+            if self.mclk == 0 || !self.run_unseen() {
+                self.tick();
+            }
         }
         self.mclk - start_mclk
     }
 
-    /// Pass over the master clocks before the next one on which the VDP
-    /// starts a slot or a processor is due, where only counters move.
-    fn skip_quiet_clocks(&mut self) {
+    /// Move on to the next master clock on which a processor is due, and
+    /// clock it, leaving the VDP to catch up later. Stops short of a clock on
+    /// which the VDP could change something the machine sees, and returns
+    /// false if that is this one.
+    fn run_unseen(&mut self) -> bool {
+        if self.vdp_unseen == 0 {
+            self.vdp_unseen = self.current_vdp().unseen_mclks();
+            if self.vdp_unseen == 0 {
+                return false;
+            }
+        }
+        // The 68000 may have acknowledged the interrupt on the last clock.
+        self.vint_seen = self.vdp.vint_pending();
+        let quiet = self.mclks_to_processors();
+        if u32::from(quiet) >= self.vdp_unseen {
+            let quiet = self.vdp_unseen as u8;
+            self.fall_behind(quiet);
+            self.advance_clocks(quiet);
+        } else {
+            self.fall_behind(quiet + 1);
+            self.advance_clocks(quiet);
+            self.clock_processors();
+            self.advance_clocks(1);
+        }
+        true
+    }
+
+    fn fall_behind(&mut self, mclks: u8) {
+        self.vdp_behind += u32::from(mclks);
+        self.vdp_unseen -= u32::from(mclks);
+    }
+
+    /// The VDP, caught up with the machine. What the caller does to it may
+    /// bring forward its next visible change.
+    fn current_vdp(&mut self) -> &mut Vdp {
+        self.vdp.run(std::mem::take(&mut self.vdp_behind));
+        self.vdp_unseen = 0;
+        &mut self.vdp
+    }
+
+    /// Master clocks before the next one on which a processor is due.
+    fn mclks_to_processors(&self) -> u8 {
         let to_68k = (MCLKS_PER_68K - self.phase_68k) % MCLKS_PER_68K;
         let to_z80 = match self.phase_z80 {
             0 => 0,
             phase @ 1..=Z80_SECOND_HALF => Z80_SECOND_HALF - phase,
             phase => MCLKS_PER_Z80 - phase,
         };
-        let to_cpu = to_68k.min(to_z80);
-        let quiet = to_cpu.min(u8::try_from(self.vdp.quiet_mclks()).unwrap_or(to_cpu));
-        if quiet == 0 {
-            return;
-        }
-        self.vdp.skip_quiet(u32::from(quiet));
-        // The 68000 may have acknowledged the interrupt on the last clock.
-        self.vint_seen = self.vdp.vint_pending();
-        self.advance_clocks(quiet);
+        to_68k.min(to_z80)
     }
 
     fn master_hz_for(region: Region) -> u64 {
@@ -567,9 +612,11 @@ impl MegaDriveState {
                     return Some(open_bus);
                 }
                 match address & 0x1F {
-                    0x00..=0x03 => self.vdp.read_data()?,
-                    0x04..=0x07 => (self.vdp.read_control() & 0x03FF) | (open_bus & 0xFC00),
-                    0x08..=0x0F => self.vdp.read_hv(),
+                    0x00..=0x03 => self.current_vdp().read_data()?,
+                    0x04..=0x07 => {
+                        (self.current_vdp().read_control() & 0x03FF) | (open_bus & 0xFC00)
+                    }
+                    0x08..=0x0F => self.current_vdp().read_hv(),
                     _ => open_bus,
                 }
             }
@@ -628,8 +675,8 @@ impl MegaDriveState {
                     return Some(());
                 }
                 match address & 0x1F {
-                    0x00..=0x03 => self.vdp.write_data(value)?,
-                    0x04..=0x07 => self.vdp.write_control(value),
+                    0x00..=0x03 => self.current_vdp().write_data(value)?,
+                    0x04..=0x07 => self.current_vdp().write_control(value),
                     0x10..=0x17 if address & 1 == 1 || is_word => self.psg.write(value as u8),
                     _ => {}
                 }
@@ -783,10 +830,10 @@ impl MegaDriveState {
     /// A Master System port read, decoded by A7, A6 and A0.
     fn read_master_system_port(&mut self, port: u8) -> u8 {
         match port & 0xC1 {
-            0x40 => self.vdp.read_v_counter(),
-            0x41 => self.vdp.read_h_counter(),
-            0x80 => self.vdp.read_data_byte(),
-            0x81 => self.vdp.read_status_byte(),
+            0x40 => self.current_vdp().read_v_counter(),
+            0x41 => self.current_vdp().read_h_counter(),
+            0x80 => self.current_vdp().read_data_byte(),
+            0x81 => self.current_vdp().read_status_byte(),
             0xC0 => PowerBase::port_dc(&self.ports[0].buttons, &self.ports[1].buttons),
             0xC1 => self.power_base.as_ref().map_or(0xFF, |pb| {
                 pb.port_dd(&self.ports[1].buttons, !self.region.overseas())
@@ -806,8 +853,8 @@ impl MegaDriveState {
                 }
             }
             0x40 | 0x41 => self.psg.write(value),
-            0x80 => self.vdp.write_data_byte(value),
-            0x81 => self.vdp.write_control_byte(value),
+            0x80 => self.current_vdp().write_data_byte(value),
+            0x81 => self.current_vdp().write_control_byte(value),
             _ => {}
         }
     }
@@ -818,9 +865,9 @@ impl MegaDriveState {
             0x4000..=0x5FFF => self.ym2612.read((address & 3) as u8),
             0x7F00..=0x7FFF => {
                 let word = match address & 0x1F {
-                    0x00..=0x03 => self.vdp.read_data().unwrap_or(0xFFFF),
-                    0x04..=0x07 => self.vdp.read_control(),
-                    0x08..=0x0F => self.vdp.read_hv(),
+                    0x00..=0x03 => self.current_vdp().read_data().unwrap_or(0xFFFF),
+                    0x04..=0x07 => self.current_vdp().read_control(),
+                    0x08..=0x0F => self.current_vdp().read_hv(),
                     _ => 0xFFFF,
                 };
                 if address & 1 == 0 {
@@ -852,11 +899,11 @@ impl MegaDriveState {
             0x7F00..=0x7FFF => match address & 0x1F {
                 0x00..=0x03 => {
                     let _ = self
-                        .vdp
+                        .current_vdp()
                         .write_data(u16::from(value) << 8 | u16::from(value));
                 }
                 0x04..=0x07 => self
-                    .vdp
+                    .current_vdp()
                     .write_control(u16::from(value) << 8 | u16::from(value)),
                 0x11 | 0x13 | 0x15 | 0x17 => self.psg.write(value),
                 _ => {}
