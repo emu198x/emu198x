@@ -422,21 +422,71 @@ fn a_frame_matches_running_every_clock() {
         let bytes = postcard::to_allocvec(&quick).expect("encode");
         let mut every: MegaDriveState = postcard::from_bytes(&bytes).expect("decode");
         every.finish_restore();
-        for frame in 0..8 {
-            quick.run_frame();
-            let start = every.vdp.frames();
-            while every.vdp.frames() == start {
-                every.tick();
-            }
-            assert!(
-                postcard::to_allocvec(&quick).expect("encode")
-                    == postcard::to_allocvec(&every).expect("encode"),
-                "states differ after frame {frame}"
-            );
-            assert_eq!(quick.take_audio(), every.take_audio());
-        }
+        frames_match(&mut quick, &mut every);
         assert!(ram_word(&quick, RAM) >= 6, "V-ints ran");
         assert_eq!(&quick.vdp.vram()[..2], &[0x12, 0x34], "the DMA ran");
+    }
+}
+
+/// Run eight frames of one machine as [`MegaDriveState::run_frame`] does and
+/// of the other a clock at a time, comparing everything after each.
+fn frames_match(quick: &mut MegaDriveState, every: &mut MegaDriveState) {
+    for frame in 0..8 {
+        quick.run_frame();
+        let start = every.vdp.frames();
+        while every.vdp.frames() == start {
+            every.tick();
+        }
+        assert!(
+            postcard::to_allocvec(&*quick).expect("encode")
+                == postcard::to_allocvec(&*every).expect("encode"),
+            "states differ after frame {frame}"
+        );
+        assert_eq!(quick.vdp.framebuffer(), every.vdp.framebuffer());
+        assert_eq!(quick.take_audio(), every.take_audio());
+    }
+}
+
+/// Both processors reading the VDP all through the picture get the answers
+/// running every clock gives, and so do H-ints and mid-line colour changes.
+#[test]
+fn polling_the_vdp_matches_running_every_clock() {
+    let mut p = Asm::default();
+    p.move_w(0x8174, 0xC0_0004)
+        .move_w(0x8014, 0xC0_0004)
+        .move_w(0x8A02, 0xC0_0004)
+        .move_w(0x8F02, 0xC0_0004)
+        .move_l(0xC000_0000, 0xC0_0004) // CRAM write
+        .set_sr(0x2000);
+    p.0.push(0xD079); // loop: ADD.W (HV counter).L,D0
+    p.long(0xC0_0008);
+    p.0.extend([0xE358, 0xD079]); // ROL.W #1,D0; ADD.W (status).L,D0
+    p.long(0xC0_0004);
+    p.0.push(0x33C0); // MOVE.W D0,(RAM).L
+    p.long(RAM);
+    p.0.push(0x33C0); // MOVE.W D0,(data port).L
+    p.long(0xC0_0000);
+    p.0.push(0x60E4); // BRA.S loop
+    let mut handler = Asm::default();
+    handler.inc_w(RAM + 4).rte();
+    let mut rom = cart(&p, Some(&handler), &[]);
+    rom[0x70..0x74].copy_from_slice(&0x300u32.to_be_bytes()); // H-int
+    for h40 in [false, true] {
+        for region in [Region::Americas, Region::Europe] {
+            let mut quick = MegaDriveState::new(rom.clone(), region);
+            quick.vdp.write_control(0x8174);
+            quick.vdp.write_control(0x8C00 | u16::from(h40));
+            // LD HL,$7F08; loop: ADD A,(HL); LD ($1000),A; JR loop
+            quick.z80_ram[..9]
+                .copy_from_slice(&[0x21, 0x08, 0x7F, 0x86, 0x32, 0x00, 0x10, 0x18, 0xFA]);
+            quick.z80_reset = false;
+            let bytes = postcard::to_allocvec(&quick).expect("encode");
+            let mut every: MegaDriveState = postcard::from_bytes(&bytes).expect("decode");
+            every.finish_restore();
+            frames_match(&mut quick, &mut every);
+            assert!(ram_word(&quick, RAM + 4) > 300, "H-ints ran");
+            assert_ne!(quick.z80_ram()[0x1000], 0, "the Z80 read the V counter");
+        }
     }
 }
 
@@ -452,7 +502,7 @@ fn passing_over_quiet_clocks_notices_an_acknowledged_interrupt() {
     assert!(!s.vdp.vint_pending());
     s.vint_seen = true;
     let before = s.mclk;
-    s.skip_quiet_clocks();
+    assert!(s.run_unseen());
     assert!(s.mclk > before, "there were quiet clocks to pass over");
     assert!(!s.vint_seen);
 }
