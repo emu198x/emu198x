@@ -480,6 +480,20 @@ fn build_with_queries<R: FamilyRuntime + 'static, Q: SessionQueryProvider<R> + '
         web: WebMachine::new_with_query_provider(runtime, queries),
     }))
 }
+/// Builds a machine whose frames vary in length, so a step ends where its frame
+/// does. Run for the nominal length, one a few clocks short would leave the
+/// step unfinished, and the machine would run a second whole frame.
+#[cfg(any(feature = "commodore-amiga", feature = "nintendo-snes"))]
+fn build_by_frame<R: FamilyRuntime + 'static>(
+    variant: &str,
+    firmware: &FirmwareSet<'_>,
+) -> Result<Box<dyn Host>, String> {
+    let model = R::model_from_id(variant).ok_or_else(|| format!("unknown variant: {variant}"))?;
+    let runtime = R::from_firmware(model, firmware).map_err(|e| e.to_string())?;
+    Ok(Box::new(RuntimeHost {
+        web: WebMachine::new_with_frame_boundaries(runtime),
+    }))
+}
 /// Build a named MSX board only in the browser artifact for its generation.
 #[cfg(any(feature = "msx", feature = "msx2"))]
 fn build_msx(
