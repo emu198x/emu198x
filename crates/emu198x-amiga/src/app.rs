@@ -39,6 +39,11 @@ pub struct Amiga {
     pub model: Model,
     /// A processor in place of the model's own (`--cpu`).
     pub cpu: Option<CpuModel>,
+    /// RAM in KiB in place of the model's own (`--chip-ram`, `--slow-ram`
+    /// and `--fast-ram`).
+    pub chip_ram: Option<u32>,
+    pub slow_ram: Option<u32>,
+    pub fast_ram: Option<u32>,
     pub rom_dir: Option<PathBuf>,
     pub kickstart: Option<PathBuf>,
     pub disk: Option<PathBuf>,
@@ -63,6 +68,9 @@ impl Default for Amiga {
         Self {
             model: Model::A500OcsPal,
             cpu: None,
+            chip_ram: None,
+            slow_ram: None,
+            fast_ram: None,
             rom_dir: None,
             kickstart: None,
             disk: None,
@@ -81,13 +89,17 @@ impl Default for Amiga {
 
 impl Amiga {
     /// The machine the flags describe: the model, with `--cpu` in its
-    /// processor socket.
-    pub(crate) fn config(&self) -> AmigaConfig {
-        let config = self.model.config();
-        match self.cpu {
+    /// processor socket and the RAM flags' memory fitted.
+    pub(crate) fn config(&self) -> Result<AmigaConfig, LaunchError> {
+        let config = self
+            .model
+            .config()
+            .with_memory(self.chip_ram, self.slow_ram, self.fast_ram)
+            .map_err(LaunchError::Usage)?;
+        Ok(match self.cpu {
             Some(cpu) => config.with_cpu_model(cpu),
             None => config,
-        }
+        })
     }
 
     /// What the firmware flags add to the convention: `--rom-dir` as the
@@ -159,6 +171,25 @@ impl Amiga {
     }
 }
 
+/// A RAM size in KiB from `512K`, `2M` or `0`.
+fn ram_size(flag: &str, value: &str) -> Result<u32, LaunchError> {
+    let (digits, unit) = match value.as_bytes().last() {
+        Some(b'K' | b'k') => (&value[..value.len() - 1], 1),
+        Some(b'M' | b'm') => (&value[..value.len() - 1], 1024),
+        _ if value == "0" => (value, 1),
+        _ => ("", 1),
+    };
+    digits
+        .parse::<u32>()
+        .ok()
+        .and_then(|size| size.checked_mul(unit))
+        .ok_or_else(|| {
+            LaunchError::Usage(format!(
+                "{flag} expects a size such as 512K or 2M, got {value}"
+            ))
+        })
+}
+
 impl MachineApp for Amiga {
     type Runtime = AmigaRuntimeKind;
     type Query = AmigaSessionQueryProvider;
@@ -182,6 +213,16 @@ impl MachineApp for Amiga {
     --cpu CPU            68000 | 68010: the processor in the 68000 socket
                          [default: the model's own]. A 68010 fits the
                          a1000, a500, a500-a501, a500-maxed and a2000.
+    --chip-ram SIZE      chip RAM, such as 512K or 2M [default: the model's own]
+                         a1000: 256K, 512K. a500-maxed, a2000: 512K, 1M.
+                         a500-plus, a600, a1200: 1M, 2M. Other a500s: 512K.
+    --slow-ram SIZE      RAM at $C00000 [default: the model's own]
+                         a500s: 0, 512K, 1M, 1536K. a2000: 0, or 512K with
+                         --chip-ram 512K. The other models take none.
+    --fast-ram SIZE      fast RAM on one expansion board: 0, or 64K to 8M in
+                         powers of two, on every model [default: the model's
+                         own]. a500-gvp-a530: 1M, 2M, 4M or 8M, on the A530.
+                         An a1200 runs it at 16 bits, slower than a CPU-slot card.
     --disk PATH          insert one ADF image into DF0:
     --disk1 PATH         insert an ADF into DF1:, fitting that drive
     --disk2 PATH         insert an ADF into DF2:, fitting that drive
@@ -240,6 +281,9 @@ impl MachineApp for Amiga {
                     }
                 });
             }
+            "--chip-ram" => self.chip_ram = Some(ram_size(flag, &args.value(flag)?)?),
+            "--slow-ram" => self.slow_ram = Some(ram_size(flag, &args.value(flag)?)?),
+            "--fast-ram" => self.fast_ram = Some(ram_size(flag, &args.value(flag)?)?),
             "--disk" => self.disk = Some(args.path(flag)?),
             "--disk-writable" => self.disk_writable = true,
             "--hdf" => self.hdf = Some(args.path(flag)?),
@@ -281,7 +325,7 @@ impl MachineApp for Amiga {
     /// ADFs `--disk` to `--disk3` name. Script mode boots for itself in
     /// `script.rs` so its media load is part of the session it reports on.
     fn build_runtime(&self) -> Result<AmigaRuntimeKind, LaunchError> {
-        let config = self.config();
+        let config = self.config()?;
         let mut runtime = build_variant_with::<AmigaRuntimeKind>(
             self.model,
             &self.firmware_overrides(),
@@ -303,7 +347,7 @@ impl MachineApp for Amiga {
             .into_iter()
             .next()
             .ok_or_else(|| LaunchError::Run("the model boots no ROM".to_owned()))?;
-        let mut runtime = AmigaRuntimeKind::with_config(self.config(), rom_bytes)
+        let mut runtime = AmigaRuntimeKind::with_config(self.config()?, rom_bytes)
             .map_err(|err| err.to_string())?;
         self.load_disks(&mut runtime)?;
         Ok(runtime)
@@ -403,17 +447,44 @@ mod tests {
     fn cpu_flag_puts_a_68010_in_the_models_socket() {
         let (app, _, _) = parsed(&["--model", "a2000", "--cpu", "68010"]);
         assert_eq!(app.cpu, Some(CpuModel::M68010));
-        assert_eq!(app.config().cpu().model(), CpuModel::M68010);
+        assert_eq!(app.config().expect("fits").cpu().model(), CpuModel::M68010);
         assert_eq!(
-            app.config().cpu().clock_hz(),
+            app.config().expect("fits").cpu().clock_hz(),
             Model::A2000OcsPal.config().cpu().clock_hz()
         );
 
         let (app, _, _) = parsed(&["--model", "a2000"]);
-        assert_eq!(app.config(), Model::A2000OcsPal.config());
+        assert_eq!(app.config().expect("fits"), Model::A2000OcsPal.config());
 
         let err = parse::<Amiga>(&args(&["--cpu", "68020"])).expect_err("rejects");
         assert!(err.to_string().contains("--cpu expects 68000 or 68010"));
+    }
+
+    #[test]
+    fn ram_flags_fit_memory_in_the_model() {
+        let (app, _, mode) = parsed(&["--model", "a1200", "--fast-ram", "8M"]);
+        let ram = app.config().expect("fits").ram();
+        assert_eq!((ram.chip_kb, ram.slow_kb, ram.fast_kb), (2048, 0, 8192));
+        assert_eq!(mode, Mode::Ui);
+
+        let (app, _, _) = parsed(&["--chip-ram", "512k", "--slow-ram", "1m", "--fast-ram", "0"]);
+        let ram = app.config().expect("fits").ram();
+        assert_eq!((ram.chip_kb, ram.slow_kb, ram.fast_kb), (512, 1024, 0));
+    }
+
+    #[test]
+    fn a_ram_size_the_model_cannot_hold_is_a_usage_error() {
+        let (app, _, _) = parsed(&["--model", "a600", "--slow-ram", "512K"]);
+        let err = app.config().expect_err("refuses");
+        assert!(matches!(err, LaunchError::Usage(ref text) if text.contains("no slow RAM")));
+
+        for size in ["8", "K", "-1M", "8G", "", "9999999M", "8é"] {
+            let err = parse::<Amiga>(&args(&["--fast-ram", size])).expect_err("rejects");
+            assert!(
+                err.to_string().contains("--fast-ram expects a size"),
+                "{size}"
+            );
+        }
     }
 
     #[test]

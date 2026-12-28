@@ -8,6 +8,7 @@ mod drive_sounds;
 mod input;
 mod known_firmware;
 mod live_access;
+mod memory_options;
 mod pointer;
 mod profiles;
 mod queries;
@@ -36,6 +37,7 @@ pub use live_access::{
     CpuSnapshot, CustomWriteEntry, DskLogEntry, EcsAgnusTimingSnapshot, EnhancedDeniseSnapshot,
     PaletteLogEntry, RegReadLogEntry, WatchLogEntry,
 };
+pub use memory_options::MemoryChoices;
 pub use profiles::{
     A500_NTSC_CCK_HZ, A500_NTSC_FRAME_TICKS, A500_PAL_CCK_HZ, A500_PAL_FRAME_TICKS, Model,
     profile_for, profiles,

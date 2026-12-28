@@ -272,7 +272,7 @@ impl UiSystem for AmigaSystem {
         // The target model's Kickstart by convention (env +
         // `~/.emu198x/roms/…`), the same resolution as the shell's
         // `set_machine`, and the chipset variant rebuilt. A launch-time
-        // --rom-dir / --kickstart / --cpu override is not carried across a
+        // --rom-dir / --kickstart / --cpu / RAM override is not carried across a
         // switch (it's model-specific). The inserted disk is lost — this is
         // a hardware model change.
         let drive_sounds = runtime.drive_sounds_enabled();
