@@ -24,7 +24,7 @@ emu198x-ricoh-ppu-2c02 = "0.1.2"
 runtime-commodore-amiga = { path = "../runtime-commodore-amiga", version = "0.76.0" }
 emu198x-runtime-acorn-bbc-micro = "0.54.0"
 emu198x-runtime-commodore-c64 = "0.58.1"
-emu198x-runtime-nintendo-nes = "0.54.4"
+emu198x-runtime-nintendo-nes = "0.55.0"
 emu198x-runtime-sinclair-zx-spectrum = "0.56.0"
 serde = { workspace = true }
 serde_json.workspace = true
