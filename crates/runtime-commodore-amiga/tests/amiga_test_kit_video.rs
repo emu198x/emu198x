@@ -1114,9 +1114,8 @@ fn observed_frame_signature(
     mismatch: Option<&PixelMismatch>,
 ) -> ObservedFrameSignature {
     let diff_mask = diff_mask(actual, expected);
-    let (differing_pixels, first_difference, bounding_box) = mismatch.map_or_else(
-        || (0, None, None),
-        |mismatch| {
+    let (differing_pixels, first_difference, bounding_box) =
+        mismatch.map_or((0, None, None), |mismatch| {
             (
                 mismatch.differing_pixels,
                 Some(AssertionFirstDifference {
@@ -1132,8 +1131,7 @@ fn observed_frame_signature(
                     max_y: mismatch.max_y,
                 }),
             )
-        },
-    );
+        });
     assert_eq!(
         diff_mask.len(),
         (profile.canonical_width * profile.canonical_height) as usize

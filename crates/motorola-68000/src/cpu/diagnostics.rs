@@ -869,8 +869,8 @@ impl Cpu68000 {
         let instruction_frozen = self.regs.cacr & 0x02 != 0;
         let instruction_state_present = self.variant_icache.is_some();
         let (valid_line_count, line_capacity, valid_word_count, word_capacity, lines) =
-            self.variant_icache.as_ref().map_or_else(
-                || (0, 0, 0, 0, [None; INSTRUCTION_CACHE_LINE_COUNT]),
+            self.variant_icache.as_ref().map_or(
+                (0, 0, 0, 0, [None; INSTRUCTION_CACHE_LINE_COUNT]),
                 |cache| {
                     (
                         cache.valid_line_count(),
