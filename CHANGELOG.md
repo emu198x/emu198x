@@ -4,6 +4,16 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.75.1] - 2026-12-29
+
+
+### Performance
+
+- *(mega-drive)* Run the Mega Drive with 21-24% fewer processor cycles
+- *(mega-drive)* Run the Mega Drive with another 7-8% fewer processor cycles
+- *(snes)* Run the SNES with 24-30% fewer processor cycles
+- *(snes)* Run the SNES with another 34-42% fewer processor cycles
+
 ## [0.75.0] - 2026-12-28
 
 
