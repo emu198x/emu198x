@@ -1483,9 +1483,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-nintendo-snes"
-version = "0.53.6"
+version = "0.53.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d7b5df04a5f41678d18ab4d52c012f85a474e5711f9e397de626a27922e42691"
+checksum = "204ac7f4ddd9ec5d8cebe7f3e4ed58da211daae84e50cfaa84c84555d191757f"
 dependencies = [
  "emu198x-nintendo-s-ppu",
  "emu198x-sony-s-dsp",
@@ -2331,18 +2331,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-nintendo-snes-ntsc"
-version = "0.53.6"
+version = "0.53.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "adbfd574f36081a3cb961a3296e0cbe9f303c8a2fb42d32602773d5deebe9c97"
+checksum = "91b1e7d6dc27ae03837a9401bca6f5a0522f4059ea33f29d1853c0c63bc9eb8f"
 dependencies = [
  "emu198x-common-nintendo-snes",
 ]
 
 [[package]]
 name = "emu198x-machine-nintendo-snes-pal"
-version = "0.53.6"
+version = "0.53.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d0b6dc989101a90e3d2b350e652a0f9ca1411e8cd2a1703a82962f010e0dc9e4"
+checksum = "19a84ca2d98dc7b89ba4ba5a6f7694ec598ddb65a8e425db1f813db8f4722cc7"
 dependencies = [
  "emu198x-common-nintendo-snes",
 ]
@@ -3172,9 +3172,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-nintendo-s-ppu"
-version = "0.1.3"
+version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f9e2ce3aa2053fa7d4ab3d8b67c3f79e68e38b9572a15d0b18d41e5c3b49c664"
+checksum = "1a635d3aa2aa1ff086bf9bf91b0e5886e403ae8440c2eeb95f7cada323685970"
 dependencies = [
  "serde",
  "serde-big-array",
@@ -3694,9 +3694,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-nintendo-snes"
-version = "0.54.3"
+version = "0.54.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d0243be1faf28e24702f16346ea8b522bd143f0550b795e22e8bda760bfd5fd6"
+checksum = "40de53dfdbeb1fac195d2b1a64ce08b4c5dbd635cb715a27856b59fa693156fa"
 dependencies = [
  "emu198x-common-nintendo-snes",
  "emu198x-machine-nintendo-snes-ntsc",
