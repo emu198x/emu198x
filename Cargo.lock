@@ -1469,9 +1469,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-nintendo-nes"
-version = "0.53.8"
+version = "0.54.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "84d86e190dce681a51e69002ef1b27f3b84aa8820822dccddc7a4b3597e5614c"
+checksum = "a3e3251087f50dd8e3658b268e2b227c2c26edcbd7f14b773b6ef07cc48bcd44"
 dependencies = [
  "emu198x-mos-6502",
  "emu198x-nintendo-nes-cartridge",
@@ -2313,18 +2313,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-nintendo-nes-ntsc"
-version = "0.53.8"
+version = "0.54.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "11cf6b5fc3fe5e31a048ac718b51d9bec9ae628e11da43b7a7e6afd0731fd085"
+checksum = "a5083230e3fd317fb1a012987f2749a0f3102ee0abf898dd591ef49f0fb1e10d"
 dependencies = [
  "emu198x-common-nintendo-nes",
 ]
 
 [[package]]
 name = "emu198x-machine-nintendo-nes-pal"
-version = "0.53.8"
+version = "0.54.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ca2e2ddae74a245fa2e988d821a0fca76e3f4d8f0b080e740321f9f247ca7fdc"
+checksum = "7531b547055cca29e66b6ea6ae3bb82f8b53da568bda27dfe8f3da41bfa470fb"
 dependencies = [
  "emu198x-common-nintendo-nes",
 ]
@@ -3157,9 +3157,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-nintendo-nes-cartridge"
-version = "0.53.8"
+version = "0.54.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "30b75ed5e7c71f15e0d3db890e16a65afcdadb3ab0305b67d2a31fcdef017b9e"
+checksum = "3c1410cb6f8898c1d8bc4e5710c7f7856722ec0b818a6b0bbba13901d4e1b965"
 dependencies = [
  "emu198x-gi-ay-3-8910",
  "emu198x-ricoh-ppu-2c02",
@@ -3297,18 +3297,18 @@ checksum = "7db24a0cd0f9c859e31fcf30667fdb8b93d6e2878f0a5a40b6735050577b506a"
 
 [[package]]
 name = "emu198x-ricoh-apu-2a03"
-version = "0.6.4"
+version = "0.6.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "01704e0a97725e7f83a609fccc85182c02fc06b74d4cd4c8135b841b96b4796b"
+checksum = "86388f6ca313c6e8496d655dbdaa20fd43958ca5360157ecd225362289b36055"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "emu198x-ricoh-ppu-2c02"
-version = "0.1.5"
+version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "febaa3c299964319231c421352326636b54ec2930042bfc537ce9f9a37d106bf"
+checksum = "95988418270ccf464938874d68a3854965c3f41f9b42d915a7fb34a352effd22"
 dependencies = [
  "serde",
  "serde-big-array",
@@ -3677,9 +3677,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-nintendo-nes"
-version = "0.54.4"
+version = "0.55.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c28b5d8eb971f157ffa0f865325c9d838cc4a08547b401fd1b21711ffc670668"
+checksum = "f84dede0410c1cd707969159df23f12eaaeb9d49a28c6aee9a65d45dd080c40d"
 dependencies = [
  "emu198x-common-nintendo-nes",
  "emu198x-machine-nintendo-nes-ntsc",
