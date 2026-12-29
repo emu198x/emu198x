@@ -1453,9 +1453,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-nintendo-game-boy"
-version = "0.53.5"
+version = "0.53.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "781906d6b0c08ffe887877a0e65fd5e387aa86614f20493a78944eacbe8428f6"
+checksum = "87ae83d6522eb20c8f1d86f8c51034e3c03657919751d9e426603b8715d7009f"
 dependencies = [
  "emu198x-nintendo-game-boy-apu",
  "emu198x-nintendo-game-boy-mbc",
@@ -2277,36 +2277,36 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-nintendo-game-boy"
-version = "0.53.5"
+version = "0.53.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "53dc605e34694ebcaa269bbe0bae91b5d4e8b15a21e070b710647ecd0677f6ef"
+checksum = "d5051b1ba7e0a5d27b5189ee734e38489c8605e527b7a24c44fda49db9097f69"
 dependencies = [
  "emu198x-common-nintendo-game-boy",
 ]
 
 [[package]]
 name = "emu198x-machine-nintendo-game-boy-advance"
-version = "0.53.5"
+version = "0.53.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "352fd9c1adf1db44f59afd7c4e1b77f6839949d7e565719931bc6c7f9c06133d"
+checksum = "7d2e2457500a8033d4b082d032e3f6c9da6d8d80156e7692c67fe1c5fd40a249"
 dependencies = [
  "emu198x-common-nintendo-game-boy",
 ]
 
 [[package]]
 name = "emu198x-machine-nintendo-game-boy-color"
-version = "0.53.5"
+version = "0.53.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3f7b77320e36d471320d5b9f169b98a51fc098556743780b52aac8130dc62d30"
+checksum = "7c86c20a7fc870631bd297bb57929b4667089a3e8e08f6b235484efb9ddd6a3d"
 dependencies = [
  "emu198x-common-nintendo-game-boy",
 ]
 
 [[package]]
 name = "emu198x-machine-nintendo-game-boy-pocket"
-version = "0.53.5"
+version = "0.53.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b4a320ba7da4318fdf77ec892bf968df3c9453efafd041a4a0d9e1ddc4e866ce"
+checksum = "179ba25db973f444a33e5fc76c3b7319b518a50cfe64f9f5442a5cedd557fb37"
 dependencies = [
  "emu198x-common-nintendo-game-boy",
 ]
@@ -2349,18 +2349,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-nintendo-super-game-boy"
-version = "0.53.5"
+version = "0.53.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f37e7625822500e0cc287daa12925425ae0a0974a500e7c7761598d24e638ea3"
+checksum = "d52477cd5a62c2cf1cbb45a4a11432aed3acc5bb4f60088dad3796c8a4cc67bb"
 dependencies = [
  "emu198x-common-nintendo-game-boy",
 ]
 
 [[package]]
 name = "emu198x-machine-nintendo-super-game-boy-2"
-version = "0.53.5"
+version = "0.53.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b8bcdd1faf6c9a188dc115b6a6259188779fb93c260de5ec688249f7cda1e62e"
+checksum = "ab8cb9c92c550fea0ea7f982f2b068431dbe753bfb734ce80458f0a9dc9bd082"
 dependencies = [
  "emu198x-common-nintendo-game-boy",
 ]
@@ -3120,9 +3120,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-nintendo-game-boy-apu"
-version = "0.1.3"
+version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b5d45b49342812544d851770426092faad1fc544d1ad50bd887285000f6583bf"
+checksum = "2dd5190831989f657fe509da22bc4c65bd55497a811f4c6eee6f50a76709947f"
 dependencies = [
  "serde",
 ]
@@ -3138,9 +3138,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-nintendo-game-boy-ppu"
-version = "0.1.4"
+version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7976fe4490e6182d19f978e77b378f76b07e6207eedb649e7ebcf65672d4761b"
+checksum = "4ba770e19740abcf26122b47ce18c8771d0d7e0833d2b1b5e71ebef2cb1c0ba9"
 dependencies = [
  "serde",
  "serde-big-array",
@@ -3148,9 +3148,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-nintendo-game-boy-timer"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f362443699b0f66675600a423f0161b0a0b0cbfc0f8884645254e0646debfdc8"
+checksum = "22abf639337842c9ebf9459311958aefdd9e097b806d9a33a1e23c22dd23bfa2"
 dependencies = [
  "serde",
 ]
@@ -3657,9 +3657,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-nintendo-game-boy"
-version = "0.54.1"
+version = "0.54.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "23a61937fac427d0c08c5694439670ee1facbafb31ee8bb43b1a19d867c280d8"
+checksum = "f8944dc22d48b99fa56f0c706922d6811a21fb60c9764a27c520f236af9e8793"
 dependencies = [
  "emu198x-common-nintendo-game-boy",
  "emu198x-machine-nintendo-game-boy",
@@ -4414,7 +4414,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -6553,7 +6553,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -7495,7 +7495,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
