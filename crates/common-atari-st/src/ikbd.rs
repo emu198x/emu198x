@@ -279,6 +279,29 @@ impl Ikbd {
         }
     }
 
+    /// How many cycles can pass before one could end the reset delay.
+    pub(crate) fn quiet_cycles(&self) -> u32 {
+        self.reset_countdown.map_or(u32::MAX, |cycles| cycles - 1)
+    }
+
+    /// Advance `cycles`, no more than [`Self::quiet_cycles`], exactly as that
+    /// many calls to [`Self::tick`] would.
+    pub(crate) fn run(&mut self, cycles: u32) {
+        if let Some(left) = &mut self.reset_countdown {
+            *left -= cycles;
+        }
+        self.clock_cycles += cycles;
+        while self.clock_cycles >= self.cpu_hz {
+            self.clock_cycles -= self.cpu_hz;
+            self.advance_clock();
+        }
+    }
+
+    /// Whether [`Self::next_output`] has a byte to give.
+    pub(crate) fn has_output(&self) -> bool {
+        !self.paused && !self.out.is_empty()
+    }
+
     /// Queue whatever the mouse and joysticks have to report, as the 6301
     /// does between scans. The host calls this at the scan rate.
     pub fn scan(&mut self) {

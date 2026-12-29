@@ -10,6 +10,18 @@ fn loop_rom() -> Vec<u8> {
     rom
 }
 
+/// Where [`rom_with`] puts its code.
+pub(crate) const ROM_START: u32 = 0xFC_0008;
+
+/// A 192 KB ROM that starts running `code` at [`ROM_START`].
+pub(crate) fn rom_with(code: &[u16]) -> Vec<u8> {
+    let mut rom = loop_rom();
+    for (word, bytes) in code.iter().zip(rom[8..].as_chunks_mut::<2>().0) {
+        *bytes = word.to_be_bytes();
+    }
+    rom
+}
+
 fn st(model: Model, standard: VideoStandard, monitor: Monitor) -> AtariSt {
     AtariSt::new(model, standard, monitor, loop_rom()).expect("192 KB ROM")
 }

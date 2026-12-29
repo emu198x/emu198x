@@ -947,18 +947,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-atari-st-glue-mmu"
-version = "0.1.5"
+version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "131c6b25806c1411c27a85538a63b32faedeeabeae9a2ec0c3584af2fd3be1bd"
+checksum = "cf530bdb52c2f65b8cb2a0e0cac85d90b353c065fe5991eb5da8e7adad9b67db"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "emu198x-atari-st-shifter"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8a19aafe5616447154ffbe3136cb070c43e47a95049489c0efbb8a6aab3b804e"
+checksum = "51911bccc8400b751dd780799dde772c32ee7fe54ededf71937ea38babe62cfb"
 dependencies = [
  "serde",
 ]
@@ -3007,18 +3007,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-motorola-acia-6850"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6457497c8e134cd57e24a70ad92d7aafddce57a34fb893bfa0cbd8c7fb2777bc"
+checksum = "115a97508de221a607c32a1338b8117085f7c8bc7a6ac2b331d42e2820d6ba66"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "emu198x-motorola-mfp-68901"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b0477ae58d42739502be7cf1001a334303387545dfe7a14b0cfc38ccd573b8f0"
+checksum = "64f0b88cff2b56f757f7b699d7c5657e57dec644fa4baf7a1fe3953df223c4e0"
 dependencies = [
  "serde",
 ]
@@ -4322,9 +4322,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-western-digital-wd1770"
-version = "0.1.7"
+version = "0.1.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b727082f25da7e226e1e7c101e52a4775c9a41510f6817ab9aa97452f5c7a25c"
+checksum = "17e7f4dea725b12ed924a4b665435b45d7868838ccc6b59b44533fff24ae47d7"
 dependencies = [
  "serde",
 ]
@@ -4414,7 +4414,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6553,7 +6553,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -7495,7 +7495,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

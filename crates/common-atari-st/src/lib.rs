@@ -155,6 +155,10 @@ const MFP_WAIT_CYCLES: u8 = 4;
 /// loop of Dark Side of the Spoon (1991) has a `MOVE.L` and a `MOVEP.L` to it on
 /// every other line, and lasts 512 cycles a line only with this figure.
 const PSG_WAIT_CYCLES: u8 = 1;
+/// CPU cycles in one tick of the ACIAs' 500 kHz clock.
+const SERIAL_CYCLES: u32 = 16;
+/// The fewest cycles worth running the CPU alone for.
+const SHORTEST_RUN: u32 = 8;
 /// The CPU cycle counter's mask for the four-cycle bus rhythm.
 const BUS_PHASE: u64 = 3;
 /// CPU cycles in one cycle of the 68000's E clock.
@@ -212,6 +216,43 @@ impl std::fmt::Display for RomError {
 
 impl std::error::Error for RomError {}
 
+/// Where one line of the display lands in the framebuffer.
+struct Window {
+    /// The framebuffer index of the line's first pixel.
+    row: usize,
+    /// The cycle that brings that pixel.
+    first_cycle: u16,
+    mono: bool,
+}
+
+impl Window {
+    fn pixels_per_cycle(&self) -> usize {
+        if self.mono { 4 } else { 2 }
+    }
+
+    fn end_cycle(&self) -> u16 {
+        let width = if self.mono { MONO_WIDTH } else { COLOUR_WIDTH };
+        self.first_cycle + (width / self.pixels_per_cycle()) as u16
+    }
+
+    /// Show the pixels the Shifter made in `cycle`.
+    fn put(&self, framebuffer: &mut [u32], cycle: u16, pixels: &[u32]) {
+        if cycle < self.first_cycle || cycle >= self.end_cycle() {
+            return;
+        }
+        let at = self.row + usize::from(cycle - self.first_cycle) * self.pixels_per_cycle();
+        let row = &mut framebuffer[at..at + self.pixels_per_cycle()];
+        match (self.mono, pixels) {
+            (true, [_, _, _, _]) => row.copy_from_slice(pixels),
+            (true, _) => {}
+            (false, [one]) => row.fill(*one),
+            // High resolution on a colour monitor: halve it.
+            (false, [a, b] | [a, _, b, _]) => row.copy_from_slice(&[*a, *b]),
+            (false, _) => {}
+        }
+    }
+}
+
 /// An Atari ST.
 #[derive(Serialize, Deserialize)]
 pub struct AtariSt {
@@ -255,6 +296,20 @@ pub struct AtariSt {
     /// separately: see [`Self::printer_joysticks`].
     #[serde(skip)]
     printer_joysticks: Option<[Stick; 2]>,
+
+    /// How far the other chips are behind the CPU: see [`Self::run_cpu`]. Both
+    /// are zero except inside [`Self::run_frame`].
+    #[serde(skip)]
+    chips_behind: u32,
+    /// The cycle they are behind from.
+    #[serde(skip)]
+    chips_from: u64,
+    /// The same for the GLUE, the Shifter and the picture.
+    #[serde(skip)]
+    video_behind: u32,
+    /// The CPU has reached a chip, so what they will do next may have changed.
+    #[serde(skip)]
+    chips_reached: bool,
 }
 
 /// CPU cycles from the last floppy command to the motor stopping: 9
@@ -324,6 +379,10 @@ impl AtariSt {
             audio_error: 0,
             audio_pending: 0,
             printer_joysticks: None,
+            chips_behind: 0,
+            chips_from: 0,
+            video_behind: 0,
+            chips_reached: false,
         };
         machine.drive_gpip();
         machine.reset_cpu();
@@ -444,13 +503,196 @@ impl AtariSt {
         let start = self.glue.frames();
         let start_cycle = self.cycle;
         while self.glue.frames() == start {
-            self.tick();
+            let quiet = self.quiet_cycles();
+            if quiet < SHORTEST_RUN {
+                self.tick();
+            } else {
+                self.run_cpu(quiet);
+            }
         }
         self.cycle - start_cycle
     }
 
-    /// One CPU cycle.
-    pub fn tick(&mut self) {
+    /// How many cycles can pass before one could change the CPU's interrupt
+    /// level or move a byte by DMA, if the CPU reaches no chip.
+    fn quiet_cycles(&self) -> u32 {
+        if self.ikbd.has_output() && !self.acia_keyboard.receiving() {
+            return 0;
+        }
+        let mut quiet = self
+            .glue
+            .quiet_cycles(self.mfp.timer_b_uses_input())
+            .min(self.fdc.quiet_cycles())
+            .min(self.ikbd.quiet_cycles())
+            .min(IKBD_SCAN_CYCLES - 1 - self.ikbd_scan);
+        if self.fdc.drq() && self.dma.floppy() {
+            quiet = quiet.min(u32::from(DMA_BYTE_CYCLES - 1 - self.dma_timer));
+        }
+        let serial = self
+            .acia_keyboard
+            .quiet_ticks()
+            .min(self.acia_midi.quiet_ticks());
+        if serial != u32::MAX {
+            let to_tick = self.cycle.wrapping_neg() as u32 % SERIAL_CYCLES;
+            quiet = quiet.min(to_tick + serial * SERIAL_CYCLES);
+        }
+        let mfp = self.mfp.quiet_clocks();
+        if mfp != u32::MAX {
+            let cycles = ((u64::from(mfp) + 1) * self.cpu_hz() - 1 - self.mfp_phase) / MFP_HZ;
+            quiet = quiet.min(cycles as u32);
+        }
+        quiet
+    }
+
+    /// Run the CPU alone for up to `quiet` cycles, then bring the other chips up
+    /// to it. `quiet` is no more than [`Self::quiet_cycles`], so nothing they
+    /// would have done could have reached the CPU by itself; [`Self::io_read`]
+    /// and the rest catch them up first when the CPU reaches for them.
+    fn run_cpu(&mut self, quiet: u32) {
+        // The last cycle may have changed a line since these were driven.
+        self.drive_gpip();
+        self.cpu.ipl = self.interrupt_level();
+        self.chips_reached = false;
+        self.chips_from = self.cycle;
+        while self.chips_behind < quiet {
+            self.chips_behind += 1;
+            self.video_behind += 1;
+            self.service_bus();
+            self.cpu.tick();
+            self.cycle += 1;
+            if self.cpu.reset_out {
+                self.catch_up();
+                self.cpu.reset_out = false;
+                self.cycle -= 1;
+                self.reset_peripherals();
+                self.cycle += 1;
+                return;
+            }
+            if self.chips_reached {
+                break;
+            }
+        }
+        self.catch_up();
+    }
+
+    /// Bring every chip up to the CPU.
+    fn catch_up(&mut self) {
+        self.catch_up_video();
+        let cycles = std::mem::take(&mut self.chips_behind);
+        if cycles == 0 {
+            return;
+        }
+        self.mfp
+            .set_timer_input(TimerId::B, self.glue.timer_b_input());
+        self.mfp_phase += u64::from(cycles) * MFP_HZ;
+        let cpu_hz = self.cpu_hz();
+        self.mfp.run((self.mfp_phase / cpu_hz) as u32);
+        self.mfp_phase %= cpu_hz;
+
+        let ticks = |since: u64, every: u64| {
+            ((since + u64::from(cycles)).div_ceil(every) - since.div_ceil(every)) as u32
+        };
+        // The CPU counts its cycle at the end of it.
+        let since = self.chips_from;
+        let serial = ticks(since, u64::from(SERIAL_CYCLES));
+        let psg = ticks(since, 4);
+        self.chips_from += u64::from(cycles);
+        self.acia_keyboard.run(serial);
+        self.acia_midi.run(serial);
+        for _ in 0..psg {
+            self.psg.tick();
+        }
+        self.audio_error += u64::from(psg) * u64::from(AUDIO_SAMPLE_RATE);
+        let psg_hz = u64::from(self.psg_hz());
+        self.audio_pending += (self.audio_error / psg_hz) as usize;
+        self.audio_error %= psg_hz;
+
+        self.ikbd.run(cycles);
+        self.ikbd_scan += cycles;
+        self.fdc.run(cycles);
+        self.dma_timer = ((u32::from(self.dma_timer) + cycles) % u32::from(DMA_BYTE_CYCLES)) as u16;
+    }
+
+    /// Bring the GLUE, the Shifter and the picture up to the CPU.
+    fn catch_up_video(&mut self) {
+        let mut left = std::mem::take(&mut self.video_behind);
+        while left > 0 {
+            let steady = self.glue.steady_cycles().min(left);
+            if steady == 0 {
+                self.tick_video();
+                left -= 1;
+            } else {
+                self.run_video(steady);
+                left -= steady;
+            }
+        }
+    }
+
+    /// `cycles` of the GLUE, the Shifter and the picture, no more than
+    /// [`GlueMmu::steady_cycles`].
+    fn run_video(&mut self, cycles: u32) {
+        let (line, start) = self.glue.position();
+        let end = start + cycles as u16;
+        let display_enable = self.glue.display_enable();
+        let mut address = self.glue.video_counter();
+        self.glue.run_steady(cycles);
+        self.glue.take_fetch();
+        let window = self.window(line);
+        let per_cycle = self.shifter.resolution().pixels_per_cycle();
+        let mut pixels = [0; 64];
+        let mut cycle = start;
+        while cycle < end {
+            if !display_enable && !self.shifter.shifting() {
+                self.shifter.run(false, &mut pixels[..per_cycle]);
+                let colour = self.shifter.border_colour();
+                self.fill(&window, cycle..end, colour, per_cycle);
+                return;
+            }
+            // A word comes in every fourth cycle.
+            let mut next = end.min(cycle + 16);
+            if display_enable {
+                if cycle.is_multiple_of(4) {
+                    let word = self.ram_word(address);
+                    self.shifter.load(word);
+                    address = (address + 2) & 0x3F_FFFE;
+                }
+                next = end.min((cycle | 3) + 1);
+            }
+            let pixels = &mut pixels[..usize::from(next - cycle) * per_cycle];
+            self.shifter.run(display_enable, pixels);
+            if let Some(window) = &window {
+                for (cycle, pixels) in (cycle..next).zip(pixels.chunks_exact(per_cycle)) {
+                    window.put(&mut self.framebuffer, cycle, pixels);
+                }
+            }
+            cycle = next;
+        }
+    }
+
+    /// Show one colour for the cycles in `cycles`.
+    fn fill(
+        &mut self,
+        window: &Option<Window>,
+        cycles: std::ops::Range<u16>,
+        colour: u32,
+        per_cycle: usize,
+    ) {
+        let Some(window) = window else {
+            return;
+        };
+        if window.mono && per_cycle != 4 {
+            return;
+        }
+        let shown = window.first_cycle.max(cycles.start)..window.end_cycle().min(cycles.end);
+        if !shown.is_empty() {
+            let width = window.pixels_per_cycle();
+            let at = |cycle: u16| window.row + usize::from(cycle - window.first_cycle) * width;
+            self.framebuffer[at(shown.start)..at(shown.end)].fill(colour);
+        }
+    }
+
+    /// One cycle of the GLUE, the Shifter and the picture.
+    fn tick_video(&mut self) {
         let (line, line_cycle) = self.glue.position();
         if line == 0 && line_cycle == 0 {
             self.start_frame();
@@ -461,7 +703,14 @@ impl AtariSt {
             self.shifter.load(word);
         }
         let pixels = self.shifter.tick(self.glue.display_enable());
-        self.draw(line, line_cycle, pixels.as_slice());
+        if let Some(window) = self.window(line) {
+            window.put(&mut self.framebuffer, line_cycle, pixels.as_slice());
+        }
+    }
+
+    /// One CPU cycle.
+    pub fn tick(&mut self) {
+        self.tick_video();
         if self.glue.take_hbl() {
             self.hbl_pending = true;
         }
@@ -479,7 +728,7 @@ impl AtariSt {
             self.mfp.tick();
         }
 
-        if self.cycle & 0x0F == 0 {
+        if self.cycle.is_multiple_of(u64::from(SERIAL_CYCLES)) {
             self.tick_serial();
         }
         if self.cycle & 0x03 == 0 {
@@ -631,61 +880,33 @@ impl AtariSt {
         }
     }
 
-    fn draw(&mut self, line: u16, cycle: u16, pixels: &[u32]) {
-        let frequency = self.glue.frequency();
+    /// Where `line` lands in the framebuffer, or `None` if it does not show.
+    fn window(&self, line: u16) -> Option<Window> {
+        let mono = self.frame_mono;
+        // Neither monitor can show the other's timing.
+        if mono != (self.glue.frequency() == Frequency::Hz71) {
+            return None;
+        }
         // The monitor follows the sync pulses, which keep their place from line
         // to line, so the frame's own window fixes where the picture sits.
         let (de_start, _, first_line, _) = self.glue.frame_frequency().display_window();
-        if self.frame_mono {
-            if frequency != Frequency::Hz71 {
-                return;
-            }
-            let (Some(y), Some(x)) = (
-                line.checked_sub(first_line),
-                // One word is a whole group in high resolution: no delay.
-                cycle.checked_sub(de_start),
-            ) else {
-                return;
-            };
-            let x = usize::from(x) * 4;
-            if usize::from(y) >= MONO_HEIGHT || x + 4 > MONO_WIDTH || pixels.len() != 4 {
-                return;
-            }
-            let row = usize::from(y) * MONO_WIDTH;
-            self.framebuffer[row + x..row + x + 4].copy_from_slice(pixels);
-            return;
-        }
-        if frequency == Frequency::Hz71 {
-            // A mono frame on a colour monitor: nothing it can show.
-            return;
-        }
-        let (Some(y), Some(x)) = (
-            line.checked_sub(first_line - BORDER_LINES),
-            cycle.checked_sub(de_start + SHIFTER_DELAY - BORDER_CYCLES),
-        ) else {
-            return;
+        let (first_line, first_cycle, width, height) = if mono {
+            // One word is a whole group in high resolution: no delay.
+            (first_line, de_start, MONO_WIDTH, MONO_HEIGHT)
+        } else {
+            (
+                first_line - BORDER_LINES,
+                de_start + SHIFTER_DELAY - BORDER_CYCLES,
+                COLOUR_WIDTH,
+                COLOUR_HEIGHT,
+            )
         };
-        let (y, x) = (usize::from(y), usize::from(x) * 2);
-        if y >= COLOUR_HEIGHT || x + 2 > COLOUR_WIDTH {
-            return;
-        }
-        let row = y * COLOUR_WIDTH + x;
-        match pixels {
-            [one] => {
-                self.framebuffer[row] = *one;
-                self.framebuffer[row + 1] = *one;
-            }
-            [a, b] => {
-                self.framebuffer[row] = *a;
-                self.framebuffer[row + 1] = *b;
-            }
-            // High resolution on a colour monitor: halve it.
-            [a, _, c, _] => {
-                self.framebuffer[row] = *a;
-                self.framebuffer[row + 1] = *c;
-            }
-            _ => {}
-        }
+        let y = usize::from(line.checked_sub(first_line)?);
+        (y < height).then_some(Window {
+            row: y * width,
+            first_cycle,
+            mono,
+        })
     }
 
     /// The picture, `0x00RRGGBB`, [`AtariSt::frame_width`] pixels a row.
@@ -807,6 +1028,11 @@ impl AtariSt {
     // ---- The 68000's bus ----
 
     fn service_bus(&mut self) {
+        // No device answers sooner than this.
+        if !matches!(self.cpu.state, State::BusCycle { cycle_count, .. } if cycle_count >= 3) {
+            self.cpu.bus_status = BusStatus::Wait;
+            return;
+        }
         let State::BusCycle {
             addr,
             fc,
@@ -868,6 +1094,7 @@ impl AtariSt {
     }
 
     fn acknowledge(&mut self, level: u8) -> BusStatus {
+        self.reach_chips();
         match level {
             6 => self.mfp.acknowledge().map_or(BusStatus::Error, |vector| {
                 BusStatus::Ready(u16::from(vector))
@@ -960,10 +1187,17 @@ impl AtariSt {
     }
 
     fn ram_word(&self, address: u32) -> u16 {
-        u16::from(self.ram_byte(address)) << 8 | u16::from(self.ram_byte(address | 1))
+        // The low byte of a word is beside the high one, wherever the MMU puts it.
+        self.glue
+            .translate(address & !1)
+            .and_then(|offset| self.ram.get(offset..offset + 2))
+            .map_or(0xFFFF, |bytes| u16::from_be_bytes([bytes[0], bytes[1]]))
     }
 
     fn write_ram_byte(&mut self, address: u32, value: u8) {
+        if self.video_behind > 0 && self.glue.may_fetch(address, self.video_behind) {
+            self.catch_up_video();
+        }
         if let Some(offset) = self.glue.translate(address)
             && let Some(byte) = self.ram.get_mut(offset)
         {
@@ -973,9 +1207,16 @@ impl AtariSt {
 
     // ---- I/O ----
 
+    /// The CPU is about to reach a chip: bring them all up to it.
+    fn reach_chips(&mut self) {
+        self.catch_up();
+        self.chips_reached = true;
+    }
+
     /// Read the I/O at `address`, as a word whose byte lanes follow the
     /// address. `None` is a bus error.
     fn io_read(&mut self, address: u32, is_word: bool) -> Option<u16> {
+        self.reach_chips();
         let even = address & !1;
         let offset = (even & 0x7FFF) as u16;
         match even {
@@ -1068,6 +1309,7 @@ impl AtariSt {
 
     /// Write the I/O at `address`. `None` is a bus error.
     fn io_write(&mut self, address: u32, is_word: bool, value: u16) -> Option<()> {
+        self.reach_chips();
         let even = address & !1;
         let offset = (even & 0x7FFF) as u16;
         // A byte write carries its byte in the low eight bits whichever
@@ -1312,6 +1554,8 @@ fn rom_base(size: usize) -> Result<u32, RomError> {
     }
 }
 
+#[cfg(test)]
+mod run_ahead_tests;
 #[cfg(test)]
 mod tests;
 
