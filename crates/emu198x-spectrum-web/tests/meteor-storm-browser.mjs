@@ -80,5 +80,6 @@ try {
 } finally {
   clearTimeout(timer);
   server.close();
-  await rm(profile, { recursive: true, force: true });
+  // Chrome helpers can finish writing the profile just after the parent exits.
+  await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
