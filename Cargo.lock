@@ -2245,9 +2245,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-memotech-mtx"
-version = "0.49.0"
+version = "0.49.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ac325e125f2d71987c9f9239b0ba7dc801634eab5d768fa03db5e7d9c81e204c"
+checksum = "b8d619d34fbd2d0ff35e723966d1a3293383e483dafbe9d7a0c55809596ab2e0"
 dependencies = [
  "emu198x-ti-sn76489",
  "emu198x-ti-tms9918",
@@ -3615,9 +3615,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-memotech-mtx"
-version = "0.49.0"
+version = "0.49.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "36b0791cfb8ed2f1e467f44a31d3565716e101a5aa83d912c364cd7bea5b26b4"
+checksum = "f9b15ecdb030c3e1d4789d293fc7226f25ac9ca8b00c7c5e37133f3ac610e868"
 dependencies = [
  "emu198x-machine-memotech-mtx",
  "emu198x-shell",
@@ -4260,9 +4260,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-ti-tms9918"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7d155af0261798c015b8fc55fb0c2b5f7de4f0fb4e9259dc7eeecbbcfa950374"
+checksum = "471f1ab26b5df920ada16e4e3b6a9dc9e8346fb68760923d968094925f0ec344"
 dependencies = [
  "serde",
  "serde-big-array",
@@ -4394,9 +4394,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-zilog-z80-ctc"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1b7b4e3291153acc21b5906a9161e9d26e57ff3ec01fa6679bd410ba818734dd"
+checksum = "c55805f78b46630e5fe2cf2872e78f8b39bdeab27604bf79d71ae6f47ff2cef9"
 dependencies = [
  "serde",
 ]
