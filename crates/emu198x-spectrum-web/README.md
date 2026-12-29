@@ -204,3 +204,23 @@ execution methods deliver queued input first. Suspend normal frame ticks before
 using them; no implicit rendering or real-time playback runs while paused.
 A failed run-to is not a breakpoint hit, and a step at HALT can remain waiting.
 These exports are available from npm version 0.4.0.
+
+#### Source breakpoints on 48K builds
+
+After loading the program, call `loadDebugInfo(sidecar, origin, image)` with
+the Debug198x NDJSON and flat image from the same assembly. Reinstall the
+pair after loading a program or restoring a state. The debugger compares
+the bytes of each mapped instruction with live RAM. Keep the editor's
+source revision paired with the build too, since changing a comment can
+move a line without changing an instruction byte.
+
+With the frame loop paused, `debugRunToLine(file, line)` resolves the
+breakpoint using the same rules as the native debugger. Use the recorded
+path if two files share a name. It returns whether the bounded run reached
+the breakpoint. `debugSource()` describes the current instruction and
+`debugStepSource()` steps up to 256 instructions to reach a different
+file or line. Both return JSON with `pc`, `source` (a file and one-based
+line, or null), and `status`. Stop statuses include `unmapped-rom`,
+`unmapped`, `stale-build`, `no-instruction` and `instruction-limit`.
+Use `debugState()` for registers, flags and disassembly, `readMemory()`
+for data, and resume normal frame ticks to continue playing.

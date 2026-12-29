@@ -18,8 +18,8 @@ asm198x -d pasmonext --cpu z80 --debug=game.debug198x --sym=game.sym \
 ```
 
 The binary starts at $8000. Copy the ranges $82B7–$82D9, $82F0–$82F3 and
-$8312–$8314. Read the offsets from the `line` records for lines 381–383 and
-410–411 of `meteor-storm.asm` in `game.debug198x`, and the data addresses
+$8312–$8314. Read the offsets from the `line` records for lines 379, 381–383, 410–411 and
+427 of `meteor-storm.asm` in `game.debug198x`, and the data addresses
 from `ship_x`, `hull` and `objects` in `game.sym`.
 
 Run from the Emu198x root with Chrome installed:
