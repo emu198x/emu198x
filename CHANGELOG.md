@@ -4,6 +4,14 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.76.1] - 2026-12-29
+
+
+### Performance
+
+- Run the NES with 35-60% less processor time
+- Run the Spectrum with 26-41% less processor time
+
 ## [0.76.0] - 2026-12-29
 
 
