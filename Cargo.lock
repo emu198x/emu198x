@@ -1214,9 +1214,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-amstrad-cpc"
-version = "0.49.0"
+version = "0.50.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fae3d92746f96fd95b490b36ad8553aea7ea930b69a40510adbafd21778213d0"
+checksum = "b89549eca0a57f8573c7845df4e1b5da11f3de7a0fd5bb9443351268d509ffe2"
 dependencies = [
  "emu198x-amstrad-gate-array",
  "emu198x-gi-ay-3-8912",
@@ -1403,9 +1403,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-dragon"
-version = "0.54.2"
+version = "0.55.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c570c6fbac1efad436ed95c9fe2293b4e1648668feaf85991cbc7df553477357"
+checksum = "3032e267410813ae87ec63790403c9b41160ba421fa803ee87b18a0122b58536"
 dependencies = [
  "emu198x-mos-acia-6551",
  "emu198x-motorola-6809",
@@ -1652,9 +1652,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-tandy-coco"
-version = "0.54.2"
+version = "0.55.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4432f3e907c76338d9da250722b9e29951e569f1572fc2e904cf175112503b6e"
+checksum = "2bb3f4767d7dcf79dd0c12f75ecb5c0d6c2a24fa7e165442277231a8135f2bf4"
 dependencies = [
  "emu198x-motorola-6809",
  "emu198x-motorola-pia-6821",
@@ -1882,27 +1882,27 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-amstrad-cpc464"
-version = "0.49.0"
+version = "0.50.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d50d8aeda1cb307ba37f4adcb0b42c0fccd56635ee8ba40bb5703b83cf1c452d"
+checksum = "399978b48a8c1bd3cccacd2a28e5d8dad595390c36200beb4ad922ad7deaf7e1"
 dependencies = [
  "emu198x-common-amstrad-cpc",
 ]
 
 [[package]]
 name = "emu198x-machine-amstrad-cpc6128"
-version = "0.49.0"
+version = "0.50.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "66c9ef1eea69acffd5f44e140c4fe7ad07f7215f03b036fdd36905160375aea2"
+checksum = "c33cd2d45104b0a131f36d25ffbc41550ba5a9650ad430e1a3a66f27c824314a"
 dependencies = [
  "emu198x-common-amstrad-cpc",
 ]
 
 [[package]]
 name = "emu198x-machine-amstrad-cpc664"
-version = "0.49.0"
+version = "0.50.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a57d883cf759037f68d55d84506a940f5c6529e4cb5876a59c1c5a09fa53dc05"
+checksum = "4af7a0bbe2773a09ce25b86942a446c4c3f750ede6681bc0e160a190fd8f8c87"
 dependencies = [
  "emu198x-common-amstrad-cpc",
 ]
@@ -2197,18 +2197,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-dragon-32"
-version = "0.53.6"
+version = "0.54.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "38b225f11a3e2d4469620cc99fb37ae7136a5b22e38b9e0f1f75a890330ff556"
+checksum = "5ee2da60b5ab339174a842e032638f314ee59b987f8795f9ebc5a164a09b0c09"
 dependencies = [
  "emu198x-common-dragon",
 ]
 
 [[package]]
 name = "emu198x-machine-dragon-64"
-version = "0.53.6"
+version = "0.54.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a71053ea2ed5a1b901b227373c82a6dd4c0452cd5aa3c8fe47f39b1cb7521c3c"
+checksum = "e5c6480fe2165c1d56858cd02be59f7e10cfac00e00b0bea4cd748ea7d1b7a60"
 dependencies = [
  "emu198x-common-dragon",
 ]
@@ -2777,18 +2777,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-tandy-coco-1"
-version = "0.53.6"
+version = "0.54.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fca3dd64b63367b355ac55a7746271d2e1d015ffed35b6be683152123dffc3d6"
+checksum = "04a5e2b515fb23123c4953d685b90edfefb2927a915f4946f40906d045e1a899"
 dependencies = [
  "emu198x-common-tandy-coco",
 ]
 
 [[package]]
 name = "emu198x-machine-tandy-coco-2"
-version = "0.53.6"
+version = "0.54.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "69551bf2bf65c72cc3a01025250f52942bc7fa2d9be30099471d518c381ec564"
+checksum = "b1961b459201848e27e9f3a62e3dccab871a50c0c33ee7ad2ad8be617f95e480"
 dependencies = [
  "emu198x-common-tandy-coco",
 ]
@@ -3372,9 +3372,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-amstrad-cpc"
-version = "0.49.0"
+version = "0.50.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "264461cbfc7a0d8e05b97604f07d4d3f6d548143914f647e7e1e1843e2cfb30d"
+checksum = "70490eed1a9c3879d23930e2de4ccddb5e6ec6ef98c06fcc4978176bcdee58ec"
 dependencies = [
  "emu198x-amstrad-gate-array",
  "emu198x-common-amstrad-cpc",
@@ -3563,9 +3563,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-dragon"
-version = "0.55.0"
+version = "0.56.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bdb5b357ea1f5c11080e989a7348a34a8748c0874cfa5df31bd29c70376a7897"
+checksum = "a30f4485d481371de45462984abc0b2755bdecde8dbf254b0a9977311294f712"
 dependencies = [
  "emu198x-common-dragon",
  "emu198x-machine-dragon-32",
@@ -3907,9 +3907,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-tandy-coco"
-version = "0.55.0"
+version = "0.56.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e822e23b3f15d3bf6d39d440f3bf67e930da5b11fba00d864a223fca6fa4e083"
+checksum = "de69308f80883b675de185b3aee95a4ca501aec2d652f8c2eba156461043ea56"
 dependencies = [
  "emu198x-common-tandy-coco",
  "emu198x-machine-tandy-coco-1",
