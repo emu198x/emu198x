@@ -522,6 +522,11 @@ jobs:
       - name: Native and browser must draw the same pixels
         run: wasm-pack test --headless --chrome --release crates/emu198x-web
 
+      - name: Spectrum collision breakpoints and stepping in Chrome
+        run: |
+          wasm-pack build crates/emu198x-spectrum-web --target web --release -- --locked
+          node crates/emu198x-spectrum-web/tests/meteor-storm-browser.mjs
+
       - name: Browser player sharp pixels, aspect and fallback
         run: node web-player/check-presentation.mjs
 
