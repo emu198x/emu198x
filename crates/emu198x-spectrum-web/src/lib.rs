@@ -21,6 +21,8 @@ use emu198x_web::WebMachine;
 
 #[cfg(target_arch = "wasm32")]
 mod browser;
+#[cfg(target_arch = "wasm32")]
+mod source_debug;
 
 #[cfg(target_arch = "wasm32")]
 pub use browser::Spectrum;

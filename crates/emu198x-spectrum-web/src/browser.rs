@@ -13,12 +13,12 @@
 use emu198x_runtime_sinclair_zx_spectrum::{
     Model, SpectrumLiveAccess, SpectrumRuntimeKind, SpectrumSessionQueryProvider, tap_key,
 };
-use emu198x_shell::{DebugPrimitives, MediaKind, SessionDriver};
+use emu198x_shell::{DebugPrimitives, MediaKind, SessionDriver, debug_info::SourceLine};
 use emu198x_web::WebMachine;
 use wasm_bindgen::{Clamped, prelude::*};
 use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement, ImageData};
 
-use crate::{parse_snapshot, spectrum_key_name};
+use crate::{parse_snapshot, source_debug::SourceDebug, spectrum_key_name};
 
 /// The machine built when a page does not name one.
 const DEFAULT_MODEL: Model = Model::SpectrumIssue3Ram48kPal;
@@ -32,6 +32,7 @@ pub struct Spectrum {
     trace_screen_writes: Option<(u16, u16)>,
     routine_stop: Option<u16>,
     routine_trace: serde_json::Value,
+    source_debug: Option<SourceDebug>,
 }
 
 struct CanvasPresentation {
@@ -52,6 +53,7 @@ impl Spectrum {
         self.machine
             .restore_state(bytes)
             .map_err(|e| JsError::new(&e.to_string()))?;
+        self.source_debug = None;
         self.machine.runtime_mut().start_instruction_observation();
         Ok(())
     }
@@ -136,6 +138,7 @@ impl Spectrum {
             trace_screen_writes: None,
             routine_stop: None,
             routine_trace: serde_json::json!({"events": [], "complete": false}),
+            source_debug: None,
         })
     }
 
@@ -222,7 +225,9 @@ impl Spectrum {
         };
         self.machine
             .load_media_bytes(slot, kind, bytes)
-            .map_err(|error| JsError::new(&format!("loading into {slot:?}: {error}")))
+            .map_err(|error| JsError::new(&format!("loading into {slot:?}: {error}")))?;
+        self.source_debug = None;
+        Ok(())
     }
 
     /// Waits for the boot prompt, types `LOAD ""`, and starts the tape.
@@ -365,6 +370,7 @@ impl Spectrum {
     pub fn run_basic(&mut self, source: &str) -> Result<(), JsError> {
         let program = format198x_sinclair_zx_spectrum_bas::tokenise_listing(source)
             .map_err(|error| JsError::new(&error.to_string()))?;
+        self.source_debug = None;
         crate::install_basic(&mut self.machine, self.model, &program, true)
             .map_err(|error| JsError::new(&error.to_string()))?;
         Ok(())
@@ -382,6 +388,7 @@ impl Spectrum {
             .map_err(|error| JsError::new(&error))?;
         let program = format198x_sinclair_zx_spectrum_bas::tokenise_listing(&source)
             .map_err(|error| JsError::new(&error.to_string()))?;
+        self.source_debug = None;
         crate::install_basic(&mut self.machine, self.model, &program, false)
             .map_err(|error| JsError::new(&error.to_string()))?;
         for (i, byte) in bytes.iter().enumerate() {
@@ -544,6 +551,7 @@ impl Spectrum {
     pub fn load_snapshot(&mut self, bytes: &[u8], format: &str) -> Result<(), JsError> {
         let snapshot = parse_snapshot(bytes, format)
             .map_err(|error| JsError::new(&format!("loading a snapshot: {error}")))?;
+        self.source_debug = None;
         self.machine.runtime_mut().apply_snapshot(&snapshot);
         Ok(())
     }
@@ -624,6 +632,90 @@ impl Spectrum {
             .map_err(|error| JsError::new(&error.to_string()))?;
         let (reached, _, _) = self.machine.runtime_mut().run_until_pc(target, 14_000_000);
         Ok(reached)
+    }
+
+    /// Pair a flat 48K program's image and Debug198x sidecar from the same build.
+    ///
+    /// # Errors
+    /// Rejects invalid or unsupported metadata. A failed load clears the previous map.
+    #[wasm_bindgen(js_name = loadDebugInfo)]
+    pub fn load_debug_info(
+        &mut self,
+        sidecar: &str,
+        origin: u32,
+        image: Vec<u8>,
+    ) -> Result<(), JsError> {
+        self.source_debug = None;
+        if self.model.ram_kib() != Some(48) {
+            return Err(JsError::new(
+                "Source debugging currently supports flat 48K Spectrum builds.",
+            ));
+        }
+        self.source_debug =
+            Some(SourceDebug::new(sidecar, origin, image).map_err(|e| JsError::new(&e))?);
+        Ok(())
+    }
+
+    /// Current instruction's PC and source location, as JSON. An unavailable
+    /// location carries a status such as `unmapped-rom` or `stale-build`.
+    #[wasm_bindgen(js_name = debugSource)]
+    #[must_use]
+    pub fn debug_source(&self) -> String {
+        let (pc, location) = self.source_position();
+        source_stop(pc, location, "mapped")
+    }
+
+    /// Run to a source line using the same bound as `debugRunTo`.
+    ///
+    /// # Errors
+    /// Rejects missing metadata, ambiguous filenames, unmapped lines and
+    /// instructions whose live bytes disagree with the supplied build.
+    #[wasm_bindgen(js_name = debugRunToLine)]
+    pub fn debug_run_to_line(&mut self, file: &str, line: u32) -> Result<bool, JsError> {
+        let debug = self
+            .source_debug
+            .as_ref()
+            .ok_or_else(|| JsError::new("no-debug-info"))?;
+        let address = debug.breakpoint(file, line).map_err(|e| JsError::new(&e))?;
+        debug
+            .location(self.machine.runtime(), address)
+            .map_err(JsError::new)?;
+        let runtime = self.machine.runtime();
+        if runtime.z80_instruction_complete()
+            && runtime.dbg_pc() == address
+            && self.source_instruction_pc().map(u32::from) == Some(address)
+        {
+            return Ok(true);
+        }
+        let reached = self.debug_run_to(address)?;
+        if reached {
+            // The program may have overwritten this instruction on the way here.
+            let (_, position) = self.source_position();
+            position.map_err(JsError::new)?;
+        }
+        Ok(reached)
+    }
+
+    /// Step to a different mapped file or line, or stop at the first
+    /// unavailable location. At most 256 instructions are attempted.
+    ///
+    /// # Errors
+    /// Returns pending-input delivery errors. Unavailable locations and an
+    /// exhausted step budget are reported in the JSON result.
+    #[wasm_bindgen(js_name = debugStepSource)]
+    pub fn debug_step_source(&mut self) -> Result<String, JsError> {
+        let (mut pc, mut location) = self.source_position();
+        let Ok(start) = location.as_ref().cloned() else {
+            return Ok(source_stop(pc, location, "mapped"));
+        };
+        for _ in 0..256 {
+            self.debug_step()?;
+            (pc, location) = self.source_position();
+            if location.as_ref().ok() != Some(&start) {
+                return Ok(source_stop(pc, location, "stepped"));
+            }
+        }
+        Ok(source_stop(pc, location, "instruction-limit"))
     }
 
     /// Reads visible memory for a lesson's live inspection panel.
@@ -769,4 +861,34 @@ impl Spectrum {
 #[wasm_bindgen(js_name = basicTape)]
 pub fn basic_tape(source: &str, name: &str) -> Result<Vec<u8>, JsError> {
     crate::basic_tape(source, name).map_err(|error| JsError::new(&error))
+}
+
+impl Spectrum {
+    fn source_instruction_pc(&self) -> Option<u16> {
+        let query = self.machine.query("cpu.instruction_pc").ok()?;
+        u16::try_from(query.value.as_u64()?).ok()
+    }
+
+    fn source_position(&self) -> (Option<u16>, Result<SourceLine, &'static str>) {
+        let runtime = self.machine.runtime();
+        let pc = self.source_instruction_pc();
+        let location = match (&self.source_debug, pc) {
+            (None, _) => Err("no-debug-info"),
+            (Some(_), None) => Err("no-instruction"),
+            (Some(debug), Some(pc)) => debug.location(runtime, u32::from(pc)),
+        };
+        (pc, location)
+    }
+}
+
+fn source_stop(
+    pc: Option<u16>,
+    location: Result<SourceLine, &'static str>,
+    mapped: &str,
+) -> String {
+    match location {
+        Ok(source) => serde_json::json!({"pc": pc, "status": mapped, "source": source}),
+        Err(status) => serde_json::json!({"pc": pc, "status": status, "source": null}),
+    }
+    .to_string()
 }
