@@ -3,6 +3,7 @@
 **Date**: April 2026 (architecture revision)
 **Supersedes**: CPU-drives model from original codebase
 **Amended**: 2026-12-02. The ULA still gates the CPU clock every half-cycle, but its display work may be scheduled, timestamped or batched when the result is identical. See [Idle work on the master clock](schedule-idle-work-on-the-master-clock.md#rule-2-the-ula-gates-the-clock-every-half-cycle).
+**Amended**: 2026-12-29. Chips may fall behind the CPU and catch up, but only within [strict limits](schedule-idle-work-on-the-master-clock.md#catching-up-and-its-limits). The ULA still decides every half-cycle whether the CPU's clock runs, so the triggers below still apply to any code that would let the CPU run past a contended cycle.
 
 ## The decision
 

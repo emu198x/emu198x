@@ -8,10 +8,14 @@ day, so the Spectrum ULA's display work can use these techniques too (see
 [Rule 2](#rule-2-the-ula-gates-the-clock-every-half-cycle)), which amends
 rule 2 and [ULA-drives model](ula-drives-model.md).
 
+**Amended:** 2026-12-29, by Steve, to allow a fourth technique, catching up,
+within the [limits below](#catching-up-and-its-limits). It had been on hold.
+Rule 3 is amended to match.
+
 ## The decision
 
 Accuracy is the requirement. How a machine reaches it is open, provided the
-result is identical. Three techniques are adopted for every machine in the
+result is identical. Four techniques are adopted for every machine in the
 family:
 
 1. **Schedule low-rate devices as events on the master clock.** A device whose
@@ -28,15 +32,56 @@ family:
    stops ticking. A register access, or an edge on a line it watches, wakes it
    at that exact cycle.
 
-A fourth technique, **catching up what the CPU can observe just before it
-looks**, is on hold. Running a device's per-cycle work forward to the present
-on demand is the catch-up logic [`RULES.md`](../RULES.md) rule 3 forbids.
-Nothing in this record permits it. If it is ever wanted, it needs its own
-decision and an amendment to rule 3.
+4. **Let the CPU run ahead, and catch the other chips up.** Work out how long
+   nothing can affect the CPU, run it alone for up to that long, then run the
+   other chips forward to the same cycle.
 
-The line between technique 2 and technique 4: technique 2 evaluates a formula
-for the device's state at a timestamp. Technique 4 runs the device's cycle
-loop to get there. Only the first is allowed.
+The first three were adopted on 2026-12-02. The fourth is event scheduling
+with one more step. Technique 2 works out a device's state from a formula. A
+chip with pixels to draw or collisions to detect often has no such formula, so
+technique 4 runs its own loop forward instead.
+
+## Catching up, and its limits
+
+The danger is misjudging when two chips can affect each other. Every use of
+technique 4 keeps to all of these:
+
+1. **The chips say how long is safe.** A stretch is worked out from their
+   state. It is never longer than the time to the first moment one of them
+   could interrupt the CPU, take the bus, hold the CPU's clock or end the
+   frame. A chip or cartridge board that can't say is stepped as before.
+2. **An access ends the stretch first.** Before the CPU reads or writes
+   anything another chip could notice, or anything whose value another chip
+   could have changed, every chip is brought up to that cycle. The access then
+   happens in the ordinary way.
+3. **Delays are never added afterwards.** Contention, wait states and DMA
+   still hold the CPU at the cycle the hardware does. Where a chip gates the
+   CPU's clock, as the Spectrum's ULA does, that decision is still made on
+   every half-cycle (rule 2). Running the CPU for a while and charging it for
+   contention later is what caused this project's early regressions, and is
+   still forbidden.
+4. **Nobody sees a chip behind.** Frame ends, captures, saved states, audio,
+   debuggers and queries find every chip on the same cycle.
+5. **A batch equals single steps.** Running a chip for N cycles leaves it in
+   exactly the state N single steps would. The stepped version stays in the
+   code, so that tests can compare the two.
+6. **The pull request shows the evidence.** That means all of:
+   - a test that races the machine against stepping every chip, with random
+     programs that disturb every chip and use every interrupt source, and
+     compares complete saved states, pictures and sound;
+   - deliberate faults planted in the shortcut, to show that the test catches
+     them, with any it misses explained;
+   - real software started from cold on the old and new builds, with identical
+     pictures, sound and saved states;
+   - the machine's own timing fixtures and test ROMs, still passing.
+7. **It is kept only if it is clearly faster.** The PR gives the measurements.
+
+If a difference turns up later, that machine goes back to stepping until the
+cause is found and covered by a test.
+
+Technique 4 was already in use on the C64, BBC Micro, Atari ST, Game Boy,
+Master System, Game Gear and NES when it was allowed. That work should have
+waited for this decision.
 
 ## Why
 
@@ -64,7 +109,7 @@ These emulators also show where the limit is. VICE's drive idle modes ("Skip
 cycles", "Trap idle") and WinUAE's fast modes trade accuracy for speed and are
 documented as doing so. VirtualC64's regression tester turns its power-saving
 options off. Shortcuts of that kind are not adopted here: a technique that
-changes any observable result is not one of the three.
+changes any observable result is not one of the four.
 
 ## What remains required
 
@@ -100,7 +145,7 @@ come from a table indexed by frame position, as Fuse's `ula_contention[]` does
 (`zx-spectrum/fuse-1.7.0/machine.c`, lines 359–363), rather than from
 simulating the fetch sequence, but it is made on every half-cycle.
 
-**Display work may use the three techniques.** Fetching screen memory,
+**Display work may use the four techniques.** Fetching screen memory,
 building pixels, the border colour and the interrupt pin need not be stepped
 every half-cycle, provided every observer sees exactly what a per-half-cycle
 model would show:
@@ -114,7 +159,7 @@ model would show:
   any palette or paging change. Rendering runs from memory plus that log, a
   line or a frame at a time, and produces the same pixels as rendering each
   half-cycle would. This is technique 2. Rendering "up to now" before a write
-  completes is catch-up (technique 4) and is not allowed.
+  completes is technique 4, and is allowed within its limits.
 - **Snow.** Where `I` points at contended memory, the refresh address that
   replaces the ULA's fetch is logged with its `hc` too, so the batched
   renderer reproduces snow exactly.
@@ -135,8 +180,9 @@ use most, get faster.
 
 Stop and re-consult this record when a change would:
 
-- run a device's cycle loop forward to catch up before a read (technique 4,
-  forbidden by rule 3);
+- let a chip fall behind the CPU without meeting every limit on technique 4;
+- run the CPU past a cycle where another chip might hold its clock, and correct
+  for it afterwards;
 - fire an event at a line, frame or instruction boundary instead of its exact
   cycle;
 - add a speed option that changes any observable result, or one that has to be

@@ -23,12 +23,12 @@ Flag genuinely out-of-roadmap work before expanding scope. Roadmap tiers live at
 
 1. The master oscillator drives the loop. Not the CPU. Not the ULA. The crystal.
 2. The ULA decides every half-cycle whether the CPU's clock runs. The CPU ticks only when the ULA allows it. Its display work (fetches, pixels, border, `/INT`) must match a per-half-cycle model exactly but need not be stepped every half-cycle; see [`decisions/schedule-idle-work-on-the-master-clock.md`](decisions/schedule-idle-work-on-the-master-clock.md).
-3. Contention = the CPU's clock slot is skipped. No extra ticks. No catch-up logic.
+3. Contention = the CPU's clock slot is skipped. No extra ticks, and never a delay added afterwards. A chip may fall behind the CPU and catch up only within the limits in [`decisions/schedule-idle-work-on-the-master-clock.md`](decisions/schedule-idle-work-on-the-master-clock.md#catching-up-and-its-limits).
 4. One clock, everything derives. `hc` is the only time counter.
 
-**Drift triggers.** If you find yourself writing `for _ in 0..tstates_per_frame`, STOP — you're wrong. No extra ticks inside bus calls. No catch-up logic.
+**Drift triggers.** If you find yourself writing `for _ in 0..tstates_per_frame`, STOP — you're wrong. No extra ticks inside bus calls.
 
-Scheduling a device's next change as an event, computing its state from master-clock timestamps, and sleeping it until an access wakes it are allowed on every machine when the result is identical. Catching a device up before the CPU reads it is not. See [`decisions/schedule-idle-work-on-the-master-clock.md`](decisions/schedule-idle-work-on-the-master-clock.md).
+Scheduling a device's next change as an event, computing its state from master-clock timestamps, and sleeping it until an access wakes it are allowed on every machine when the result is identical. So is letting the CPU run ahead and catching the other chips up, within limits. If you can't say what ends a stretch, or haven't raced it against stepping every chip, STOP. See [`decisions/schedule-idle-work-on-the-master-clock.md`](decisions/schedule-idle-work-on-the-master-clock.md).
 
 ## CPU
 
