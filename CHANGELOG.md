@@ -4,6 +4,14 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.75.4] - 2026-12-29
+
+
+### Performance
+
+- Run the Atari ST with a little over half the processor time
+- Run the Game Boy with about half the processor time
+
 ## [0.75.3] - 2026-12-29
 
 
