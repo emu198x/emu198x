@@ -83,11 +83,20 @@ fn guest_cpu_reads_clxdat_with_bit_fifteen_set() {
     // may clear CLXDAT's fixed bit 15. Registered drawing.cpp::expand_colmask
     // explicitly selects bplalwayson when the enable mask is zero.
     for (clxcon, expected) in [(0, 0x8001), (0x0041, 0x8000)] {
-        // MOVE.W #clxcon,$DFF098; MOVE.W $DFF00E,D1;
-        // MOVE.W $DFF00E,D0; BRA.S *.
+        // Blank bitplane data, since playfields collide only on a line that has
+        // had some, and only inside the window.
+        #[rustfmt::skip]
         let words = [
-            0x33FCu16, clxcon, 0x00DF, 0xF098, 0x3239, 0x00DF, 0xF00E, 0x3039, 0x00DF, 0xF00E,
-            0x60FE,
+            0x7000,                         //       MOVEQ  #0,D0
+            0x343C, 400,                    //       MOVE.W #400,D2
+            0x33FC, 0, 0x00DF, 0xF110,      // wait: MOVE.W #0,BPL1DAT
+            0x51CA, 0xFFF6,                 //       DBRA   D2,wait
+            0x33FC, clxcon, 0x00DF, 0xF098, //       MOVE.W #clxcon,CLXCON
+            0x3239, 0x00DF, 0xF00E,         //       MOVE.W CLXDAT,D1
+            0x33FC, 0, 0x00DF, 0xF110,      // loop: MOVE.W #0,BPL1DAT
+            0x3639, 0x00DF, 0xF00E,         //       MOVE.W CLXDAT,D3
+            0x8043,                         //       OR.W   D3,D0
+            0x60EE_u16,                     //       BRA.S  loop
         ];
         let rom = |size| {
             let mut rom = vec![0; size];
@@ -107,7 +116,12 @@ fn guest_cpu_reads_clxdat_with_bit_fifteen_set() {
             .expect("ECS guest");
         let mut aga =
             AmigaA1200PalRuntime::new(Model::A1200AgaPal, rom(512 * 1024)).expect("AGA guest");
-        for _ in 0..2000 {
+        for (register, value) in [(0x00DF_F08E, 0x0181), (0x00DF_F090, 0xF4C1)] {
+            ocs.machine_mut().poke_word(register, value);
+            ecs.machine_mut().poke_word(register, value);
+            aga.machine_mut().poke_word(register, value);
+        }
+        for _ in 0..40_000 {
             ocs.machine_mut().tick();
             ecs.machine_mut().tick();
             aga.machine_mut().tick();

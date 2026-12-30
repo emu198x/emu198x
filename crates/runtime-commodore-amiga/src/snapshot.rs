@@ -12,6 +12,7 @@
 //! counters, audio accumulator, inserted floppy bytes) are common to
 //! every variant.
 
+use common_commodore_amiga_ocs::PotCharge;
 use emu198x_shell::{MachineError, MachineTime};
 use serde::{Deserialize, Serialize};
 
@@ -91,7 +92,11 @@ use motorola_68000::interrupt_sample::InterruptLevelHistory;
 // held, or the four-player adapter is fitted.
 // Version 81 drops Denise's raster framebuffer, which nothing drew to, from the
 // body: about 5.7 MB of black. It always carries the version-80 tail.
-const SNAPSHOT_VERSION: u32 = 81;
+// Version 82 appends the charge on the controller ports' button lines. Older
+// saves restore with a mouse and joystick pulling the lines up.
+const SNAPSHOT_VERSION: u32 = 82;
+/// The version that first left Denise's raster framebuffer out of the body.
+const LEAN_BODY: u32 = 81;
 /// The version that first appended the joysticks beyond control port 2.
 const JOYSTICK_TAIL: u32 = 80;
 const IDE_TAIL: u32 = 79;
@@ -310,7 +315,11 @@ fn encode_as<M: AmigaMachine>(
             interrupt_history_parts(M::snapshot_interrupt_level_history(&envelope.machine)),
         ))?;
         if envelope.version >= JOYSTICK_TAIL {
-            return postcard::to_extend(&(ide, joysticks), bytes);
+            let bytes = postcard::to_extend(&(ide, joysticks), bytes)?;
+            if before_v81 {
+                return Ok(bytes);
+            }
+            return postcard::to_extend(&runtime.machine().pot_charge(), bytes);
         }
         match ide {
             Some(ide) => postcard::to_extend(&ide, bytes),
@@ -383,8 +392,9 @@ pub(crate) fn decode<M: AmigaMachine>(
     let mut interrupt_history = None;
     let mut ide = None;
     let mut joysticks = ExtraJoysticks::default();
+    let mut pot_charge = PotCharge::default();
     let read = || match version {
-        SNAPSHOT_VERSION | JOYSTICK_TAIL | IDE_TAIL | INTERRUPT_HISTORY_TAIL => {
+        SNAPSHOT_VERSION | LEAN_BODY | JOYSTICK_TAIL | IDE_TAIL | INTERRUPT_HISTORY_TAIL => {
             let (
                 (envelope, tail, readback, jump, b_shift, history, interrupt, delay, levels),
                 rest,
@@ -400,12 +410,18 @@ pub(crate) fn decode<M: AmigaMachine>(
                 (u32, u8),
             )>(bytes)?;
             let trailing = match version {
-                SNAPSHOT_VERSION | JOYSTICK_TAIL => {
+                SNAPSHOT_VERSION | LEAN_BODY | JOYSTICK_TAIL => {
                     let ((state, extra), trailing) =
                         postcard::take_from_bytes::<(Option<GayleIdeState>, ExtraJoysticks)>(rest)?;
                     ide = state;
                     joysticks = extra;
-                    trailing
+                    if version == SNAPSHOT_VERSION {
+                        let (charge, trailing) = postcard::take_from_bytes::<PotCharge>(trailing)?;
+                        pot_charge = charge;
+                        trailing
+                    } else {
+                        trailing
+                    }
                 }
                 IDE_TAIL => {
                     let (state, trailing) = postcard::take_from_bytes::<GayleIdeState>(rest)?;
@@ -530,7 +546,7 @@ pub(crate) fn decode<M: AmigaMachine>(
         }),
     };
     let (mut envelope, tail, ersy_beam_readback, copper_pending_jump, b_shift) =
-        if version == SNAPSHOT_VERSION {
+        if version >= LEAN_BODY {
             in_lean_layout(read)
         } else {
             in_body_layout(read)
@@ -617,6 +633,7 @@ pub(crate) fn decode<M: AmigaMachine>(
             .map_err(|reason| MachineError::InvalidSnapshot { reason })?;
     }
     candidate_machine.restore_extra_joysticks(joysticks);
+    candidate_machine.restore_pot_charge(pot_charge);
     let expected_framebuffer_pixels =
         (M::CHIPSET_FB_WIDTH as usize).saturating_mul(M::CHIPSET_FB_HEIGHT as usize);
     validate_framebuffer_pixels(
@@ -728,7 +745,11 @@ mod tests {
                 BlitterInterruptStage::default(),
                 0_u8,
                 (0_u32, 0_u8),
-                (Option::<GayleIdeState>::None, ExtraJoysticks::default()),
+                (
+                    Option::<GayleIdeState>::None,
+                    ExtraJoysticks::default(),
+                    PotCharge::default(),
+                ),
             ))
         })
         .expect("encode internal envelope")
@@ -789,6 +810,32 @@ mod tests {
         let plain = encode(&AmigaA500PlusPalRuntime::blank()).expect("encode");
         decode(&mut source, &plain).expect("restore");
         assert!(!source.parallel_joysticks_fitted());
+    }
+
+    #[test]
+    fn empty_controller_ports_survive_a_reset_and_a_saved_state() {
+        use crate::AmigaA500PlusPalRuntime;
+        use emu198x_shell::{MachineCore, ResetKind};
+
+        let mut source = AmigaA500PlusPalRuntime::blank();
+        assert!(!source.controller_ports_empty());
+        source.set_controller_ports_empty(true);
+        source.reset(ResetKind::Hard);
+        assert!(source.controller_ports_empty());
+
+        let saved = encode(&source).expect("encode");
+        let mut restored = AmigaA500PlusPalRuntime::blank();
+        decode(&mut restored, &saved).expect("restore");
+        assert_eq!(
+            restored.machine().pot_charge(),
+            source.machine().pot_charge()
+        );
+        assert!(restored.controller_ports_empty());
+
+        // Older saves could not say, so the ports are taken to be in use.
+        let old = encode_in_v78_layout(&source).expect("encode");
+        decode(&mut restored, &old).expect("restore");
+        assert!(!restored.controller_ports_empty());
     }
 
     #[test]

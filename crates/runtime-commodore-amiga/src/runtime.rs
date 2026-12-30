@@ -470,6 +470,14 @@ impl<M: AmigaMachine + AmigaLiveAccess> AmigaRuntime<M> {
         self.machine.extra_joysticks().parallel.is_some()
     }
 
+    pub(crate) fn controller_ports_empty(&self) -> bool {
+        self.machine.pot_charge().pull_ups() == 0
+    }
+
+    pub(crate) fn set_controller_ports_empty(&mut self, empty: bool) {
+        self.machine.set_controller_ports_empty(empty);
+    }
+
     pub(crate) fn set_parallel_joysticks(&mut self, fitted: bool) {
         self.machine.set_parallel_joysticks(fitted);
     }
@@ -684,8 +692,10 @@ impl<M: AmigaMachine + AmigaLiveAccess> MachineCore for AmigaRuntime<M> {
             .map(|unit| self.floppy_media(unit))
             .collect();
         let four_joysticks = self.parallel_joysticks_fitted();
+        let ports_empty = self.controller_ports_empty();
         self.machine.rebuild(&self.firmware_rom, self.config);
         self.machine.set_parallel_joysticks(four_joysticks);
+        self.machine.set_controller_ports_empty(ports_empty);
         for unit in fitted {
             self.machine.fit_floppy_drive(unit);
         }

@@ -276,6 +276,7 @@ impl UiSystem for AmigaSystem {
         // switch (it's model-specific). The inserted disk is lost — this is
         // a hardware model change.
         let drive_sounds = runtime.drive_sounds_enabled();
+        let ports_empty = runtime.controller_ports_empty();
         *runtime = build_variant::<AmigaRuntimeKind>(model, &FirmwareOverrides::none()).map_err(
             |err| MachineError::Host {
                 reason: format!("switching to {}: {err}", model.display_name()),
@@ -283,6 +284,7 @@ impl UiSystem for AmigaSystem {
         )?;
         runtime.set_drive_sounds(drive_sounds);
         runtime.set_parallel_joysticks(self.four_joysticks);
+        runtime.set_controller_ports_empty(ports_empty);
         self.model = model;
         Ok(())
     }
