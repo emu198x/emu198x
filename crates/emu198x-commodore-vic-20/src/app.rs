@@ -183,11 +183,11 @@ impl MachineApp for Vic20 {
                     none | 3k | 8k | 16k | 24k, or a DIP-switched
                     8k@2000 | 8k@4000 | 8k@6000 | 8k@a000, joined
                     with + (3k+8k, 8k@2000+8k@6000)
-    --prg PATH      inject a .PRG, or a .zip of one, after boot and
-                    auto-RUN it. A canonical BASIC load address fits
-                    what it needs ($0401 -> 3k, $1201 -> BLK1);
-                    cartridges already named by --ram-expansion are
-                    kept
+    --prg PATH      inject a .PRG, the first program in a .T64, or a
+                    .zip of either, after boot and auto-RUN it. A
+                    canonical BASIC load address fits what it needs
+                    ($0401 -> 3k, $1201 -> BLK1); cartridges already
+                    named by --ram-expansion are kept
     --prg-sys       launch the --prg with SYS <load-addr> (machine
                     code) instead of RUN (BASIC)
     --tape PATH     put a TAP image, or a .zip of one, in the tape deck
@@ -510,22 +510,24 @@ mod tests {
 
     #[test]
     fn a_zipped_program_is_opened() {
-        let path = zipped("game.prg", b"media");
-        let parsed =
-            parse::<Vic20>(&args(&["--prg", path.to_str().expect("UTF-8 path")])).expect("parses");
-        let Parsed::Run { app, .. } = parsed else {
-            panic!("expected a run");
-        };
-        let media = app.startup_media();
-        std::fs::remove_file(&path).expect("remove");
-        assert_eq!(
-            media.expect("reads"),
-            [(
-                "program-1".to_owned(),
-                MediaKind::Program,
-                b"media".to_vec()
-            )]
-        );
+        for member in ["game.prg", "game.t64"] {
+            let path = zipped(member, b"media");
+            let parsed = parse::<Vic20>(&args(&["--prg", path.to_str().expect("UTF-8 path")]))
+                .expect("parses");
+            let Parsed::Run { app, .. } = parsed else {
+                panic!("expected a run");
+            };
+            let media = app.startup_media();
+            std::fs::remove_file(&path).expect("remove");
+            assert_eq!(
+                media.expect("reads"),
+                [(
+                    "program-1".to_owned(),
+                    MediaKind::Program,
+                    b"media".to_vec()
+                )]
+            );
+        }
     }
 
     #[test]
