@@ -168,3 +168,84 @@ function checkSourceStops(Spectrum) {
     machine.free();
   }
 }
+
+export function checkCollisionReplay(Spectrum) {
+  const inputEntry = 0x8400;
+  const objectY = objects + 1;
+  const snapshot = collisionSnapshot(153);
+  const view = new DataView(snapshot.buffer);
+  view.setUint16(offsetInSnapshot(0xfffc), inputEntry, true);
+  // This fixture code waits for Space to go down and back up. Enter held at
+  // release moves the meteor down a pixel before entering the game's code.
+  snapshot.set([
+    0x01, 0xfe, 0x7f,       // LD BC,$7FFE (Space's keyboard row)
+    0xed, 0x78, 0x1f,       // IN A,(C); RRA
+    0x38, 0xfb,             // JR C,$8403 (wait for press)
+    0xed, 0x78, 0x1f,       // IN A,(C); RRA
+    0x30, 0xfb,             // JR NC,$8408 (wait for release)
+    0x06, 0xbf,             // LD B,$BF (Enter's keyboard row)
+    0xed, 0x78, 0x1f,       // IN A,(C); RRA
+    0x0e, 153,              // LD C,153
+    0x38, 0x01, 0x0c,       // JR C,$8417; INC C
+    0x79, 0x32, objectY & 0xff, objectY >> 8, // LD A,C; LD (objects+1),A
+    0xc3, entry & 0xff, entry >> 8,          // JP to the game's collision instructions
+  ], offsetInSnapshot(inputEntry));
+
+  const image = imageFrom(snapshot);
+  const reports = [];
+  for (const hit of [false, true]) {
+    const machine = Spectrum.createHeadless(new Uint8Array(0x4000));
+    try {
+      machine.loadSnapshot(snapshot, 'sna');
+      machine.step();
+      if (hit) equal(machine.keyDown('Enter'), true, 'Enter press accepted');
+      equal(machine.keyDown('Space'), true, 'Space press accepted');
+      machine.step();
+      const checkpoint = machine.save_state();
+
+      const observe = () => ({
+        cpu: JSON.parse(machine.debugState()).cpu,
+        hull: machine.readMemory(hull, 1)[0],
+        object: Array.from(machine.readMemory(objects, 3)),
+        frame: machine.frameRgba(),
+      });
+      const finish = () => {
+        // The saved state does not retain the host's completed frame.
+        // Advance to a fresh frame while Space is still held.
+        machine.step();
+        machine.loadDebugInfo(collisionSidecar, sectionBase, image);
+        equal(machine.keyUp('Space'), true, 'Space release accepted');
+        equal(machine.debugRunToLine(sourceFile, 381), true, 'Reached collision after release');
+        equal(JSON.parse(machine.debugSource()).pc, addressOf(381), 'Collision comparison PC');
+        const decision = observe();
+        if (hit) {
+          equal(machine.debugRunToLine(sourceFile, 410), true, 'Reached contact');
+          machine.debugStep();
+          machine.debugStep();
+        } else {
+          equal(machine.debugRunToLine(sourceFile, 427), true, 'Reached the skip path');
+        }
+        return {decision, endpoint: observe()};
+      };
+      const original = finish();
+      machine.restore_state(checkpoint);
+      const replayed = finish();
+
+      const y = hit ? 154 : 153;
+      equal(original.decision.object[1], y, 'Timed inputs selected the expected meteor Y');
+      equal(original.endpoint.hull, hit ? 0 : 1, 'Expected hull after the collision decision');
+      for (const stage of ['decision', 'endpoint']) {
+        const {frame: originalFrame, ...originalState} = original[stage];
+        const {frame: replayedFrame, ...replayedState} = replayed[stage];
+        equal(JSON.stringify(replayedState), JSON.stringify(originalState), `Replay ${stage} registers and RAM`);
+        equal(originalFrame.length > 0, true, `Original ${stage} has a completed frame`);
+        equal(replayedFrame.length, originalFrame.length, `Replay ${stage} frame size`);
+        equal(replayedFrame.every((byte, index) => byte === originalFrame[index]), true, `Replay ${stage} pixels`);
+      }
+      reports.push({y, hull: replayed.endpoint.hull, checkpointBytes: checkpoint.length});
+    } finally {
+      machine.free();
+    }
+  }
+  return reports;
+}
