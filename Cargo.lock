@@ -3795,9 +3795,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-sinclair-zx-spectrum"
-version = "0.56.2"
+version = "0.56.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1e7b1322b6d6b0c181b36a04bcc41626e3cf87ec85abee6beeee15abbf8d9032"
+checksum = "1a2579fd6a7917a07f7bce914c428e70a199e60c38e8524c2867788faa5fa4a9"
 dependencies = [
  "emu198x-common-sinclair-zx-spectrum",
  "emu198x-common-sinclair-zx-spectrum-48k-class",
@@ -4782,9 +4782,9 @@ checksum = "fa7374bed04ae6231e85d4a4242b36f6f0a077e82d8446da9fd212750d82c232"
 
 [[package]]
 name = "format198x-sinclair-zx-spectrum-trd"
-version = "0.1.4"
+version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3a16934577003a3975ad24fda2bca512beaf6825ac81bc67a70c0587e63a9957"
+checksum = "fbf57ffc048e75d419ca14db4396e9a6c2ff1ad9d50335a7cb51d272d4fb57fc"
 
 [[package]]
 name = "format198x-sinclair-zx-spectrum-z80"
