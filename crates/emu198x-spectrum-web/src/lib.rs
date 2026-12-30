@@ -25,7 +25,7 @@ mod browser;
 mod source_debug;
 
 #[cfg(target_arch = "wasm32")]
-pub use browser::Spectrum;
+pub use browser::{Spectrum, SpectrumReplayCheckpoint};
 
 /// The Sinclair 48K ROM, embedded at build time.
 ///
