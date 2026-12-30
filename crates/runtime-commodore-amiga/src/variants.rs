@@ -318,6 +318,15 @@ pub trait AmigaMachine {
     /// Restore them on a machine whose state is already in place.
     fn restore_extra_joysticks(&mut self, joysticks: common_commodore_amiga::ExtraJoysticks);
 
+    /// Unplug the controllers from both ports, or plug them back in.
+    fn set_controller_ports_empty(&mut self, empty: bool);
+
+    /// The charge on the ports' button lines, also in the envelope's tail.
+    fn pot_charge(&self) -> common_commodore_amiga_ocs::PotCharge;
+
+    /// Restore it on a machine whose state is already in place.
+    fn restore_pot_charge(&mut self, charge: common_commodore_amiga_ocs::PotCharge);
+
     // ---------- media ----------
 
     /// Fit an empty drive at `unit` (DF1 to DF3; DF0 is always fitted).
@@ -1714,6 +1723,18 @@ impl<C: OcsConfiguration> AmigaMachine for OcsCore<C> {
         OcsCore::<C>::restore_extra_joysticks(self, joysticks);
     }
 
+    fn set_controller_ports_empty(&mut self, empty: bool) {
+        OcsCore::<C>::set_controller_ports_empty(self, empty);
+    }
+
+    fn pot_charge(&self) -> common_commodore_amiga_ocs::PotCharge {
+        OcsCore::<C>::pot_charge(self)
+    }
+
+    fn restore_pot_charge(&mut self, charge: common_commodore_amiga_ocs::PotCharge) {
+        OcsCore::<C>::restore_pot_charge(self, charge);
+    }
+
     fn fit_floppy_drive(&mut self, unit: usize) -> bool {
         self.fit_drive(unit)
     }
@@ -2095,6 +2116,18 @@ impl<C: EcsConfiguration> AmigaMachine for EcsCore<C> {
 
     fn restore_extra_joysticks(&mut self, joysticks: common_commodore_amiga::ExtraJoysticks) {
         EcsCore::<C>::restore_extra_joysticks(self, joysticks);
+    }
+
+    fn set_controller_ports_empty(&mut self, empty: bool) {
+        EcsCore::<C>::set_controller_ports_empty(self, empty);
+    }
+
+    fn pot_charge(&self) -> common_commodore_amiga_ocs::PotCharge {
+        EcsCore::<C>::pot_charge(self)
+    }
+
+    fn restore_pot_charge(&mut self, charge: common_commodore_amiga_ocs::PotCharge) {
+        EcsCore::<C>::restore_pot_charge(self, charge);
     }
 
     fn fit_floppy_drive(&mut self, unit: usize) -> bool {
@@ -2511,6 +2544,18 @@ impl<C: A1200Configuration> AmigaMachine for A1200Core<C> {
 
     fn restore_extra_joysticks(&mut self, joysticks: common_commodore_amiga::ExtraJoysticks) {
         A1200Core::<C>::restore_extra_joysticks(self, joysticks);
+    }
+
+    fn set_controller_ports_empty(&mut self, empty: bool) {
+        A1200Core::<C>::set_controller_ports_empty(self, empty);
+    }
+
+    fn pot_charge(&self) -> common_commodore_amiga_ocs::PotCharge {
+        A1200Core::<C>::pot_charge(self)
+    }
+
+    fn restore_pot_charge(&mut self, charge: common_commodore_amiga_ocs::PotCharge) {
+        A1200Core::<C>::restore_pot_charge(self, charge);
     }
 
     fn fit_floppy_drive(&mut self, unit: usize) -> bool {
@@ -3084,6 +3129,27 @@ impl AmigaRuntimeKind {
         }
     }
 
+    /// Whether both controller ports are empty.
+    #[must_use]
+    pub fn controller_ports_empty(&self) -> bool {
+        match self {
+            Self::A1000Pal(rt) => rt.controller_ports_empty(),
+            Self::A1000Ntsc(rt) => rt.controller_ports_empty(),
+            Self::A500Rev5Pal(rt) => rt.controller_ports_empty(),
+            Self::A500Rev5Ntsc(rt) => rt.controller_ports_empty(),
+            Self::A500Rev6APal(rt) => rt.controller_ports_empty(),
+            Self::A500Rev6ANtsc(rt) => rt.controller_ports_empty(),
+            Self::A2000CrRev6Pal(rt) => rt.controller_ports_empty(),
+            Self::A2000CrRev6Ntsc(rt) => rt.controller_ports_empty(),
+            Self::A500PlusPal(rt) => rt.controller_ports_empty(),
+            Self::A500PlusNtsc(rt) => rt.controller_ports_empty(),
+            Self::A600Pal(rt) => rt.controller_ports_empty(),
+            Self::A600Ntsc(rt) => rt.controller_ports_empty(),
+            Self::AgaPal(rt) => rt.controller_ports_empty(),
+            Self::AgaNtsc(rt) => rt.controller_ports_empty(),
+        }
+    }
+
     /// Fit or remove the four-player joystick adapter in the parallel port. Input
     /// ports 3 and 4 reach its joysticks. A saved state restores the adapter it
     /// was taken with.
@@ -3103,6 +3169,27 @@ impl AmigaRuntimeKind {
             Self::A600Ntsc(rt) => rt.set_parallel_joysticks(fitted),
             Self::AgaPal(rt) => rt.set_parallel_joysticks(fitted),
             Self::AgaNtsc(rt) => rt.set_parallel_joysticks(fitted),
+        }
+    }
+
+    /// Unplug whatever is in both controller ports, or plug it back in. A saved
+    /// state restores the ports as they were.
+    pub fn set_controller_ports_empty(&mut self, empty: bool) {
+        match self {
+            Self::A1000Pal(rt) => rt.set_controller_ports_empty(empty),
+            Self::A1000Ntsc(rt) => rt.set_controller_ports_empty(empty),
+            Self::A500Rev5Pal(rt) => rt.set_controller_ports_empty(empty),
+            Self::A500Rev5Ntsc(rt) => rt.set_controller_ports_empty(empty),
+            Self::A500Rev6APal(rt) => rt.set_controller_ports_empty(empty),
+            Self::A500Rev6ANtsc(rt) => rt.set_controller_ports_empty(empty),
+            Self::A2000CrRev6Pal(rt) => rt.set_controller_ports_empty(empty),
+            Self::A2000CrRev6Ntsc(rt) => rt.set_controller_ports_empty(empty),
+            Self::A500PlusPal(rt) => rt.set_controller_ports_empty(empty),
+            Self::A500PlusNtsc(rt) => rt.set_controller_ports_empty(empty),
+            Self::A600Pal(rt) => rt.set_controller_ports_empty(empty),
+            Self::A600Ntsc(rt) => rt.set_controller_ports_empty(empty),
+            Self::AgaPal(rt) => rt.set_controller_ports_empty(empty),
+            Self::AgaNtsc(rt) => rt.set_controller_ports_empty(empty),
         }
     }
 
@@ -3327,9 +3414,13 @@ impl emu198x_shell::MachineCore for AmigaRuntimeKind {
     ) -> Result<emu198x_shell::VariantSwitched, emu198x_shell::LoaderError> {
         let drive_sounds = session.machine().drive_sounds_enabled();
         let four_joysticks = session.machine().parallel_joysticks_fitted();
+        let ports_empty = session.machine().controller_ports_empty();
         let switched = emu198x_shell::swap_variant(session, machine)?;
         session.machine_mut().set_drive_sounds(drive_sounds);
         session.machine_mut().set_parallel_joysticks(four_joysticks);
+        session
+            .machine_mut()
+            .set_controller_ports_empty(ports_empty);
         Ok(switched)
     }
 

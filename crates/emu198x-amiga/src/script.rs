@@ -115,6 +115,9 @@ fn run_cli(cli: &Amiga, common: &CommonCli) -> Result<RunnerReport, LaunchError>
     session
         .machine_mut()
         .set_parallel_joysticks(cli.parallel_joysticks);
+    session
+        .machine_mut()
+        .set_controller_ports_empty(cli.empty_ports);
     if let Some(count) = cli.drives {
         session
             .machine_mut()

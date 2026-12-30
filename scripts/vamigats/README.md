@@ -59,6 +59,8 @@ Before citing a gain, or a smaller difference, as evidence, open the script's
 - **68010:** scripts that set `cpu set revision 68010` run with `--cpu 68010`,
   a 68010 in the 68000's socket. The photographs of these scripts are of an
   A500 fitted the same way (`*_A500_ECS_68010.JPG`).
+- **Controller ports:** empty (`--empty-ports`). The photographs of the POT
+  counters show pins that nothing pulls up.
 - **Skipped:** scripts that need keyboard, joystick or mouse input, and scripts
   with no golden.
 - **Colours:** compared as 12-bit Amiga values. The palette is identified from

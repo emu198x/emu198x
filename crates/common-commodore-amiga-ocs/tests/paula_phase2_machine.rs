@@ -485,6 +485,31 @@ fn set_pot_pin_level_from_peripheral_reflects_through_bus_read() {
     assert_eq!(v & 0x0100, 0, "pressed button shows as 0 in POTGOR");
 }
 
+/// vAmigaTS `pot0dat4` on a real A500: with nothing in the port, a counter
+/// reads the lines since START, less the eight the pins discharge for.
+#[test]
+fn pot_counters_count_lines_after_start() {
+    let mut amiga = AmigaOcs::new(zero_rom());
+    amiga.set_controller_ports_empty(true);
+    while amiga.agnus().vpos != 1 {
+        amiga.tick();
+    }
+    amiga.poke_word(0x00DF_F034, 1);
+    while amiga.agnus().vpos != 0x41 {
+        amiga.tick();
+    }
+    assert_eq!(amiga.read_word(0x00DF_F012), 0x3838);
+    assert_eq!(amiga.read_word(0x00DF_F016) & 0x5500, 0);
+
+    // Kickstart drives the pins high, which stops the counters.
+    amiga.poke_word(0x00DF_F034, 0xFF00);
+    while amiga.agnus().vpos != 0x51 {
+        amiga.tick();
+    }
+    assert_eq!(amiga.read_word(0x00DF_F012), 0x3838);
+    assert_eq!(amiga.read_word(0x00DF_F016), 0x5500);
+}
+
 #[test]
 fn mouse_motion_updates_joy0dat_counters() {
     let mut amiga = AmigaOcs::new(zero_rom());

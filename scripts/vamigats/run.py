@@ -198,6 +198,7 @@ def run_one(path: Path, args: argparse.Namespace) -> dict[str, object]:
             str(kickstart),
             "--disk",
             str(disks[0]),
+            "--empty-ports",
             "--frames",
             str(frames),
             "--screenshot",

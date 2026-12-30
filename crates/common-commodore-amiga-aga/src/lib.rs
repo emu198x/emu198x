@@ -34,11 +34,11 @@ pub use emu198x_commodore_gayle::{
 };
 use emu198x_commodore_paula_8364::bits::{
     POTGOR_BTN_PORT0_MIDDLE, POTGOR_BTN_PORT0_RIGHT, POTGOR_BTN_PORT1_MIDDLE,
-    POTGOR_BTN_PORT1_RIGHT,
+    POTGOR_BTN_PORT1_RIGHT, POTGOR_DAT_ALL,
 };
 use emu198x_commodore_paula_8364::decode as paula_decode;
 pub use emu198x_commodore_paula_8364::{
-    AudioControls, AudioField, IntSource, Paula8364, PaulaChannel,
+    AudioControls, AudioField, IntSource, Paula8364, PaulaChannel, PotCharge,
 };
 pub use emu198x_peripheral_commodore_amiga_floppy::Adf;
 pub use emu198x_peripheral_commodore_amiga_floppy::{
@@ -1204,6 +1204,27 @@ impl<C: Configuration> A1200Core<C> {
             }
             _ => false,
         }
+    }
+
+    /// Unplug whatever is in both controller ports, or plug it back in.
+    ///
+    /// A mouse or joystick pulls its button lines up. With nothing there, a
+    /// line the program doesn't drive keeps the charge it last had.
+    pub fn set_controller_ports_empty(&mut self, empty: bool) {
+        self.paula
+            .set_pot_pull_ups(if empty { 0 } else { POTGOR_DAT_ALL });
+    }
+
+    /// The charge on the controller ports' button lines, which a saved state
+    /// keeps outside [`Self::snapshot_state`].
+    #[must_use]
+    pub fn pot_charge(&self) -> PotCharge {
+        self.paula.pot_charge()
+    }
+
+    /// Restore it after [`Self::restore_snapshot_state`].
+    pub fn restore_pot_charge(&mut self, charge: PotCharge) {
+        self.paula.restore_pot_charge(charge);
     }
 
     /// Fit or remove the four-player adapter in the parallel port.
@@ -2994,7 +3015,11 @@ impl<C: Configuration> AmigaDriver for A1200Core<C> {
     }
 
     fn advance_agnus_cck(&mut self) {
+        let hpos = self.agnus.hpos;
         self.agnus.tick_cck();
+        if self.agnus.hpos < hpos {
+            self.paula.end_pot_line();
+        }
     }
 
     fn agnus_bus_plan(&self) -> CckBusPlan {

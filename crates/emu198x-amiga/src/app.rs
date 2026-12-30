@@ -59,6 +59,8 @@ pub struct Amiga {
     pub drive_sounds: bool,
     /// The four-player joystick adapter in the parallel port.
     pub parallel_joysticks: bool,
+    /// Nothing plugged into the two controller ports.
+    pub empty_ports: bool,
     pub wait_for_boot: Option<u32>,
     pub print_queries: Vec<String>,
 }
@@ -81,6 +83,7 @@ impl Default for Amiga {
             drives: None,
             drive_sounds: false,
             parallel_joysticks: false,
+            empty_ports: false,
             wait_for_boot: None,
             print_queries: Vec::new(),
         }
@@ -128,6 +131,7 @@ impl Amiga {
         }
         runtime.set_drive_sounds(self.drive_sounds);
         runtime.set_parallel_joysticks(self.parallel_joysticks);
+        runtime.set_controller_ports_empty(self.empty_ports);
         let disks = self.read_disks()?;
         let mut media = MediaSet::new();
         for (slot, bytes) in &disks {
@@ -236,6 +240,8 @@ impl MachineApp for Amiga {
     --drive-sounds       mix mechanical floppy sounds into playback and captures
     --parallel-joysticks fit the four-player adapter: joysticks 3 and 4 in the
                          parallel port, for games that support it
+    --empty-ports        plug nothing into the two controller ports, so their
+                         button lines float
     --wait-for-boot N    run up to N frames until boot.detected is true (headless)
     --print-query PATH   resolve one query path after running (repeatable, headless)";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
@@ -293,6 +299,7 @@ impl MachineApp for Amiga {
             "--disk3" => self.external_disks[2] = Some(args.path(flag)?),
             "--drive-sounds" => self.drive_sounds = true,
             "--parallel-joysticks" => self.parallel_joysticks = true,
+            "--empty-ports" => self.empty_ports = true,
             "--drives" => {
                 let count: usize = args.parse(flag, "a drive count from 1 to 4")?;
                 if !(1..=MAX_FLOPPY_DRIVES).contains(&count) {
@@ -569,6 +576,8 @@ mod tests {
     fn the_four_player_adapter_is_opt_in() {
         assert!(!parsed(&[]).0.parallel_joysticks);
         assert!(parsed(&["--parallel-joysticks"]).0.parallel_joysticks);
+        assert!(!parsed(&[]).0.empty_ports);
+        assert!(parsed(&["--empty-ports"]).0.empty_ports);
     }
 
     #[test]
