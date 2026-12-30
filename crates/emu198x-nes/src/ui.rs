@@ -231,6 +231,11 @@ impl UiSystem for NesSystem {
         self.on_exit(runtime)
     }
 
+    /// A state brings its own battery RAM, so save this first.
+    fn state_loading(&mut self, runtime: &mut Self::Runtime) -> Result<(), String> {
+        self.on_exit(runtime)
+    }
+
     /// Follow the new cartridge's own `.sav`, as at launch.
     fn media_changed(
         &mut self,
@@ -634,7 +639,6 @@ mod battery_save_tests {
         let (mut system, mut runtime) = open(&folder.app());
         play(&mut runtime, 0x11);
         let own = runtime.snapshot().expect("snapshot");
-        system.on_exit(&mut runtime).expect("save");
         let other = {
             let mut app = folder.app();
             app.media[0].path = folder.path("second.nes");
@@ -643,6 +647,8 @@ mod battery_save_tests {
             runtime.snapshot().expect("snapshot")
         };
 
+        system.state_loading(&mut runtime).expect("save");
+        assert_eq!(folder.saved("first.sav"), 0x11, "before the state loads");
         runtime.restore(&other).expect("restore");
         assert_eq!(ram(&runtime), 0x22);
         system.on_exit(&mut runtime).expect("exit");
