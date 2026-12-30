@@ -20,6 +20,7 @@
 use emu198x_shell::FamilyRuntime;
 use emu198x_shell::{FirmwareOverrides, MachineError, build_replacement};
 use std::borrow::Cow;
+use std::path::Path;
 use std::time::Duration;
 
 use emu198x_ui::launch::UiApp;
@@ -72,6 +73,8 @@ pub struct MegaDriveSystem {
     /// Right Shift, the first pad's Mode, is down.
     mode_held: bool,
     battery_save: Option<BatterySave>,
+    /// `--no-battery-save`: later cartridges don't save either.
+    no_battery_save: bool,
 }
 
 impl MegaDriveSystem {
@@ -97,6 +100,7 @@ impl UiApp for MegaDrive {
             input_devices: self.input_devices,
             mode_held: false,
             battery_save: self.battery_save(),
+            no_battery_save: self.no_battery_save,
         }
     }
 }
@@ -222,6 +226,32 @@ impl UiSystem for MegaDriveSystem {
             .as_ref()
             .map_or(Ok(()), |save| save.write(runtime))
     }
+
+    /// The outgoing cartridge's battery RAM goes with it, so save as on exit.
+    fn media_changing(&mut self, runtime: &mut Self::Runtime, _slot: &str) -> Result<(), String> {
+        self.on_exit(runtime)
+    }
+
+    /// Follow the new cartridge's own `.sav`, as at launch.
+    fn media_changed(
+        &mut self,
+        runtime: &mut Self::Runtime,
+        _slot: &str,
+        path: Option<&Path>,
+    ) -> Result<(), String> {
+        self.battery_save = None;
+        let Some(save) = path
+            .filter(|_| !self.no_battery_save)
+            .and_then(|path| BatterySave::beside(path, runtime))
+        else {
+            return Ok(());
+        };
+        save.load(runtime).map_err(|err| {
+            format!("{err}\nThe file is left as it is, and this game's progress will not be saved.")
+        })?;
+        self.battery_save = Some(save);
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -267,6 +297,7 @@ mod tests {
             input_devices: InputDevices::Controllers,
             mode_held: false,
             battery_save: None,
+            no_battery_save: false,
         };
         assert_eq!(
             system
@@ -349,6 +380,7 @@ mod tests {
             input_devices: InputDevices::Controllers,
             mode_held: false,
             battery_save: None,
+            no_battery_save: false,
         };
         assert_eq!(system.map_key(KeyCode::ArrowLeft), Some(HostControl::Left));
         assert_eq!(system.map_key(KeyCode::KeyZ), Some(HostControl::West));
@@ -380,6 +412,7 @@ mod tests {
             input_devices: InputDevices::Controllers,
             mode_held: false,
             battery_save: None,
+            no_battery_save: false,
         };
         let mut runtime = MegaDriveRuntime::new(Model::Genesis, cart());
         assert_eq!(first_pad(&mut runtime), Device::SixButton);
@@ -403,5 +436,210 @@ mod tests {
             .switch_variant(&mut runtime, Model::Genesis.variant_id())
             .expect("switch");
         assert_eq!(first_pad(&mut runtime), Device::ThreeButton);
+    }
+}
+
+#[cfg(test)]
+mod battery_save_tests {
+    use super::*;
+    use emu198x_shell::{MachineCore, MediaImage, MediaKind, MediaSet};
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    const SLOT: &str = "cartridge-1";
+    const SAVE_LEN: usize = 0x2000;
+
+    /// A cartridge with 8 KB of battery RAM on the odd bytes, named in its
+    /// header so that no two are alike.
+    fn cart(name: &str) -> Vec<u8> {
+        let mut rom = vec![0u8; 0x400];
+        rom[0..4].copy_from_slice(&0x00FF_FE00u32.to_be_bytes());
+        rom[4..8].copy_from_slice(&0x200u32.to_be_bytes());
+        rom[0x150..0x150 + name.len()].copy_from_slice(name.as_bytes());
+        rom[0x1B0..0x1BC].copy_from_slice(&[
+            b'R', b'A', 0xF8, 0x20, 0x00, 0x20, 0x00, 0x01, 0x00, 0x20, 0x3F, 0xFF,
+        ]);
+        rom[0x200..0x202].copy_from_slice(&[0x60, 0xFE]); // BRA.S *
+        rom
+    }
+
+    /// A folder of cartridges and saves, removed afterwards.
+    struct Folder(PathBuf);
+
+    impl Folder {
+        fn new() -> Self {
+            static NEXT: AtomicU64 = AtomicU64::new(0);
+            let path = std::env::temp_dir().join(format!(
+                "emu198x-sega-mega-drive-swap-{}-{}",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            ));
+            std::fs::create_dir(&path).expect("folder");
+            for name in ["first.md", "second.md"] {
+                std::fs::write(path.join(name), cart(name)).expect("cartridge");
+            }
+            Self(path)
+        }
+
+        fn path(&self, name: &str) -> PathBuf {
+            self.0.join(name)
+        }
+
+        /// The first byte of a save file, which is all these tests change.
+        fn saved(&self, name: &str) -> u8 {
+            std::fs::read(self.path(name)).expect("save file")[0]
+        }
+
+        fn save(&self, name: &str, value: u8) {
+            std::fs::write(self.path(name), vec![value; SAVE_LEN]).expect("save file");
+        }
+
+        fn app(&self) -> MegaDrive {
+            MegaDrive {
+                cart: Some(self.path("first.md")),
+                ..MegaDrive::default()
+            }
+        }
+    }
+
+    impl Drop for Folder {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn open(app: &MegaDrive) -> (MegaDriveSystem, MegaDriveRuntime) {
+        (
+            app.ui_system(),
+            app.build_ui_runtime().expect("first cartridge"),
+        )
+    }
+
+    /// Leave `value` in the battery RAM, as a game does.
+    fn play(runtime: &mut MegaDriveRuntime, value: u8) {
+        runtime
+            .machine_mut()
+            .expect("machine")
+            .poke(0x20_0001, value);
+    }
+
+    fn ram(runtime: &MegaDriveRuntime) -> u8 {
+        runtime
+            .machine()
+            .and_then(|machine| machine.cartridge_ram())
+            .expect("battery RAM")
+            .bytes()[0]
+    }
+
+    /// Change the cartridge in the order the window does.
+    fn swap(
+        system: &mut MegaDriveSystem,
+        runtime: &mut MegaDriveRuntime,
+        path: &Path,
+    ) -> Result<(), String> {
+        system.media_changing(runtime, SLOT)?;
+        let bytes = std::fs::read(path).map_err(|err| err.to_string())?;
+        let mut media = MediaSet::new();
+        media.push(MediaImage::new(SLOT, MediaKind::Cartridge, &bytes));
+        runtime.load_media(&media).map_err(|err| err.to_string())?;
+        system.media_changed(runtime, SLOT, Some(path))
+    }
+
+    #[test]
+    fn each_cartridge_saves_to_its_own_file() {
+        let folder = Folder::new();
+        folder.save("second.sav", 0x22);
+        let (mut system, mut runtime) = open(&folder.app());
+        play(&mut runtime, 0x11);
+        swap(&mut system, &mut runtime, &folder.path("second.md")).expect("swap");
+        assert_eq!(folder.saved("first.sav"), 0x11, "saved before the swap");
+        assert_eq!(ram(&runtime), 0x22, "the second cartridge's own save");
+        play(&mut runtime, 0x33);
+        system.on_exit(&mut runtime).expect("exit");
+        assert_eq!(folder.saved("first.sav"), 0x11);
+        assert_eq!(folder.saved("second.sav"), 0x33);
+    }
+
+    #[test]
+    fn a_refused_cartridge_leaves_the_first_one_saving() {
+        let folder = Folder::new();
+        let (mut system, mut runtime) = open(&folder.app());
+        play(&mut runtime, 0x11);
+        swap(&mut system, &mut runtime, &folder.path("absent.md")).expect_err("refused");
+        assert_eq!(ram(&runtime), 0x11);
+        play(&mut runtime, 0x12);
+        system.on_exit(&mut runtime).expect("exit");
+        assert_eq!(folder.saved("first.sav"), 0x12);
+    }
+
+    #[test]
+    fn a_save_that_cannot_be_written_stops_the_swap() {
+        let folder = Folder::new();
+        let (mut system, mut runtime) = open(&folder.app());
+        play(&mut runtime, 0x11);
+        std::fs::create_dir(folder.path("first.sav")).expect("in the way");
+        let message = swap(&mut system, &mut runtime, &folder.path("second.md"))
+            .expect_err("nowhere to save");
+        assert!(message.contains("first.sav"), "{message}");
+        assert_eq!(ram(&runtime), 0x11);
+    }
+
+    /// A save the emulator could not read may still be good, so it is not
+    /// written over.
+    #[test]
+    fn a_save_that_cannot_be_loaded_is_left_alone() {
+        let folder = Folder::new();
+        std::fs::write(folder.path("second.sav"), [0x22; 3]).expect("damaged save");
+        let (mut system, mut runtime) = open(&folder.app());
+        let message =
+            swap(&mut system, &mut runtime, &folder.path("second.md")).expect_err("unusable save");
+        assert!(message.contains("second.sav"), "{message}");
+        play(&mut runtime, 0x33);
+        system.on_exit(&mut runtime).expect("exit");
+        assert_eq!(
+            std::fs::read(folder.path("second.sav")).expect("save"),
+            [0x22; 3]
+        );
+    }
+
+    #[test]
+    fn an_ejected_cartridges_file_is_not_written_again() {
+        let folder = Folder::new();
+        let (mut system, mut runtime) = open(&folder.app());
+        play(&mut runtime, 0x11);
+        system.media_changing(&mut runtime, SLOT).expect("save");
+        system
+            .media_changed(&mut runtime, SLOT, None)
+            .expect("eject");
+        play(&mut runtime, 0x12);
+        system.on_exit(&mut runtime).expect("exit");
+        assert_eq!(folder.saved("first.sav"), 0x11);
+    }
+
+    #[test]
+    fn the_battery_save_flags_hold_across_a_swap() {
+        let folder = Folder::new();
+        let mut app = folder.app();
+        app.battery_save = Some(folder.path("chosen.sav"));
+        let (mut system, mut runtime) = open(&app);
+        play(&mut runtime, 0x11);
+        swap(&mut system, &mut runtime, &folder.path("second.md")).expect("swap");
+        play(&mut runtime, 0x33);
+        system.on_exit(&mut runtime).expect("exit");
+        assert_eq!(folder.saved("chosen.sav"), 0x11);
+        assert_eq!(folder.saved("second.sav"), 0x33);
+        assert!(!folder.path("first.sav").exists());
+
+        folder.save("second.sav", 0x22);
+        app.battery_save = None;
+        app.no_battery_save = true;
+        let (mut system, mut runtime) = open(&app);
+        play(&mut runtime, 0x44);
+        swap(&mut system, &mut runtime, &folder.path("second.md")).expect("swap");
+        assert_ne!(ram(&runtime), 0x22, "not loaded");
+        play(&mut runtime, 0x55);
+        system.on_exit(&mut runtime).expect("exit");
+        assert_eq!(folder.saved("second.sav"), 0x22);
+        assert!(!folder.path("first.sav").exists());
     }
 }

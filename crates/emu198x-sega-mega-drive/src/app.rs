@@ -34,18 +34,30 @@ pub struct MegaDrive {
     pub no_battery_save: bool,
 }
 
-/// Where the launched cartridge's battery RAM is kept.
+/// Where a cartridge's battery RAM is kept.
 #[derive(Debug, Default)]
 pub struct BatterySave {
     path: PathBuf,
-    /// The cartridge the file belongs to. Another can be put in while the
-    /// console runs, and must not overwrite this one's saved games.
+    /// The cartridge the file belongs to. A saved state can bring in another
+    /// while the console runs, which must not overwrite this one's saved games.
     rom: Vec<u8>,
 }
 
 impl BatterySave {
+    /// The file beside the cartridge at `path`, which has just gone in.
+    #[cfg(feature = "ui")]
+    pub fn beside(path: &Path, runtime: &MegaDriveRuntime) -> Option<Self> {
+        runtime.has_battery_backed_ram().then(|| Self {
+            path: path.with_extension("sav"),
+            rom: runtime
+                .machine()
+                .map(|machine| machine.rom().to_vec())
+                .unwrap_or_default(),
+        })
+    }
+
     /// Fill the battery RAM from the file, if there is one yet.
-    fn load(&self, runtime: &mut MegaDriveRuntime) -> Result<(), LaunchError> {
+    pub fn load(&self, runtime: &mut MegaDriveRuntime) -> Result<(), LaunchError> {
         let path = self.path.display();
         match std::fs::read(&self.path) {
             Ok(bytes) => runtime.restore_cartridge_save_image(&bytes).map_err(|err| {
@@ -65,7 +77,7 @@ impl BatterySave {
         };
         let path = self.path.display();
         if runtime.machine().map(|machine| machine.rom()) != Some(&self.rom) {
-            eprintln!("battery save not written: {path} belongs to the cartridge first loaded");
+            eprintln!("battery save not written: {path} belongs to another cartridge");
             return Ok(());
         }
         std::fs::write(&self.path, image)

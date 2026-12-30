@@ -144,7 +144,7 @@ pub fn default_battery_save_path(cart_path: &Path) -> PathBuf {
     path
 }
 
-fn load_battery_save(runtime: &mut SmsRuntime, path: &Path) -> Result<(), LaunchError> {
+pub fn load_battery_save(runtime: &mut SmsRuntime, path: &Path) -> Result<(), LaunchError> {
     match fs::read(path) {
         Ok(bytes) => runtime.restore_cartridge_save_image(&bytes).map_err(|err| {
             LaunchError::Run(format!(
@@ -160,7 +160,7 @@ fn load_battery_save(runtime: &mut SmsRuntime, path: &Path) -> Result<(), Launch
     }
 }
 
-fn write_battery_save(runtime: &SmsRuntime, path: &Path) -> Result<(), LaunchError> {
+pub fn write_battery_save(runtime: &SmsRuntime, path: &Path) -> Result<(), LaunchError> {
     let Some(image) = runtime.cartridge_save_image() else {
         return Ok(());
     };

@@ -3077,9 +3077,9 @@ checksum = "487c9e06e2903e1b4aab844f5a869e9583bb740301c906c283037e3f38a61341"
 
 [[package]]
 name = "emu198x-native-video"
-version = "0.49.7"
+version = "0.49.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e0f8cb1324649f5471c28fe9995378567e756ea186f083029f581cb24a25a81a"
+checksum = "756e8850a3c184a32104b0e1e9121adbb389d3a76c246b05d1312a30d39311c7"
 dependencies = [
  "bytemuck",
  "emu198x-shell",
@@ -3742,9 +3742,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-sega-master-system"
-version = "0.54.7"
+version = "0.54.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3ad341b57a041801617c7c793fd93521b64013b2c8786db4502b95a3dbf034e1"
+checksum = "c3788684160fb1b86d82694cffba686345ecc2ab8a88e95477e3015e7276f1e0"
 dependencies = [
  "emu198x-machine-sega-master-system",
  "emu198x-runtime-sega-master-system-class",
@@ -3753,9 +3753,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-sega-master-system-class"
-version = "0.54.7"
+version = "0.54.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "884c42dabd4e4085264bac6111e5268985dcc3872dc5e54df258cf6fccf955d0"
+checksum = "7c9c8836e5e5f0837d730cf08c7e4fefe5a5def6fd86228fc62a62f669a85269"
 dependencies = [
  "emu198x-common-sega-master-system",
  "emu198x-machine-sega-game-gear",
@@ -4288,9 +4288,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-ui"
-version = "0.50.2"
+version = "0.50.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "de2a98aa09e74f0853ca24c06692eb446c0c0ac06f03ae6aade670a569b55370"
+checksum = "0fc4157bacc13313ca28069d74fb28ee146cf1a852b5b3c04dfba1f205fcbc80"
 dependencies = [
  "emu198x-native-video",
  "emu198x-pointer",
@@ -4338,9 +4338,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-win-menu"
-version = "0.46.4"
+version = "0.46.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c33a9fffd3e66f1b46a36e8dc6a8efbdf136ded4c3e00a8b28c5fe7bae3a3b0c"
+checksum = "1eec0ee9b6005ef87681e55d67942635aa199dc86fc744534cd2a603fc4c835b"
 dependencies = [
  "muda",
  "winit",
@@ -5563,9 +5563,9 @@ dependencies = [
 
 [[package]]
 name = "muda"
-version = "0.22.2"
+version = "0.22.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3e7609cfd65ff44fcff6158e8213370778297a978c1bc0633be63a79b8900a73"
+checksum = "a5073c48b89ec3e90a41614d8cce4872454709a1247ff1dd7e78796fd7ff6343"
 dependencies = [
  "block2 0.6.2",
  "crossbeam-channel",
