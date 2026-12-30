@@ -4,6 +4,25 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.77.0] - 2026-12-30
+
+
+### Added
+
+- *(spectrum)* Rewind recent browser frames with recorded inputs
+- *(spectrum)* Reject replay checkpoints from another build
+- *(mega-drive)* Give cartridges the save RAM their headers describe
+- *(mega-drive)* Keep saved games in a file beside the cartridge
+
+
+### Fixed
+
+- *(apple)* Keep the running Spectrum when a new tape can't be opened
+- Open zipped tapes, disks and programs on seven more machines
+- *(c64)* Keep the tape and disks in when the computer is reset
+- *(consoles)* Keep each cartridge's saves in its own file after a swap
+- *(spectrum)* Open TRD disks that leave out the unused end
+
 ## [0.76.6] - 2026-12-30
 
 
