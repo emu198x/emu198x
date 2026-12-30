@@ -13,7 +13,7 @@
 
 use emu198x_shell::{FamilyRuntime, FirmwareOverrides, build_replacement};
 use std::borrow::Cow;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use emu198x_common_nintendo_nes::{FB_HEIGHT, FB_WIDTH};
 use emu198x_runtime_nintendo_nes::{ApuChannel, InputDevices, Model, NesRuntime};
@@ -23,10 +23,7 @@ use emu198x_ui::{
     ButtonInputMap, ButtonTarget, HostControl, KeyCode, PlayerInputMap, UiSystem, VariantInfo,
 };
 
-use crate::app::{
-    DEFAULT_CARTRIDGE_SLOT, Nes, default_battery_save_path, load_battery_save,
-    resolve_battery_save_path, write_battery_save,
-};
+use crate::app::{BatterySave, DEFAULT_CARTRIDGE_SLOT, Nes};
 
 const DEFAULT_SCALE: u32 = 3;
 const INPUT_SLICES_PER_FRAME: u32 = 4;
@@ -92,7 +89,7 @@ static OTHER_PLAYERS: [PlayerInputMap<'static>; 3] = [
 pub struct NesSystem {
     model: Model,
     /// Where the cartridge now in saves, if it does.
-    battery_save_path: Option<PathBuf>,
+    battery_save: Option<BatterySave>,
     /// `--no-battery-save`: later cartridges don't save either.
     no_battery_save: bool,
     firmware: FirmwareOverrides,
@@ -106,7 +103,7 @@ impl UiApp for Nes {
     fn ui_system(&self) -> NesSystem {
         NesSystem {
             model: self.model,
-            battery_save_path: resolve_battery_save_path(self),
+            battery_save: BatterySave::launched(self),
             no_battery_save: self.no_battery_save,
             firmware: self.firmware_overrides(),
             next_disk_side: 0,
@@ -224,10 +221,9 @@ impl UiSystem for NesSystem {
 
     /// Persist the cartridge's battery PRG-RAM to its `.sav` on the way out.
     fn on_exit(&mut self, runtime: &mut Self::Runtime) -> Result<(), String> {
-        match &self.battery_save_path {
-            Some(path) => write_battery_save(runtime, path),
-            None => Ok(()),
-        }
+        self.battery_save
+            .as_ref()
+            .map_or(Ok(()), |save| save.write(runtime))
     }
 
     /// The outgoing cartridge's battery RAM goes with it, so save as on exit.
@@ -242,16 +238,16 @@ impl UiSystem for NesSystem {
         slot: &str,
         path: Option<&Path>,
     ) -> Result<(), String> {
-        self.battery_save_path = None;
+        self.battery_save = None;
         let Some(path) = path.filter(|_| slot == DEFAULT_CARTRIDGE_SLOT && !self.no_battery_save)
         else {
             return Ok(());
         };
-        let save = default_battery_save_path(path);
-        load_battery_save(runtime, &save, false).map_err(|err| {
+        let save = BatterySave::beside(path, runtime);
+        save.load(runtime).map_err(|err| {
             format!("{err}\nThe file is left as it is, and this game's progress will not be saved.")
         })?;
-        self.battery_save_path = Some(save);
+        self.battery_save = Some(save);
         Ok(())
     }
 }
@@ -396,7 +392,7 @@ mod catalogue_tests {
         app.media.push(crate::app::MediaArg {
             slot: "cartridge-1".to_owned(),
             kind: MediaKind::Cartridge,
-            path: PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            path: std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
                 .join("../../test-data/synthetic-cartridges/nintendo-nes-logo.nes"),
         });
         let mut runtime = app.build_ui_runtime().expect("native runtime");
@@ -435,7 +431,7 @@ mod battery_save_tests {
     use super::*;
     use crate::app::tests::battery_ines;
     use emu198x_shell::{MachineCore, MediaImage, MediaKind, MediaSet};
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
     use std::sync::atomic::{AtomicU64, Ordering};
 
     const SLOT: &str = "cartridge-1";
@@ -453,8 +449,10 @@ mod battery_save_tests {
                 NEXT.fetch_add(1, Ordering::Relaxed)
             ));
             std::fs::create_dir(&path).expect("folder");
-            for name in ["first.nes", "second.nes"] {
-                std::fs::write(path.join(name), battery_ines()).expect("cartridge");
+            for (name, code) in [("first.nes", 1), ("second.nes", 2)] {
+                let mut rom = battery_ines();
+                rom[0x0200] = code;
+                std::fs::write(path.join(name), rom).expect("cartridge");
             }
             Self(path)
         }
@@ -627,5 +625,50 @@ mod battery_save_tests {
         system.on_exit(&mut runtime).expect("exit");
         assert_eq!(folder.saved("first.sav"), 0x11);
         assert!(!folder.path("game.sav").exists());
+    }
+
+    /// A state brings its own cartridge, whose saves are not this file's.
+    #[test]
+    fn another_games_state_leaves_the_save_file_alone() {
+        let folder = Folder::new();
+        let (mut system, mut runtime) = open(&folder.app());
+        play(&mut runtime, 0x11);
+        let own = runtime.snapshot().expect("snapshot");
+        system.on_exit(&mut runtime).expect("save");
+        let other = {
+            let mut app = folder.app();
+            app.media[0].path = folder.path("second.nes");
+            let (_, mut runtime) = open(&app);
+            play(&mut runtime, 0x22);
+            runtime.snapshot().expect("snapshot")
+        };
+
+        runtime.restore(&other).expect("restore");
+        assert_eq!(ram(&runtime), 0x22);
+        system.on_exit(&mut runtime).expect("exit");
+        assert_eq!(folder.saved("first.sav"), 0x11, "at exit");
+        swap(&mut system, &mut runtime, &folder.path("second.nes")).expect("swap");
+        assert_eq!(folder.saved("first.sav"), 0x11, "at a swap");
+
+        let (mut system, mut runtime) = open(&folder.app());
+        folder.save("first.sav", 0x33);
+        runtime.restore(&own).expect("restore");
+        system.on_exit(&mut runtime).expect("exit");
+        assert_eq!(folder.saved("first.sav"), 0x11, "its own state");
+    }
+
+    /// The save file still belongs to the cartridge on another model.
+    #[test]
+    fn a_model_switch_keeps_the_cartridge_saving() {
+        let folder = Folder::new();
+        let (mut system, mut runtime) = open(&folder.app());
+        let id = Model::VARIANT_IDS
+            .iter()
+            .find(|id| Some(**id) != system.current_variant().as_deref())
+            .expect("another model");
+        system.switch_variant(&mut runtime, id).expect("switch");
+        play(&mut runtime, 0x11);
+        system.on_exit(&mut runtime).expect("exit");
+        assert_eq!(folder.saved("first.sav"), 0x11);
     }
 }

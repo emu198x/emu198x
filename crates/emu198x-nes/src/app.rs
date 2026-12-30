@@ -157,6 +157,12 @@ fn parse_media_kind(kind: &str) -> Result<MediaKind, LaunchError> {
     })
 }
 
+fn launched_cartridge_entry(media: &[MediaArg]) -> Option<&MediaArg> {
+    media
+        .iter()
+        .find(|entry| entry.slot == DEFAULT_CARTRIDGE_SLOT && entry.kind == MediaKind::Cartridge)
+}
+
 /// Resolve the battery-save sidecar path: an explicit `--battery-save`
 /// wins; otherwise default to the cartridge ROM's path with a `.sav`
 /// extension. `--no-battery-save` suppresses it entirely.
@@ -165,12 +171,7 @@ pub(crate) fn resolve_battery_save_path(app: &Nes) -> Option<PathBuf> {
         return None;
     }
     app.battery_save.clone().or_else(|| {
-        app.media
-            .iter()
-            .find(|entry| {
-                entry.slot == DEFAULT_CARTRIDGE_SLOT && entry.kind == MediaKind::Cartridge
-            })
-            .map(|entry| default_battery_save_path(&entry.path))
+        launched_cartridge_entry(&app.media).map(|entry| default_battery_save_path(&entry.path))
     })
 }
 
@@ -212,16 +213,55 @@ pub(crate) fn load_battery_save(
     }
 }
 
-/// Persist the cartridge's battery PRG-RAM to its `.sav`.
-pub(crate) fn write_battery_save(runtime: &NesRuntime, path: &Path) -> Result<(), String> {
-    if !runtime.has_battery_backed_ram() {
-        return Ok(());
+/// The save file of one cartridge.
+pub(crate) struct BatterySave {
+    path: PathBuf,
+    /// The cartridge the file belongs to. A saved state can bring in another
+    /// while the console runs, which must not overwrite this one's saved games.
+    cartridge: Option<Vec<u8>>,
+}
+
+impl BatterySave {
+    /// The file of the cartridge `app` launches with.
+    pub(crate) fn launched(app: &Nes) -> Option<Self> {
+        let path = resolve_battery_save_path(app)?;
+        Some(Self {
+            path,
+            cartridge: app.launched_cartridge(),
+        })
     }
-    let Some(ram) = runtime.cartridge_ram() else {
-        return Ok(());
-    };
-    fs::write(path, ram)
-        .map_err(|err| format!("failed to write battery save {}: {err}", path.display()))
+
+    /// The file beside the cartridge at `path`, which has just gone in.
+    #[cfg(feature = "ui")]
+    pub(crate) fn beside(path: &Path, runtime: &NesRuntime) -> Self {
+        Self {
+            path: default_battery_save_path(path),
+            cartridge: runtime.cartridge_bytes().map(<[u8]>::to_vec),
+        }
+    }
+
+    /// Fill the battery RAM from the file, if there is one yet.
+    #[cfg(feature = "ui")]
+    pub(crate) fn load(&self, runtime: &mut NesRuntime) -> Result<(), LaunchError> {
+        load_battery_save(runtime, &self.path, false)
+    }
+
+    /// Write the battery PRG-RAM to the file, if its cartridge is still in.
+    pub(crate) fn write(&self, runtime: &NesRuntime) -> Result<(), String> {
+        if !runtime.has_battery_backed_ram() {
+            return Ok(());
+        }
+        let Some(ram) = runtime.cartridge_ram() else {
+            return Ok(());
+        };
+        let path = self.path.display();
+        if runtime.cartridge_bytes() != self.cartridge.as_deref() {
+            eprintln!("battery save not written: {path} belongs to another cartridge");
+            return Ok(());
+        }
+        fs::write(&self.path, ram)
+            .map_err(|err| format!("failed to write battery save {path}: {err}"))
+    }
 }
 
 fn load_media_bytes(
@@ -251,6 +291,13 @@ impl Nes {
             overrides.pin(FDS_BIOS_FIRMWARE_ID, path);
         }
         overrides
+    }
+
+    /// The image of the cartridge it launches with.
+    fn launched_cartridge(&self) -> Option<Vec<u8>> {
+        let entry = launched_cartridge_entry(&self.media)?;
+        let image = read_media_asset(&entry.path, entry.kind).ok()?;
+        Some(image.bytes)
     }
 
     fn configured_runtime(&self, require_media: bool) -> Result<NesRuntime, LaunchError> {
@@ -407,8 +454,8 @@ impl MachineApp for Nes {
         &self,
         session: &mut HeadlessSession<NesRuntime, NesSessionQueryProvider>,
     ) -> Result<(), LaunchError> {
-        if let Some(path) = resolve_battery_save_path(self) {
-            write_battery_save(session.machine(), &path)?;
+        if let Some(save) = BatterySave::launched(self) {
+            save.write(session.machine())?;
         }
         if self.assert_blargg {
             assert_blargg_result(session.machine())?;
