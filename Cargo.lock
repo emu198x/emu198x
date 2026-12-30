@@ -1372,9 +1372,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-commodore-pet"
-version = "0.53.4"
+version = "0.53.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "234b0e0fd149afd56d99d23ac857fec50190cc721fd55c63b36c9456843de9ed"
+checksum = "85918e39bf44b0865c565df66bd009b9d7580d50b11c8c5cac51ee50beb19c6f"
 dependencies = [
  "emu198x-mos-6502",
  "emu198x-mos-pia-6520",
@@ -1418,9 +1418,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-mattel-aquarius"
-version = "0.49.0"
+version = "0.49.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "97f21f16da94508a9f4ee637399deb382b81b5e629742a7c9e8e6f20be4273b9"
+checksum = "abebb8600371caa6d9774e8a852005c70b6f412caf281dc2a840bea73ab7b4fe"
 dependencies = [
  "emu198x-gi-ay-3-8910",
  "emu198x-z80-cadence",
@@ -1597,9 +1597,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-sinclair-zx80"
-version = "0.54.0"
+version = "0.54.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9a9135e43009269b0d419da68e658e513f0bf19649d0babf6077cca63a34c3c1"
+checksum = "859267289fdca52b0626985e0cbe648a4f0032d4238ee52471fc2e5a380264ea"
 dependencies = [
  "emu198x-sinclair-zx81-ula",
  "emu198x-z80-cadence",
@@ -1610,9 +1610,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-sinclair-zx81"
-version = "0.54.0"
+version = "0.54.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4ba0764bbad082b262338a1ae187e170a8dc78bb78de71f514545901d08092bb"
+checksum = "2883faf6f402520fe309aa6bbd647b66038bbc092a8ea1831edb7851c02bae38"
 dependencies = [
  "emu198x-sinclair-zx81-ula",
  "emu198x-z80-cadence",
@@ -1826,9 +1826,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-acorn-atom"
-version = "0.53.4"
+version = "0.53.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3dc62c51a71aa5a645cd4e965707a7d25295316526f11f1aba7edcbe6ea31e96"
+checksum = "b8eee31c3740978c8d279e0ec0e780a3ff82a36057ae07d79ed30ddfcc36c0dd"
 dependencies = [
  "emu198x-common-acorn-cassette",
  "emu198x-intel-8255",
@@ -1868,9 +1868,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-acorn-electron"
-version = "0.53.4"
+version = "0.53.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3f0137e9f0052da64ec95d6b6ba1d64efaffe12c7761ea217e2de699e4e4cb31"
+checksum = "5f76670d608fd17d3d66876be037fcb53cf89f9d4d1f5552a85b6512dcb95363"
 dependencies = [
  "emu198x-common-acorn-cassette",
  "emu198x-mos-6502",
@@ -2143,36 +2143,36 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-commodore-pet-2001-320008"
-version = "0.53.4"
+version = "0.53.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "366e1b083475bc33e1b7cdf7be678912a8461d8d9f00b8d653960419fdcbbceb"
+checksum = "3521b39806a86d4006582748a9e9927aebabb0201ae837bed6457323cdd75812"
 dependencies = [
  "emu198x-common-commodore-pet",
 ]
 
 [[package]]
 name = "emu198x-machine-commodore-pet-2001n-32k"
-version = "0.53.4"
+version = "0.53.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1d2270cbf321963a91dc440fcabd5eed85da079b0b33a2fa373647d88dcd0428"
+checksum = "ae158cb1b978ba4ee39dee419aa3ada3678159ca42f86086cc5e9b91fe1bb976"
 dependencies = [
  "emu198x-common-commodore-pet",
 ]
 
 [[package]]
 name = "emu198x-machine-commodore-pet-4032"
-version = "0.53.4"
+version = "0.53.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "18783668a1719a239b72aa7969123bbb5e5cfc967e324927ba5afa8daf923ce2"
+checksum = "f4f15c84bb0b334f76ab3638329772c35933f4ff806c4390485dbdb7d74af567"
 dependencies = [
  "emu198x-common-commodore-pet",
 ]
 
 [[package]]
 name = "emu198x-machine-commodore-pet-8032"
-version = "0.53.4"
+version = "0.53.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d186d010b2ba82842d4ffde44ac6e59711079702e305239a1c088838c934f2c6"
+checksum = "aacc808ffef8e2dfa350525325b39eeff84417fb4d51ceaafc4ddca32a70fbcc"
 dependencies = [
  "emu198x-common-commodore-pet",
 ]
@@ -2215,9 +2215,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-jupiter-ace"
-version = "0.49.2"
+version = "0.49.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5315a750fb7df4c7373030052a889914fc44c49eb1cc02c9434e1d29d0dcb8fa"
+checksum = "535b6afed9e0f5dbc253297504f4d4a14da8fa05430db97039a91241710ecd27"
 dependencies = [
  "emu198x-tape-playback",
  "emu198x-z80-cadence",
@@ -2227,18 +2227,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-mattel-aquarius"
-version = "0.49.0"
+version = "0.49.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5dad6c290408c5b959f6bf02a2e02464f8fe9e91221aeb682453f3a97df08d59"
+checksum = "f911895148b0ee739659639ed5feead7a6005155515e581a5cfaf52260e0b51c"
 dependencies = [
  "emu198x-common-mattel-aquarius",
 ]
 
 [[package]]
 name = "emu198x-machine-mattel-aquarius-pal"
-version = "0.49.0"
+version = "0.49.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a0d950c4938808fc09212f9b4330e0ee305b897621d5385c651ba0bb35f948fd"
+checksum = "d268b189647db6ed0e36db3dfd21df427416a626ae2f4b0620eeeddd6185c05c"
 dependencies = [
  "emu198x-common-mattel-aquarius",
 ]
@@ -2367,9 +2367,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-oric-atmos"
-version = "0.49.0"
+version = "0.49.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "471f70743f488ddff1a9cd2c03e853c7d6ee48faa81f623e713599210d20221f"
+checksum = "d6a880004f861eb1300e27e0f702d01da4b0e15d5ce299285dbf9678f65c1215"
 dependencies = [
  "emu198x-gi-ay-3-8912",
  "emu198x-mos-6502",
@@ -2678,27 +2678,27 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-sinclair-zx80"
-version = "0.54.0"
+version = "0.54.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c82b78d250a561f7d9fc9f347d8d5f4996ce15639a8810b19dae100008dff315"
+checksum = "28fe25f78364c25352ce5cf5d46d31af0bf17bae3475748ce715c01ef4cd97a9"
 dependencies = [
  "emu198x-common-sinclair-zx80",
 ]
 
 [[package]]
 name = "emu198x-machine-sinclair-zx80-usa"
-version = "0.54.0"
+version = "0.54.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d7e2ac77f2a9361d162457bc64b1d2d0d54004c7ab3547de402f9839dc949e42"
+checksum = "c5b79156436b2161e0b754e7dc96b7067bd7784c30f5b742f4f7b71156775043"
 dependencies = [
  "emu198x-common-sinclair-zx80",
 ]
 
 [[package]]
 name = "emu198x-machine-sinclair-zx81"
-version = "0.54.0"
+version = "0.54.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ce377ca08739bd22206b03c9b19a98dd3a6ede5d3bb80cee5292422c61583561"
+checksum = "474baacc9ee33f9c7f46e98d02941d55a423d5a721f08b36def9e383911c8bff"
 dependencies = [
  "emu198x-common-sinclair-zx81",
 ]
@@ -2834,9 +2834,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-timex-ts1000"
-version = "0.54.0"
+version = "0.54.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "99155106a48a5851c6b5214fc843d78198be2b4075b831a6d294ae3d1442fc8a"
+checksum = "a525d15dee9185c1458f1d70c9df726c4250d3227b58354a06dd68533aa3d2f7"
 dependencies = [
  "emu198x-common-sinclair-zx81",
 ]
@@ -2998,9 +2998,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-motorola-6845"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "213ccf1d280904d8840a7d6bda2a0ef5091e7dd87977e4997cadee5f2ee330d0"
+checksum = "25705b1ed59c1898573bbeb8e60d5066d2d8af300db3148e8431690f5306c1c1"
 dependencies = [
  "serde",
 ]
@@ -3325,9 +3325,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-acorn-atom"
-version = "0.54.1"
+version = "0.54.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "75d5f4a58a623f1cbf71193a66297971ee14268b647c1eead8f8427f74f561c8"
+checksum = "6fd8e7276953bf0c36538a9a4133f83fd304c5b6ee99cdce426fa0f3e47847ec"
 dependencies = [
  "emu198x-common-acorn-cassette",
  "emu198x-machine-acorn-atom",
@@ -3358,9 +3358,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-acorn-electron"
-version = "0.54.1"
+version = "0.54.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c6f438f97ad1b50cc5d49c646cb987f5d4fac30a45cd83920ada9ebbb1ee11d0"
+checksum = "c21dc86ba50edbfff589049c367ee38e76b379d6643634e52d93e7bbb83ee3ca"
 dependencies = [
  "emu198x-common-acorn-cassette",
  "emu198x-machine-acorn-electron",
@@ -3525,9 +3525,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-commodore-pet"
-version = "0.54.1"
+version = "0.54.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "57cbb4ca75ed340656a1ac1bf05bcbf5f993b5c5d7c13e7350d2075e4dc5d11e"
+checksum = "dafe2772f69a7fcc2b11a9063590e9c9a8777b8229dc11fd306ec20c80be3b45"
 dependencies = [
  "emu198x-common-commodore-pet",
  "emu198x-machine-commodore-pet-2001-320008",
@@ -3583,9 +3583,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-jupiter-ace"
-version = "0.49.2"
+version = "0.49.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e2de6ab76864018cee3fa5e781f84d8cb931aacfc1625767bb341a4c8f0184b5"
+checksum = "ff3377bed96565651a97b1b2dc52722e3581cea2964a9d10e294c7a0170a2fd2"
 dependencies = [
  "emu198x-machine-jupiter-ace",
  "emu198x-shell",
@@ -3599,9 +3599,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-mattel-aquarius"
-version = "0.49.0"
+version = "0.49.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fac29e3357d91a5975388785b944fc658a855aa270956ebcb7105f38c94ee1df"
+checksum = "e211401dbf518834f320b0f467344fed1640c2dffdb3a04d1e5c2eb5bf3718fd"
 dependencies = [
  "emu198x-common-mattel-aquarius",
  "emu198x-machine-mattel-aquarius",
@@ -3711,9 +3711,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-oric-atmos"
-version = "0.49.0"
+version = "0.49.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ed69cad508094a4a7a19e125de1dbdd702ac9a4c55b9ccf6c745441d4be78272"
+checksum = "edf8cb8f576d9b59a4a792f6f45c3fe505157fb3ac9423b27c9b934fb4ee3c63"
 dependencies = [
  "emu198x-machine-oric-atmos",
  "emu198x-shell",
@@ -3838,9 +3838,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-sinclair-zx80"
-version = "0.54.0"
+version = "0.54.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "47c859a88a2462a94668631f0d7b592474d7d665f1701d64f448a1f85db9b1b7"
+checksum = "5dfdc1db14c9b636899fba3e41855fb0eb560994b2ff3f54d624cc6ecc1c1788"
 dependencies = [
  "emu198x-common-sinclair-zx80",
  "emu198x-machine-sinclair-zx80",
@@ -3855,9 +3855,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-sinclair-zx81"
-version = "0.54.0"
+version = "0.54.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5aad8854c330ab88dc89bb4323309f3d914e8ca7344564456546bbd9b67528f2"
+checksum = "286a7c2e8fe8151bf55e894b0c042e227e4fb9112487b814df867ab0fbde3471"
 dependencies = [
  "emu198x-common-sinclair-zx81",
  "emu198x-machine-sinclair-zx81",
@@ -4385,9 +4385,9 @@ checksum = "331015876d429c12d644a99fd9c58b5505619ab7e8d58d1e8dc1037ac0629ec4"
 
 [[package]]
 name = "emu198x-zilog-z80"
-version = "0.9.4"
+version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b8cb24eef19a4e25404a185301c3a2a596ef11fdc86cf257477c1cf6a53a0d96"
+checksum = "615b52d71ae7442472714415f6aba806357509beebff3cb35f9f290e3041b21f"
 dependencies = [
  "serde",
 ]
