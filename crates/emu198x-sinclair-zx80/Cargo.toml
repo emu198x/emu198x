@@ -26,7 +26,7 @@ emu198x-shell = { workspace = true }
 emu198x-ui = { version = "0.50.0", optional = true }
 emu198x-machine-sinclair-zx80 = "0.54.1"
 png = { workspace = true }
-emu198x-runtime-sinclair-zx80 = "0.54.1"
+emu198x-runtime-sinclair-zx80 = "0.54.2"
 serde_json = { workspace = true }
 
 # Embeds the application icon in the Windows .exe (no-op elsewhere).
