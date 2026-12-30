@@ -13,7 +13,10 @@ public enum HostCommand: Sendable {
     case tape(slot: String, playing: Bool)
     /// Types `LOAD ""` from power-on and plays the inserted tape (Spectrum).
     case autoloadTape
-    /// Waits for a 128K model's menu, then takes its first choice, which
+    /// Goes back to how the machine was when it was switched on, with nothing
+    /// in its drives or deck but what it booted with.
+    case powerOn
+    /// Waits, from power-on, for a 128K model's menu, then takes its first choice, which
     /// runs the disk in the drive: Loader on a +3, TR-DOS on the others.
     case chooseLoader
     case pause(Bool)
@@ -312,6 +315,7 @@ public final class EmulatorLoop: Sendable {
         do {
             let machine = try makeMachine()
             try machine.configureAudio(sampleRate: sampleRate)
+            let powerOn = Result { try machine.saveState() }
             var last = now()
             var paused = false
             while true {
@@ -321,7 +325,7 @@ public final class EmulatorLoop: Sendable {
                 }
                 if stopping { break }
                 for command in commands {
-                    apply(command, to: machine, paused: &paused)
+                    apply(command, to: machine, powerOn: powerOn, paused: &paused)
                 }
                 let current = now()
                 let elapsed = (current - last).milliseconds
@@ -355,9 +359,11 @@ public final class EmulatorLoop: Sendable {
         control.withLock { $0.finished = true }
     }
 
-    private func apply(_ command: HostCommand, to machine: Machine, paused: inout Bool) {
+    private func apply(
+        _ command: HostCommand, to machine: Machine, powerOn: Result<Data, any Error>, paused: inout Bool
+    ) {
         do {
-            try perform(command, on: machine, paused: &paused)
+            try perform(command, on: machine, powerOn: powerOn, paused: &paused)
         } catch {
             let failure = error as? EmulatorError
                 ?? EmulatorError(kind: .refused, message: String(describing: error))
@@ -365,7 +371,9 @@ public final class EmulatorLoop: Sendable {
         }
     }
 
-    private func perform(_ command: HostCommand, on machine: Machine, paused: inout Bool) throws {
+    private func perform(
+        _ command: HostCommand, on machine: Machine, powerOn: Result<Data, any Error>, paused: inout Bool
+    ) throws {
         switch command {
         case let .key(name, pressed): try machine.setKey(name, pressed: pressed)
         case let .button(name, port, pressed):
@@ -377,6 +385,10 @@ public final class EmulatorLoop: Sendable {
         case .autoloadTape:
             // The boot frames run at once; their sound is stale.
             try machine.autoloadTape()
+            _ = try machine.drainAudio()
+            audio.clear()
+        case .powerOn:
+            try machine.restoreState(powerOn.get())
             _ = try machine.drainAudio()
             audio.clear()
         case .chooseLoader:
@@ -394,15 +406,17 @@ public final class EmulatorLoop: Sendable {
         case let .saveState(reply): reply(Result { try machine.saveState() })
         case let .query(path, reply): reply(Result { try machine.query(path) })
         case let .all(commands, reply):
-            reply(Result { try performAll(commands, on: machine, paused: &paused) })
+            reply(Result { try performAll(commands, on: machine, powerOn: powerOn, paused: &paused) })
         }
     }
 
-    private func performAll(_ commands: [HostCommand], on machine: Machine, paused: inout Bool) throws {
+    private func performAll(
+        _ commands: [HostCommand], on machine: Machine, powerOn: Result<Data, any Error>, paused: inout Bool
+    ) throws {
         let before = (state: try machine.saveState(), paused: paused)
         for (index, command) in commands.enumerated() {
             do {
-                try perform(command, on: machine, paused: &paused)
+                try perform(command, on: machine, powerOn: powerOn, paused: &paused)
             } catch {
                 // A refused first command changed nothing.
                 if index > 0 {

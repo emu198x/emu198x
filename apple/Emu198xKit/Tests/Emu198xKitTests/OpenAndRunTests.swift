@@ -94,18 +94,28 @@ struct OpenAndRunTests {
         let disk = SpectrumProgram(name: "bad.dsk", data: Data([1, 2, 3]))
         #expect(throws: EmulatorError.self) { try model.checkDisk(disk, roms: roms) }
 
-        let loop = EmulatorLoop(sampleRate: 48_000) {
-            let machine = try Machine(family: "sinclair-zx-spectrum", variant: "spectrum_plus3")
-            for rom in roms { try machine.supplyFirmware(id: rom.id, data: rom.data) }
-            try machine.boot()
-            return machine
-        }
+        let loop = try fastPlus3()
         defer { loop.stop() }
+        try await start(selfStartingDisk(stoppingAt: 0xFE20), on: loop).get()
+        try await waitForLoop(at: 0xFE20, on: loop)
         loop.send(.pause(true))
         let before = try await state(of: loop)
-        let result = await perform([.load(slot: "disk-a", data: disk.data), .chooseLoader], on: loop)
+        let result = await start(disk.data, on: loop)
         #expect(throws: EmulatorError.self) { try result.get() }
         #expect(try await state(of: loop) == before)
+        try await finish(loop)
+    }
+
+    /// The first disk's program ignores the keyboard, so only a restart
+    /// gets the second one going.
+    @Test(.enabled(if: plus3ROMs != nil, "needs the +3 ROMs"))
+    func aSecondDiskStartsWhileTheFirstRuns() async throws {
+        let loop = try fastPlus3()
+        defer { loop.stop() }
+        try await start(selfStartingDisk(stoppingAt: 0xFE20), on: loop).get()
+        try await waitForLoop(at: 0xFE20, on: loop)
+        try await start(selfStartingDisk(stoppingAt: 0xFE30), on: loop).get()
+        try await waitForLoop(at: 0xFE30, on: loop)
         try await finish(loop)
     }
 
@@ -118,6 +128,11 @@ struct OpenAndRunTests {
         await perform([.load(slot: "tape-1", data: tape), .autoloadTape], on: loop)
     }
 
+    /// Opens a disk and starts it, as the app does.
+    private func start(_ disk: Data, on loop: EmulatorLoop) async -> Result<Void, any Error> {
+        await perform([.powerOn, .load(slot: "disk-a", data: disk), .chooseLoader], on: loop)
+    }
+
     private func perform(_ commands: [HostCommand], on loop: EmulatorLoop) async -> Result<Void, any Error> {
         await withCheckedContinuation { continuation in
             loop.send(.all(commands) {
@@ -126,17 +141,31 @@ struct OpenAndRunTests {
         }
     }
 
-    /// A Spectrum whose clock gains 80 ms, four frames, on every pass, so a
-    /// tape loads in a moment.
     private func fastLoop() throws -> EmulatorLoop {
         let rom = try #require(stagedSpectrumROM())
+        return fastLoop { try spectrum(rom: rom) }
+    }
+
+    private func fastPlus3() throws -> EmulatorLoop {
+        let roms = try #require(Self.plus3ROMs)
+        return fastLoop {
+            let machine = try Machine(family: "sinclair-zx-spectrum", variant: "spectrum_plus3")
+            for rom in roms { try machine.supplyFirmware(id: rom.id, data: rom.data) }
+            try machine.boot()
+            return machine
+        }
+    }
+
+    /// A machine whose clock gains 80 ms, four frames, on every pass, so a
+    /// tape or disk loads in a moment.
+    private func fastLoop(_ makeMachine: @escaping @Sendable () throws -> Machine) -> EmulatorLoop {
         let time = OSAllocatedUnfairLock(initialState: ContinuousClock().now)
         return EmulatorLoop(sampleRate: 48_000, now: {
             time.withLock {
                 $0 = $0.advanced(by: .milliseconds(80))
                 return $0
             }
-        }) { try spectrum(rom: rom) }
+        }, makeMachine: makeMachine)
     }
 
     private func query(_ path: String, of loop: EmulatorLoop) async throws -> String {
@@ -161,5 +190,17 @@ struct OpenAndRunTests {
             try await Task.sleep(for: .milliseconds(10))
         }
         Issue.record("\(text) never appeared: \(rows)")
+    }
+
+    /// Waits for the two-byte loop at `address`. A frame can end part-way
+    /// through an instruction, with the counter on its second byte.
+    private func waitForLoop(at address: Int, on loop: EmulatorLoop) async throws {
+        var counter = ""
+        for _ in 0..<500 {
+            counter = try await query("cpu.pc", of: loop)
+            if let value = Int(counter), (address...address + 1).contains(value) { return }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        Issue.record("never reached \(address): \(counter)")
     }
 }
