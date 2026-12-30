@@ -4,6 +4,15 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.77.1] - 2026-12-30
+
+
+### Fixed
+
+- *(consoles)* Keep another game's state out of the save file
+- *(consoles)* Save the game before a loaded state replaces it
+- *(apple)* Start a disk opened while the Spectrum is running
+
 ## [0.77.0] - 2026-12-30
 
 
