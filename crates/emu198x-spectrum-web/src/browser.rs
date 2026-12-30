@@ -14,7 +14,7 @@ use emu198x_runtime_sinclair_zx_spectrum::{
     Model, SpectrumLiveAccess, SpectrumRuntimeKind, SpectrumSessionQueryProvider, tap_key,
 };
 use emu198x_shell::{DebugPrimitives, MediaKind, SessionDriver, debug_info::SourceLine};
-use emu198x_web::WebMachine;
+use emu198x_web::{RewindProgress, WebMachine};
 use wasm_bindgen::{Clamped, prelude::*};
 use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement, ImageData};
 
@@ -33,6 +33,7 @@ pub struct Spectrum {
     routine_stop: Option<u16>,
     routine_trace: serde_json::Value,
     source_debug: Option<SourceDebug>,
+    rewind_build: Option<String>,
 }
 
 struct CanvasPresentation {
@@ -54,8 +55,85 @@ impl Spectrum {
             .restore_state(bytes)
             .map_err(|e| JsError::new(&e.to_string()))?;
         self.source_debug = None;
+        self.rewind_build = None;
         self.machine.runtime_mut().start_instruction_observation();
         Ok(())
+    }
+
+    /// Start a rewind history for the current build. The identifier belongs
+    /// to the host and travels with the reported frame range.
+    ///
+    /// # Errors
+    /// Returns a JavaScript error if the runtime cannot save the initial state.
+    #[wasm_bindgen(js_name = startRewind)]
+    pub fn start_rewind(&mut self, build: String) -> Result<(), JsError> {
+        self.machine
+            .start_rewind()
+            .map_err(|e| JsError::new(&e.to_string()))?;
+        self.rewind_build = Some(build);
+        Ok(())
+    }
+
+    /// Returns the current model, build and inclusive frame range as JSON.
+    /// A history that cannot yet render a retained frame returns `null`.
+    #[wasm_bindgen(js_name = rewindRange)]
+    #[must_use]
+    pub fn rewind_range(&self) -> String {
+        match (self.rewind_build.as_deref(), self.machine.rewind_range()) {
+            (Some(build), Some(range)) => serde_json::json!({
+                "model": self.model.variant_id(), "build": build,
+                "first": range.first, "last": range.last,
+            })
+            .to_string(),
+            _ => "null".to_owned(),
+        }
+    }
+
+    /// Begin seeking to a retained frame of the current build.
+    ///
+    /// # Errors
+    /// Returns a JavaScript error for an unavailable frame or restore failure.
+    #[wasm_bindgen(js_name = beginRewind)]
+    pub fn begin_rewind(&mut self, frame: u32) -> Result<String, JsError> {
+        let progress = self
+            .machine
+            .begin_rewind(frame)
+            .map_err(|e| JsError::new(&e.to_string()))?;
+        self.machine.runtime_mut().start_instruction_observation();
+        Ok(rewind_progress(progress))
+    }
+
+    /// Replay a small batch and return its progress as JSON. Call again on a
+    /// later browser turn until `done` is true.
+    ///
+    /// # Errors
+    /// Returns a JavaScript error if replay or drawing fails.
+    #[wasm_bindgen(js_name = advanceRewind)]
+    pub fn advance_rewind(&mut self) -> Result<String, JsError> {
+        let progress = self
+            .machine
+            .advance_rewind()
+            .map_err(|e| JsError::new(&e.to_string()))?;
+        if progress.frame == progress.target {
+            self.draw()?;
+        }
+        Ok(rewind_progress(progress))
+    }
+
+    /// Cancel a seek between batches and return to its starting state.
+    ///
+    /// # Errors
+    /// Returns a JavaScript error if the starting state cannot be restored.
+    #[wasm_bindgen(js_name = cancelRewind)]
+    pub fn cancel_rewind(&mut self) -> Result<bool, JsError> {
+        let cancelled = self
+            .machine
+            .cancel_rewind()
+            .map_err(|e| JsError::new(&e.to_string()))?;
+        if cancelled {
+            self.machine.runtime_mut().start_instruction_observation();
+        }
+        Ok(cancelled)
     }
     /// Builds a 48K attached to `canvas`, from ROM bytes the page supplies.
     ///
@@ -139,6 +217,7 @@ impl Spectrum {
             routine_stop: None,
             routine_trace: serde_json::json!({"events": [], "complete": false}),
             source_debug: None,
+            rewind_build: None,
         })
     }
 
@@ -227,6 +306,7 @@ impl Spectrum {
             .load_media_bytes(slot, kind, bytes)
             .map_err(|error| JsError::new(&format!("loading into {slot:?}: {error}")))?;
         self.source_debug = None;
+        self.rewind_build = None;
         Ok(())
     }
 
@@ -255,6 +335,7 @@ impl Spectrum {
     /// not reach a boot prompt within `max_boot_frames`, or if the prompt
     /// never becomes ready for keyword entry.
     pub fn autoload(&mut self, max_boot_frames: u32) -> Result<u32, JsError> {
+        self.discard_rewind()?;
         let result = crate::autoload_tape(&mut self.machine, max_boot_frames);
         self.machine.runtime_mut().start_instruction_observation();
         result.map_err(|error| JsError::new(&format!("autoloading the tape: {error}")))
@@ -271,6 +352,7 @@ impl Spectrum {
     ///
     /// Returns a JavaScript error if `slot` is not a tape deck.
     pub fn transport(&mut self, slot: &str, playing: bool) -> Result<(), JsError> {
+        self.discard_rewind()?;
         crate::tape_transport(&mut self.machine, slot, playing)
             .map_err(|error| JsError::new(&format!("tape transport on {slot:?}: {error}")))
     }
@@ -293,7 +375,9 @@ impl Spectrum {
     /// tape in the deck stays.
     #[wasm_bindgen(js_name = clearSavedTape)]
     pub fn clear_saved_tape(&mut self) {
-        crate::clear_saved_tape(&mut self.machine);
+        if self.discard_rewind().is_ok() {
+            crate::clear_saved_tape(&mut self.machine);
+        }
     }
 
     /// Presses the tape deck's REWIND: back to the start of the tape, stopped.
@@ -305,6 +389,7 @@ impl Spectrum {
     ///
     /// Returns a JavaScript error if `slot` is not the tape deck.
     pub fn rewind(&mut self, slot: &str) -> Result<(), JsError> {
+        self.discard_rewind()?;
         crate::tape_rewind(&mut self.machine, slot)
             .map_err(|error| JsError::new(&format!("tape rewind on {slot:?}: {error}")))
     }
@@ -318,6 +403,7 @@ impl Spectrum {
     /// Returns a JavaScript error if `slot` is not the tape deck.
     #[wasm_bindgen(js_name = previousBlock)]
     pub fn previous_block(&mut self, slot: &str) -> Result<bool, JsError> {
+        self.discard_rewind()?;
         crate::tape_seek_block(
             &mut self.machine,
             slot,
@@ -334,6 +420,7 @@ impl Spectrum {
     /// Returns a JavaScript error if `slot` is not the tape deck.
     #[wasm_bindgen(js_name = nextBlock)]
     pub fn next_block(&mut self, slot: &str) -> Result<bool, JsError> {
+        self.discard_rewind()?;
         crate::tape_seek_block(
             &mut self.machine,
             slot,
@@ -368,6 +455,7 @@ impl Spectrum {
     /// Returns conversion, boot or editor-prompt errors.
     #[wasm_bindgen(js_name = runBasic)]
     pub fn run_basic(&mut self, source: &str) -> Result<(), JsError> {
+        self.discard_rewind()?;
         let program = format198x_sinclair_zx_spectrum_bas::tokenise_listing(source)
             .map_err(|error| JsError::new(&error.to_string()))?;
         self.source_debug = None;
@@ -384,6 +472,7 @@ impl Spectrum {
     /// outside the code, and ROM boot or prompt failures.
     #[wasm_bindgen(js_name = runCode)]
     pub fn run_code(&mut self, bytes: &[u8], origin: u32, entry: u32) -> Result<(), JsError> {
+        self.discard_rewind()?;
         let source = crate::code_launcher(bytes.len(), origin, entry)
             .map_err(|error| JsError::new(&error))?;
         let program = format198x_sinclair_zx_spectrum_bas::tokenise_listing(&source)
@@ -552,6 +641,7 @@ impl Spectrum {
         let snapshot = parse_snapshot(bytes, format)
             .map_err(|error| JsError::new(&format!("loading a snapshot: {error}")))?;
         self.source_debug = None;
+        self.discard_rewind()?;
         self.machine.runtime_mut().apply_snapshot(&snapshot);
         Ok(())
     }
@@ -844,6 +934,14 @@ impl Spectrum {
             .map_err(|_| JsError::new("the canvas rejected the frame"))
     }
 
+    fn discard_rewind(&mut self) -> Result<(), JsError> {
+        self.machine
+            .stop_rewind()
+            .map_err(|e| JsError::new(&e.to_string()))?;
+        self.rewind_build = None;
+        Ok(())
+    }
+
     /// Maps a DOM code, falling back to the Spectrum's own names for the keys
     /// the generic mapping deliberately leaves alone.
     fn key(&mut self, code: &str, pressed: bool) -> bool {
@@ -852,6 +950,15 @@ impl Spectrum {
         }
         self.machine.key_event(code, pressed)
     }
+}
+
+fn rewind_progress(progress: RewindProgress) -> String {
+    serde_json::json!({
+        "frame": progress.frame,
+        "target": progress.target,
+        "done": progress.frame == progress.target,
+    })
+    .to_string()
 }
 
 /// Tokenise source and create an auto-starting BASIC TAP, without a machine.

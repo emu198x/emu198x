@@ -234,18 +234,67 @@ export function checkCollisionReplay(Spectrum) {
       const y = hit ? 154 : 153;
       equal(original.decision.object[1], y, 'Timed inputs selected the expected meteor Y');
       equal(original.endpoint.hull, hit ? 0 : 1, 'Expected hull after the collision decision');
-      for (const stage of ['decision', 'endpoint']) {
-        const {frame: originalFrame, ...originalState} = original[stage];
-        const {frame: replayedFrame, ...replayedState} = replayed[stage];
-        equal(JSON.stringify(replayedState), JSON.stringify(originalState), `Replay ${stage} registers and RAM`);
-        equal(originalFrame.length > 0, true, `Original ${stage} has a completed frame`);
-        equal(replayedFrame.length, originalFrame.length, `Replay ${stage} frame size`);
-        equal(replayedFrame.every((byte, index) => byte === originalFrame[index]), true, `Replay ${stage} pixels`);
+      compareObservation(replayed.decision, original.decision, 'Save-state replay decision');
+      compareObservation(replayed.endpoint, original.endpoint, 'Save-state replay endpoint');
+
+      machine.loadSnapshot(snapshot, 'sna');
+      machine.startRewind('meteor-storm-fixture');
+      equal(machine.rewindRange(), 'null', 'History starts without a renderable frame');
+      machine.step();
+      equal(machine.keyDown('Enter'), true, 'Recorded Enter press');
+      equal(machine.keyDown('Space'), true, 'Recorded Space press');
+      for (let frame = 1; frame < 50; frame++) {
+        // The miss depends on replaying this release, not just the presses.
+        if (!hit && frame === 20) equal(machine.keyUp('Enter'), true, 'Recorded Enter release');
+        machine.step();
       }
-      reports.push({y, hull: replayed.endpoint.hull, checkpointBytes: checkpoint.length});
+      const frame50 = observe();
+      const recorded = finish();
+      const range = JSON.parse(machine.rewindRange());
+      equal(range.build, 'meteor-storm-fixture', 'Range names the active build');
+      equal(range.first, 1, 'Earliest renderable frame');
+      equal(range.last, 51, 'Latest recorded frame');
+
+      const begin = () => JSON.parse(machine.beginRewind(50));
+      const advance = () => JSON.parse(machine.advanceRewind());
+      equal(begin().frame, 0, 'Exact checkpoint target starts at the preceding checkpoint');
+      equal(advance().frame, 5, 'First seek batch is bounded');
+      equal(machine.tick(100), 0, 'Real-time frame loop waits while seeking');
+      equal(machine.keyDown('KeyA'), false, 'Live inputs do not enter an active seek');
+      equal(machine.cancelRewind(), true, 'Seek can be cancelled between batches');
+      compareObservation(observe(), recorded.endpoint, 'Cancelled seek');
+      equal(JSON.parse(machine.rewindRange()).last, 51, 'Cancellation retains later frames');
+
+      let progress = begin();
+      for (let batch = 0; batch < 10 && !progress.done; batch++) {
+        const next = advance();
+        equal(next.frame - progress.frame, 5, 'Each call replays five frames');
+        progress = next;
+      }
+      equal(progress.done, true, 'Seek finishes within ten batches');
+      equal(JSON.parse(machine.rewindRange()).last, 50, 'Completion discards later frames');
+      let rejected = false;
+      try { machine.beginRewind(51); } catch { rejected = true; }
+      equal(rejected, true, 'Discarded future frames cannot be sought');
+      compareObservation(observe(), frame50, 'Rendered checkpoint target');
+      const sought = finish();
+      compareObservation(sought.decision, recorded.decision, 'Rewind collision decision');
+      compareObservation(sought.endpoint, recorded.endpoint, 'Rewind collision endpoint');
+      machine.loadSnapshot(snapshot, 'sna');
+      equal(machine.rewindRange(), 'null', 'Loading a snapshot invalidates the old history');
+      reports.push({y, hull: sought.endpoint.hull, checkpointBytes: checkpoint.length});
     } finally {
       machine.free();
     }
   }
   return reports;
+}
+
+function compareObservation(actual, expected, stage) {
+  const {frame: actualFrame, ...actualState} = actual;
+  const {frame: expectedFrame, ...expectedState} = expected;
+  equal(JSON.stringify(actualState), JSON.stringify(expectedState), `${stage} registers and RAM`);
+  equal(expectedFrame.length > 0, true, `${stage} has a completed frame`);
+  equal(actualFrame.length, expectedFrame.length, `${stage} frame size`);
+  equal(actualFrame.every((byte, index) => byte === expectedFrame[index]), true, `${stage} pixels`);
 }

@@ -74,6 +74,26 @@ Shift reaches `CapsShift`; Control and Alt reach `SymbolShift`. Cursor keys
 expand to the chord the hardware actually uses — the Spectrum has no cursor
 keys, and `Up` is `CapsShift`+`7`.
 
+### Rewind a running build
+
+Call `startRewind(build)` after loading a program to start recording. Use a
+build identifier from the host. The history keeps snapshots every 50 frames
+and records inputs where the machine receives them. It evicts old history
+within an 8 MiB snapshot and input budget.
+
+`JSON.parse(rewindRange())` returns `{model, build, first, last}`, or `null`
+until there is a retained frame to render. To seek, pause the usual frame
+loop and call `beginRewind(frame)`. Call `advanceRewind()` on successive
+browser turns. These calls return JSON progress with `frame`, `target` and
+`done`. Each advance replays at most five frames. A successful seek renders
+the target and discards later history. `cancelRewind()` before completion
+restores the starting state and keeps the full range.
+
+Loading new media, a snapshot or another program ends that recording.
+A breakpoint keeps the preceding frame history available. Resuming frame
+play after an instruction-level stop starts a new history from that point.
+Rewind checkpoints belong to the run that produced them.
+
 ## Choosing a model
 
 `createModel(canvas, model, rom)` and `createHeadlessModel(model, rom)` build
