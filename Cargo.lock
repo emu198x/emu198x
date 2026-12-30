@@ -1501,9 +1501,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-sega-master-system"
-version = "0.53.9"
+version = "0.53.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bd7a41753e6851febf7189d437a4ae8f57719c7c39ca3321a13b0e64813191bd"
+checksum = "58bf868755b3aa41daf8e7444efb63090a4c3c3c6f17729f7325c57a07901690"
 dependencies = [
  "emu198x-sega-315-5124",
  "emu198x-ti-sn76489",
@@ -2434,81 +2434,81 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-sega-game-gear"
-version = "0.53.9"
+version = "0.53.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4c6a7eb375978ce79eecd303bf7607ca6e15a4334fc6c6cef8e6101ba2cb4789"
+checksum = "346bac64b790b59ff1b8b1cf6b66a50a6d6c15c4499c39a4e8d55c5120092da2"
 dependencies = [
  "emu198x-common-sega-master-system",
 ]
 
 [[package]]
 name = "emu198x-machine-sega-mark-iii"
-version = "0.53.9"
+version = "0.53.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "53648a0025274b2758e1e1fc3c7a8cfceefb032daf0f508178b577c6b97524e0"
+checksum = "a54577a046345e335307ca8767e630dad6bf20f99f51c8ff34851c374bcc8ce6"
 dependencies = [
  "emu198x-common-sega-master-system",
 ]
 
 [[package]]
 name = "emu198x-machine-sega-master-system"
-version = "0.53.9"
+version = "0.53.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b111b62ec57c0bcd4fdb146e750750be80bedb2ddd9668cf0d8e9ee375854212"
+checksum = "fd231a17a5fe1bdcb128766fa50e7cb877b5ae6bfd4bbba53ebde3093fc97846"
 dependencies = [
  "emu198x-common-sega-master-system",
 ]
 
 [[package]]
 name = "emu198x-machine-sega-master-system-1-ntsc"
-version = "0.53.9"
+version = "0.53.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bfec142f61fae489c845e87ae479e54960578bcfb6a541ddadb4dc97d39f27f7"
+checksum = "c9b6ee5a8f6ce25e54e54c5693b4e4cf7277ba2995ad477dd352c9fdf4daeca9"
 dependencies = [
  "emu198x-common-sega-master-system",
 ]
 
 [[package]]
 name = "emu198x-machine-sega-master-system-1-pal"
-version = "0.53.9"
+version = "0.53.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "adeb6c8d61e3b015ebf47c018a70da80aa247ad019d0452200d08d5218933f49"
+checksum = "fb91c87cb13e26878d7110df296ec3a4d87dd60c89d942fa48f80e0aa66f7aa1"
 dependencies = [
  "emu198x-common-sega-master-system",
 ]
 
 [[package]]
 name = "emu198x-machine-sega-master-system-2-ntsc"
-version = "0.53.9"
+version = "0.53.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fec9507bf9e4e745d60ae72eb8449c0d2d7620a6ca7731229af071d4c91371d5"
+checksum = "f7f26508d9ca7c45cf6aae0ff5abb2c64ac619b754b195638aba6fe974b6ff40"
 dependencies = [
  "emu198x-common-sega-master-system",
 ]
 
 [[package]]
 name = "emu198x-machine-sega-master-system-2-pal"
-version = "0.53.9"
+version = "0.53.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c141b3e1c90fd07ee732652513bf232420ba491e98487f65a0d9b781fb4bf732"
+checksum = "8576c7626f5ade2f8dd8eb81e92ca21f9034f0d50c1a90d92c6e49ace124e168"
 dependencies = [
  "emu198x-common-sega-master-system",
 ]
 
 [[package]]
 name = "emu198x-machine-sega-master-system-japan"
-version = "0.53.9"
+version = "0.53.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eabaeb5d89be5886bda58f88bc33678559b47fb539c892f9bdfd8b6366978bb8"
+checksum = "24c95a88fa6de44b53828d3620ebbb4ab22a0d2c1e1efd90600d410a0a8159ec"
 dependencies = [
  "emu198x-common-sega-master-system",
 ]
 
 [[package]]
 name = "emu198x-machine-sega-master-system-pal"
-version = "0.53.9"
+version = "0.53.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6d7d0dec36e1a889d3f87b04f330983a90f417ecdcacb403821e9f22cdf1934f"
+checksum = "29ff8437dccf236dcfdba2dd2bbdcc00a5a541ea36bc2435383108c17808abe7"
 dependencies = [
  "emu198x-common-sega-master-system",
 ]
@@ -3663,9 +3663,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-nintendo-game-boy"
-version = "0.54.2"
+version = "0.54.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f8944dc22d48b99fa56f0c706922d6811a21fb60c9764a27c520f236af9e8793"
+checksum = "e12b5a2c65ac686d1785697accd3ea675a9eafc5743629bd4b3069688902a87c"
 dependencies = [
  "emu198x-common-nintendo-game-boy",
  "emu198x-machine-nintendo-game-boy",
@@ -3683,9 +3683,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-nintendo-nes"
-version = "0.55.1"
+version = "0.55.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ebe7088037c12893e5add398f4d9093711cdf9948593ec2263b850d83d8752ae"
+checksum = "52b7c0c20fa4c83cb10f0256dbf8baee74cefb337848a2317e387180439d11e3"
 dependencies = [
  "emu198x-common-nintendo-nes",
  "emu198x-machine-nintendo-nes-ntsc",
@@ -3731,9 +3731,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-sega-game-gear"
-version = "0.54.7"
+version = "0.54.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "56df1603b5ca864825b089001d0362ad6fdba2d2242409481470f1ed04cd3ead"
+checksum = "1af90e5837bf1a70be212d08e07ede80b04b40fffa6ec309e1caf6b5cece76e6"
 dependencies = [
  "emu198x-machine-sega-master-system",
  "emu198x-runtime-sega-master-system-class",
@@ -3742,9 +3742,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-sega-master-system"
-version = "0.54.8"
+version = "0.54.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c3788684160fb1b86d82694cffba686345ecc2ab8a88e95477e3015e7276f1e0"
+checksum = "6cd00833875e499d69740650d2e83aa6ffef84d6aa5e9c9216259a58ea5e7d71"
 dependencies = [
  "emu198x-machine-sega-master-system",
  "emu198x-runtime-sega-master-system-class",
@@ -3753,9 +3753,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-sega-master-system-class"
-version = "0.54.8"
+version = "0.54.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7c9c8836e5e5f0837d730cf08c7e4fefe5a5def6fd86228fc62a62f669a85269"
+checksum = "58e8c695a68b66d5c4a02cf37ff5e71dd5d25764698f7ee0163e94a6ec1c1c02"
 dependencies = [
  "emu198x-common-sega-master-system",
  "emu198x-machine-sega-game-gear",

@@ -4,7 +4,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use emu198x_runtime_sega_master_system::{Model, SmsRuntime, SmsSessionQueryProvider};
+use emu198x_runtime_sega_master_system::{
+    Model, SmsRuntime, SmsSessionQueryProvider, normalize_cartridge,
+};
 use emu198x_shell::HeadlessSession;
 use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
 use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant};
@@ -28,6 +30,16 @@ impl Default for MasterSystem {
 }
 
 impl MasterSystem {
+    /// The save file of the cartridge it launches with.
+    pub fn battery_save(&self) -> Option<BatterySave> {
+        let cart = self.cart.as_deref()?;
+        let image = read_media(cart, MediaKind::Cartridge, "--cart").ok()?;
+        Some(BatterySave {
+            path: cart.with_extension("sav"),
+            rom: normalize_cartridge(image).0,
+        })
+    }
+
     fn cart_path(&self) -> Result<&Path, LaunchError> {
         self.cart
             .as_deref()
@@ -94,7 +106,7 @@ impl MachineApp for MasterSystem {
         let mut runtime = build_variant::<SmsRuntime>(self.model, &FirmwareOverrides::none())
             .map_err(|err| LaunchError::Run(err.to_string()))?;
         runtime.insert_cartridge(cart);
-        load_battery_save(&mut runtime, &default_battery_save_path(cart_path))?;
+        BatterySave::beside(cart_path, &runtime).load(&mut runtime)?;
         Ok(runtime)
     }
 
@@ -125,8 +137,10 @@ impl MachineApp for MasterSystem {
         &self,
         session: &mut HeadlessSession<SmsRuntime, SmsSessionQueryProvider>,
     ) -> Result<(), LaunchError> {
-        let save_path = default_battery_save_path(self.cart_path()?);
-        write_battery_save(session.machine(), &save_path)
+        if let Some(save) = self.battery_save() {
+            save.write(session.machine())?;
+        }
+        Ok(())
     }
 
     fn report(&self, runtime: &SmsRuntime, report: &mut Map<String, Value>) {
@@ -137,39 +151,54 @@ impl MachineApp for MasterSystem {
     }
 }
 
-/// The battery save lives beside the cartridge as `<cart>.sav`.
-pub fn default_battery_save_path(cart_path: &Path) -> PathBuf {
-    let mut path = cart_path.to_path_buf();
-    path.set_extension("sav");
-    path
+/// The save file of one cartridge.
+pub struct BatterySave {
+    path: PathBuf,
+    /// The cartridge the file belongs to. A saved state can bring in another
+    /// while the console runs, which must not overwrite this one's saved games.
+    rom: Vec<u8>,
 }
 
-pub fn load_battery_save(runtime: &mut SmsRuntime, path: &Path) -> Result<(), LaunchError> {
-    match fs::read(path) {
-        Ok(bytes) => runtime.restore_cartridge_save_image(&bytes).map_err(|err| {
-            LaunchError::Run(format!(
-                "failed to restore battery save {}: {err}",
-                path.display()
-            ))
-        }),
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(err) => Err(LaunchError::Run(format!(
-            "failed to read battery save {}: {err}",
-            path.display()
-        ))),
+impl BatterySave {
+    /// The file beside the cartridge at `path`, which is now in: `<cart>.sav`.
+    pub fn beside(path: &Path, runtime: &SmsRuntime) -> Self {
+        Self {
+            path: path.with_extension("sav"),
+            rom: runtime
+                .machine()
+                .map(|machine| machine.cartridge_rom().to_vec())
+                .unwrap_or_default(),
+        }
     }
-}
 
-pub fn write_battery_save(runtime: &SmsRuntime, path: &Path) -> Result<(), LaunchError> {
-    let Some(image) = runtime.cartridge_save_image() else {
-        return Ok(());
-    };
-    fs::write(path, image).map_err(|err| {
-        LaunchError::Run(format!(
-            "failed to write battery save {}: {err}",
-            path.display()
-        ))
-    })
+    /// Fill the battery RAM from the file, if there is one yet.
+    pub fn load(&self, runtime: &mut SmsRuntime) -> Result<(), LaunchError> {
+        let path = self.path.display();
+        match fs::read(&self.path) {
+            Ok(bytes) => runtime.restore_cartridge_save_image(&bytes).map_err(|err| {
+                LaunchError::Run(format!("failed to restore battery save {path}: {err}"))
+            }),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(err) => Err(LaunchError::Run(format!(
+                "failed to read battery save {path}: {err}"
+            ))),
+        }
+    }
+
+    /// Write the battery RAM to the file, if it has changed and its cartridge
+    /// is still in.
+    pub fn write(&self, runtime: &SmsRuntime) -> Result<(), String> {
+        let Some(image) = runtime.cartridge_save_image() else {
+            return Ok(());
+        };
+        let path = self.path.display();
+        if runtime.machine().map(|machine| machine.cartridge_rom()) != Some(&self.rom) {
+            eprintln!("battery save not written: {path} belongs to another cartridge");
+            return Ok(());
+        }
+        fs::write(&self.path, image)
+            .map_err(|err| format!("failed to write battery save {path}: {err}"))
+    }
 }
 
 #[cfg(test)]
@@ -267,17 +296,19 @@ mod tests {
         let path = temporary_save_path();
         let mut runtime = with_cartridge(Model::SmsNtsc, vec![0; 0x10000]);
 
-        write_battery_save(&runtime, &path).expect("clean cartridge should be skipped");
+        let save = BatterySave::beside(&path, &runtime);
+        save.write(&runtime)
+            .expect("clean cartridge should be skipped");
         assert!(!path.exists());
 
         let machine = runtime.machine_mut().expect("cartridge should be loaded");
         machine.poke(0xFFFC, 0x08);
         machine.poke(0x8123, 0x5A);
-        write_battery_save(&runtime, &path).expect("changed SRAM should save");
+        save.write(&runtime).expect("changed SRAM should save");
         assert_eq!(fs::metadata(&path).expect("save should exist").len(), 32768);
 
         let mut restored = with_cartridge(Model::SmsNtsc, vec![0; 0x10000]);
-        load_battery_save(&mut restored, &path).expect("save should load");
+        save.load(&mut restored).expect("save should load");
         let machine = restored.machine_mut().expect("cartridge should be loaded");
         machine.poke(0xFFFC, 0x08);
         assert_eq!(machine.peek(0x8123), 0x5A);

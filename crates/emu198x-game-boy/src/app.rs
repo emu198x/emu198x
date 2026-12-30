@@ -93,6 +93,12 @@ fn parse_media_kind(kind: &str) -> Result<MediaKind, LaunchError> {
     })
 }
 
+fn launched_cartridge_entry(media: &[MediaArg]) -> Option<&MediaArg> {
+    media
+        .iter()
+        .find(|entry| entry.slot == DEFAULT_CARTRIDGE_SLOT && entry.kind == MediaKind::Cartridge)
+}
+
 /// Resolve the battery `.sav` sidecar path: `None` when disabled, an
 /// explicit `--battery-save` path, or `<rom>.sav` next to the cartridge.
 pub(crate) fn resolve_battery_save_path(app: &GameBoy) -> Option<PathBuf> {
@@ -100,12 +106,7 @@ pub(crate) fn resolve_battery_save_path(app: &GameBoy) -> Option<PathBuf> {
         return None;
     }
     app.battery_save.clone().or_else(|| {
-        app.media
-            .iter()
-            .find(|entry| {
-                entry.slot == DEFAULT_CARTRIDGE_SLOT && entry.kind == MediaKind::Cartridge
-            })
-            .map(|entry| default_battery_save_path(&entry.path))
+        launched_cartridge_entry(&app.media).map(|entry| default_battery_save_path(&entry.path))
     })
 }
 
@@ -147,17 +148,57 @@ pub(crate) fn load_battery_save(
     }
 }
 
-/// Persist the cartridge save image (RAM + RTC footer). The footer stamps
-/// wall-clock so the clock keeps running across restarts.
-pub(crate) fn write_battery_save(runtime: &mut GameBoyRuntime, path: &Path) -> Result<(), String> {
-    if !runtime.has_persistent_cartridge_state() {
-        return Ok(());
+/// The save file of one cartridge.
+pub(crate) struct BatterySave {
+    path: PathBuf,
+    /// The cartridge the file belongs to. A saved state can bring in another
+    /// while the console runs, which must not overwrite this one's saved games.
+    cartridge: Option<Vec<u8>>,
+}
+
+impl BatterySave {
+    /// The file of the cartridge `app` launches with.
+    pub(crate) fn launched(app: &GameBoy) -> Option<Self> {
+        let path = resolve_battery_save_path(app)?;
+        Some(Self {
+            path,
+            cartridge: app.launched_cartridge(),
+        })
     }
-    let Some(image) = runtime.cartridge_save_image() else {
-        return Ok(());
-    };
-    std::fs::write(path, image)
-        .map_err(|err| format!("failed to write battery save {}: {err}", path.display()))
+
+    /// The file beside the cartridge at `path`, which has just gone in.
+    #[cfg(feature = "ui")]
+    pub(crate) fn beside(path: &Path, runtime: &GameBoyRuntime) -> Self {
+        Self {
+            path: default_battery_save_path(path),
+            cartridge: runtime.cartridge_bytes().map(<[u8]>::to_vec),
+        }
+    }
+
+    /// Fill the battery RAM from the file, if there is one yet.
+    #[cfg(feature = "ui")]
+    pub(crate) fn load(&self, runtime: &mut GameBoyRuntime) -> Result<(), LaunchError> {
+        load_battery_save(runtime, &self.path, false)
+    }
+
+    /// Write the cartridge save image (RAM + RTC footer) to the file, if its
+    /// cartridge is still in. The footer stamps wall-clock so the clock keeps
+    /// running across restarts.
+    pub(crate) fn write(&self, runtime: &mut GameBoyRuntime) -> Result<(), String> {
+        if !runtime.has_persistent_cartridge_state() {
+            return Ok(());
+        }
+        let Some(image) = runtime.cartridge_save_image() else {
+            return Ok(());
+        };
+        let path = self.path.display();
+        if runtime.cartridge_bytes() != self.cartridge.as_deref() {
+            eprintln!("battery save not written: {path} belongs to another cartridge");
+            return Ok(());
+        }
+        std::fs::write(&self.path, image)
+            .map_err(|err| format!("failed to write battery save {path}: {err}"))
+    }
 }
 
 fn load_media_bytes(
@@ -180,6 +221,19 @@ fn load_media_bytes(
 }
 
 impl GameBoy {
+    /// The image of the cartridge it launches with, which a snapshot brings
+    /// if no file is given.
+    fn launched_cartridge(&self) -> Option<Vec<u8>> {
+        if let Some(entry) = launched_cartridge_entry(&self.media) {
+            let image = read_media_asset(&entry.path, entry.kind).ok()?;
+            return Some(image.bytes);
+        }
+        let snapshot = read_rom(self.load_snapshot.as_ref()?, "snapshot").ok()?;
+        let mut runtime = GameBoyRuntime::blank(self.model);
+        runtime.restore(&snapshot).ok()?;
+        runtime.cartridge_bytes().map(<[u8]>::to_vec)
+    }
+
     fn configured_runtime(&self, require_media: bool) -> Result<GameBoyRuntime, LaunchError> {
         if self.no_battery_save && self.battery_save.is_some() {
             return Err(LaunchError::Run(
@@ -319,8 +373,8 @@ impl MachineApp for GameBoy {
                 ))
             })?;
         }
-        if let Some(path) = resolve_battery_save_path(self) {
-            write_battery_save(session.machine_mut(), &path)?;
+        if let Some(save) = BatterySave::launched(self) {
+            save.write(session.machine_mut())?;
         }
         Ok(())
     }
