@@ -16,12 +16,13 @@ const files = new Map([
 ]);
 const page = `<!doctype html><meta charset="utf-8"><script type="module">
   try {
-    const [{default: init, Spectrum}, {checkCollision}] = await Promise.all([
+    const [{default: init, Spectrum}, {checkCollision, checkCollisionReplay}] = await Promise.all([
       import('./emu198x_spectrum_web.js'), import('./collision.mjs')
     ]);
     await init();
     const observations = checkCollision(Spectrum);
-    await fetch('/result', {method: 'POST', body: JSON.stringify({observations})});
+    const replay = checkCollisionReplay(Spectrum);
+    await fetch('/result', {method: 'POST', body: JSON.stringify({observations, replay})});
   } catch (error) {
     await fetch('/result', {method: 'POST', body: JSON.stringify({error: String(error.stack || error)})});
   }
@@ -69,10 +70,12 @@ try {
   const closed = new Promise(resolve => browser.once('close', resolve));
   browser.on('exit', (code, signal) => result.reject(new Error(`Chrome exited (${code ?? signal})`)));
   try {
-    const { error, observations } = await result.promise;
+    const { error, observations, replay } = await result.promise;
     assert.equal(error, undefined, error);
     assert.equal(observations.length, 2);
     console.log('Meteor Storm collision decisions in Chrome:', JSON.stringify(observations));
+    assert.equal(replay.length, 2);
+    console.log('Meteor Storm collision replay in Chrome:', JSON.stringify(replay));
   } finally {
     browser.kill();
     await closed;

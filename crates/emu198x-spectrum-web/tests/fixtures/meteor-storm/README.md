@@ -8,6 +8,19 @@ in C. It runs only the game's collision instructions, from the point where
 they copy C to A. The fixture uses zero-filled firmware and does not enter ROM
 or run the full game.
 
+The replay check adds a small keyboard loop ahead of those same game
+instructions. It presses Space at a frame boundary and saves a checkpoint
+with the key held. After another frame it releases Space and breaks at the
+comparison. Holding Enter during that sequence moves the meteor from Y 153
+to Y 154. The game decides whether to clear the hull in both cases.
+
+The fixture restores one checkpoint per case and repeats the release and
+debugger commands. It compares registers, the meteor record, the hull and
+every pixel of the completed frame at the comparison and at the branch
+endpoint. After restoring, it advances a frame before comparing pixels
+because the browser's completed frame buffer is outside the save state.
+Chrome reports the checkpoint size for each case.
+
 The instruction bytes, symbol addresses and line offsets come from the
 [MIT-licensed](LICENSE) [loading-screen checkpoint at commit 1ac5d9a][checkpoint].
 With that checkout and Asm198x 0.0.99, run from the checkpoint directory:
