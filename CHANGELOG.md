@@ -4,6 +4,19 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.76.4] - 2026-12-30
+
+
+### Fixed
+
+- *(oric)* Open ordinary tapes that were refused as arrays
+
+
+### Performance
+
+- Run the VIC-20 with up to 58% less processor time
+- Run eight more machines with 35-70% less processor time
+
 ## [0.76.3] - 2026-12-30
 
 
