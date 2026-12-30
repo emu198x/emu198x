@@ -80,7 +80,7 @@ import Testing
     @Test(.enabled(if: stagedSpectrumROM() != nil, "needs the 48K ROM (EMU198X_SPECTRUM_48K_ROM)"))
     func autoloadTypesLoadAndPlaysTheTape() throws {
         let machine = try spectrum(rom: try #require(stagedSpectrumROM()))
-        try machine.load(slot: "tape-1", data: printSevenTape())
+        try machine.load(slot: "tape-1", data: printTape())
         #expect(try machine.autoloadTape() > 0, "it waited for the ROM to boot")
     }
 

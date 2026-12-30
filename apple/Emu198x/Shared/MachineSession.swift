@@ -138,25 +138,33 @@ final class MachineSession {
         loop?.send(.pause(paused))
     }
 
-    /// Opens a snapshot (`.sna`, `.z80`) or inserts a tape (`.tap`, `.tzx`).
-    /// A tape waits for the Spectrum's own LOAD command and Play Tape, as on
-    /// the real machine and in the other Emu198x hosts. `contents` are the
-    /// file's bytes where the caller has them, as from inside a zip.
-    func open(_ url: URL, contents: Data? = nil) {
-        let slot: String
-        switch url.pathExtension.lowercased() {
-        case "sna", "z80": slot = url.pathExtension.lowercased()
-        case "tap", "tzx": slot = Self.tapeSlot
-        case "dsk", "trd", "scl": slot = Self.diskSlot
-        default:
-            alert = SessionAlert(
-                title: "Unsupported file",
-                message: "Open a .tap or .tzx tape, or a .sna or .z80 snapshot.")
-            return
+    /// Puts a tape in the deck. It waits for the Spectrum's own LOAD command
+    /// and Play Tape, as on the real machine and in the other Emu198x hosts.
+    /// `contents` are the file's bytes, which may have come from a zip.
+    func insertTape(_ url: URL, contents: Data) {
+        attempt([.load(slot: Self.tapeSlot, data: contents)], opening: url) { session in
+            session.tapePlaying = false
         }
-        guard let data = contents ?? read(url) else { return }
-        loop?.send(.load(slot: slot, data: data))
-        if slot == Self.tapeSlot { tapePlaying = false }
+    }
+
+    /// Has the machine do `commands` as one request. `done` runs once it
+    /// has. If it refuses, it is left as it was and an alert names `url`.
+    private func attempt(
+        _ commands: [HostCommand], opening url: URL,
+        done: @escaping @MainActor (MachineSession) -> Void
+    ) {
+        guard let loop else { return }
+        loop.send(.all(commands) { [weak self] result in
+            Task { @MainActor in
+                // A machine started since then has nothing to do with this.
+                guard let self, self.loop === loop else { return }
+                switch result {
+                case .success: done(self)
+                case let .failure(error):
+                    self.report("“\(url.lastPathComponent)” could not be opened", error)
+                }
+            }
+        })
     }
 
     /// Reads a cartridge or disk to start a machine with.
@@ -173,19 +181,26 @@ final class MachineSession {
     /// player changes them. A cartridge or disk is already in, from
     /// ``start(_:firmware:media:)``, and a console's controller is its own.
     /// `contents` are the file's bytes where the caller has them.
+    ///
+    /// A file that cannot be read, or that the machine refuses, changes
+    /// nothing: what was running, or paused, stays as it was. `started` runs
+    /// once the program is in, and a paused machine then resumes.
     func play(
-        _ url: URL, contents: Data? = nil, game: String? = nil, controls: GameControls? = nil
+        _ url: URL, contents: Data? = nil, game: String? = nil, controls: GameControls? = nil,
+        started: @escaping @MainActor () -> Void = {}
     ) {
         let game = game ?? url.lastPathComponent
-        self.game = game
         if let pad = model?.pad {
+            self.game = game
             hasChangedControls = false
             selectPending = false
             route(controllerMap.replace(with: pad))
+            started()
             return
         }
-        startsTRDOS = ["trd", "scl"].contains(url.pathExtension.lowercased())
-        gameControls = GameControlsStore.base(
+        let format = url.pathExtension.lowercased()
+        let startsTRDOS = ["trd", "scl"].contains(format)
+        var gameControls = GameControlsStore.base(
             for: url, defaults: controls, fallback: model?.defaultControls ?? GameControls())
         // A stick this machine has not got, as a Spectrum default on a C64,
         // becomes the machine's own first one.
@@ -193,30 +208,43 @@ final class MachineSession {
             gameControls.stick = sticks[0]
         }
         let changes = GameControlsStore.overrides(for: game)
-        hasChangedControls = changes != nil
-        apply(changes?.applied(to: gameControls) ?? gameControls)
-        selectPending = !self.controls.selectKeys.isEmpty
-        isLoading = false
-        switch url.pathExtension.lowercased() {
-        case "tap", "tzx":
-            open(url, contents: contents)
-            loop?.send(.autoloadTape)
-            tapePlaying = true
-            isLoading = true
-        case "dsk", "trd", "scl":
-            open(url, contents: contents)
-            loop?.send(.chooseLoader)
-        case "state":
-            loadState(from: url, contents: contents)
-        case _ where !(model?.mediaSlots.isEmpty ?? true):
-            // In before boot, with the machine.
-            break
-        default:
-            open(url, contents: contents)
+        let chosen = changes?.applied(to: gameControls) ?? gameControls
+        let isTape = SpectrumProgram.tapeExtensions.contains(format)
+        let wasPaused = isPaused
+        let begin: @MainActor (MachineSession) -> Void = { [gameControls] session in
+            session.game = game
+            session.startsTRDOS = startsTRDOS
+            session.gameControls = gameControls
+            session.hasChangedControls = changes != nil
+            session.apply(chosen)
+            session.selectPending = !chosen.selectKeys.isEmpty
+            session.isLoading = isTape
+            if isTape { session.tapePlaying = true }
+            if wasPaused { session.setPaused(false) }
+            started()
         }
-        // Again after the load: a restored state carries its own Kempston
-        // setting, which would unplug the one `apply` attached.
-        attachKempstonIfChosen()
+        if !(model?.mediaSlots.isEmpty ?? true), !isTape, format != SpectrumProgram.stateExtension {
+            // In before boot, with the machine.
+            begin(self)
+            return
+        }
+        guard let data = contents ?? read(url) else { return }
+        var commands: [HostCommand]
+        switch format {
+        case "tap", "tzx": commands = [.load(slot: Self.tapeSlot, data: data), .autoloadTape]
+        case "dsk", "trd", "scl": commands = [.load(slot: Self.diskSlot, data: data), .chooseLoader]
+        case "sna", "z80": commands = [.load(slot: format, data: data)]
+        case SpectrumProgram.stateExtension: commands = [.restoreState(data)]
+        default:
+            alert = SessionAlert(
+                title: "Unsupported file",
+                message: "Open a .tap or .tzx tape, or a .sna or .z80 snapshot.")
+            return
+        }
+        // With the load, so it's there for the program's first frame, and
+        // after it, as a restored state carries its own Kempston setting.
+        if needsKempston(chosen, startsTRDOS: startsTRDOS) { commands.append(Self.attachKempston) }
+        attempt(commands, opening: url, done: begin)
     }
 
     /// Changes how the controller plays this game, and remembers how that
@@ -255,9 +283,15 @@ final class MachineSession {
     /// controller on the joystick's port, and waits for ever if one answers.
     /// Moving the stick still plugs it in.
     private func attachKempstonIfChosen() {
-        guard model?.isSpectrum ?? false, controls.stick == .kempston, !startsTRDOS else { return }
-        loop?.send(.button("fire", port: 0, pressed: false))
+        guard needsKempston(controls, startsTRDOS: startsTRDOS) else { return }
+        loop?.send(Self.attachKempston)
     }
+
+    private func needsKempston(_ controls: GameControls, startsTRDOS: Bool) -> Bool {
+        (model?.isSpectrum ?? false) && controls.stick == .kempston && !startsTRDOS
+    }
+
+    nonisolated private static let attachKempston = HostCommand.button("fire", port: 0, pressed: false)
 
     /// Presses the game's select keys before the player's first move, so a
     /// controller alone gets past a menu such as Dizzy's "K for Kempston".
@@ -317,8 +351,8 @@ final class MachineSession {
         })
     }
 
-    func loadState(from url: URL, contents: Data? = nil) {
-        guard let data = contents ?? read(url) else { return }
+    func loadState(from url: URL) {
+        guard let data = read(url) else { return }
         loop?.send(.restoreState(data))
     }
 

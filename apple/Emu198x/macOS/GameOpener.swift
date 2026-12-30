@@ -102,7 +102,7 @@ final class GameOpener {
                     description: "Choose a .tap or .tzx tape, or a zip holding one."))
                 return
             }
-            session.open(Self.locate(contents, from: url).url, contents: contents.data)
+            session.insertTape(Self.locate(contents, from: url).url, contents: contents.data)
         } catch {
             report(error)
         }
@@ -112,6 +112,11 @@ final class GameOpener {
         let needed: SpectrumModel
         do {
             needed = try SpectrumModel.running(program.contents, on: model)
+            // Changing model ends what is running, so be sure of the disk first.
+            if needed != model, SpectrumProgram.diskExtensions.contains(program.contents.fileExtension),
+               let roms = Self.roms(for: needed) {
+                try needed.checkDisk(program.contents, roms: roms)
+            }
         } catch {
             waiting = nil
             report(SpectrumFile.Problem(
@@ -126,11 +131,11 @@ final class GameOpener {
             return
         }
         waiting = nil
-        session.setPaused(false)
-        session.play(program.url, contents: program.contents.data)
-        guide = GameGuide(for: program.contents)
-        showsControls = true
-        notice = changes ? "This needs a different model, so it's running on the \(needed.name)." : nil
+        session.play(program.url, contents: program.contents.data) { [self] in
+            guide = GameGuide(for: program.contents)
+            showsControls = true
+            notice = changes ? "This needs a different model, so it's running on the \(needed.name)." : nil
+        }
         NSApp.activate()
     }
 
