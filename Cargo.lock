@@ -1386,9 +1386,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-commodore-vic-20"
-version = "0.53.5"
+version = "0.53.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4d453b1b53d8fd955dbb5966869e5f546b368240fbb744fa99d1aedc33823706"
+checksum = "079e0a255361cc18917238e34015ce484c4653369c104b37cf2cbe7770ede175"
 dependencies = [
  "emu198x-commodore-datasette",
  "emu198x-common-commodore-iec",
@@ -2179,18 +2179,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-commodore-vic-20-ntsc"
-version = "0.53.5"
+version = "0.53.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "11816bf262d0e7af43d475a6ea6ed4067f344b1a47b3c292ba52bb7b974349d5"
+checksum = "e77c7387574fabda5cb9142483ca2c0fc345594ded2c5239bbbce3923a3c4381"
 dependencies = [
  "emu198x-common-commodore-vic-20",
 ]
 
 [[package]]
 name = "emu198x-machine-commodore-vic-20-pal"
-version = "0.53.5"
+version = "0.53.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "611ef78da70f4d042fcd3a3cb4d0c4a9f460c1f1344957ae7838cb53c229d82d"
+checksum = "ee5db2008ce0d72d9610a0b0e6696d16e4af8a017627413d8c4e6dff94ed491c"
 dependencies = [
  "emu198x-common-commodore-vic-20",
 ]
@@ -2970,9 +2970,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-mos-vic-i"
-version = "0.1.2"
+version = "0.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aacf47ab3d2b78cc1f2ce0664be3a902117762e9a93efa7f958f3ff8aa63cae3"
+checksum = "481d2abaaa89438030176c8990777f2ed84ba3538ebff2ffb07219cfec76e3d1"
 dependencies = [
  "serde",
 ]
@@ -3542,9 +3542,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-commodore-vic-20"
-version = "0.54.1"
+version = "0.54.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3a8bb2be2a98d3d7eac7b1945c0da5cc93a7ea6488133e78e373cbc3def28ecc"
+checksum = "00d86aa6380db879e0ac3173c81ad1ca028d888f8b879bf3dd3a2c252a5edf38"
 dependencies = [
  "emu198x-commodore-datasette",
  "emu198x-common-commodore-iec",
