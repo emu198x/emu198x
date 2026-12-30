@@ -23,6 +23,11 @@ public enum HostCommand: Sendable {
     /// Asks the runtime a query path, such as `tape.playing`. The reply,
     /// JSON, runs on the loop's thread.
     case query(String, @Sendable (Result<Data, any Error>) -> Void)
+    /// Applies commands in order as one request, such as loading a tape and
+    /// then running it. If the machine refuses one, the rest are skipped and
+    /// the machine goes back to how it was, media included. The reply says
+    /// which way it went, and runs on the loop's thread.
+    case all([HostCommand], @Sendable (Result<Void, any Error>) -> Void)
 }
 
 /// The newest frame, handed from the loop to whatever draws it.
@@ -352,38 +357,60 @@ public final class EmulatorLoop: Sendable {
 
     private func apply(_ command: HostCommand, to machine: Machine, paused: inout Bool) {
         do {
-            switch command {
-            case let .key(name, pressed): try machine.setKey(name, pressed: pressed)
-            case let .button(name, port, pressed):
-                try machine.setButton(name, port: port, pressed: pressed)
-            case let .mouseButton(name, pressed):
-                try machine.setMouseButton(name, pressed: pressed)
-            case let .load(slot, data): try machine.load(slot: slot, data: data)
-            case let .tape(slot, playing): try machine.setTape(slot: slot, playing: playing)
-            case .autoloadTape:
-                // The boot frames run at once; their sound is stale.
-                try machine.autoloadTape()
-                _ = try machine.drainAudio()
-                audio.clear()
-            case .chooseLoader:
-                for _ in 0..<Self.menuFrames { try machine.step() }
-                try machine.setKey("Enter", pressed: true)
-                for _ in 0..<5 { try machine.step() }
-                try machine.setKey("Enter", pressed: false)
-                _ = try machine.drainAudio()
-                audio.clear()
-            case let .pause(value): paused = value
-            case let .restoreState(state):
-                try machine.restoreState(state)
-                _ = try machine.drainAudio()
-                audio.clear()
-            case let .saveState(reply): reply(Result { try machine.saveState() })
-            case let .query(path, reply): reply(Result { try machine.query(path) })
-            }
+            try perform(command, on: machine, paused: &paused)
         } catch {
             let failure = error as? EmulatorError
                 ?? EmulatorError(kind: .refused, message: String(describing: error))
             control.withLock { $0.commandFailures.append(failure) }
+        }
+    }
+
+    private func perform(_ command: HostCommand, on machine: Machine, paused: inout Bool) throws {
+        switch command {
+        case let .key(name, pressed): try machine.setKey(name, pressed: pressed)
+        case let .button(name, port, pressed):
+            try machine.setButton(name, port: port, pressed: pressed)
+        case let .mouseButton(name, pressed):
+            try machine.setMouseButton(name, pressed: pressed)
+        case let .load(slot, data): try machine.load(slot: slot, data: data)
+        case let .tape(slot, playing): try machine.setTape(slot: slot, playing: playing)
+        case .autoloadTape:
+            // The boot frames run at once; their sound is stale.
+            try machine.autoloadTape()
+            _ = try machine.drainAudio()
+            audio.clear()
+        case .chooseLoader:
+            for _ in 0..<Self.menuFrames { try machine.step() }
+            try machine.setKey("Enter", pressed: true)
+            for _ in 0..<5 { try machine.step() }
+            try machine.setKey("Enter", pressed: false)
+            _ = try machine.drainAudio()
+            audio.clear()
+        case let .pause(value): paused = value
+        case let .restoreState(state):
+            try machine.restoreState(state)
+            _ = try machine.drainAudio()
+            audio.clear()
+        case let .saveState(reply): reply(Result { try machine.saveState() })
+        case let .query(path, reply): reply(Result { try machine.query(path) })
+        case let .all(commands, reply):
+            reply(Result { try performAll(commands, on: machine, paused: &paused) })
+        }
+    }
+
+    private func performAll(_ commands: [HostCommand], on machine: Machine, paused: inout Bool) throws {
+        let before = (state: try machine.saveState(), paused: paused)
+        for (index, command) in commands.enumerated() {
+            do {
+                try perform(command, on: machine, paused: &paused)
+            } catch {
+                // A refused first command changed nothing.
+                if index > 0 {
+                    try machine.restoreState(before.state)
+                    paused = before.paused
+                }
+                throw error
+            }
         }
     }
 }

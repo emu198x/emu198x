@@ -33,7 +33,8 @@ shared code (`apple/Emu198x/Shared`):
   Drop a file on the window or the Dock icon, double-click it in Finder, or
   choose **File > Open**: a tape, snapshot or saved state, or a zip holding
   one tape or snapshot. A tape restarts the Spectrum, then loads and runs by
-  itself. **File > Insert Tape** only puts it in the deck, for typing
+  itself. A file it can't read or run leaves whatever was there as it was.
+  **File > Insert Tape** only puts it in the deck, for typing
   `LOAD ""` and choosing **Play Tape** yourself. The game's keys are shown
   under the picture where `GameGuide` lists them, and the Help menu covers
   the rest.

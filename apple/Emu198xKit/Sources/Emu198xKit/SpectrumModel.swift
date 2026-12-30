@@ -97,6 +97,16 @@ public struct SpectrumModel: Sendable, Hashable, Identifiable {
         }
     }
 
+    /// Throws if this model, with `roms`, would refuse the disk `program`.
+    /// Tried on a machine of its own, so the one running can be kept.
+    public func checkDisk(_ program: SpectrumProgram, roms: [SpectrumROMs.ROM]) throws {
+        let machine = try Machine(family: "sinclair-zx-spectrum", variant: id)
+        for rom in roms { try machine.supplyFirmware(id: rom.id, data: rom.data) }
+        // Before boot, a disk is only held for later.
+        try machine.boot()
+        try machine.load(slot: "disk-a", data: program.data)
+    }
+
     private static let plus3 = "spectrum_plus3"
 
     private static func hasTRDOS(_ model: SpectrumModel) -> Bool {
