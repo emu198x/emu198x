@@ -78,3 +78,46 @@ func printTape(digit: UInt8 = 7) -> Data {
         + [UInt8(length & 0xFF), UInt8(length >> 8), 10, 0, UInt8(length & 0xFF), UInt8(length >> 8)]
     return Data(block(0x00, header) + block(0xFF, program))
 }
+
+/// A +3 disk whose first sector is a program that stops at `address`, with
+/// interrupts off, and so ignores the keyboard.
+///
+/// The +3's Loader runs a disk's first sector if its bytes add up to 3
+/// modulo 256: it loads it at $FE00 and calls $FE10 (Amstrad, ZX
+/// Spectrum +3 Manual, chapter 8, part 26).
+func selfStartingDisk(stoppingAt address: Int) -> Data {
+    let sectorSize = 512, sectors = 9, tracks = 40
+    var boot = [UInt8](repeating: 0, count: sectorSize)
+    // The +3DOS disk specification: 40 tracks of nine 512-byte sectors.
+    boot.replaceSubrange(0..<10, with: [0, 0, UInt8(tracks), UInt8(sectors), 2, 1, 3, 2, 0x2A, 0x52])
+    boot[0x10] = 0xF3  // DI, then NOPs up to the JR to itself
+    boot.replaceSubrange((address - 0xFE00)..<(address - 0xFE00 + 2), with: [0x18, 0xFE])
+    let sum = boot.reduce(0, &+)
+    boot[15] = 3 &- sum
+
+    // The CPCEMU disk image format.
+    let trackSize = 0x100 + sectors * sectorSize
+    func header(_ text: String) -> [UInt8] {
+        Array(text.utf8) + [UInt8](repeating: 0, count: 0x100 - text.utf8.count)
+    }
+    var disk = header("MV - CPCEMU Disk-File\r\nDisk-Info\r\n")
+    disk[0x30] = UInt8(tracks)
+    disk[0x31] = 1
+    disk[0x32] = UInt8(trackSize & 0xFF)
+    disk[0x33] = UInt8(trackSize >> 8)
+    for track in 0..<tracks {
+        var info = header("Track-Info\r\n")
+        info[0x10] = UInt8(track)
+        info[0x14] = 2
+        info[0x15] = UInt8(sectors)
+        info[0x16] = 0x2A
+        info[0x17] = 0xE5
+        for sector in 0..<sectors {
+            info.replaceSubrange((0x18 + sector * 8)..<(0x1C + sector * 8), with: [UInt8(track), 0, UInt8(sector + 1), 2])
+        }
+        disk += info
+        disk += track == 0 ? boot : [UInt8](repeating: 0xE5, count: sectorSize)
+        disk += [UInt8](repeating: 0xE5, count: (sectors - 1) * sectorSize)
+    }
+    return Data(disk)
+}

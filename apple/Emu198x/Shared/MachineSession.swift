@@ -232,7 +232,8 @@ final class MachineSession {
         var commands: [HostCommand]
         switch format {
         case "tap", "tzx": commands = [.load(slot: Self.tapeSlot, data: data), .autoloadTape]
-        case "dsk", "trd", "scl": commands = [.load(slot: Self.diskSlot, data: data), .chooseLoader]
+        case "dsk", "trd", "scl":
+            commands = [.powerOn, .load(slot: Self.diskSlot, data: data), .chooseLoader]
         case "sna", "z80": commands = [.load(slot: format, data: data)]
         case SpectrumProgram.stateExtension: commands = [.restoreState(data)]
         default:
