@@ -316,9 +316,9 @@ impl UiSystem for C64System {
         }
     }
 
-    /// The tape deck has no eject. A reset rebuilds the deck and the drives.
+    /// A reset leaves the tape and disks in place. The tape deck has no eject.
     fn keeps_media(&self, slot: &str, event: MediaEvent) -> bool {
-        slot == "tape-1" && event == MediaEvent::Eject
+        event == MediaEvent::Reset || (slot == "tape-1" && event == MediaEvent::Eject)
     }
 
     fn exports_disk(&self, slot: &str) -> bool {
