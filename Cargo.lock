@@ -1288,9 +1288,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-coleco-colecovision"
-version = "0.47.1"
+version = "0.47.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2238cc4ee09d5777eb4dea585e2962bfcbb8384e44f2517401e8a0f6c2f21790"
+checksum = "127cb28cdd6e53dc00fb03d56b1f79a6e86000fab75c2698325448ba26bc2061"
 dependencies = [
  "emu198x-ti-sn76489",
  "emu198x-ti-tms9918",
@@ -1431,9 +1431,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-msx"
-version = "0.54.0"
+version = "0.54.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "333320fd737554dc5aac776805a0a9f1ec5681a144c0079e36fe31d9057646f8"
+checksum = "502b46a5c35514aa40436f6f952bf0f2b4e6d3af63843c4accc293a425f9eb4e"
 dependencies = [
  "emu198x-gi-ay-3-8912",
  "emu198x-intel-8255",
@@ -1512,9 +1512,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-sega-sg-1000"
-version = "0.53.4"
+version = "0.53.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3d63097cad1170d8ecd27c18e1f6de257bc6de562bda5ec9408d032114cd09d1"
+checksum = "a569aaad7d3c5cae53dba29f2b79787a55ddea56c1c34d339031c1842a9b2744"
 dependencies = [
  "emu198x-ti-sn76489",
  "emu198x-ti-tms9918",
@@ -1623,9 +1623,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-sord-m5"
-version = "0.49.0"
+version = "0.49.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f794c7c53d974fbf419665d7de82455a5e1df30e5983e9d4b64aa421a3f62d3e"
+checksum = "d6d46dab3bdc6815161d2ffdf0d7f18602c297f26e54e69ae0bc5402a8dacdcb"
 dependencies = [
  "emu198x-ti-sn76489",
  "emu198x-ti-tms9918",
@@ -1638,9 +1638,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-spectravideo-svi-328"
-version = "0.49.0"
+version = "0.49.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ebd88bb961fb444593cb90fa617c3e25017483288703c48dc21bb68dfc8569d2"
+checksum = "e53144ff066f07e36a0abb49593083ae43b872b0de31fac764f71e1b8c74e21d"
 dependencies = [
  "emu198x-gi-ay-3-8912",
  "emu198x-intel-8255",
@@ -1776,18 +1776,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-gi-ay-3-8910"
-version = "0.6.6"
+version = "0.6.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4b6c6e54a11d58e66bfefba75550dba56c7735f65aa08f94d3e7156f357eafaf"
+checksum = "791ce73081c15025171b5e25ee59f8c91b9669a5daef463a7cabd470316efe49"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "emu198x-gi-ay-3-8912"
-version = "0.1.5"
+version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fbbc199e3a77ab3b94f4c03981824bb47de04eb24b307b4965ca6cc92c2c7fa2"
+checksum = "b1c73bfbcddd5fffa6c070c466e209e8b44df48dddd58ba467b182bb01239a1f"
 dependencies = [
  "emu198x-gi-ay-3-8910",
  "serde",
@@ -2019,18 +2019,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-coleco-colecovision-ntsc"
-version = "0.47.1"
+version = "0.47.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b18305f0ad7f22a6e519d2548ff2ed6ab4fcb6ef562c61ebcf158598cff5b2f5"
+checksum = "f510faed86a9cefae6b75ffb5db42b472308f177ed83cf381c097f72903ae7bf"
 dependencies = [
  "emu198x-common-coleco-colecovision",
 ]
 
 [[package]]
 name = "emu198x-machine-coleco-colecovision-pal"
-version = "0.47.1"
+version = "0.47.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f795655699c00ebda7797e40b9fd6983a5b2ff19c3aa0b535e9e3f33174fe4c6"
+checksum = "c453e25611e94c1d02a61fd5f20c852cf6a8572618116579dbf0c1c11c8e13f8"
 dependencies = [
  "emu198x-common-coleco-colecovision",
 ]
@@ -2259,18 +2259,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-mitsubishi-ml-f80"
-version = "0.54.0"
+version = "0.54.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "13e4c74058758ac11e255999debb1587fc12ba078ac60f443497b193d10ff61b"
+checksum = "693bdbdad22d52cc9d6e25b5d4cd4954177263d59b25a3c2f70bcdc0da7af2ae"
 dependencies = [
  "emu198x-common-msx",
 ]
 
 [[package]]
 name = "emu198x-machine-mitsubishi-ml-fx1"
-version = "0.54.0"
+version = "0.54.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1dc0e42c3e80a4dfc31985c2e4d94b7a151baf6ba31edea6167cc48049bfd360"
+checksum = "717f4d2586007160f07505d3bd9ff4170ec388327a42f78da9be8252e86469bd"
 dependencies = [
  "emu198x-common-msx",
 ]
@@ -2381,9 +2381,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-panasonic-fs-a1"
-version = "0.54.0"
+version = "0.54.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "43fd56696bc7ffeba849af62264d9ad87bcf8c14c50601bdc71edc633dfa7818"
+checksum = "80cb322b707e4297d5bea96b9003194a9cea33eb7ce6b121dc54478573ddab65"
 dependencies = [
  "emu198x-common-msx",
 ]
@@ -2405,9 +2405,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-philips-vg-8235-00"
-version = "0.54.0"
+version = "0.54.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fa9179acfd1b0b444f9ec180d79f82812258f0859e2888d1f0c374247030a598"
+checksum = "d2b0081ebdde7978584e1790b46b4d6d96f60edd83894b5561ec4053ef11cca5"
 dependencies = [
  "emu198x-common-msx",
 ]
@@ -2510,27 +2510,27 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-sega-sg-1000-ii-ntsc"
-version = "0.53.4"
+version = "0.53.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3433b834978d413cd26ca3f10acc9e14d066d9ba146b484ba9a1a6b304e79157"
+checksum = "1354a7d7f960de175f80c709ef3e65099f7f33e5ca58d0ccff0a339ca7447f88"
 dependencies = [
  "emu198x-common-sega-sg-1000",
 ]
 
 [[package]]
 name = "emu198x-machine-sega-sg-1000-ntsc"
-version = "0.53.4"
+version = "0.53.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3d40a4cca2d5541acf4801c6bedc8ffdaa09f4cf7a1fd1580e15a692840649ad"
+checksum = "a929456a3c18775f3627ecb99927e8de07b02a76ce52191b2362dda3289324a2"
 dependencies = [
  "emu198x-common-sega-sg-1000",
 ]
 
 [[package]]
 name = "emu198x-machine-sega-sg-1000-pal"
-version = "0.53.4"
+version = "0.53.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a5ef5d2af0d72d52a9f1a8085021b4c9209fba0fc6690f65d5b32dfec09511de"
+checksum = "5e2c81ca31758612a54218867dde6033fbcc89946fad0aee7bf41da91d51f248"
 dependencies = [
  "emu198x-common-sega-sg-1000",
 ]
@@ -2705,72 +2705,72 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-sony-hb-10"
-version = "0.54.0"
+version = "0.54.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bde142557ee38fbc8e8d9fa04b7bb528644255e280be5d3e8e67ff4d0fd69c01"
+checksum = "cb789f13ab849c6ed7120307ec0d3c16a38d7892c7eed603ce1611ab81824ce1"
 dependencies = [
  "emu198x-common-msx",
 ]
 
 [[package]]
 name = "emu198x-machine-sony-hb-10p"
-version = "0.54.0"
+version = "0.54.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0ed13e7a71c8b00b6ffefb27ab2fc6405be0913b13808c42c72d1ae9ff867eaf"
+checksum = "1210c7d89acf8705959849a598e10eba739a2217a94a2b3a4ea150ed31994717"
 dependencies = [
  "emu198x-common-msx",
 ]
 
 [[package]]
 name = "emu198x-machine-sony-hb-f1"
-version = "0.54.0"
+version = "0.54.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "54bdce87aa6fdf6be16eac3abd3a47df4c95e1ebc24af463919d3abe881760fd"
+checksum = "4860e8d8d7400ed043fc60ade2475dcbf356702d15995ea442a5c5c838f3a617"
 dependencies = [
  "emu198x-common-msx",
 ]
 
 [[package]]
 name = "emu198x-machine-sony-hb-f1xd"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a414d2ecca26cb46455a8343654cc7c1c156e3490525f1552a9dd2b0091f7afc"
+checksum = "a05d54dea755264b0e7e3a45b7be58b2cdf89151fbab88c7b21656e35744ac4e"
 dependencies = [
  "emu198x-common-msx",
 ]
 
 [[package]]
 name = "emu198x-machine-sord-m5-ntsc"
-version = "0.49.0"
+version = "0.49.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ec4a08b8be5c064de7c5813a13fa636f4abf2e66e03c9640927dff913ea3b68e"
+checksum = "86d4464b881cd8682e11df489b96ed6e9b57a781d80367068ada452ccf8275c2"
 dependencies = [
  "emu198x-common-sord-m5",
 ]
 
 [[package]]
 name = "emu198x-machine-sord-m5-pal"
-version = "0.49.0"
+version = "0.49.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e32d5c80f4509392c7283179dba06ea6f5ca2206b5d34ffa7e072167d870a691"
+checksum = "9bb1346c545a0aaae5423f91af4693b2c2eb7c3032e9ba8d2660b9e3c865ca1b"
 dependencies = [
  "emu198x-common-sord-m5",
 ]
 
 [[package]]
 name = "emu198x-machine-spectravideo-svi-328-ntsc"
-version = "0.49.0"
+version = "0.49.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "70faee527e6f96a9ab09da80f9fd4d8a322aa625a1555d18cbeb1e25de365933"
+checksum = "0d48e512ab55d913d7137fc6bb0416ba1b56daa4a9d1c1c08d390f908e0ba3c9"
 dependencies = [
  "emu198x-common-spectravideo-svi-328",
 ]
 
 [[package]]
 name = "emu198x-machine-spectravideo-svi-328-pal"
-version = "0.49.0"
+version = "0.49.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "07188938bd09d18ae2b598d7606ffa9432042310c178aab0173c106bc85a207a"
+checksum = "9edcef90829497942f5419a000feca0a23c26867cff01eb00dddde0259f42a0f"
 dependencies = [
  "emu198x-common-spectravideo-svi-328",
 ]
@@ -2795,9 +2795,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-tatung-einstein"
-version = "0.49.0"
+version = "0.49.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "707dbf636115ed6ef50cdbb1d71654889b97ef326918cc21c641720efa4721d3"
+checksum = "a7c09118261a8fa462ff91941ce3482810328ac276488069b26bdffc4ab918c4"
 dependencies = [
  "emu198x-gi-ay-3-8910",
  "emu198x-ti-tms9918",
@@ -2852,18 +2852,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-toshiba-hx-10"
-version = "0.54.0"
+version = "0.54.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d0c13526316c5b2040c25afb2ea41ecebc2863bb3be34b6920a7d7f4e48b665c"
+checksum = "82772c489d86a5636b0ac504db766759fa34cec1fde223e61a42c8546fc6b431"
 dependencies = [
  "emu198x-common-msx",
 ]
 
 [[package]]
 name = "emu198x-machine-yamaha-cx5m"
-version = "0.54.0"
+version = "0.54.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9829a24f76f1eec5ffd27923735eeeb7adba3c5a876574122da3ec4d10af89d3"
+checksum = "bce8d4cc59e6c1ead0a39e37dbc7885e6d9df46089ca7205d3b2905535a94e00"
 dependencies = [
  "emu198x-common-msx",
 ]
@@ -3474,9 +3474,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-coleco-colecovision"
-version = "0.47.1"
+version = "0.47.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b0342a9f425d756f171dd238de8f5b7580b77c9bc6809166027b7be2b56e47eb"
+checksum = "ff84e67a575bfa7b40cc0f2a12e2cef639bee7bb34f2fe529de547c26347b1bc"
 dependencies = [
  "emu198x-common-coleco-colecovision",
  "emu198x-machine-coleco-colecovision-ntsc",
@@ -3631,9 +3631,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-msx"
-version = "0.56.1"
+version = "0.56.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a2ec499d740955e6709330ceda1522be207042bcf2626f7587138bede0a2d496"
+checksum = "a0dd6da9c322195640ac084b0459fe5b2705cff65c8af7a2c84c3ca1d9526cf5"
 dependencies = [
  "emu198x-common-msx",
  "emu198x-machine-mitsubishi-ml-f80",
@@ -3771,9 +3771,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-sega-sg-1000"
-version = "0.54.1"
+version = "0.54.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3fce05961ce748f97e2fe64c403e5d77863998d802bdac89ad6e616dc14ae36d"
+checksum = "4d5888c96b00fe4139f65feb2d574257abea0b6e9c148de064816bb103816c5e"
 dependencies = [
  "emu198x-common-sega-sg-1000",
  "emu198x-machine-sega-sg-1000-ii-ntsc",
@@ -3872,9 +3872,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-sord-m5"
-version = "0.49.0"
+version = "0.49.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d37abda8f92b73dee50db2d0e1b9fd58ba2abd7a870ef24126933625f5e24506"
+checksum = "69369821218dc68d1d4ac5ca10ae3ddae1ca5d6b785fcc107bf76e4c6733790c"
 dependencies = [
  "emu198x-common-sord-m5",
  "emu198x-machine-sord-m5-ntsc",
@@ -3889,9 +3889,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-spectravideo-svi-328"
-version = "0.49.0"
+version = "0.49.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9d6edf8a70588ebdf5f11bbb90b96f33fcb5ce57d818cd5ce3217ca95d890100"
+checksum = "8df578555ea05bf366b287089a59e8fac6338b87f247ec92191269c0430eaba0"
 dependencies = [
  "emu198x-common-spectravideo-svi-328",
  "emu198x-machine-spectravideo-svi-328-ntsc",
@@ -3927,9 +3927,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-tatung-einstein"
-version = "0.49.0"
+version = "0.49.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "de7c08ea7e6205fab2d707999ea478a6dfbb80b2372b2ca56dfca3415a4e9243"
+checksum = "2a2f4d8574e5a2323784b73ea89374b94ac66faf95badc675809ec1187f0a5b3"
 dependencies = [
  "emu198x-machine-tatung-einstein",
  "emu198x-shell",
@@ -4322,9 +4322,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-western-digital-wd1770"
-version = "0.1.8"
+version = "0.1.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "17e7f4dea725b12ed924a4b665435b45d7868838ccc6b59b44533fff24ae47d7"
+checksum = "c5f1d5aa373ad5dab8b2c2810bc90883c7ffdae6f19566feeffac09469362d58"
 dependencies = [
  "serde",
 ]
