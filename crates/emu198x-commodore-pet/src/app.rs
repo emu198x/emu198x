@@ -4,7 +4,7 @@ use emu198x_runtime_commodore_pet::{
     BASIC_FIRMWARE_ID, CHAR_FIRMWARE_ID, EDITOR_FIRMWARE_ID, KERNAL_FIRMWARE_ID, Model, PetRuntime,
     PetSessionQueryProvider,
 };
-use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
+use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
 use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant, build_variant_or_blank};
 use serde_json::{Map, Value};
 use std::path::PathBuf;
@@ -44,7 +44,7 @@ impl MachineApp for CommodorePet {
     --rom-dir DIR  firmware directory (or EMU198X_PET_ROM_DIR)
     --model ID     commodore-pet-2001-320008-8k | commodore-pet-2001n-32k | commodore-pet-40col | commodore-pet-80col
     --columns N     40 or 80 [default: 40]
-    --prg PATH      load a .prg after boot and auto-RUN it";
+    --prg PATH      load a .prg, or a .zip of one, after boot and auto-RUN it";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
     Cmd/Ctrl+Shift+R  hard reset
     Cmd/Ctrl+P      pause / resume
@@ -114,7 +114,7 @@ impl MachineApp for CommodorePet {
         let Some(path) = &self.prg else {
             return Ok(Vec::new());
         };
-        let bytes = read_rom(path, "--prg")?;
+        let bytes = read_media(path, MediaKind::Program, "--prg")?;
         Ok(vec![("program-1".to_owned(), MediaKind::Program, bytes)])
     }
 
@@ -208,5 +208,40 @@ mod tests {
     fn model_selects_by_columns() {
         assert_eq!(Model::from_variant_id("40"), Some(Model::Pet40Col));
         assert_eq!(Model::from_variant_id("80"), Some(Model::Pet80Col));
+    }
+
+    /// A zip holding a text file and `bytes` as `member`.
+    fn zipped(member: &str, bytes: &[u8]) -> PathBuf {
+        use std::io::Write as _;
+        let path =
+            std::env::temp_dir().join(format!("emu198x-pet-{}-{member}.zip", std::process::id()));
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).expect("create zip"));
+        for (name, bytes) in [("readme.txt", &b"notes"[..]), (member, bytes)] {
+            zip.start_file(name, zip::write::SimpleFileOptions::default())
+                .expect("start zip member");
+            zip.write_all(bytes).expect("write zip member");
+        }
+        zip.finish().expect("finish zip");
+        path
+    }
+
+    #[test]
+    fn a_zipped_program_is_opened() {
+        let path = zipped("game.prg", b"media");
+        let parsed = parse::<CommodorePet>(&args(&["--prg", path.to_str().expect("UTF-8 path")]))
+            .expect("parses");
+        let Parsed::Run { app, .. } = parsed else {
+            panic!("expected a run");
+        };
+        let media = app.startup_media();
+        std::fs::remove_file(&path).expect("remove");
+        assert_eq!(
+            media.expect("reads"),
+            [(
+                "program-1".to_owned(),
+                MediaKind::Program,
+                b"media".to_vec()
+            )]
+        );
     }
 }

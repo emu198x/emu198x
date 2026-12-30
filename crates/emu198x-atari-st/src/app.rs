@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
+use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
 use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant, build_variant_or_blank};
 use runtime_atari_st::{
     AtariStRuntime, AtariStSessionQueryProvider, Model, Monitor, TOS_FIRMWARE_ID,
@@ -56,8 +56,9 @@ impl MachineApp for AtariSt {
                     in ~/.emu198x/roms/atari-st/ (or set EMU198X_ATARI_ST_TOS)
     --rom PATH|ID=PATH pin the TOS image (firmware ID: atari-st-tos)
     --rom-dir DIR   firmware directory (or set EMU198X_ATARI_ST_ROM_DIR)
-    --disk PATH     .st or .msa floppy for drive A (a bare PATH too)
-    --disk-b PATH   .st or .msa floppy for drive B
+    --disk PATH     .st or .msa floppy, or a .zip of one, for drive A (a
+                    bare PATH too)
+    --disk-b PATH   .st or .msa floppy, or a .zip of one, for drive B
     --model ID      520st-pal | 520st-ntsc | 1040st-pal | 1040st-ntsc,
                     or a full profile id (alias: --variant)
                     [default: 520st-pal]
@@ -156,7 +157,8 @@ impl MachineApp for AtariSt {
         let mut media = Vec::new();
         for (slot, path) in ["floppy-0", "floppy-1"].into_iter().zip(&self.disks) {
             if let Some(path) = path {
-                media.push((slot.to_owned(), MediaKind::Disk, read_rom(path, "--disk")?));
+                let bytes = read_media(path, MediaKind::Disk, "--disk")?;
+                media.push((slot.to_owned(), MediaKind::Disk, bytes));
             }
         }
         Ok(media)
@@ -280,5 +282,41 @@ mod tests {
         assert_eq!(media[0].0, "floppy-1");
         assert_eq!(media[0].1, MediaKind::Disk);
         std::fs::remove_file(path).expect("temporary disk should be removable");
+    }
+
+    /// A zip holding a text file and `bytes` as `member`.
+    fn zipped(member: &str, bytes: &[u8]) -> PathBuf {
+        use std::io::Write as _;
+        let path =
+            std::env::temp_dir().join(format!("emu198x-st-{}-{member}.zip", std::process::id()));
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).expect("create zip"));
+        for (name, bytes) in [("readme.txt", &b"notes"[..]), (member, bytes)] {
+            zip.start_file(name, zip::write::SimpleFileOptions::default())
+                .expect("start zip member");
+            zip.write_all(bytes).expect("write zip member");
+        }
+        zip.finish().expect("finish zip");
+        path
+    }
+
+    #[test]
+    fn zipped_disks_are_opened() {
+        for (flag, member, slot, kind) in [
+            ("--disk", "game.st", "floppy-0", MediaKind::Disk),
+            ("--disk-b", "game.msa", "floppy-1", MediaKind::Disk),
+        ] {
+            let path = zipped(member, b"media");
+            let parsed = parse::<AtariSt>(&args(&[flag, path.to_str().expect("UTF-8 path")]))
+                .expect("parses");
+            let Parsed::Run { app, .. } = parsed else {
+                panic!("expected a run");
+            };
+            let media = app.startup_media();
+            std::fs::remove_file(&path).expect("remove");
+            assert_eq!(
+                media.expect(member),
+                [(slot.to_owned(), kind, b"media".to_vec())]
+            );
+        }
     }
 }

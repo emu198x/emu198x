@@ -28,6 +28,9 @@ png = { workspace = true }
 emu198x-runtime-commodore-pet = "0.54.2"
 serde_json = { workspace = true }
 
+[dev-dependencies]
+zip = { workspace = true }
+
 # Embeds the application icon in the Windows .exe (no-op elsewhere).
 [build-dependencies]
 emu198x-app-icon = "0.46.0"

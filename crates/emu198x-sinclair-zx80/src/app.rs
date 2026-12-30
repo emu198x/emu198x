@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use emu198x_runtime_sinclair_zx80::{Model, Zx80Runtime, Zx80SessionQueryProvider};
-use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
+use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
 use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant, build_variant_or_blank};
 use serde_json::{Map, Value};
 
@@ -59,9 +59,10 @@ impl MachineApp for Zx80 {
     --model ID           sinclair-zx80, sinclair-zx80-usa, sinclair-zx80-16k
                          [default: sinclair-zx80]
     --ram-bytes N        RAM override (power-of-two ≤ 16384) [default: model RAM]
-    --tape PATH          put a .o/.80 cassette in the deck. This does not press
-                         play: type LOAD (W), then use `media_transport` start
-                         on slot `tape-1`. Switching machines ejects the tape.";
+    --tape PATH          put a .o/.80 cassette, or a .zip of one, in the deck.
+                         This does not press play: type LOAD (W), then use
+                         `media_transport` start on slot `tape-1`. Switching
+                         machines ejects the tape.";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
     Cmd/Ctrl+Shift+R  hard reset
     Cmd/Ctrl+P      pause / resume
@@ -128,7 +129,7 @@ impl MachineApp for Zx80 {
         let Some(path) = &self.tape else {
             return Ok(Vec::new());
         };
-        let bytes = read_rom(path, "--tape")?;
+        let bytes = read_media(path, MediaKind::Tape, "--tape")?;
         Ok(vec![("tape-1".to_owned(), MediaKind::Tape, bytes)])
     }
 
@@ -196,5 +197,41 @@ mod tests {
         };
         assert_eq!(app.ram_bytes, Some(16384));
         assert_eq!(app.tape, Some(PathBuf::from("game.o")));
+    }
+
+    /// A zip holding a text file and `bytes` as `member`.
+    fn zipped(member: &str, bytes: &[u8]) -> PathBuf {
+        use std::io::Write as _;
+        let path =
+            std::env::temp_dir().join(format!("emu198x-zx80-{}-{member}.zip", std::process::id()));
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).expect("create zip"));
+        for (name, bytes) in [("readme.txt", &b"notes"[..]), (member, bytes)] {
+            zip.start_file(name, zip::write::SimpleFileOptions::default())
+                .expect("start zip member");
+            zip.write_all(bytes).expect("write zip member");
+        }
+        zip.finish().expect("finish zip");
+        path
+    }
+
+    #[test]
+    fn zipped_tapes_are_opened() {
+        for (flag, member, slot, kind) in [
+            ("--tape", "game.o", "tape-1", MediaKind::Tape),
+            ("--tape", "game.80", "tape-1", MediaKind::Tape),
+        ] {
+            let path = zipped(member, b"media");
+            let parsed =
+                parse::<Zx80>(&args(&[flag, path.to_str().expect("UTF-8 path")])).expect("parses");
+            let Parsed::Run { app, .. } = parsed else {
+                panic!("expected a run");
+            };
+            let media = app.startup_media();
+            std::fs::remove_file(&path).expect("remove");
+            assert_eq!(
+                media.expect(member),
+                [(slot.to_owned(), kind, b"media".to_vec())]
+            );
+        }
     }
 }

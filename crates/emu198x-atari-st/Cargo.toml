@@ -27,6 +27,9 @@ emu198x-ui = { version = "0.50.0", optional = true }
 runtime-atari-st = { path = "../runtime-atari-st", version = "0.76.0" }
 serde_json = { workspace = true }
 
+[dev-dependencies]
+zip = { workspace = true }
+
 # Embeds the application icon in the Windows .exe (no-op elsewhere).
 [build-dependencies]
 emu198x-app-icon = "0.46.0"

@@ -5,7 +5,7 @@ use emu198x_runtime_commodore_vic_20::{
     Vic20RamExpansion, Vic20Runtime, Vic20SessionQueryProvider,
 };
 use emu198x_shell::export::write_new_file;
-use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
+use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
 use emu198x_shell::{
     ControlCommand, FirmwareOverrides, HeadlessSession, MachineCore, MediaImage, MediaKind,
     MediaSet, MediaTransportAction, MediaTransportCommand, build_variant, build_variant_or_blank,
@@ -81,7 +81,7 @@ impl Vic20 {
             runtime.attach_esp_at_tcp_bridge(cycles_per_bit, 64);
         }
         if let Some(path) = self.prg.as_deref().filter(|_| self.prg_sys) {
-            let bytes = read_rom(path, "--prg")?;
+            let bytes = read_media(path, MediaKind::Program, "--prg")?;
             let mut session = HeadlessSession::new_with_query_provider(
                 runtime,
                 self.frame_ticks(),
@@ -124,14 +124,14 @@ impl Vic20 {
                 .map_err(|err| LaunchError::Run(err.to_string()))
         };
         if let Some(path) = &self.tape {
-            let bytes = read_rom(path, "--tape")?;
+            let bytes = read_media(path, MediaKind::Tape, "--tape")?;
             load(runtime, MediaImage::new("tape-1", MediaKind::Tape, &bytes))?;
         } else if self.save_tape.is_some() {
             let blank = MediaImage::new("tape-1", MediaKind::Tape, &[]).writable(true);
             load(runtime, blank)?;
         }
         if let Some(path) = &self.disk {
-            let bytes = read_rom(path, "--disk")?;
+            let bytes = read_media(path, MediaKind::Disk, "--disk")?;
             let disk = MediaImage::new("drive-8", MediaKind::Disk, &bytes)
                 .writable(self.disk_writable || self.save_disk.is_some());
             load(runtime, disk)?;
@@ -183,15 +183,16 @@ impl MachineApp for Vic20 {
                     none | 3k | 8k | 16k | 24k, or a DIP-switched
                     8k@2000 | 8k@4000 | 8k@6000 | 8k@a000, joined
                     with + (3k+8k, 8k@2000+8k@6000)
-    --prg PATH      inject a .PRG after boot and auto-RUN it. A
-                    canonical BASIC load address fits what it needs
-                    ($0401 -> 3k, $1201 -> BLK1); cartridges already
-                    named by --ram-expansion are kept
+    --prg PATH      inject a .PRG, or a .zip of one, after boot and
+                    auto-RUN it. A canonical BASIC load address fits
+                    what it needs ($0401 -> 3k, $1201 -> BLK1);
+                    cartridges already named by --ram-expansion are
+                    kept
     --prg-sys       launch the --prg with SYS <load-addr> (machine
                     code) instead of RUN (BASIC)
-    --tape PATH     put a TAP image in the tape deck
+    --tape PATH     put a TAP image, or a .zip of one, in the tape deck
     --start-tape    press PLAY on the --tape at startup
-    --disk PATH     put a D64 or G64 image in drive 8
+    --disk PATH     put a D64 or G64 image, or a .zip of one, in drive 8
     --save-tape PATH
                     put a blank tape in, with RECORD pressed, and write
                     what SAVE recorded to a new .tap (headless)
@@ -341,7 +342,7 @@ impl MachineApp for Vic20 {
         let Some(path) = self.prg.as_deref().filter(|_| !self.prg_sys) else {
             return Ok(Vec::new());
         };
-        let bytes = read_rom(path, "--prg")?;
+        let bytes = read_media(path, MediaKind::Program, "--prg")?;
         Ok(vec![("program-1".to_owned(), MediaKind::Program, bytes)])
     }
 
@@ -490,5 +491,77 @@ mod tests {
     fn region_frame_ticks_match() {
         assert_eq!(Model::Vic20Pal.frame_ticks(), 71 * 312);
         assert_eq!(Model::Vic20Ntsc.frame_ticks(), 65 * 261);
+    }
+
+    /// A zip holding a text file and `bytes` as `member`.
+    fn zipped(member: &str, bytes: &[u8]) -> PathBuf {
+        use std::io::Write as _;
+        let path =
+            std::env::temp_dir().join(format!("emu198x-vic20-{}-{member}.zip", std::process::id()));
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).expect("create zip"));
+        for (name, bytes) in [("readme.txt", &b"notes"[..]), (member, bytes)] {
+            zip.start_file(name, zip::write::SimpleFileOptions::default())
+                .expect("start zip member");
+            zip.write_all(bytes).expect("write zip member");
+        }
+        zip.finish().expect("finish zip");
+        path
+    }
+
+    #[test]
+    fn a_zipped_program_is_opened() {
+        let path = zipped("game.prg", b"media");
+        let parsed =
+            parse::<Vic20>(&args(&["--prg", path.to_str().expect("UTF-8 path")])).expect("parses");
+        let Parsed::Run { app, .. } = parsed else {
+            panic!("expected a run");
+        };
+        let media = app.startup_media();
+        std::fs::remove_file(&path).expect("remove");
+        assert_eq!(
+            media.expect("reads"),
+            [(
+                "program-1".to_owned(),
+                MediaKind::Program,
+                b"media".to_vec()
+            )]
+        );
+    }
+
+    #[test]
+    fn a_zipped_machine_code_program_tape_and_disk_reach_the_machine() {
+        let mut runtime = Vic20Runtime::new(
+            Model::Vic20Pal,
+            vec![0; 8 * 1024],
+            vec![0; 8 * 1024],
+            vec![0; 4 * 1024],
+        )
+        .expect("test ROMs");
+        runtime
+            .attach_drive_1541(vec![0; 16 * 1024])
+            .expect("test DOS ROM");
+        let mut tap = b"C64-TAPE-RAW\x01\x01\0\0\x04\0\0\0".to_vec();
+        tap.extend([0x30; 4]);
+        let disk = vec![0; 174_848];
+        let [prg_zip, tape_zip, disk_zip] = [
+            zipped("code.prg", &[0x01, 0x10, 0xA9, 0x42]),
+            zipped("game.tap", &tap),
+            zipped("game.d64", &disk),
+        ];
+        let app = Vic20 {
+            prg: Some(prg_zip.clone()),
+            prg_sys: true,
+            tape: Some(tape_zip.clone()),
+            disk: Some(disk_zip.clone()),
+            ..Vic20::default()
+        };
+        let runtime = app.configure_runtime(runtime);
+        for path in [prg_zip, tape_zip, disk_zip] {
+            std::fs::remove_file(path).expect("remove");
+        }
+        let runtime = runtime.expect("zipped media loads");
+        let machine = runtime.machine().expect("machine");
+        assert_eq!([0x1001, 0x1002].map(|at| machine.peek(at)), [0xA9, 0x42]);
+        assert_eq!(runtime.flush_drive8_image(), Some(disk));
     }
 }

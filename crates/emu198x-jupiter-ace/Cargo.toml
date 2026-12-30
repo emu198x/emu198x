@@ -29,6 +29,9 @@ png = { workspace = true }
 emu198x-runtime-jupiter-ace = "0.49.4"
 serde_json = { workspace = true }
 
+[dev-dependencies]
+zip = { workspace = true }
+
 # Embeds the application icon in the Windows .exe (no-op elsewhere).
 [build-dependencies]
 emu198x-app-icon = "0.46.0"

@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use emu198x_runtime_memotech_mtx::{Model, MtxRuntime, MtxSessionQueryProvider};
-use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
+use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
 use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant, build_variant_or_blank};
 use serde_json::{Map, Value};
 
@@ -52,8 +52,10 @@ impl MachineApp for Mtx {
     --rom-dir DIR   firmware directory (or set EMU198X_MTX_ROM_DIR)
                     firmware ID: memotech-mtx-rom
     --model KIND    mtx500 | mtx512 [default: mtx500]
-    --run PATH      quick-load an MTX .RUN program after BASIC starts
-    --tape PATH     mount a read-only .mtx cassette, then type LOAD \"\" in BASIC";
+    --run PATH      quick-load an MTX .RUN program, or a .zip of one, after
+                    BASIC starts
+    --tape PATH     mount a read-only .mtx cassette, or a .zip of one, then
+                    type LOAD \"\" in BASIC";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
     Cmd/Ctrl+Shift+R  hard reset
     Cmd/Ctrl+P      pause / resume
@@ -136,7 +138,7 @@ impl MachineApp for Mtx {
                 ));
             }
         };
-        Ok(vec![(slot.to_owned(), kind, read_rom(path, flag)?)])
+        Ok(vec![(slot.to_owned(), kind, read_media(path, kind, flag)?)])
     }
 
     fn report(&self, runtime: &MtxRuntime, report: &mut Map<String, Value>) {
@@ -268,5 +270,41 @@ mod tests {
             FRAME_TICKS_PAL, shortest,
             "budget should equal the shortest real frame",
         );
+    }
+
+    /// A zip holding a text file and `bytes` as `member`.
+    fn zipped(member: &str, bytes: &[u8]) -> PathBuf {
+        use std::io::Write as _;
+        let path =
+            std::env::temp_dir().join(format!("emu198x-mtx-{}-{member}.zip", std::process::id()));
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).expect("create zip"));
+        for (name, bytes) in [("readme.txt", &b"notes"[..]), (member, bytes)] {
+            zip.start_file(name, zip::write::SimpleFileOptions::default())
+                .expect("start zip member");
+            zip.write_all(bytes).expect("write zip member");
+        }
+        zip.finish().expect("finish zip");
+        path
+    }
+
+    #[test]
+    fn zipped_tapes_and_programs_are_opened() {
+        for (flag, member, slot, kind) in [
+            ("--tape", "Demo.mtx", "tape-1", MediaKind::Tape),
+            ("--run", "Demo.RUN", "program-1", MediaKind::Program),
+        ] {
+            let path = zipped(member, b"media");
+            let parsed =
+                parse::<Mtx>(&args(&[flag, path.to_str().expect("UTF-8 path")])).expect("parses");
+            let Parsed::Run { app, .. } = parsed else {
+                panic!("expected a run");
+            };
+            let media = app.startup_media();
+            std::fs::remove_file(&path).expect("remove");
+            assert_eq!(
+                media.expect(member),
+                [(slot.to_owned(), kind, b"media".to_vec())]
+            );
+        }
     }
 }

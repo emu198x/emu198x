@@ -827,6 +827,7 @@ dependencies = [
  "emu198x-shell",
  "emu198x-ui",
  "serde_json",
+ "zip",
 ]
 
 [[package]]
@@ -943,6 +944,7 @@ dependencies = [
  "emu198x-ui",
  "runtime-atari-st",
  "serde_json",
+ "zip",
 ]
 
 [[package]]
@@ -1154,6 +1156,7 @@ dependencies = [
  "emu198x-ui",
  "png",
  "serde_json",
+ "zip",
 ]
 
 [[package]]
@@ -1168,6 +1171,7 @@ dependencies = [
  "format198x-commodore-c64-d64",
  "png",
  "serde_json",
+ "zip",
 ]
 
 [[package]]
@@ -1302,9 +1306,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-commodore-c128"
-version = "0.56.3"
+version = "0.56.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ee788a3795ef65cbe962807f2a013897126e12c708eac6ee9614673525de8a44"
+checksum = "481c72b163a3e7ae0dafe38791441661f0461138efbe4e68bbe1b0f8621e2d5d"
 dependencies = [
  "emu198x-common-commodore-c64",
  "emu198x-mos-6502",
@@ -1319,9 +1323,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-commodore-c64"
-version = "0.57.3"
+version = "0.57.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b63c7e301695ff094da73b40a1089eda1fdc595e4c58a00bfd0ff93892b4d9cc"
+checksum = "b7c4c9f9ce7b97a8458449a3d5d586ffa552e31be87029c9d401fffd4d661012"
 dependencies = [
  "emu198x-commodore-datasette",
  "emu198x-common-commodore-iec",
@@ -1813,6 +1817,7 @@ dependencies = [
  "emu198x-ui",
  "png",
  "serde_json",
+ "zip",
 ]
 
 [[package]]
@@ -2037,9 +2042,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-commodore-1541"
-version = "0.55.3"
+version = "0.55.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6dcb1ac6c0b93bfa272f869790bbd251b94efec58ba23a095a80792f265de808"
+checksum = "b230c0359b79df29a584b7e163f8c16f65ac494035bb5a26cffd722ef5edec5f"
 dependencies = [
  "emu198x-common-commodore-drive-gcr",
  "emu198x-common-commodore-iec",
@@ -2054,9 +2059,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-commodore-1571"
-version = "0.55.3"
+version = "0.55.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6d85ec9eb66039a7940d72b44447942ad3ed1abb887770679ffc56640b72d1c4"
+checksum = "d912f464dce1f62dabe723d1ffa20f8229739de3cc840b7f84cd08f30f37eb69"
 dependencies = [
  "emu198x-common-commodore-drive-gcr",
  "emu198x-common-commodore-iec",
@@ -2074,9 +2079,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-commodore-1581"
-version = "0.54.2"
+version = "0.54.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "241ddefa38a63900b375b658da53fa46e7870041bb25b6e4910e1eded2c2a5b2"
+checksum = "9e55ebe81abc1070910f8dbb878d7d83cb37f4fa8f7d2929e4340dd467cd0d0c"
 dependencies = [
  "emu198x-common-commodore-iec",
  "emu198x-mos-6502",
@@ -2089,54 +2094,54 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-commodore-c128-ntsc"
-version = "0.55.3"
+version = "0.55.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b5ae565acfa6a6f295ac75e3e77cec636ff4d793a06cfe76bba344902277f75c"
+checksum = "d787da4f28b69ef5c8b1610a75900dbe9427e2a7685f2cfdfb6a2cf9b145b17a"
 dependencies = [
  "emu198x-common-commodore-c128",
 ]
 
 [[package]]
 name = "emu198x-machine-commodore-c128-pal"
-version = "0.55.3"
+version = "0.55.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0f229e5ec2a78e2d3e52776042ce820f88f5036f8893426d136afbc28523434b"
+checksum = "c143d4e9e33ffedece759e0bdd56682098f4df41e48249df877f630b8ccc455e"
 dependencies = [
  "emu198x-common-commodore-c128",
 ]
 
 [[package]]
 name = "emu198x-machine-commodore-c64-ntsc-breadbin"
-version = "0.55.3"
+version = "0.55.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4ffa0ff9864fb6715957f3ccd2822ffe78a934ee81a521aaab8af22ce5bc19d8"
+checksum = "9b195f7b27d931bafc425058c86c6b0dda8118df9ffea6b446658e76bd2f77d1"
 dependencies = [
  "emu198x-common-commodore-c64",
 ]
 
 [[package]]
 name = "emu198x-machine-commodore-c64-pal-breadbin"
-version = "0.55.3"
+version = "0.55.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "87f5a7c553c7b5cc8425b173293f0821c60036bb9bc40d468ab0d4bdbad0c423"
+checksum = "8017792d082bb6cc1d78221ef22c69601fd8af6ca73500d9547541387994b7ec"
 dependencies = [
  "emu198x-common-commodore-c64",
 ]
 
 [[package]]
 name = "emu198x-machine-commodore-c64c-ntsc"
-version = "0.55.3"
+version = "0.55.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "64606bb9830fb74dbd79b59576422e7e539066b9991864e3231208cb7e72be21"
+checksum = "7a774cc824e5f37db513af81fcdb0ca85901c32e34f952f096f1ee2b1889935b"
 dependencies = [
  "emu198x-common-commodore-c64",
 ]
 
 [[package]]
 name = "emu198x-machine-commodore-c64c-pal"
-version = "0.55.3"
+version = "0.55.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a6d71b14cd904f8ab3637e18d76f229c2d80acc18614d56ea51af7123784e5f9"
+checksum = "1bbc2412eca53d77228ceaddeb54005f077842666a0a9f09796602d2e458f282"
 dependencies = [
  "emu198x-common-commodore-c64",
 ]
@@ -2893,6 +2898,7 @@ dependencies = [
  "emu198x-ui",
  "png",
  "serde_json",
+ "zip",
 ]
 
 [[package]]
@@ -3491,9 +3497,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-commodore-c64"
-version = "0.58.6"
+version = "0.58.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d585be5e04a7350b0391966179d325230fd73251ec46303fe0b460faa74de7b9"
+checksum = "3fcb0e5d66ff5f4f24ba479c4ccc0b9f148f63768a185a4743a9888206b1f143"
 dependencies = [
  "emu198x-common-commodore-c128",
  "emu198x-common-commodore-c64",
@@ -4034,9 +4040,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-shell"
-version = "0.45.8"
+version = "0.45.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "533478f5f852c9910923ea36af49b665db3699f8e3f7be62ff4fe585397b75e8"
+checksum = "b3cb2b10466c4358d4cc18c58ba6f0ef31a3342e9677042e915a51105e841bf2"
 dependencies = [
  "cpal",
  "debug198x",
@@ -4082,6 +4088,7 @@ dependencies = [
  "emu198x-ui",
  "png",
  "serde_json",
+ "zip",
 ]
 
 [[package]]

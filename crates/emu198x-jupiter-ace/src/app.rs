@@ -6,7 +6,7 @@ use emu198x_runtime_jupiter_ace::{
     JupiterAceRuntime, JupiterAceSessionQueryProvider, Model, TAPE_SLOT,
 };
 use emu198x_shell::MediaKind;
-use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
+use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
 use emu198x_shell::{FirmwareOverrides, build_variant, build_variant_or_blank};
 use serde_json::{Map, Value};
 
@@ -54,9 +54,11 @@ impl MachineApp for JupiterAce {
     --model ID      jupiter-ace-3k | jupiter-ace-16k | jupiter-ace-48k
     --ram-kb N      legacy preset selection: <16 stock, 16..47 16 KiB expansion,
                     ≥48 48 KiB expansion [default: stock]; last selector wins
-    --ace PATH      restore an ACE32 .ace snapshot before running
-    --tape PATH     put a .tap image in the cassette deck, stopped; type
-                    LOAD and the program's name, then start the tape";
+    --ace PATH      restore an ACE32 .ace snapshot, or a .zip of one, before
+                    running
+    --tape PATH     put a .tap image, or a .zip of one, in the cassette
+                    deck, stopped; type LOAD and the program's name, then
+                    start the tape";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
     Cmd/Ctrl+Shift+R  hard reset
     Cmd/Ctrl+P      pause / resume
@@ -122,11 +124,11 @@ impl MachineApp for JupiterAce {
     fn startup_media(&self) -> Result<Vec<(String, MediaKind, Vec<u8>)>, LaunchError> {
         let mut media = Vec::new();
         if let Some(path) = &self.ace {
-            let bytes = read_rom(path, "--ace")?;
+            let bytes = read_media(path, MediaKind::Snapshot, "--ace")?;
             media.push(("snapshot-1".to_owned(), MediaKind::Snapshot, bytes));
         }
         if let Some(path) = &self.tape {
-            let bytes = read_rom(path, "--tape")?;
+            let bytes = read_media(path, MediaKind::Tape, "--tape")?;
             media.push((TAPE_SLOT.to_owned(), MediaKind::Tape, bytes));
         }
         Ok(media)
@@ -215,5 +217,41 @@ mod tests {
             session.machine().machine().expect("machine").frame_count(),
             4
         );
+    }
+
+    /// A zip holding a text file and `bytes` as `member`.
+    fn zipped(member: &str, bytes: &[u8]) -> PathBuf {
+        use std::io::Write as _;
+        let path =
+            std::env::temp_dir().join(format!("emu198x-ace-{}-{member}.zip", std::process::id()));
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).expect("create zip"));
+        for (name, bytes) in [("readme.txt", &b"notes"[..]), (member, bytes)] {
+            zip.start_file(name, zip::write::SimpleFileOptions::default())
+                .expect("start zip member");
+            zip.write_all(bytes).expect("write zip member");
+        }
+        zip.finish().expect("finish zip");
+        path
+    }
+
+    #[test]
+    fn zipped_snapshots_and_tapes_are_opened() {
+        for (flag, member, slot, kind) in [
+            ("--ace", "game.ace", "snapshot-1", MediaKind::Snapshot),
+            ("--tape", "game.tap", "tape-1", MediaKind::Tape),
+        ] {
+            let path = zipped(member, b"media");
+            let parsed = parse::<JupiterAce>(&args(&[flag, path.to_str().expect("UTF-8 path")]))
+                .expect("parses");
+            let Parsed::Run { app, .. } = parsed else {
+                panic!("expected a run");
+            };
+            let media = app.startup_media();
+            std::fs::remove_file(&path).expect("remove");
+            assert_eq!(
+                media.expect(member),
+                [(slot.to_owned(), kind, b"media".to_vec())]
+            );
+        }
     }
 }
