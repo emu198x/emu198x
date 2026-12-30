@@ -89,6 +89,17 @@ browser turns. These calls return JSON progress with `frame`, `target` and
 the target and discards later history. `cancelRewind()` before completion
 restores the starting state and keeps the full range.
 
+`saveReplayCheckpoint()` returns an in-memory checkpoint for the model and
+build registered with `startRewind(build)`. Give each distinct build a
+distinct identifier. `restoreReplayCheckpoint(checkpoint)` checks both
+identifiers before restoring and clears the recorded range on success. Free
+the checkpoint with `checkpoint.free()` when it is no longer needed.
+
+To replay an edited program, load that build into a fresh machine and send
+the same input edges at the same frame boundaries. Use the checked checkpoint
+methods for replay. The general-purpose `save_state()` and `restore_state()`
+methods take raw machine state and carry no build identifier.
+
 Loading new media, a snapshot or another program ends that recording.
 A breakpoint keeps the preceding frame history available. Resuming frame
 play after an instruction-level stop starts a new history from that point.

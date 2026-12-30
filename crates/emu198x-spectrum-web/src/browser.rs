@@ -41,6 +41,14 @@ struct CanvasPresentation {
     context: CanvasRenderingContext2d,
 }
 
+/// An in-memory replay checkpoint tied to a Spectrum model and host build.
+#[wasm_bindgen]
+pub struct SpectrumReplayCheckpoint {
+    build: String,
+    model: Model,
+    state: Vec<u8>,
+}
+
 #[wasm_bindgen]
 impl Spectrum {
     /// Exports the current machine state.
@@ -51,13 +59,42 @@ impl Spectrum {
     }
     /// Restores compatible machine state, clearing pending host input/audio.
     pub fn restore_state(&mut self, bytes: &[u8]) -> Result<(), JsError> {
-        self.machine
-            .restore_state(bytes)
-            .map_err(|e| JsError::new(&e.to_string()))?;
-        self.source_debug = None;
+        self.restore_runtime_state(bytes)?;
         self.rewind_build = None;
-        self.machine.runtime_mut().start_instruction_observation();
         Ok(())
+    }
+
+    /// Save an in-memory checkpoint for the build registered by `startRewind`.
+    ///
+    /// # Errors
+    /// Requires a registered build and a serialisable runtime state.
+    #[wasm_bindgen(js_name = saveReplayCheckpoint)]
+    pub fn save_replay_checkpoint(&self) -> Result<SpectrumReplayCheckpoint, JsError> {
+        let build = self.replay_build()?;
+        Ok(SpectrumReplayCheckpoint {
+            build: build.to_owned(),
+            model: self.model,
+            state: self.save_state()?,
+        })
+    }
+
+    /// Restore a checkpoint from the same build and model. The registered
+    /// build is retained and rewind history is cleared.
+    ///
+    /// # Errors
+    /// Rejects a missing or mismatched build or model before restoring state.
+    #[wasm_bindgen(js_name = restoreReplayCheckpoint)]
+    pub fn restore_replay_checkpoint(
+        &mut self,
+        checkpoint: &SpectrumReplayCheckpoint,
+    ) -> Result<(), JsError> {
+        if self.replay_build()? != checkpoint.build {
+            return Err(JsError::new("replay checkpoint belongs to another build"));
+        }
+        if self.model.variant_id() != checkpoint.model.variant_id() {
+            return Err(JsError::new("replay checkpoint belongs to another model"));
+        }
+        self.restore_runtime_state(&checkpoint.state)
     }
 
     /// Start a rewind history for the current build. The identifier belongs
@@ -932,6 +969,21 @@ impl Spectrum {
             .context
             .put_image_data(&image, 0.0, 0.0)
             .map_err(|_| JsError::new("the canvas rejected the frame"))
+    }
+
+    fn replay_build(&self) -> Result<&str, JsError> {
+        self.rewind_build
+            .as_deref()
+            .ok_or_else(|| JsError::new("no build is registered for replay"))
+    }
+
+    fn restore_runtime_state(&mut self, bytes: &[u8]) -> Result<(), JsError> {
+        self.machine
+            .restore_state(bytes)
+            .map_err(|e| JsError::new(&e.to_string()))?;
+        self.source_debug = None;
+        self.machine.runtime_mut().start_instruction_observation();
+        Ok(())
     }
 
     fn discard_rewind(&mut self) -> Result<(), JsError> {

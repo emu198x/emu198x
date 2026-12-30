@@ -21,6 +21,15 @@ endpoint. After restoring, it advances a frame before comparing pixels
 because the browser's completed frame buffer is outside the save state.
 Chrome reports the checkpoint size for each case.
 
+The edited-build check changes `CP 154` on line 381 to `CP 155`. It
+records the original key edges and delivers them at the same frame
+boundaries on a fresh machine with the edit loaded. The first difference
+in execution is the comparison at $82B8. Both runs put 154 in A, but the
+edited comparison sets carry, takes the skip path and leaves the hull
+intact. The fixture also tries to restore the original checkpoint into the
+edited session and checks that the rejection preserves the edit and the
+retained frame range.
+
 The instruction bytes, symbol addresses and line offsets come from the
 [MIT-licensed](LICENSE) [loading-screen checkpoint at commit 1ac5d9a][checkpoint].
 With that checkout and Asm198x 0.0.99, run from the checkpoint directory:

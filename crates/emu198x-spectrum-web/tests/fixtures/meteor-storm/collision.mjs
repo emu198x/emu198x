@@ -169,7 +169,7 @@ function checkSourceStops(Spectrum) {
   }
 }
 
-export function checkCollisionReplay(Spectrum) {
+function inputSnapshot() {
   const inputEntry = 0x8400;
   const objectY = objects + 1;
   const snapshot = collisionSnapshot(153);
@@ -190,7 +190,11 @@ export function checkCollisionReplay(Spectrum) {
     0x79, 0x32, objectY & 0xff, objectY >> 8, // LD A,C; LD (objects+1),A
     0xc3, entry & 0xff, entry >> 8,          // JP to the game's collision instructions
   ], offsetInSnapshot(inputEntry));
+  return snapshot;
+}
 
+export function checkCollisionReplay(Spectrum) {
+  const snapshot = inputSnapshot();
   const image = imageFrom(snapshot);
   const reports = [];
   for (const hit of [false, true]) {
@@ -288,6 +292,92 @@ export function checkCollisionReplay(Spectrum) {
     }
   }
   return reports;
+}
+
+export function checkEditedCollisionReplay(Spectrum) {
+  const original = inputSnapshot();
+  const edited = original.slice();
+  edited[offsetInSnapshot(addressOf(381) + 1)] = 155; // CP 154 -> CP 155.
+  const originalBuild = 'meteor-storm-1ac5d9a';
+  const editedBuild = 'meteor-storm-1ac5d9a-cp155';
+  const inputs = [];
+  const source = Spectrum.createHeadless(new Uint8Array(0x4000));
+  const target = Spectrum.createHeadless(new Uint8Array(0x4000));
+  let checkpoint;
+  try {
+    const deliver = (machine, {key, pressed}) =>
+      equal(pressed ? machine.keyDown(key) : machine.keyUp(key), true, `Accepted ${key} edge`);
+    const play = (machine, snapshot, build, edges, beforeDecision = () => {}) => {
+      machine.loadSnapshot(snapshot, 'sna');
+      machine.startRewind(build);
+      for (let frame = 0; frame < 3; frame++) {
+        for (const edge of edges(frame)) deliver(machine, edge);
+        machine.step();
+      }
+      for (const edge of edges(3)) deliver(machine, edge);
+      machine.loadDebugInfo(collisionSidecar, sectionBase, imageFrom(snapshot));
+      beforeDecision();
+      equal(machine.debugRunToLine(sourceFile, 381), true, 'Reached collision comparison');
+      const comparison = JSON.parse(machine.debugState());
+      equal(JSON.parse(machine.debugSource()).pc, addressOf(381), 'Comparison instruction PC');
+      equal(comparison.cpu.a, '$9A', 'Identical inputs put the meteor at Y 154');
+      equal(machine.readMemory(objects + 1, 1)[0], 154, 'Meteor Y in RAM');
+      equal(machine.readMemory(hull, 1)[0], 1, 'Hull intact before the branch');
+      machine.debugStep();
+      const {c: carry, z: zero} = JSON.parse(machine.debugState()).cpu.flags;
+      const branch = JSON.parse(machine.debugStepSource()).source.line;
+      if (branch === 383) {
+        equal(machine.debugRunToLine(sourceFile, 410), true, 'Reached contact');
+        machine.debugStep();
+        machine.debugStep();
+      }
+      return {operand: comparison.instruction.bytes[1], carry, zero, branch,
+        hull: machine.readMemory(hull, 1)[0]};
+    };
+    const record = frame => {
+      const edges = frame === 1 ? [{key: 'Enter', pressed: true}, {key: 'Space', pressed: true}]
+        : frame === 3 ? [{key: 'Space', pressed: false}] : [];
+      for (const edge of edges) inputs.push({frame, ...edge});
+      return edges;
+    };
+    const before = play(source, original, originalBuild, record, () => {
+      checkpoint = source.saveReplayCheckpoint();
+    });
+    let error;
+    try { target.restoreReplayCheckpoint(checkpoint); } catch (failure) { error = failure.message; }
+    equal(error, 'no build is registered for replay', 'Unregistered replay is rejected');
+    const after = play(target, edited, editedBuild, frame => inputs.filter(edge => edge.frame === frame), () => {
+      const state = target.debugState();
+      const range = target.rewindRange();
+      error = undefined;
+      try { target.restoreReplayCheckpoint(checkpoint); } catch (failure) { error = failure.message; }
+      equal(error, 'replay checkpoint belongs to another build', 'Foreign checkpoint is rejected');
+      equal(target.debugState(), state, 'Rejection keeps registers and debug mapping');
+      equal(target.rewindRange(), range, 'Rejection retains history');
+      equal(target.readMemory(addressOf(381) + 1, 1)[0], 155, 'Rejection keeps the edited bytes');
+    });
+    equal(JSON.stringify(before), JSON.stringify({operand: 154, carry: false, zero: true, branch: 383, hull: 0}),
+      'Original build hits');
+    equal(JSON.stringify(after), JSON.stringify({operand: 155, carry: true, zero: false, branch: 427, hull: 1}),
+      'Edited build misses');
+    const otherModel = Spectrum.createHeadlessModel('spectrum_128k', new Uint8Array(0x8000));
+    try {
+      otherModel.startRewind(originalBuild);
+      error = undefined;
+      try { otherModel.restoreReplayCheckpoint(checkpoint); } catch (failure) { error = failure.message; }
+      equal(error, 'replay checkpoint belongs to another model', 'Foreign model is rejected');
+    } finally {
+      otherModel.free();
+    }
+    source.restoreReplayCheckpoint(checkpoint);
+    equal(source.readMemory(hull, 1)[0], 1, 'Matching checkpoint restores the pre-collision hull');
+    equal(source.rewindRange(), 'null', 'Matching restore clears the retained range');
+    return {firstDivergence: {source: sourceFile, line: 381, pc: addressOf(381)}, before, after};
+  } finally {
+    checkpoint?.free();
+    source.free();
+    target.free();
+  }
 }
 
 function compareObservation(actual, expected, stage) {
