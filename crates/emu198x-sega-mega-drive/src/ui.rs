@@ -232,6 +232,11 @@ impl UiSystem for MegaDriveSystem {
         self.on_exit(runtime)
     }
 
+    /// A state brings its own battery RAM, so save this first.
+    fn state_loading(&mut self, runtime: &mut Self::Runtime) -> Result<(), String> {
+        self.on_exit(runtime)
+    }
+
     /// Follow the new cartridge's own `.sav`, as at launch.
     fn media_changed(
         &mut self,
@@ -641,5 +646,19 @@ mod battery_save_tests {
         system.on_exit(&mut runtime).expect("exit");
         assert_eq!(folder.saved("second.sav"), 0x22);
         assert!(!folder.path("first.sav").exists());
+    }
+
+    /// A state brings its own battery RAM, which must not lose this game's.
+    #[test]
+    fn loading_a_state_saves_the_game_it_replaces() {
+        let folder = Folder::new();
+        let (mut system, mut runtime) = open(&folder.app());
+        play(&mut runtime, 0x11);
+        let state = runtime.snapshot().expect("snapshot");
+        play(&mut runtime, 0x12);
+        system.state_loading(&mut runtime).expect("save");
+        runtime.restore(&state).expect("restore");
+        assert_eq!(ram(&runtime), 0x11);
+        assert_eq!(folder.saved("first.sav"), 0x12);
     }
 }
