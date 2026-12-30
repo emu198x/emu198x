@@ -10,7 +10,7 @@ use emu198x_shell::{
 };
 use serde_json::{Map, Value};
 
-const DEFAULT_CARTRIDGE_SLOT: &str = "cartridge";
+pub(crate) const DEFAULT_CARTRIDGE_SLOT: &str = "cartridge";
 
 /// One `--media SLOT:KIND=PATH` (or `--rom PATH`) from the command line.
 #[derive(Debug, PartialEq, Eq)]
@@ -109,7 +109,7 @@ pub(crate) fn resolve_battery_save_path(app: &GameBoy) -> Option<PathBuf> {
     })
 }
 
-fn default_battery_save_path(rom_path: &Path) -> PathBuf {
+pub(crate) fn default_battery_save_path(rom_path: &Path) -> PathBuf {
     let mut path = rom_path.to_path_buf();
     path.set_extension("sav");
     path
@@ -118,7 +118,7 @@ fn default_battery_save_path(rom_path: &Path) -> PathBuf {
 /// Load a battery `.sav` into the cartridge. A missing file is fine (fresh
 /// save). An explicit `--battery-save` on a non-persistent cartridge is an
 /// error; the default path is silently skipped.
-fn load_battery_save(
+pub(crate) fn load_battery_save(
     runtime: &mut GameBoyRuntime,
     path: &Path,
     explicit: bool,
@@ -355,7 +355,7 @@ impl MachineApp for GameBoy {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use emu198x_shell::launch::{Mode, Parsed, parse};
     use std::fs;
@@ -393,7 +393,7 @@ mod tests {
         rom
     }
 
-    fn battery_ram_rom() -> Vec<u8> {
+    pub(crate) fn battery_ram_rom() -> Vec<u8> {
         let mut rom = loop_rom();
         rom[0x0147] = 0x03; // MBC1 + RAM + battery
         rom[0x0149] = 0x02; // 8 KiB RAM

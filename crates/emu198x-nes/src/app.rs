@@ -21,7 +21,7 @@ use serde_json::{Map, Value};
 
 use crate::mcp_tools::register_nes_tools;
 
-const DEFAULT_CARTRIDGE_SLOT: &str = "cartridge-1";
+pub(crate) const DEFAULT_CARTRIDGE_SLOT: &str = "cartridge-1";
 
 /// One `--media SLOT:KIND=PATH` (or `--rom PATH`) from the command line.
 #[derive(Debug, PartialEq, Eq)]
@@ -174,7 +174,7 @@ pub(crate) fn resolve_battery_save_path(app: &Nes) -> Option<PathBuf> {
     })
 }
 
-fn default_battery_save_path(rom_path: &Path) -> PathBuf {
+pub(crate) fn default_battery_save_path(rom_path: &Path) -> PathBuf {
     let mut path = rom_path.to_path_buf();
     path.set_extension("sav");
     path
@@ -183,7 +183,7 @@ fn default_battery_save_path(rom_path: &Path) -> PathBuf {
 /// Load a `.sav` sidecar onto the cartridge's battery RAM. A missing file
 /// is fine (first run); an explicit `--battery-save` on a non-battery cart
 /// is an error, but the implicit default silently skips.
-fn load_battery_save(
+pub(crate) fn load_battery_save(
     runtime: &mut NesRuntime,
     path: &Path,
     explicit: bool,
@@ -721,7 +721,7 @@ fn safe_stem(path: &Path) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use emu198x_shell::launch::{Mode, Parsed, parse};
 
@@ -759,7 +759,7 @@ mod tests {
 
     /// `minimal_ines` with the battery flag (flags6 bit 1) set, so the
     /// loaded NROM cart exposes battery-backed PRG-RAM at $6000-$7FFF.
-    fn battery_ines() -> Vec<u8> {
+    pub(crate) fn battery_ines() -> Vec<u8> {
         let mut data = minimal_ines();
         data[6] |= 0x02;
         data

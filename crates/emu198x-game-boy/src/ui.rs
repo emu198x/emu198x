@@ -14,7 +14,7 @@ use emu198x_shell::{
     FamilyRuntime, FirmwareOverrides, FirmwareSet, MachineError, build_replacement,
 };
 use std::borrow::Cow;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use emu198x_common_nintendo_game_boy::timing::MCYCLE_HZ;
 use emu198x_common_nintendo_game_boy::{MCYCLES_PER_FRAME, SCREEN_HEIGHT, SCREEN_WIDTH};
@@ -22,7 +22,10 @@ use emu198x_runtime_nintendo_game_boy::{ApuChannel, AudioControls, GameBoyRuntim
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, UiSystem, VariantInfo};
 
-use crate::app::{GameBoy, resolve_battery_save_path, write_battery_save};
+use crate::app::{
+    DEFAULT_CARTRIDGE_SLOT, GameBoy, default_battery_save_path, load_battery_save,
+    resolve_battery_save_path, write_battery_save,
+};
 
 const DEFAULT_SCALE: u32 = 4;
 const INPUT_SLICES_PER_FRAME: u32 = 4;
@@ -42,7 +45,10 @@ const GAME_BOY_BUTTON_MAP: ButtonInputMap = ButtonInputMap::new(&[
 /// Native profile selection and cartridge battery-save path (flushed on exit).
 pub struct GameBoySystem {
     model: Model,
+    /// Where the cartridge now in saves, if it does.
     battery_save_path: Option<PathBuf>,
+    /// `--no-battery-save`: later cartridges don't save either.
+    no_battery_save: bool,
 }
 
 impl UiApp for GameBoy {
@@ -52,6 +58,7 @@ impl UiApp for GameBoy {
         GameBoySystem {
             model: self.model,
             battery_save_path: resolve_battery_save_path(self),
+            no_battery_save: self.no_battery_save,
         }
     }
 }
@@ -150,6 +157,31 @@ impl UiSystem for GameBoySystem {
             Some(path) => write_battery_save(runtime, path),
             None => Ok(()),
         }
+    }
+
+    /// The outgoing cartridge's battery RAM goes with it, so save as on exit.
+    fn media_changing(&mut self, runtime: &mut Self::Runtime, _slot: &str) -> Result<(), String> {
+        self.on_exit(runtime)
+    }
+
+    /// Follow the new cartridge's own `.sav`, as at launch.
+    fn media_changed(
+        &mut self,
+        runtime: &mut Self::Runtime,
+        slot: &str,
+        path: Option<&Path>,
+    ) -> Result<(), String> {
+        self.battery_save_path = None;
+        let Some(path) = path.filter(|_| slot == DEFAULT_CARTRIDGE_SLOT && !self.no_battery_save)
+        else {
+            return Ok(());
+        };
+        let save = default_battery_save_path(path);
+        load_battery_save(runtime, &save, false).map_err(|err| {
+            format!("{err}\nThe file is left as it is, and this game's progress will not be saved.")
+        })?;
+        self.battery_save_path = Some(save);
+        Ok(())
     }
 }
 
@@ -281,5 +313,197 @@ mod catalogue_tests {
         }
         assert!(system.switch_variant(&mut runtime, "gba").is_err());
         assert_eq!(runtime.model(), Model::Agb);
+    }
+}
+
+#[cfg(test)]
+mod battery_save_tests {
+    use super::*;
+    use crate::app::tests::battery_ram_rom;
+    use emu198x_shell::{MachineCore, MediaImage, MediaKind, MediaSet};
+    use std::path::Path;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    const SLOT: &str = "cartridge";
+    const SAVE_LEN: usize = 0x2000;
+
+    /// A folder of cartridges and saves, removed afterwards.
+    struct Folder(PathBuf);
+
+    impl Folder {
+        fn new() -> Self {
+            static NEXT: AtomicU64 = AtomicU64::new(0);
+            let path = std::env::temp_dir().join(format!(
+                "emu198x-game-boy-swap-{}-{}",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            ));
+            std::fs::create_dir(&path).expect("folder");
+            for name in ["first.gb", "second.gb"] {
+                std::fs::write(path.join(name), battery_ram_rom()).expect("cartridge");
+            }
+            Self(path)
+        }
+
+        fn path(&self, name: &str) -> PathBuf {
+            self.0.join(name)
+        }
+
+        /// The first byte of a save file, which is all these tests change.
+        fn saved(&self, name: &str) -> u8 {
+            std::fs::read(self.path(name)).expect("save file")[0]
+        }
+
+        fn save(&self, name: &str, value: u8) {
+            std::fs::write(self.path(name), vec![value; SAVE_LEN]).expect("save file");
+        }
+
+        fn app(&self) -> GameBoy {
+            let mut app = GameBoy::default();
+            app.skip_boot_rom = true;
+            app.media.push(crate::app::MediaArg {
+                slot: SLOT.to_owned(),
+                kind: MediaKind::Cartridge,
+                path: self.path("first.gb"),
+            });
+            app
+        }
+    }
+
+    impl Drop for Folder {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn open(app: &GameBoy) -> (GameBoySystem, GameBoyRuntime) {
+        (
+            app.ui_system(),
+            app.build_ui_runtime().expect("first cartridge"),
+        )
+    }
+
+    /// Leave `value` in the battery RAM, as a game does.
+    fn play(runtime: &mut GameBoyRuntime, value: u8) {
+        runtime
+            .restore_cartridge_ram(&[value; SAVE_LEN])
+            .expect("battery RAM");
+    }
+
+    fn ram(runtime: &GameBoyRuntime) -> u8 {
+        runtime.cartridge_ram().expect("battery RAM")[0]
+    }
+
+    /// Change the cartridge in the order the window does.
+    fn swap(
+        system: &mut GameBoySystem,
+        runtime: &mut GameBoyRuntime,
+        path: &Path,
+    ) -> Result<(), String> {
+        system.media_changing(runtime, SLOT)?;
+        let bytes = std::fs::read(path).map_err(|err| err.to_string())?;
+        let mut media = MediaSet::new();
+        media.push(MediaImage::new(SLOT, MediaKind::Cartridge, &bytes));
+        runtime.load_media(&media).map_err(|err| err.to_string())?;
+        system.media_changed(runtime, SLOT, Some(path))
+    }
+
+    #[test]
+    fn each_cartridge_saves_to_its_own_file() {
+        let folder = Folder::new();
+        folder.save("second.sav", 0x22);
+        let (mut system, mut runtime) = open(&folder.app());
+        play(&mut runtime, 0x11);
+        swap(&mut system, &mut runtime, &folder.path("second.gb")).expect("swap");
+        assert_eq!(folder.saved("first.sav"), 0x11, "saved before the swap");
+        assert_eq!(ram(&runtime), 0x22, "the second cartridge's own save");
+        play(&mut runtime, 0x33);
+        system.on_exit(&mut runtime).expect("exit");
+        assert_eq!(folder.saved("first.sav"), 0x11);
+        assert_eq!(folder.saved("second.sav"), 0x33);
+    }
+
+    #[test]
+    fn a_refused_cartridge_leaves_the_first_one_saving() {
+        let folder = Folder::new();
+        std::fs::write(folder.path("damaged.gb"), b"not a cartridge").expect("file");
+        let (mut system, mut runtime) = open(&folder.app());
+        play(&mut runtime, 0x11);
+        swap(&mut system, &mut runtime, &folder.path("damaged.gb")).expect_err("refused");
+        assert_eq!(ram(&runtime), 0x11);
+        play(&mut runtime, 0x12);
+        system.on_exit(&mut runtime).expect("exit");
+        assert_eq!(folder.saved("first.sav"), 0x12);
+    }
+
+    #[test]
+    fn a_save_that_cannot_be_written_stops_the_swap() {
+        let folder = Folder::new();
+        let (mut system, mut runtime) = open(&folder.app());
+        play(&mut runtime, 0x11);
+        std::fs::create_dir(folder.path("first.sav")).expect("in the way");
+        let message = swap(&mut system, &mut runtime, &folder.path("second.gb"))
+            .expect_err("nowhere to save");
+        assert!(message.contains("first.sav"), "{message}");
+        assert_eq!(ram(&runtime), 0x11);
+    }
+
+    /// A save the emulator could not read may still be good, so it is not
+    /// written over.
+    #[test]
+    fn a_save_that_cannot_be_loaded_is_left_alone() {
+        let folder = Folder::new();
+        std::fs::write(folder.path("second.sav"), [0x22; 3]).expect("damaged save");
+        let (mut system, mut runtime) = open(&folder.app());
+        let message =
+            swap(&mut system, &mut runtime, &folder.path("second.gb")).expect_err("unusable save");
+        assert!(message.contains("second.sav"), "{message}");
+        play(&mut runtime, 0x33);
+        system.on_exit(&mut runtime).expect("exit");
+        assert_eq!(
+            std::fs::read(folder.path("second.sav")).expect("save"),
+            [0x22; 3]
+        );
+    }
+
+    #[test]
+    fn an_ejected_cartridges_file_is_not_written_again() {
+        let folder = Folder::new();
+        let (mut system, mut runtime) = open(&folder.app());
+        play(&mut runtime, 0x11);
+        system.media_changing(&mut runtime, SLOT).expect("save");
+        system
+            .media_changed(&mut runtime, SLOT, None)
+            .expect("eject");
+        play(&mut runtime, 0x12);
+        system.on_exit(&mut runtime).expect("exit");
+        assert_eq!(folder.saved("first.sav"), 0x11);
+    }
+
+    #[test]
+    fn the_battery_save_flags_hold_across_a_swap() {
+        let folder = Folder::new();
+        let mut app = folder.app();
+        app.battery_save = Some(folder.path("chosen.sav"));
+        let (mut system, mut runtime) = open(&app);
+        play(&mut runtime, 0x11);
+        swap(&mut system, &mut runtime, &folder.path("second.gb")).expect("swap");
+        play(&mut runtime, 0x33);
+        system.on_exit(&mut runtime).expect("exit");
+        assert_eq!(folder.saved("chosen.sav"), 0x11);
+        assert_eq!(folder.saved("second.sav"), 0x33);
+        assert!(!folder.path("first.sav").exists());
+
+        folder.save("second.sav", 0x22);
+        app.battery_save = None;
+        app.no_battery_save = true;
+        let (mut system, mut runtime) = open(&app);
+        play(&mut runtime, 0x44);
+        swap(&mut system, &mut runtime, &folder.path("second.gb")).expect("swap");
+        assert_ne!(ram(&runtime), 0x22, "not loaded");
+        play(&mut runtime, 0x55);
+        system.on_exit(&mut runtime).expect("exit");
+        assert_eq!(folder.saved("second.sav"), 0x22);
+        assert!(!folder.path("first.sav").exists());
     }
 }
