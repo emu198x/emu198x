@@ -1,7 +1,7 @@
 //! Firmware flags and board construction; the shared launcher owns control.
 use emu198x_runtime_apple_ii::profiles::{self, Model};
 use emu198x_runtime_apple_ii::{AppleIIQueries, AppleIIRuntime};
-use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_rom};
+use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
 use emu198x_shell::{FirmwareOverrides, MediaKind, MediaSlot, build_variant};
 use serde_json::{Map, Value};
 use std::path::PathBuf;
@@ -26,8 +26,8 @@ impl MachineApp for AppleII {
     --p6 PATH          optional Disk II sequencer PROM (256 bytes; requires P5);
                        used when disk-ii-p6.bin is there
     --rom-dir DIR      firmware directory (or set EMU198X_APPLE_II_ROM_DIR)
-    --disk PATH        drive 1 WOZ image (read-only)
-    --disk-2 PATH      drive 2 WOZ image (read-only)
+    --disk PATH        drive 1 WOZ image, or a .zip of one (read-only)
+    --disk-2 PATH      drive 2 WOZ image, or a .zip of one (read-only)
     Writable work copies use the shared load_media operation.";
     const CONTROLS: &'static str =
         "    Host-layout typing encodes the original keyboard; letters become uppercase.
@@ -81,7 +81,7 @@ impl MachineApp for AppleII {
                 images.push((
                     format!("floppy-{i}"),
                     MediaKind::Disk,
-                    read_rom(path, "WOZ disk")?,
+                    read_media(path, MediaKind::Disk, "WOZ disk")?,
                 ));
             }
         }
@@ -100,6 +100,42 @@ impl MachineApp for AppleII {
         report.insert(
             "master_clock".into(),
             runtime.machine().master_clock().into(),
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// A zip holding a text file and `bytes` as `member`.
+    fn zipped(member: &str, bytes: &[u8]) -> PathBuf {
+        use std::io::Write as _;
+        let path = std::env::temp_dir().join(format!(
+            "emu198x-apple-ii-{}-{member}.zip",
+            std::process::id()
+        ));
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).expect("create zip"));
+        for (name, bytes) in [("readme.txt", &b"notes"[..]), (member, bytes)] {
+            zip.start_file(name, zip::write::SimpleFileOptions::default())
+                .expect("start zip member");
+            zip.write_all(bytes).expect("write zip member");
+        }
+        zip.finish().expect("finish zip");
+        path
+    }
+
+    #[test]
+    fn zipped_disks_are_opened() {
+        let path = zipped("game.woz", b"media");
+        let app = AppleII {
+            disks: [None, Some(path.clone())],
+            ..AppleII::default()
+        };
+        let media = app.startup_media();
+        std::fs::remove_file(&path).expect("remove");
+        assert_eq!(
+            media.expect("reads"),
+            [("floppy-1".to_owned(), MediaKind::Disk, b"media".to_vec())]
         );
     }
 }

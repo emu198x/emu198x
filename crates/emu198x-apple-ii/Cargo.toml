@@ -18,6 +18,9 @@ emu198x-ui = { version = "0.50.0", optional = true }
 emu198x-runtime-apple-ii = "0.2.0"
 serde_json.workspace = true
 
+[dev-dependencies]
+zip = { workspace = true }
+
 [lints]
 workspace = true
 

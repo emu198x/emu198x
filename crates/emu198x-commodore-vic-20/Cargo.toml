@@ -30,6 +30,9 @@ emu198x-runtime-commodore-vic-20 = "0.54.3"
 serde_json = { workspace = true }
 format198x-commodore-c64-d64 = { version = "0.2.0", optional = true }
 
+[dev-dependencies]
+zip = { workspace = true }
+
 # Embeds the application icon in the Windows .exe (no-op elsewhere).
 [build-dependencies]
 emu198x-app-icon = "0.46.0"
