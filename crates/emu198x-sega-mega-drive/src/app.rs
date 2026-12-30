@@ -1,10 +1,12 @@
-//! The Sega Mega Drive / Genesis as a [`MachineApp`]: its flags, runtime
-//! and report fields.
+//! The Sega Mega Drive / Genesis as a [`MachineApp`]: its flags, runtime,
+//! battery save and report fields.
 
 use std::path::{Path, PathBuf};
 
 use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
-use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant, read_media_asset};
+use emu198x_shell::{
+    FirmwareOverrides, HeadlessSession, MediaKind, build_variant, read_media_asset,
+};
 use runtime_sega_mega_drive::cartridge::{header_model, normalise};
 use runtime_sega_mega_drive::{
     InputDevices, MegaDriveRuntime, MegaDriveSessionQueryProvider, Model,
@@ -26,6 +28,49 @@ pub struct MegaDrive {
     pub power_base: bool,
     /// `--input`: what is plugged into the controller ports.
     pub input_devices: InputDevices,
+    /// `--battery-save PATH`, in place of `<cart>.sav`.
+    pub battery_save: Option<PathBuf>,
+    /// `--no-battery-save`: neither load nor write the save file.
+    pub no_battery_save: bool,
+}
+
+/// Where the launched cartridge's battery RAM is kept.
+#[derive(Debug, Default)]
+pub struct BatterySave {
+    path: PathBuf,
+    /// The cartridge the file belongs to. Another can be put in while the
+    /// console runs, and must not overwrite this one's saved games.
+    rom: Vec<u8>,
+}
+
+impl BatterySave {
+    /// Fill the battery RAM from the file, if there is one yet.
+    fn load(&self, runtime: &mut MegaDriveRuntime) -> Result<(), LaunchError> {
+        let path = self.path.display();
+        match std::fs::read(&self.path) {
+            Ok(bytes) => runtime.restore_cartridge_save_image(&bytes).map_err(|err| {
+                LaunchError::Run(format!("failed to restore battery save {path}: {err}"))
+            }),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(err) => Err(LaunchError::Run(format!(
+                "failed to read battery save {path}: {err}"
+            ))),
+        }
+    }
+
+    /// Write the battery RAM to the file if it has changed.
+    pub fn write(&self, runtime: &MegaDriveRuntime) -> Result<(), String> {
+        let Some(image) = runtime.cartridge_save_image() else {
+            return Ok(());
+        };
+        let path = self.path.display();
+        if runtime.machine().map(|machine| machine.rom()) != Some(&self.rom) {
+            eprintln!("battery save not written: {path} belongs to the cartridge first loaded");
+            return Ok(());
+        }
+        std::fs::write(&self.path, image)
+            .map_err(|err| format!("failed to write battery save {path}: {err}"))
+    }
 }
 
 fn parse_input_devices(name: &str) -> Result<InputDevices, LaunchError> {
@@ -48,6 +93,20 @@ impl MegaDrive {
         self.cart
             .as_deref()
             .ok_or_else(|| LaunchError::Run("provide a cartridge with --cart PATH".to_owned()))
+    }
+
+    /// The launched cartridge's save file: the one asked for, else
+    /// `<cart>.sav`.
+    pub fn battery_save(&self) -> Option<BatterySave> {
+        let cart = self.cart.as_deref().filter(|_| !self.no_battery_save)?;
+        let image = read_media(cart, MediaKind::Cartridge, "--cart").ok()?;
+        Some(BatterySave {
+            path: self
+                .battery_save
+                .clone()
+                .unwrap_or_else(|| cart.with_extension("sav")),
+            rom: normalise(image),
+        })
     }
 
     /// Whether the cartridge goes in through the Power Base Converter by
@@ -100,7 +159,10 @@ impl MachineApp for MegaDrive {
     --input DEVICES controllers | team-player (Sega's adapter: four pads
                     in port 2) | team-player-1 (the same in port 1) |
                     4-way-play (Electronic Arts' adapter: four pads)
-                    [default: controllers]";
+                    [default: controllers]
+    --battery-save PATH  load/write the cartridge's battery RAM here
+                    [default: <cart>.sav]
+    --no-battery-save  neither load nor write it";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
     Cmd/Ctrl+Shift+R  emulator hard reset
     Cmd/Ctrl+P      pause / resume
@@ -116,6 +178,8 @@ impl MachineApp for MegaDrive {
             "--cart" => self.cart = Some(args.path(flag)?),
             "--input" => self.input_devices = parse_input_devices(&args.value(flag)?)?,
             "--power-base" => self.power_base = true,
+            "--battery-save" => self.battery_save = Some(args.path(flag)?),
+            "--no-battery-save" => self.no_battery_save = true,
             "--variant" | "--model" => {
                 let id = args.value(flag)?;
                 self.model = Some(Model::from_variant_id(&id).ok_or_else(|| {
@@ -145,6 +209,11 @@ impl MachineApp for MegaDrive {
     }
 
     fn build_runtime(&self) -> Result<MegaDriveRuntime, LaunchError> {
+        if self.no_battery_save && self.battery_save.is_some() {
+            return Err(LaunchError::Run(
+                "--battery-save conflicts with --no-battery-save".to_owned(),
+            ));
+        }
         let cart = read_media(self.cart_path()?, MediaKind::Cartridge, "--cart")?;
         let mut runtime =
             build_variant::<MegaDriveRuntime>(self.model(), &FirmwareOverrides::none())
@@ -154,6 +223,15 @@ impl MachineApp for MegaDrive {
             runtime.insert_master_system_cartridge(cart);
         } else {
             runtime.insert_cartridge(cart);
+        }
+        if runtime.has_battery_backed_ram() {
+            if let Some(save) = self.battery_save() {
+                save.load(&mut runtime)?;
+            }
+        } else if self.battery_save.is_some() {
+            return Err(LaunchError::Run(
+                "loaded cartridge does not have battery-backed RAM".to_owned(),
+            ));
         }
         Ok(runtime)
     }
@@ -175,8 +253,19 @@ impl MachineApp for MegaDrive {
         _slots: &[emu198x_shell::MediaSlot],
         _raw_args: &[String],
     ) -> Result<Vec<(String, emu198x_shell::MediaKind, Vec<u8>)>, LaunchError> {
-        // build_mcp_runtime already loaded the parsed cartridge.
+        // build_mcp_runtime already loaded the parsed cartridge and its save.
         self.startup_media()
+    }
+
+    /// Write the battery save once the script and frames have run.
+    fn after_run(
+        &self,
+        session: &mut HeadlessSession<MegaDriveRuntime, MegaDriveSessionQueryProvider>,
+    ) -> Result<(), LaunchError> {
+        if let Some(save) = self.battery_save() {
+            save.write(session.machine())?;
+        }
+        Ok(())
     }
 
     fn report(&self, runtime: &MegaDriveRuntime, report: &mut Map<String, Value>) {

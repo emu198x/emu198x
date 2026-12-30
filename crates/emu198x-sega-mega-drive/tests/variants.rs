@@ -304,3 +304,79 @@ fn explicit_missing_cartridges_and_unknown_models_fail_in_both_modes() {
             .success()
     );
 }
+
+/// A cartridge with battery RAM whose program adds one to the byte at
+/// `$200001` as it starts.
+fn counting_cartridge() -> Vec<u8> {
+    let mut rom = cartridge(b"JUE");
+    rom[0x1B0..0x1BC].copy_from_slice(&[
+        b'R', b'A', 0xF8, 0x20, 0x00, 0x20, 0x00, 0x01, 0x00, 0x20, 0x3F, 0xFF,
+    ]);
+    // ADDQ.B #1,$200001; BRA.S *
+    rom[0x200..0x208].copy_from_slice(&[0x52, 0x39, 0x00, 0x20, 0x00, 0x01, 0x60, 0xFE]);
+    rom
+}
+
+/// What a game saves in one run is there in the next, in a file beside the
+/// cartridge, and the cartridge itself is never written.
+#[test]
+fn a_games_save_outlives_the_run_in_a_file_beside_the_cartridge() {
+    let fixture = Fixture::new();
+    let rom = counting_cartridge();
+    let cart = fixture.0.join("saves.md");
+    let save = fixture.0.join("saves.sav");
+    std::fs::write(&cart, &rom).expect("cartridge");
+    let run = |extra: &[&str]| {
+        output(
+            fixture
+                .command()
+                .args(["--headless", "--frames", "2"])
+                .args(extra)
+                .arg(&cart),
+        )
+    };
+    run(&["--no-battery-save"]);
+    assert!(!save.exists());
+    // The RAM starts as $FF, so the first run leaves 0 and the second 1.
+    for expected in [0, 1] {
+        run(&[]);
+        let bytes = std::fs::read(&save).expect("save file");
+        assert_eq!((bytes.len(), bytes[0]), (0x2000, expected));
+    }
+    let elsewhere = fixture.0.join("elsewhere.sav");
+    run(&["--battery-save", &elsewhere.display().to_string()]);
+    assert_eq!(std::fs::read(&elsewhere).expect("save file")[0], 0);
+    assert_eq!(std::fs::read(&save).expect("save file")[0], 1);
+    assert_eq!(std::fs::read(&cart).expect("cartridge"), rom);
+}
+
+#[test]
+fn a_save_file_that_cannot_be_used_is_an_error() {
+    let fixture = Fixture::new();
+    let cart = fixture.0.join("saves.md");
+    std::fs::write(&cart, counting_cartridge()).expect("cartridge");
+    let fails = |cart: PathBuf, extra: &[&str]| {
+        let result = fixture
+            .command()
+            .args(["--headless", "--frames", "1"])
+            .args(extra)
+            .arg(cart)
+            .output()
+            .expect("launch");
+        assert!(!result.status.success(), "{extra:?}");
+        String::from_utf8_lossy(&result.stderr).into_owned()
+    };
+    let no_ram = fails(
+        fixture.0.join("game.bin"),
+        &["--battery-save", "missing.sav"],
+    );
+    assert!(
+        no_ram.contains("does not have battery-backed RAM"),
+        "{no_ram}"
+    );
+    let both = ["--battery-save", "missing.sav", "--no-battery-save"];
+    assert!(fails(cart.clone(), &both).contains("conflicts"));
+    std::fs::write(fixture.0.join("saves.sav"), [0; 3]).expect("save file");
+    let short = fails(cart, &[]);
+    assert!(short.contains("length 3 does not match 8192"), "{short}");
+}
