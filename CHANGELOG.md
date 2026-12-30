@@ -4,6 +4,13 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.76.6] - 2026-12-30
+
+
+### Performance
+
+- Run the Spectrum with a third of the processor time, and speed up the BBC Micro and Atari 800XL
+
 ## [0.76.5] - 2026-12-30
 
 
