@@ -549,3 +549,144 @@ fn passing_over_quiet_clocks_notices_an_acknowledged_interrupt() {
     assert!(s.mclk > before, "there were quiet clocks to pass over");
     assert!(!s.vint_seen);
 }
+
+/// `rom` grown to `len` with an external RAM entry in its header: `kind` is
+/// the type byte, whose bits 4 and 3 name the byte lanes.
+fn with_ram_header(mut rom: Vec<u8>, len: usize, kind: u8, start: u32, end: u32) -> Vec<u8> {
+    rom.resize(len, 0x11);
+    rom[0x1B0..0x1B4].copy_from_slice(&[b'R', b'A', kind, 0x20]);
+    rom[0x1B4..0x1B8].copy_from_slice(&start.to_be_bytes());
+    rom[0x1B8..0x1BC].copy_from_slice(&end.to_be_bytes());
+    rom
+}
+
+const ODD_BATTERY_RAM: u8 = 0xF8;
+
+/// A cartridge smaller than 2 MB decodes its save RAM by address alone.
+#[test]
+fn a_game_reads_back_what_it_saved_beyond_the_end_of_a_small_rom() {
+    let mut p = Asm::default();
+    p.move_b(0x5A, 0x20_0001)
+        .move_b(0xA5, 0x20_3FFF)
+        .copy_b(0x20_0001, RAM)
+        .copy_b(0x20_3FFF, RAM + 1)
+        .halt();
+    let rom = with_ram_header(
+        cart(&p, None, &[]),
+        0x8000,
+        ODD_BATTERY_RAM,
+        0x20_0001,
+        0x20_3FFF,
+    );
+    let mut md = MegaDriveState::new(rom, Region::Americas);
+    frames(&mut md, 1);
+    assert_eq!(md.ram()[..2], [0x5A, 0xA5]);
+}
+
+/// A cartridge whose RAM lies over its ROM shows the ROM until the game
+/// switches the RAM in at `$A130F1`, and bit 1 there protects the RAM.
+#[test]
+fn a_game_switches_between_rom_and_save_ram_and_protects_it() {
+    const REGISTER: u32 = 0xA1_30F1;
+    const SAVE: u32 = 0x20_0001;
+    let mut p = Asm::default();
+    p.move_b(0x01, SAVE) // lost: the ROM is showing
+        .copy_b(SAVE, RAM)
+        .move_b(1, REGISTER)
+        .copy_b(SAVE, RAM + 1)
+        .move_b(0x5A, SAVE)
+        .move_b(3, REGISTER)
+        .move_b(0x02, SAVE) // lost: protected
+        .copy_b(SAVE, RAM + 2)
+        .move_w(0, REGISTER - 1)
+        .copy_b(SAVE, RAM + 3)
+        .move_b(1, REGISTER - 1) // the register is on the low byte
+        .copy_b(SAVE, RAM + 4)
+        .move_w(1, REGISTER - 1)
+        .copy_b(SAVE, RAM + 5)
+        .halt();
+    let rom = with_ram_header(
+        cart(&p, None, &[]),
+        0x30_0000,
+        ODD_BATTERY_RAM,
+        0x20_0001,
+        0x20_3FFF,
+    );
+    let mut md = MegaDriveState::new(rom.clone(), Region::Americas);
+    frames(&mut md, 1);
+    assert_eq!(md.ram()[..6], [0x11, 0xFF, 0x5A, 0x11, 0x11, 0x5A]);
+
+    // The reset line gives the addresses back to the ROM and no more.
+    md.reset();
+    assert_eq!(md.peek(SAVE), 0x11);
+    let ram = md.cartridge_ram.as_ref().expect("RAM");
+    assert_eq!((ram.bytes()[0], ram.bytes().len()), (0x5A, 0x2000));
+    assert!(ram.battery() && ram.dirty());
+    assert_eq!(md.rom(), rom, "the ROM is never written");
+}
+
+/// Bytes and words reach only the lanes the RAM is wired to.
+#[test]
+fn save_ram_answers_on_the_byte_lanes_its_header_names() {
+    for (kind, start, end, expected) in [
+        (0xF0, 0x20_0000, 0x20_0FFE, &[0x12, 0x9A][..]),
+        (ODD_BATTERY_RAM, 0x20_0001, 0x20_0FFF, &[0x34, 0xBC]),
+        (0xE0, 0x20_0000, 0x20_0FFF, &[0x12, 0x34, 0x9A, 0xBC]),
+        // Released cartridges carry this one: words, from an odd address.
+        (0xE0, 0x20_0001, 0x20_0FFF, &[0x34, 0xBC]),
+    ] {
+        let mut p = Asm::default();
+        p.move_w(0x1234, 0x20_0000)
+            .move_b(0x9A, 0x20_0002)
+            .move_b(0xBC, 0x20_0003)
+            .halt();
+        let rom = with_ram_header(cart(&p, None, &[]), 0x8000, kind, start, end);
+        let mut md = MegaDriveState::new(rom, Region::Americas);
+        frames(&mut md, 1);
+        let ram = md.cartridge_ram.as_ref().expect("RAM");
+        assert_eq!(ram.bytes()[..expected.len()], *expected, "{kind:02X}");
+        assert_eq!(ram.bytes().len(), 0x400 * expected.len(), "{kind:02X}");
+    }
+}
+
+#[test]
+fn a_header_without_usable_ram_leaves_the_cartridge_as_rom() {
+    for (kind, start, end) in [
+        (0xE8, 0x20_0001, 0x20_0001),    // a serial EEPROM
+        (0xF8, 0x20_0001, 0x20_0001),    // one address is a port, not RAM
+        (0xF8, 0x20_3FFF, 0x20_0001),    // backwards
+        (0xF8, 0xFF_0000, 0xFF_FFFF),    // the console's own RAM
+        (0xF8, 0x2000_0020, 0x100_0020), // nonsense
+    ] {
+        let rom = with_ram_header(cart(&Asm::default(), None, &[]), 0x800, kind, start, end);
+        assert!(CartridgeRam::from_header(&rom).is_none(), "{kind:02X}");
+    }
+    let blank = vec![b' '; 0x800];
+    assert!(CartridgeRam::from_header(&blank).is_none());
+    assert!(CartridgeRam::from_header(b"RA").is_none());
+}
+
+#[test]
+fn the_z80_reaches_save_ram_through_its_window() {
+    // LD HL,$6000; LD B,9; LD A,$40 (bank bits of $200000, low first);
+    // loop: LD (HL),A; RRCA; DJNZ loop; then LD A,$5A; LD ($8001),A;
+    // LD A,0; LD A,($8001); LD ($1000),A; JR $
+    let z80_program = [
+        0x21, 0x00, 0x60, 0x06, 0x09, 0x3E, 0x40, 0x77, 0x0F, 0x10, 0xFC, 0x3E, 0x5A, 0x32, 0x01,
+        0x80, 0x3E, 0x00, 0x3A, 0x01, 0x80, 0x32, 0x00, 0x10, 0x18, 0xFE,
+    ];
+    let rom = with_ram_header(
+        cart(Asm::default().halt(), None, &[]),
+        0x8000,
+        ODD_BATTERY_RAM,
+        0x20_0001,
+        0x20_3FFF,
+    );
+    let mut md = MegaDriveState::new(rom, Region::Americas);
+    md.z80_ram[..z80_program.len()].copy_from_slice(&z80_program);
+    md.z80_reset = false;
+    frames(&mut md, 1);
+    assert_eq!(md.z80_bank << 15, 0x20_0000);
+    assert_eq!(md.z80_ram()[0x1000], 0x5A);
+    assert_eq!(md.cartridge_ram.as_ref().expect("RAM").bytes()[0], 0x5A);
+}

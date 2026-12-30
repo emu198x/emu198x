@@ -1,7 +1,8 @@
 //! Closed dispatch over three fixed physical boards.
 use crate::Model;
 use common_sega_mega_drive::{
-    Adapter, Buttons, Cpu68000, InputDevices, MegaDriveState, Region, Sn76489, Vdp, Z80, io,
+    Adapter, Buttons, CartridgeRam, Cpu68000, InputDevices, MegaDriveState, Region, Sn76489, Vdp,
+    Z80, io,
 };
 /// The concrete board held by the family runtime.
 pub enum MegaDrive {
@@ -174,6 +175,14 @@ impl MegaDrive {
     /// The adapter in the controller ports, if any.
     pub fn adapter(&self) -> Option<&Adapter> {
         dispatch!(self,m=>m.adapter())
+    }
+    /// The cartridge's own RAM, if any.
+    pub fn cartridge_ram(&self) -> Option<&CartridgeRam> {
+        dispatch!(self,m=>m.cartridge_ram())
+    }
+    /// The cartridge's own RAM, if any.
+    pub fn cartridge_ram_mut(&mut self) -> Option<&mut CartridgeRam> {
+        dispatch!(self,m=>m.cartridge_ram_mut())
     }
     /// Delegate to the selected fixed owner.
     pub fn finish_restore(&mut self) {

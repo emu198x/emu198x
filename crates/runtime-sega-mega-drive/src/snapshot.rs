@@ -6,7 +6,8 @@
 //! owning envelope for decode.
 
 use crate::machine::MegaDrive;
-use common_sega_mega_drive::{Adapter, InputDevices, MegaDriveState};
+use common_sega_mega_drive::cartridge_ram::CartridgeRamState;
+use common_sega_mega_drive::{Adapter, CartridgeRam, InputDevices, MegaDriveState};
 use emu198x_shell::{MachineCore, MachineError, MachineTime};
 use serde::{Deserialize, Serialize};
 
@@ -25,6 +26,9 @@ const SNAPSHOT_VERSION: u16 = 4;
 /// It is written only while one is plugged in, so every other save stays
 /// readable by older releases.
 const ADAPTER_VERSION: u16 = 5;
+/// Version 6 is version 4 followed by the adapter, if any, and the
+/// cartridge's own RAM. It is written only for a cartridge that has RAM.
+const CARTRIDGE_RAM_VERSION: u16 = 6;
 /// The last version saved before the 68000's prefetch interrupt latch.
 const BEFORE_PREFETCH_LATCH: u16 = 2;
 /// The last version saved before the 68000's interrupt level history.
@@ -53,8 +57,11 @@ pub(crate) fn encode(runtime: &MegaDriveRuntime) -> Result<Vec<u8>, MachineError
     let adapter = runtime
         .machine()
         .map_or(fresh.as_ref(), |machine| machine.adapter());
+    let cartridge_ram = runtime.machine().and_then(MegaDrive::cartridge_ram);
     let snapshot = MegaDriveSnapshotRefV1 {
-        version: if adapter.is_some() {
+        version: if cartridge_ram.is_some() {
+            CARTRIDGE_RAM_VERSION
+        } else if adapter.is_some() {
             ADAPTER_VERSION
         } else {
             SNAPSHOT_VERSION
@@ -64,7 +71,9 @@ pub(crate) fn encode(runtime: &MegaDriveRuntime) -> Result<Vec<u8>, MachineError
         machine: runtime.machine(),
     };
     let mut bytes = postcard::to_allocvec(&snapshot).map_err(encode_failed)?;
-    if let Some(adapter) = adapter {
+    if let Some(ram) = cartridge_ram {
+        bytes = postcard::to_extend(&(adapter, ram.state()), bytes).map_err(encode_failed)?;
+    } else if let Some(adapter) = adapter {
         bytes = postcard::to_extend(adapter, bytes).map_err(encode_failed)?;
     }
     Ok(bytes)
@@ -84,11 +93,15 @@ pub(crate) fn decode(runtime: &mut MegaDriveRuntime, bytes: &[u8]) -> Result<(),
     })?;
     if !matches!(
         version,
-        BEFORE_PREFETCH_LATCH | BEFORE_INTERRUPT_HISTORY | SNAPSHOT_VERSION | ADAPTER_VERSION
+        BEFORE_PREFETCH_LATCH
+            | BEFORE_INTERRUPT_HISTORY
+            | SNAPSHOT_VERSION
+            | ADAPTER_VERSION
+            | CARTRIDGE_RAM_VERSION
     ) {
         return Err(MachineError::InvalidSnapshot {
             reason: format!(
-                "unsupported snapshot version {version}; expected {BEFORE_PREFETCH_LATCH} to {ADAPTER_VERSION}"
+                "unsupported snapshot version {version}; expected {BEFORE_PREFETCH_LATCH} to {CARTRIDGE_RAM_VERSION}"
             ),
         });
     }
@@ -106,17 +119,21 @@ pub(crate) fn decode(runtime: &mut MegaDriveRuntime, bytes: &[u8]) -> Result<(),
         reason: format!("decode failed: {reason}"),
     })?;
     debug_assert_eq!(snapshot.version, version);
-    let adapter = (version == ADAPTER_VERSION)
-        .then(|| postcard::from_bytes::<Adapter>(rest))
-        .transpose()
-        .map_err(|reason| MachineError::InvalidSnapshot {
-            reason: format!("decode failed: {reason}"),
-        })?;
+    let (adapter, ram_state) = match version {
+        ADAPTER_VERSION => postcard::from_bytes::<Adapter>(rest).map(|a| (Some(a), None)),
+        CARTRIDGE_RAM_VERSION => postcard::from_bytes::<(Option<Adapter>, CartridgeRamState)>(rest)
+            .map(|(adapter, ram)| (adapter, Some(ram))),
+        _ => Ok((None, None)),
+    }
+    .map_err(|reason| MachineError::InvalidSnapshot {
+        reason: format!("decode failed: {reason}"),
+    })?;
     let devices = adapter
         .as_ref()
         .map_or(InputDevices::Controllers, Adapter::devices);
     if let Some(machine) = &mut snapshot.machine {
         machine.adapter = adapter;
+        machine.cartridge_ram = restored_cartridge_ram(runtime, machine, ram_state)?;
     }
     if snapshot.model_id != runtime.model_id() {
         return Err(MachineError::InvalidSnapshot {
@@ -141,16 +158,48 @@ pub(crate) fn decode(runtime: &mut MegaDriveRuntime, bytes: &[u8]) -> Result<(),
     Ok(())
 }
 
+/// The RAM for the cartridge in a restored `machine`, which the runtime does
+/// not hold yet. An older save says nothing of it, so if the same cartridge
+/// is already in, its battery RAM is left as it is.
+fn restored_cartridge_ram(
+    runtime: &MegaDriveRuntime,
+    machine: &MegaDriveState,
+    saved: Option<CartridgeRamState>,
+) -> Result<Option<CartridgeRam>, MachineError> {
+    let mut ram = runtime
+        .machine()
+        .filter(|current| current.rom() == machine.rom())
+        .and_then(MegaDrive::cartridge_ram)
+        .cloned()
+        .or_else(|| {
+            (!machine.master_system_mode())
+                .then(|| CartridgeRam::from_header(machine.rom()))
+                .flatten()
+        });
+    let fits = match (&mut ram, saved) {
+        (Some(ram), Some(saved)) => ram.restore(saved),
+        (Some(ram), None) => {
+            ram.reset();
+            true
+        }
+        (None, saved) => saved.is_none(),
+    };
+    fits.then_some(ram)
+        .ok_or_else(|| MachineError::InvalidSnapshot {
+            reason: "saved RAM does not match the cartridge".to_owned(),
+        })
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{ADAPTER_VERSION, decode};
+    use super::{CARTRIDGE_RAM_VERSION, decode};
     use crate::{Model, blank};
     use emu198x_shell::{MachineCore, MachineError};
 
     #[test]
     fn decode_rejects_future_version_before_payload_decode() {
         let mut runtime = blank(Model::Genesis);
-        let future_version = ADAPTER_VERSION + 1;
+        let future_version = CARTRIDGE_RAM_VERSION + 1;
         let bytes = postcard::to_allocvec(&future_version).expect("future version should encode");
 
         let err = decode(&mut runtime, &bytes).expect_err("future version should reject");
