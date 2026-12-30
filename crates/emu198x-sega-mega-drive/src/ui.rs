@@ -28,7 +28,7 @@ use emu198x_ui::{
 };
 use runtime_sega_mega_drive::{InputDevices, MegaDriveRuntime, Model};
 
-use crate::app::MegaDrive;
+use crate::app::{BatterySave, MegaDrive};
 
 const DEFAULT_SCALE: u32 = 3;
 
@@ -65,12 +65,13 @@ static OTHER_PLAYERS: [PlayerInputMap<'static>; 4] = [
 ];
 
 /// The Mega Drive as a [`UiSystem`] for the shared harness. Switching
-/// models cold-boots with the in-memory cartridge.
+/// models cold-boots with the in-memory cartridge and its battery RAM.
 pub struct MegaDriveSystem {
     model: Model,
     input_devices: InputDevices,
     /// Right Shift, the first pad's Mode, is down.
     mode_held: bool,
+    battery_save: Option<BatterySave>,
 }
 
 impl MegaDriveSystem {
@@ -95,6 +96,7 @@ impl UiApp for MegaDrive {
             model: self.model(),
             input_devices: self.input_devices,
             mode_held: false,
+            battery_save: self.battery_save(),
         }
     }
 }
@@ -214,6 +216,12 @@ impl UiSystem for MegaDriveSystem {
             _ => None,
         }
     }
+
+    fn on_exit(&mut self, runtime: &mut Self::Runtime) -> Result<(), String> {
+        self.battery_save
+            .as_ref()
+            .map_or(Ok(()), |save| save.write(runtime))
+    }
 }
 
 #[cfg(test)]
@@ -258,6 +266,7 @@ mod tests {
             model: Model::Genesis,
             input_devices: InputDevices::Controllers,
             mode_held: false,
+            battery_save: None,
         };
         assert_eq!(
             system
@@ -296,12 +305,50 @@ mod tests {
         assert_eq!(runtime.snapshot().expect("snapshot"), before);
     }
 
+    /// Closing the window writes the save file, unless another cartridge has
+    /// been put in since.
+    #[test]
+    fn closing_the_window_saves_the_launched_cartridges_battery_ram() {
+        let dir = std::env::temp_dir().join(format!("emu198x-md-exit-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("directory");
+        let mut rom = cart();
+        rom[0x1B0..0x1BC].copy_from_slice(&[
+            b'R', b'A', 0xF8, 0x20, 0x00, 0x20, 0x00, 0x01, 0x00, 0x20, 0x3F, 0xFF,
+        ]);
+        let app = MegaDrive {
+            cart: Some(dir.join("game.bin")),
+            ..MegaDrive::default()
+        };
+        std::fs::write(dir.join("game.bin"), &rom).expect("cartridge");
+        let mut system = app.ui_system();
+        let save = dir.join("game.sav");
+
+        let mut runtime = MegaDriveRuntime::new(Model::Genesis, rom.clone());
+        system.on_exit(&mut runtime).expect("exit");
+        assert!(!save.exists(), "nothing was saved");
+
+        let mut poked = |runtime: &mut MegaDriveRuntime, value| {
+            runtime
+                .machine_mut()
+                .expect("machine")
+                .poke(0x20_0001, value);
+            system.on_exit(runtime).expect("exit");
+            std::fs::read(&save).expect("save file")[0]
+        };
+        assert_eq!(poked(&mut runtime, 0x5A), 0x5A);
+        rom[0x3FF] = 1;
+        runtime.insert_cartridge(rom);
+        assert_eq!(poked(&mut runtime, 0x77), 0x5A, "another cartridge");
+        std::fs::remove_dir_all(dir).expect("remove directory");
+    }
+
     #[test]
     fn pad_maps_and_six_button_keys() {
         let system = MegaDriveSystem {
             model: Model::Genesis,
             input_devices: InputDevices::Controllers,
             mode_held: false,
+            battery_save: None,
         };
         assert_eq!(system.map_key(KeyCode::ArrowLeft), Some(HostControl::Left));
         assert_eq!(system.map_key(KeyCode::KeyZ), Some(HostControl::West));
@@ -332,6 +379,7 @@ mod tests {
             model: Model::Genesis,
             input_devices: InputDevices::Controllers,
             mode_held: false,
+            battery_save: None,
         };
         let mut runtime = MegaDriveRuntime::new(Model::Genesis, cart());
         assert_eq!(first_pad(&mut runtime), Device::SixButton);
