@@ -15,6 +15,7 @@ pub mod audio;
 pub mod frame;
 pub mod input;
 pub mod pacing;
+mod rewind;
 
 use std::borrow::Cow;
 
@@ -33,6 +34,7 @@ pub use audio::WebAudioOutput;
 pub use frame::RgbaFrame;
 pub use input::dom_code_to_key_name;
 pub use pacing::Pacer;
+pub use rewind::{RewindProgress, RewindRange};
 
 /// A family runtime driven from a browser page.
 ///
@@ -60,6 +62,8 @@ pub struct WebMachine<R: FamilyRuntime, Q = NoAdditionalQueries> {
     pending_input: Vec<InputEvent>,
     query_provider: Q,
     last_run_result: Option<RunResult>,
+    rewind: Option<rewind::History>,
+    rewind_seek: Option<rewind::Seek>,
 }
 
 impl<R: FamilyRuntime> WebMachine<R> {
@@ -101,6 +105,8 @@ impl<R: FamilyRuntime, Q: SessionQueryProvider<R>> WebMachine<R, Q> {
             pending_input: Vec::new(),
             query_provider,
             last_run_result: None,
+            rewind: None,
+            rewind_seek: None,
         }
     }
 
@@ -114,6 +120,9 @@ impl<R: FamilyRuntime, Q: SessionQueryProvider<R>> WebMachine<R, Q> {
     ///
     /// Returns [`MachineError`] if the machine rejects a run.
     pub fn advance(&mut self, elapsed_ms: f64) -> Result<u32, MachineError> {
+        if self.rewind_seek.is_some() {
+            return Ok(0);
+        }
         let owed = self.pacer.frames_owed(elapsed_ms);
         for _ in 0..owed {
             self.run_one_frame()?;
@@ -129,6 +138,24 @@ impl<R: FamilyRuntime, Q: SessionQueryProvider<R>> WebMachine<R, Q> {
     ///
     /// Returns [`MachineError`] if the machine rejects the run.
     pub fn run_one_frame(&mut self) -> Result<(), MachineError> {
+        self.require_no_rewind_seek()?;
+        self.prepare_rewind_frame();
+        if let Err(error) = self.run_frame() {
+            self.rewind = None;
+            return Err(error);
+        }
+        // Drain after the run so a failed run keeps its input for the caller.
+        if let Some(history) = &mut self.rewind {
+            if !history.push_frame(std::mem::take(&mut self.pending_input)) {
+                self.rewind = None;
+            }
+        } else {
+            self.pending_input.clear();
+        }
+        Ok(())
+    }
+
+    fn run_frame(&mut self) -> Result<(), MachineError> {
         let mut trace = NullTraceSink;
         let mut host = HostIo {
             input_events: &self.pending_input,
@@ -145,10 +172,6 @@ impl<R: FamilyRuntime, Q: SessionQueryProvider<R>> WebMachine<R, Q> {
         };
         self.last_run_result = Some(result);
 
-        // Drained after the run, not before: the events belong to the frame
-        // that just executed, and leaving them queued would replay every
-        // keypress on every subsequent frame.
-        self.pending_input.clear();
         Ok(())
     }
 
@@ -158,6 +181,7 @@ impl<R: FamilyRuntime, Q: SessionQueryProvider<R>> WebMachine<R, Q> {
     /// # Errors
     /// Returns a machine error if input delivery fails.
     pub fn apply_pending_input(&mut self) -> Result<(), MachineError> {
+        self.require_no_rewind_seek()?;
         let mut trace = NullTraceSink;
         let mut host = HostIo {
             input_events: &self.pending_input,
@@ -167,12 +191,19 @@ impl<R: FamilyRuntime, Q: SessionQueryProvider<R>> WebMachine<R, Q> {
         };
         self.runtime.run_until(self.runtime.time(), &mut host)?;
         self.pending_input.clear();
+        // The debugger can now run outside the frame clock. Keep the old
+        // range available, but start a fresh history when frame play resumes.
+        if let Some(history) = &mut self.rewind {
+            history.discontinuous = true;
+        }
         Ok(())
     }
 
     /// Queues an input event for the next frame.
     pub fn queue_input(&mut self, event: InputEvent) {
-        self.pending_input.push(event);
+        if self.rewind_seek.is_none() {
+            self.pending_input.push(event);
+        }
     }
 
     /// Queues a press or release for a DOM `KeyboardEvent.code`.
@@ -201,6 +232,9 @@ impl<R: FamilyRuntime, Q: SessionQueryProvider<R>> WebMachine<R, Q> {
     /// the Spectrum's cursor keys are `CapsShift` plus a digit, and queueing
     /// the bare name `"Up"` would be a dead key.
     pub fn queue_key(&mut self, name: impl Into<Cow<'static, str>>, pressed: bool) -> bool {
+        if self.rewind_seek.is_some() {
+            return false;
+        }
         let name = name.into();
         let Some(mut chord) = self.resolve_key(&name) else {
             return false;
@@ -292,6 +326,7 @@ impl<R: FamilyRuntime, Q: SessionQueryProvider<R>> WebMachine<R, Q> {
                 operation: "load_media_bytes: unknown slot",
             });
         }
+        self.stop_rewind()?;
         let mut media = MediaSet::new();
         media.push(MediaImage::new(slot.to_owned(), kind, bytes).writable(writable));
         self.runtime.load_media(&media)
@@ -312,6 +347,8 @@ impl<R: FamilyRuntime, Q: SessionQueryProvider<R>> WebMachine<R, Q> {
         self.pending_input.clear();
         let _ = self.audio.drain();
         self.last_run_result = None;
+        self.rewind = None;
+        self.rewind_seek = None;
     }
 
     /// Restores runtime state and discards stale host input, sound and pacing.
@@ -328,6 +365,8 @@ impl<R: FamilyRuntime, Q: SessionQueryProvider<R>> WebMachine<R, Q> {
         self.frame_ticks = self.runtime.native_frame_ticks();
         self.frame = RgbaFrame::new();
         self.last_run_result = None;
+        self.rewind = None;
+        self.rewind_seek = None;
         Ok(())
     }
 
