@@ -132,3 +132,119 @@ fn an_adapter_stays_plugged_in_through_a_cartridge_change() {
     assert!(machine.buttons(4).is_some(), "five players");
     assert!(machine.buttons(5).is_none());
 }
+
+/// The test cartridge with 8 KB of battery RAM on odd bytes at `$200001`.
+fn battery_cartridge() -> Vec<u8> {
+    let mut rom = common::cartridge();
+    rom[0x1B0..0x1BC].copy_from_slice(&[
+        b'R', b'A', 0xF8, 0x20, 0x00, 0x20, 0x00, 0x01, 0x00, 0x20, 0x3F, 0xFF,
+    ]);
+    rom
+}
+
+fn save_byte(runtime: &MegaDriveRuntime) -> u8 {
+    runtime.machine().expect("machine").peek(0x20_0001)
+}
+
+fn poke_save(runtime: &mut MegaDriveRuntime, value: u8) {
+    runtime
+        .machine_mut()
+        .expect("machine")
+        .poke(0x20_0001, value);
+}
+
+#[test]
+fn battery_ram_survives_both_resets_and_a_model_switch() {
+    let mut runtime = with_cartridge(MODEL, battery_cartridge());
+    assert!(runtime.has_battery_backed_ram());
+    assert_eq!(runtime.cartridge_save_image(), None, "nothing saved yet");
+    poke_save(&mut runtime, 0x5A);
+    for kind in [ResetKind::Soft, ResetKind::Hard] {
+        runtime.reset(kind);
+        assert_eq!(save_byte(&runtime), 0x5A, "{kind:?}");
+    }
+    let switched = emu198x_shell::build_replacement(
+        &runtime,
+        Model::MegaDriveEurope,
+        &emu198x_shell::FirmwareOverrides::none(),
+    )
+    .expect("switch");
+    let image = switched.cartridge_save_image().expect("still to be saved");
+    assert_eq!((image.len(), image[0]), (0x2000, 0x5A));
+
+    let mut next_day = with_cartridge(MODEL, battery_cartridge());
+    next_day.restore_cartridge_save_image(image).expect("load");
+    assert_eq!(save_byte(&next_day), 0x5A);
+    assert_eq!(next_day.cartridge_save_image(), None, "nothing new to save");
+    assert!(next_day.restore_cartridge_save_image(&image[1..]).is_err());
+    assert!(
+        with_cartridge(MODEL, common::cartridge())
+            .restore_cartridge_save_image(image)
+            .is_err()
+    );
+}
+
+/// RAM without a battery works, but switching the console off empties it.
+#[test]
+fn cartridge_ram_without_a_battery_is_not_kept() {
+    let mut rom = battery_cartridge();
+    rom[0x1B2] = 0xB8;
+    let mut runtime = with_cartridge(MODEL, rom);
+    poke_save(&mut runtime, 0x5A);
+    assert!(!runtime.has_battery_backed_ram());
+    assert_eq!(runtime.cartridge_save_image(), None);
+    runtime.reset(ResetKind::Soft);
+    assert_eq!(save_byte(&runtime), 0x5A);
+    runtime.reset(ResetKind::Hard);
+    assert_eq!(save_byte(&runtime), 0xFF);
+}
+
+#[test]
+fn a_snapshot_carries_cartridge_ram_with_and_without_an_adapter() {
+    for devices in [InputDevices::Controllers, InputDevices::TeamPlayer] {
+        let mut runtime = with_cartridge(MODEL, battery_cartridge());
+        runtime.set_input_devices(devices);
+        poke_save(&mut runtime, 0x5A);
+        run_to(&mut runtime, WARMUP);
+        let snap = runtime.snapshot().expect("snapshot");
+        assert_eq!(snap[0], 6, "older releases must refuse it");
+
+        let mut restored = blank(MODEL);
+        restored.restore(&snap).expect("restore");
+        assert_eq!(save_byte(&restored), 0x5A);
+        assert_eq!(restored.input_devices(), devices);
+        assert_eq!(restored.snapshot().expect("again"), snap);
+
+        poke_save(&mut restored, 0x77);
+        restored.restore(&snap).expect("rewind");
+        assert_eq!(save_byte(&restored), 0x5A);
+        assert!(
+            restored.cartridge_save_image().is_some(),
+            "the save file no longer matches"
+        );
+    }
+}
+
+/// A save state from before cartridge RAM was modelled must not wipe the
+/// player's saved games.
+#[test]
+fn a_snapshot_without_cartridge_ram_leaves_the_battery_ram_alone() {
+    let mut runtime = with_cartridge(MODEL, battery_cartridge());
+    run_to(&mut runtime, WARMUP);
+    // Version 6 for two pads ends with the absent adapter's byte, the RAM's
+    // two-byte length and contents, and its two switches.
+    let mut old = runtime.snapshot().expect("snapshot");
+    old.truncate(old.len() - (1 + 2 + 0x2000 + 2));
+    old[0] = 4;
+
+    poke_save(&mut runtime, 0x5A);
+    runtime.restore(&old).expect("older snapshot");
+    assert_eq!(save_byte(&runtime), 0x5A);
+    assert!(runtime.cartridge_save_image().is_some());
+
+    let mut fresh = blank(MODEL);
+    fresh.restore(&old).expect("older snapshot");
+    assert_eq!(save_byte(&fresh), 0xFF);
+    poke_save(&mut fresh, 0x12);
+    assert_eq!(save_byte(&fresh), 0x12);
+}

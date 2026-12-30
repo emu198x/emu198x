@@ -10,11 +10,12 @@
 //!
 //! | Range | Contents |
 //! |---|---|
-//! | `$000000-$3FFFFF` | Cartridge |
+//! | `$000000-$3FFFFF` | Cartridge ROM, and RAM if it has any: see [`cartridge_ram`] |
 //! | `$A00000-$A0FFFF` | The Z80's space, while the 68000 holds the Z80's bus |
 //! | `$A10000-$A1001F` | Version register and the three I/O ports |
 //! | `$A11100` | Z80 bus request: write 1 to ask, read bit 0 as 0 once granted |
 //! | `$A11200` | Z80 reset: write 0 to hold the Z80 and YM2612 in reset |
+//! | `$A130F1` | Cartridge RAM switch, on cartridges that have one |
 //! | `$C00000-$C0001F` | VDP ports and the PSG, mirrored to `$DFFFFF` |
 //! | `$E00000-$FFFFFF` | 64 KB of work RAM, mirrored |
 //!
@@ -66,11 +67,13 @@
 //!
 //! # Not yet modelled
 //!
-//! Cartridge SRAM, TMSS, the extra wait a Z80 access to the 68000 window
-//! costs both CPUs, and the 68000's own access to the Z80 bus while the Z80
-//! runs, are follow-up work under emu198x/emu198x#2034.
+//! Cartridges that save to a serial EEPROM, TMSS, the extra wait a Z80
+//! access to the 68000 window costs both CPUs, and the 68000's own access to
+//! the Z80 bus while the Z80 runs, are follow-up work under
+//! emu198x/emu198x#2034.
 
 pub mod adapter;
+pub mod cartridge_ram;
 pub mod io;
 pub mod power_base;
 
@@ -88,6 +91,7 @@ use serde::{Deserialize, Serialize};
 
 use adapter::Player;
 pub use adapter::{Adapter, InputDevices};
+pub use cartridge_ram::CartridgeRam;
 pub use io::{Buttons, Device};
 pub use power_base::{PowerBase, is_master_system_image};
 
@@ -167,6 +171,10 @@ pub struct MegaDriveState {
     /// host that saves one keeps it alongside.
     #[serde(skip)]
     pub adapter: Option<Adapter>,
+    /// The cartridge's own RAM, if any. Left out of the serialisation as
+    /// the adapter is.
+    #[serde(skip)]
+    pub cartridge_ram: Option<CartridgeRam>,
 
     rom: Vec<u8>,
     ram: Vec<u8>,
@@ -236,6 +244,7 @@ impl MegaDriveState {
             ],
             region,
             adapter: None,
+            cartridge_ram: CartridgeRam::from_header(&rom),
             rom,
             ram: vec![0; 0x10000],
             z80_ram: vec![0; 0x2000],
@@ -292,12 +301,15 @@ impl MegaDriveState {
     }
 
     /// Press the reset button: the 68000 restarts; the Z80 and YM2612 go back
-    /// into reset; the VDP keeps running.
+    /// into reset; the VDP keeps running and the cartridge's RAM its contents.
     pub fn reset(&mut self) {
         if self.power_base.is_some() {
             // Only the Z80 runs, and the reset line restarts it.
             self.z80 = Z80::new();
             return;
+        }
+        if let Some(ram) = &mut self.cartridge_ram {
+            ram.reset();
         }
         self.reset_68000();
         self.z80_reset = true;
@@ -311,6 +323,15 @@ impl MegaDriveState {
         let a = address as usize & !1;
         let byte = |i: usize| self.rom.get(i).copied().unwrap_or(0xFF);
         u16::from(byte(a)) << 8 | u16::from(byte(a + 1))
+    }
+
+    /// The word at `address` in the cartridge, from whichever of its ROM and
+    /// RAM answers there.
+    fn cartridge_word(&self, address: u32, open_bus: u16) -> u16 {
+        self.cartridge_ram
+            .as_ref()
+            .and_then(|ram| ram.read_word(address, open_bus))
+            .unwrap_or_else(|| self.rom_word(address))
     }
 
     /// One master clock.
@@ -598,7 +619,7 @@ impl MegaDriveState {
             }
         };
         let word = match address {
-            0x00_0000..=0x3F_FFFF => self.rom_word(address),
+            0x00_0000..=0x3F_FFFF => self.cartridge_word(address, open_bus),
             0xA0_0000..=0xA0_FFFF => {
                 if !self.z80_bus_granted() {
                     return Some(if is_word { open_bus } else { open_bus & 0xFF });
@@ -655,6 +676,16 @@ impl MegaDriveState {
             value as u8
         };
         match address {
+            0x00_0000..=0x3F_FFFF => {
+                if let Some(ram) = &mut self.cartridge_ram {
+                    if is_word {
+                        ram.write(address & !1, (value >> 8) as u8);
+                        ram.write(address | 1, value as u8);
+                    } else {
+                        ram.write(address, byte);
+                    }
+                }
+            }
             0xA0_0000..=0xA0_FFFF => {
                 if self.z80_bus_granted() {
                     // A word write stores its high byte.
@@ -682,6 +713,13 @@ impl MegaDriveState {
                     self.z80_reset = reset;
                 }
             }
+            0xA1_30F0..=0xA1_30F1 => {
+                if (address & 1 == 1 || is_word)
+                    && let Some(ram) = &mut self.cartridge_ram
+                {
+                    ram.write_register(value as u8);
+                }
+            }
             0xC0_0000..=0xDF_FFFF => {
                 if address & 0x0700E0 != 0 {
                     return Some(());
@@ -707,14 +745,14 @@ impl MegaDriveState {
         Some(())
     }
 
-    /// A VDP DMA source read: ROM or RAM, without side effects.
+    /// A VDP DMA source read: the cartridge or work RAM, without side effects.
     fn read_dma_source(&self, address: u32) -> u16 {
         let address = address & 0x00FF_FFFE;
         if address >= 0xE0_0000 {
             let a = (address & 0xFFFE) as usize;
             u16::from(self.ram[a]) << 8 | u16::from(self.ram[a + 1])
         } else if address < 0x40_0000 {
-            self.rom_word(address)
+            self.cartridge_word(address, 0xFFFF)
         } else {
             0xFFFF
         }
@@ -924,6 +962,8 @@ impl MegaDriveState {
                 let target = (self.z80_bank << 15) | u32::from(address & 0x7FFF);
                 if target >= 0xE0_0000 {
                     self.ram[(target & 0xFFFF) as usize] = value;
+                } else if let Some(ram) = &mut self.cartridge_ram {
+                    ram.write(target, value);
                 }
             }
             _ => {}
@@ -951,18 +991,25 @@ impl MegaDriveState {
     pub fn peek(&self, address: u32) -> u8 {
         let address = address & 0x00FF_FFFF;
         match address {
-            0x00_0000..=0x3F_FFFF => self.rom.get(address as usize).copied().unwrap_or(0xFF),
+            0x00_0000..=0x3F_FFFF => {
+                self.cartridge_word(address, 0xFFFF).to_be_bytes()[(address & 1) as usize]
+            }
             0xA0_0000..=0xA0_3FFF => self.z80_ram[(address & 0x1FFF) as usize],
             0xE0_0000..=0xFF_FFFF => self.ram[(address & 0xFFFF) as usize],
             _ => 0xFF,
         }
     }
 
-    /// Write `value` into Z80 sound RAM or work RAM at `address`. The
-    /// cartridge and the chips' ports are left alone.
+    /// Write `value` into cartridge RAM, Z80 sound RAM or work RAM at
+    /// `address`. The cartridge's ROM and the chips' ports are left alone.
     pub fn poke(&mut self, address: u32, value: u8) {
         let address = address & 0x00FF_FFFF;
         match address {
+            0x00_0000..=0x3F_FFFF => {
+                if let Some(ram) = &mut self.cartridge_ram {
+                    ram.poke(address, value);
+                }
+            }
             0xA0_0000..=0xA0_3FFF => self.z80_ram[(address & 0x1FFF) as usize] = value,
             0xE0_0000..=0xFF_FFFF => self.ram[(address & 0xFFFF) as usize] = value,
             _ => {}

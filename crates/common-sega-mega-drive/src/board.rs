@@ -165,6 +165,14 @@ impl<B: MegaDriveBoard> MegaDriveCore<B> {
     pub fn adapter(&self) -> Option<&Adapter> {
         self.state.adapter.as_ref()
     }
+    /// The cartridge's own RAM, if any.
+    pub fn cartridge_ram(&self) -> Option<&CartridgeRam> {
+        self.state.cartridge_ram.as_ref()
+    }
+    /// The cartridge's own RAM, if any.
+    pub fn cartridge_ram_mut(&mut self) -> Option<&mut CartridgeRam> {
+        self.state.cartridge_ram.as_mut()
+    }
     /// Delegate to the original common engine.
     pub fn finish_restore(&mut self) {
         self.state.finish_restore()
