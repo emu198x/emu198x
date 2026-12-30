@@ -4,6 +4,13 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.76.3] - 2026-12-30
+
+
+### Performance
+
+- Run six more machines with 21-42% less processor time
+
 ## [0.76.2] - 2026-12-29
 
 
