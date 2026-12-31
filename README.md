@@ -97,6 +97,7 @@ can't load a save from a newer save version.
 | SG-1000 | 7 | 6, and 5 for the NTSC models |
 | Sord M5 | 7 | 5 and 6 |
 | Commodore PET | 7 | none: saves from v0.78.0 and earlier no longer load |
+| Tatung Einstein | 9 | 7 and 8 |
 
 Portable Spectrum snapshots (`.sna`, `.z80` and `.szx`) and Microdrive cartridge
 files aren't affected.

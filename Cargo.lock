@@ -2811,15 +2811,16 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-tatung-einstein"
-version = "0.49.2"
+version = "0.49.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "abdf22826274a348fa43d2dda940f539213029637191674820dd774a2c6fb360"
+checksum = "a4e7879b98ae2873af91cf1b8569ccfc6ed54a21cc4d91eaf26d8a98a6ea647d"
 dependencies = [
  "emu198x-gi-ay-3-8910",
  "emu198x-ti-tms9918",
  "emu198x-western-digital-wd1770",
  "emu198x-z80-cadence",
  "emu198x-zilog-z80",
+ "emu198x-zilog-z80-ctc",
  "format198x-amstrad-cpc-dsk",
  "serde",
  "serde-big-array",
@@ -3947,9 +3948,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-tatung-einstein"
-version = "0.49.2"
+version = "0.49.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0fb663fc381d34055781642ce908295ca6c695a3c4cc23589b6ef7a67ab8211f"
+checksum = "828683e00af0d5a64aec66498b04f2f27bf9ac95f9cdc9a8f2243c9b330727e8"
 dependencies = [
  "emu198x-machine-tatung-einstein",
  "emu198x-shell",
@@ -4343,9 +4344,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-western-digital-wd1770"
-version = "0.1.9"
+version = "0.1.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c5f1d5aa373ad5dab8b2c2810bc90883c7ffdae6f19566feeffac09469362d58"
+checksum = "4c5c3f33f4650f3b903e056f3c5877add1fc2aad1d9cfc8c4b0357d1a8eb25cf"
 dependencies = [
  "serde",
 ]
@@ -4541,9 +4542,9 @@ dependencies = [
 
 [[package]]
 name = "format198x-amstrad-cpc-dsk"
-version = "0.1.6"
+version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3d7b20be402d40eeeee429cb31adc19572ee66cd6ed0335f460704376917da73"
+checksum = "ebd40bf5beaa6e1359ca281e80731bc1e6de0c3d9fff491fc133980c371bf6de"
 
 [[package]]
 name = "format198x-apple-ii-woz"
