@@ -31,9 +31,7 @@
 use std::borrow::Cow;
 use std::time::Duration;
 
-use emu198x_runtime_commodore_c64::{
-    AsC64Runtime, C64Runtime, C64RuntimeKind, C64Variant, DriveKind,
-};
+use emu198x_runtime_commodore_c64::{AsC64Runtime, C64RuntimeKind, C64Variant, DriveKind};
 use emu198x_shell::launch::{LaunchError, MachineApp};
 use emu198x_shell::{FirmwareOverrides, MachineError, build_variant};
 use emu198x_ui::launch::UiApp;
@@ -339,8 +337,7 @@ impl UiSystem for C64System {
         let disk = slot
             .strip_prefix("drive-")
             .and_then(|device| device.parse().ok())
-            .zip(runtime.as_c64())
-            .and_then(|(device, c64)| c64.flush_drive_image(device))
+            .and_then(|device| runtime.flush_drive_image(device))
             .ok_or_else(|| "There is no disk in the drive to export.".to_owned())?;
         let extension = disk_extension(&disk);
         Ok((disk, extension))
@@ -398,12 +395,9 @@ impl UiSystem for C64System {
     }
 
     fn drive_ports(&self, runtime: &Self::Runtime) -> Vec<DrivePortInfo> {
-        // The C64 IEC bus carries devices 8–11; each can hold a 1541, 1571, or
-        // 1581 (or be empty). Availability follows the loaded DOS ROMs. The
-        // C128 models no drives yet, so it has no Drives menu.
-        let Some(runtime) = runtime.as_c64() else {
-            return Vec::new();
-        };
+        // The IEC bus carries devices 8–11 on a C64 and a C128; each can hold a
+        // 1541, 1571, or 1581 (or be empty). Availability follows the loaded
+        // DOS ROMs.
         (8u8..=11)
             .map(|device| DrivePortInfo {
                 device,
@@ -432,12 +426,7 @@ impl UiSystem for C64System {
         let kind = drive_kind_for_id(kind_id).ok_or(MachineError::UnsupportedOperation {
             operation: "unknown drive model",
         })?;
-        runtime
-            .as_c64_mut()
-            .ok_or(MachineError::UnsupportedOperation {
-                operation: "the C128 has no drives yet",
-            })?
-            .set_port_drive(device, kind)
+        runtime.set_port_drive(device, kind)
     }
 }
 
@@ -476,7 +465,7 @@ fn drive_kind_for_id(id: &str) -> Option<Option<DriveKind>> {
 }
 
 /// A Drives menu option for `kind`, disabled when its DOS ROM was not loaded.
-fn drive_option(runtime: &C64Runtime, kind: DriveKind, id: &'static str) -> DriveOption {
+fn drive_option(runtime: &C64RuntimeKind, kind: DriveKind, id: &'static str) -> DriveOption {
     DriveOption {
         id: Cow::Borrowed(id),
         label: Cow::Borrowed(id),
@@ -702,7 +691,7 @@ mod tests {
     }
 
     #[test]
-    fn a_c128_shows_either_screen_and_has_no_drives() {
+    fn a_c128_shows_either_screen_and_has_the_drives_menu() {
         let mut system = C64System {
             model: C128Model::C128Pal.into(),
             keyboard_joystick: false,
@@ -716,8 +705,12 @@ mod tests {
         assert_eq!(system.framebuffer_size(&runtime), (704, 270));
         assert!(system.handle_key(&mut runtime, KeyCode::PageDown, true));
         assert_eq!(system.framebuffer_size(&runtime), vic);
-        assert!(system.drive_ports(&runtime).is_empty());
-        assert!(system.set_port_drive(&mut runtime, 8, "none").is_err());
+        assert_eq!(system.drive_ports(&runtime).len(), 4);
+        assert!(system.set_port_drive(&mut runtime, 8, "none").is_ok());
+        assert!(matches!(
+            system.set_port_drive(&mut runtime, 8, "1571"),
+            Err(MachineError::MissingFirmware { .. })
+        ));
         assert!(!system.tape_playing(&runtime));
         assert_eq!(map_c64_keys(KeyCode::End), Some(&["40/80"][..]));
     }

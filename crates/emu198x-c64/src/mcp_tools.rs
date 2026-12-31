@@ -1,5 +1,5 @@
-//! C64-family MCP tools: `save_disk`, `save_disk9`, `save_tape` and
-//! `set_port_drive` for the C64's drives and datasette, and `set_screen` for
+//! C64-family MCP tools: `save_disk`, `save_disk9` and `set_port_drive` for
+//! the disk drives, `save_tape` for the C64's datasette, and `set_screen` for
 //! the C128's 40- and 80-column screens. A tool for hardware the running
 //! machine lacks says so rather than doing nothing.
 //!
@@ -63,8 +63,7 @@ fn port_map(session: &C64Session) -> Value {
     for device in IEC_DEVICES {
         let label = session
             .machine()
-            .as_c64()
-            .and_then(|c64| c64.port_drive_kind(device))
+            .port_drive_kind(device)
             .map(drive_kind_label);
         map.insert(device.to_string(), json!(label));
     }
@@ -107,14 +106,12 @@ impl Tool<C64Session> for SaveDiskTool {
 
     fn call(&self, arguments: Value, session: &mut C64Session) -> Result<ToolResponse, ToolError> {
         let path = required_str(&arguments, "path")?;
-        let bytes = c64(session, "save_disk")?
-            .flush_drive8_image()
-            .ok_or_else(|| {
-                ToolError::Execution(
-                    "save_disk: no writable disk mounted in drive 8 (mount with writable=true)"
-                        .to_owned(),
-                )
-            })?;
+        let bytes = session.machine().flush_drive_image(8).ok_or_else(|| {
+            ToolError::Execution(
+                "save_disk: no writable disk mounted in drive 8 (mount with writable=true)"
+                    .to_owned(),
+            )
+        })?;
         let format = disk_image_format(&bytes);
         reject_disk_extension_mismatch("save_disk", path, format)?;
         let len = bytes.len();
@@ -182,8 +179,10 @@ impl Tool<C64Session> for SaveDisk9Tool {
 
     fn call(&self, arguments: Value, session: &mut C64Session) -> Result<ToolResponse, ToolError> {
         let path = required_str(&arguments, "path")?;
-        let bytes = c64(session, "save_disk9")?
-            .flush_drive_1581_image()
+        let machine = session.machine();
+        let bytes = (machine.port_drive_kind(9) == Some(DriveKind::C1581))
+            .then(|| machine.flush_drive_image(9))
+            .flatten()
             .ok_or_else(|| {
                 ToolError::Execution(
                     "save_disk9: no writable 1581 disk on device 9 (mount with writable=true)"
@@ -242,7 +241,7 @@ impl Tool<C64Session> for SaveTapeTool {
 }
 
 /// `set_port_drive` — choose the disk-drive model on an IEC device (8–11), or
-/// empty the port. The C64 serial bus carries devices 8–11 and each port can
+/// empty the port. The serial bus carries devices 8–11 and each port can
 /// hold a 1541, 1571, or 1581; this is the live per-port selector. The chosen
 /// model's DOS ROM must have been supplied at startup.
 struct SetPortDriveTool;
@@ -281,10 +280,6 @@ impl Tool<C64Session> for SetPortDriveTool {
 
         session
             .machine_mut()
-            .as_c64_mut()
-            .ok_or_else(|| {
-                ToolError::Execution("set_port_drive: the C128 has no drives yet".to_owned())
-            })?
             .set_port_drive(device, kind)
             .map_err(|err| ToolError::Execution(format!("set_port_drive: {err}")))?;
 
@@ -361,13 +356,15 @@ pub fn register_c64_tools(registry: &mut ToolRegistry<C64Session>) {
 
 #[cfg(test)]
 mod tests {
-    use super::{SetPortDriveTool, SetScreenTool, register_c64_tools};
+    use super::{SaveDiskTool, SaveTapeTool, SetPortDriveTool, SetScreenTool, register_c64_tools};
     use emu198x_runtime_commodore_c64::{
         C64Runtime, C64RuntimeKind, C64SessionQueryProvider, C128Model, Model,
     };
-    use emu198x_shell::HeadlessSession;
     use emu198x_shell::mcp::{JsonRpcId, JsonRpcRequest, Server, ServerInfo, Tool, ToolContent};
     use emu198x_shell::mcp_tools::register_tools_for;
+    use emu198x_shell::{
+        FamilyRuntime, FirmwareImage, FirmwareSet, HeadlessSession, MediaImage, MediaKind, MediaSet,
+    };
     use serde_json::{Value, json};
 
     type C64Session = HeadlessSession<C64RuntimeKind, C64SessionQueryProvider>;
@@ -553,9 +550,50 @@ mod tests {
         let runtime = C64RuntimeKind::blank(C128Model::C128Pal.into());
         let mut session =
             HeadlessSession::new_with_query_provider(runtime, 1, C64SessionQueryProvider);
-        let err = SetPortDriveTool
-            .call(json!({"device": 8, "kind": "none"}), &mut session)
-            .expect_err("no drives");
+        let err = SaveTapeTool
+            .call(json!({"path": "unused.tap"}), &mut session)
+            .expect_err("no datasette");
         assert!(format!("{err:?}").contains("C128"), "{err:?}");
+    }
+
+    #[test]
+    fn the_drive_tools_work_on_a_c128() {
+        let images = [
+            ("commodore-c128-kernal-rom", vec![0; 0x4000]),
+            ("commodore-c128-basic-lo-rom", vec![0; 0x4000]),
+            ("commodore-c128-basic-hi-rom", vec![0; 0x4000]),
+            ("commodore-c128-character-rom", vec![0; 0x2000]),
+            ("commodore-1541-dos-rom", vec![0xEA; 0x4000]),
+        ];
+        let mut firmware = FirmwareSet::new();
+        for (id, bytes) in &images {
+            firmware.push(FirmwareImage::new(*id, bytes));
+        }
+        let runtime = C64RuntimeKind::from_firmware(C128Model::C128Pal.into(), &firmware)
+            .expect("made-up ROMs");
+        let mut session =
+            HeadlessSession::new_with_query_provider(runtime, 1, C64SessionQueryProvider);
+        let resp = SetPortDriveTool
+            .call(json!({"device": 10, "kind": "1541"}), &mut session)
+            .expect("a second 1541");
+        assert_eq!(response_json(&resp)["ports"]["8"], "1541");
+        assert_eq!(response_json(&resp)["ports"]["10"], "1541");
+
+        let path = std::env::temp_dir().join(format!("c128-disk-{}.d64", std::process::id()));
+        let arguments = json!({"path": path});
+        assert!(
+            SaveDiskTool.call(arguments.clone(), &mut session).is_err(),
+            "no disk yet"
+        );
+        let disk = vec![0; 174_848];
+        let mut media = MediaSet::new();
+        media.push(MediaImage::new("drive-8", MediaKind::Disk, &disk).writable(true));
+        session.load_media(&media).expect("insert");
+        SaveDiskTool
+            .call(arguments, &mut session)
+            .expect("the disk is written");
+        let saved = std::fs::read(&path).expect("the file");
+        std::fs::remove_file(&path).expect("tidy up");
+        assert_eq!(saved.len(), disk.len());
     }
 }

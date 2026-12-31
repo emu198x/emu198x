@@ -181,7 +181,8 @@ impl MachineApp for C64 {
                          A C128 reads VICE's C128 ROMs (kernal-318020-05.bin,
                          basiclo-318018-04.bin, basichi-318019-04.bin,
                          chargen-390059-01.bin) there, from a c128/ inside it,
-                         or from a commodore-c128/ next to it
+                         or from a commodore-c128/ next to it, and the same
+                         drives' DOS ROMs as a C64
     --kernal PATH        override KERNAL ROM path
     --basic PATH         override BASIC ROM path (C64 only)
     --chargen PATH       override character ROM path
@@ -195,6 +196,7 @@ impl MachineApp for C64 {
     --disk PATH          insert one D64 image into drive-8 at startup
     --tape PATH          insert one TAP image into datasette slot at startup
     --autoload-disk      wait for READY. and type LOAD\"*\",8,1 for drive-8
+                         (C64 only; a C128 starts a boot disk by itself)
     --autoload-run       after --autoload-disk loads, wait for it and type RUN
     --autoload-tape      wait for READY., press SHIFT+RUN/STOP, and start tape-1
     --start-tape         start the inserted tape immediately at startup
@@ -433,6 +435,13 @@ impl MachineApp for C64 {
 impl C64 {
     /// The media flags that contradict each other in every mode.
     pub(crate) fn check_media_flags(&self) -> Result<(), LaunchError> {
+        if self.model.is_c128() && self.autoload_disk {
+            return Err(LaunchError::Run(
+                "--autoload-disk types a C64 command; on a C128, use --disk and then type \
+                 DLOAD and RUN, or insert a disk that starts by itself"
+                    .to_owned(),
+            ));
+        }
         if self.autoload_disk && self.autoload_tape {
             return Err(LaunchError::Run(
                 "--autoload-disk conflicts with --autoload-tape".to_owned(),
@@ -1111,6 +1120,15 @@ mod tests {
             .map(|_| ())
             .expect_err("no --basic");
         assert!(err.to_string().contains("--basic"), "{err}");
+    }
+
+    #[test]
+    fn a_c128_takes_a_disk_but_not_the_c64s_autoload() {
+        let (mut app, _, _) = parsed(&["--model", "c128-pal", "--disk", "game.d64"]);
+        app.check_media_flags().expect("--disk is for both");
+        app.autoload_disk = true;
+        let err = app.check_media_flags().expect_err("LOAD\"*\",8,1");
+        assert!(err.to_string().contains("DLOAD"), "{err}");
     }
 
     #[test]
