@@ -172,7 +172,7 @@ impl Cpu68000 {
                 self.regs.sr = val as u16 & self.sr_write_mask();
             }
             let clocks = if self.mc68000_timing() { 4 } else { 8 };
-            self.micro_ops.push(MicroOp::Internal(clocks));
+            self.push_execution_clocks(clocks);
             return;
         }
 
