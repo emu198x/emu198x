@@ -4,6 +4,22 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.79.0] - 2026-12-31
+
+
+### Added
+
+- *(nes)* Offer the Arkanoid controller with --input paddle
+- *(spectrum)* Start with an Interface 2 ROM cartridge
+- *(spectrum)* Let the Pentagon and Scorpion save to disk
+- **Breaking** — *(commodore-pet)* Load and save PET programs on tape. PET saved states from earlier versions no longer load.
+
+
+### Fixed
+
+- *(aquarius)* Show mid-screen colour and character changes in the same frame
+- Show whole super-hires screens on the A500+ and A600
+
 ## [0.78.0] - 2026-12-31
 
 
