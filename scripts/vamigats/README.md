@@ -50,6 +50,11 @@ change that "gains" them breaks them:
   `spralign` and `diwclip1`. The A500+ pairs its colour registers in
   super-hires and hides sprites 4 to 7. The reference images show neither.
 
+`Memory/Ram/uninit` fails because of the stand-in model. Its photos show an
+A500, whose empty Fast RAM space reads as the program's own prefetch. An A2000
+is a different machine there, so the stand-in still reads $FFFF. Both scripts
+match with `--ecs-model a500-a501`.
+
 Before citing a gain, or a smaller difference, as evidence, open the script's
 `*_A500_*.JPG` and check that it shows what the new output shows.
 
