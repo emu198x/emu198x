@@ -1,7 +1,7 @@
 //! Interactive UI mode — the default when no automation flag is present.
 //!
 //! The Atari 7800's first native window, on the shared `emu198x-ui` harness:
-//! wgpu video with `raw`/`lcd`/`crt` filters, framed TIA audio, and
+//! wgpu video with `raw`/`lcd`/`crt` filters, framed TIA and cartridge audio, and
 //! keyboard/gamepad input. The 7800 pad is a digital joystick + two fire
 //! buttons — the harness's console path ([`UiSystem::map_key`] +
 //! [`UiSystem::button_map`]) — plus the three console switches (Reset / Select
