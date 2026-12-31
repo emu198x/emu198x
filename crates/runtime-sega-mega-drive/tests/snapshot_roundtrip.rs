@@ -103,7 +103,7 @@ fn an_adapter_is_saved_only_while_it_is_plugged_in() {
         buttons.c = true;
         machine.set_buttons(3, buttons);
         let snap = runtime.snapshot().expect("with an adapter");
-        assert_eq!(snap[0], 5, "older releases must refuse it");
+        assert_eq!(snap[0], 8, "older releases must refuse it");
 
         let mut restored = blank(MODEL);
         restored.restore(&snap).expect("restore");
@@ -112,6 +112,10 @@ fn an_adapter_is_saved_only_while_it_is_plugged_in() {
             restored.machine().expect("machine").buttons(3),
             Some(buttons)
         );
+        assert_eq!(restored.snapshot().expect("again"), snap);
+        let mut version_5 = snap.clone();
+        version_5[0] = 5;
+        restored.restore(&version_5).expect("version-5 restore");
         assert_eq!(restored.snapshot().expect("again"), snap);
 
         restored.restore(&plain).expect("restore two pads");
@@ -207,12 +211,16 @@ fn a_snapshot_carries_cartridge_ram_with_and_without_an_adapter() {
         poke_save(&mut runtime, 0x5A);
         run_to(&mut runtime, WARMUP);
         let snap = runtime.snapshot().expect("snapshot");
-        assert_eq!(snap[0], 6, "older releases must refuse it");
+        assert_eq!(snap[0], 9, "older releases must refuse it");
 
         let mut restored = blank(MODEL);
         restored.restore(&snap).expect("restore");
         assert_eq!(save_byte(&restored), 0x5A);
         assert_eq!(restored.input_devices(), devices);
+        assert_eq!(restored.snapshot().expect("again"), snap);
+        let mut version_6 = snap.clone();
+        version_6[0] = 6;
+        restored.restore(&version_6).expect("version-6 restore");
         assert_eq!(restored.snapshot().expect("again"), snap);
 
         poke_save(&mut restored, 0x77);
@@ -231,7 +239,7 @@ fn a_snapshot_carries_cartridge_ram_with_and_without_an_adapter() {
 fn a_snapshot_without_cartridge_ram_leaves_the_battery_ram_alone() {
     let mut runtime = with_cartridge(MODEL, battery_cartridge());
     run_to(&mut runtime, WARMUP);
-    // Version 6 for two pads ends with the absent adapter's byte, the RAM's
+    // Version 9 for two pads ends with the absent adapter's byte, the RAM's
     // two-byte length and contents, and its two switches.
     let mut old = runtime.snapshot().expect("snapshot");
     old.truncate(old.len() - (1 + 2 + 0x2000 + 2));

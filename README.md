@@ -89,6 +89,13 @@ can't load a save from a newer save version.
 | Pentagon 128 and Scorpion ZS 256 | 28 | 19 and 21 |
 | Atari 7800 | 8 | 7 |
 | Commodore 64 | 28 | 25, 26 and 27 |
+| BBC Micro | 14 | 10 to 13 |
+| ColecoVision | 7 | 5 and 6 |
+| Master System and Game Gear | 12 | 10 and 11 |
+| Mega Drive | 7, or 8 with an adapter plugged in and 9 with cartridge RAM | 2 to 6 |
+| Memotech MTX | 9 | 5 to 8 |
+| SG-1000 | 7 | 6, and 5 for the NTSC models |
+| Sord M5 | 7 | 5 and 6 |
 | Commodore PET | 7 | none: saves from v0.78.0 and earlier no longer load |
 
 Portable Spectrum snapshots (`.sna`, `.z80` and `.szx`) and Microdrive cartridge
