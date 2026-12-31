@@ -86,6 +86,7 @@ can't load a save from a newer save version.
 |---|---|---|
 | Spectrum 16K, 48K, 128K and +2 | 27 | 26, from after v0.72.0 |
 | Pentagon 128 and Scorpion ZS 256 | 28 | 19 and 21 |
+| Atari 7800 | 8 | 7 |
 | Commodore PET | 7 | none: saves from v0.78.0 and earlier no longer load |
 
 Portable Spectrum snapshots (`.sna`, `.z80` and `.szx`) and Microdrive cartridge
