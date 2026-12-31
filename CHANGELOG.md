@@ -4,6 +4,23 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.80.0] - 2026-12-31
+
+
+### Added
+
+- *(nes)* Start PAL cartridges on a PAL console
+- *(nes)* Play Dendy games on a Dendy
+- *(amiga)* Fit several memory boards in an A2000
+
+
+### Fixed
+
+- *(atari-7800)* Play the sound chip in a cartridge
+- *(amiga)* Read an A500's empty expansion memory as the real one does
+- *(c64)* Time RAM expansion transfers and paddles as a real C64 does
+- *(spectrum)* Make +3 disk loaders wait for the disk to turn
+
 ## [0.79.0] - 2026-12-31
 
 
