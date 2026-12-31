@@ -160,6 +160,8 @@ pub struct SpectrumSystem {
     /// `--kempston-mouse`: capture the host mouse for machines that host a
     /// Kempston mouse.
     kempston_mouse: bool,
+    /// `--turbo-tape`: start with the tape fast-forwarding.
+    turbo_tape: bool,
 }
 
 impl UiApp for Spectrum {
@@ -174,6 +176,7 @@ impl UiApp for Spectrum {
                 .boot()
                 .map_or(Model::SpectrumIssue3Ram48kPal, |(model, _)| model),
             kempston_mouse: self.kempston_mouse,
+            turbo_tape: self.turbo_tape,
         }
     }
 }
@@ -287,6 +290,10 @@ impl UiSystem for SpectrumSystem {
     /// The recording is kept apart from the tape in the deck.
     fn keeps_media(&self, slot: &str, _event: MediaEvent) -> bool {
         slot == "tape-1"
+    }
+
+    fn starts_fast_forwarding_tape(&self) -> bool {
+        self.turbo_tape
     }
 
     fn tape_playing(&self, runtime: &Self::Runtime) -> bool {
@@ -405,6 +412,7 @@ mod tests {
         let mut system = SpectrumSystem {
             current: Model::SpectrumIssue3Ram48kPal,
             kempston_mouse: false,
+            turbo_tape: false,
         };
         assert_eq!(system.mouse_device(), None);
         system.kempston_mouse = true;
@@ -414,10 +422,22 @@ mod tests {
     }
 
     #[test]
+    fn turbo_tape_starts_the_window_fast_forwarding() {
+        for turbo_tape in [false, true] {
+            let app = Spectrum {
+                turbo_tape,
+                ..Spectrum::default()
+            };
+            assert_eq!(app.ui_system().starts_fast_forwarding_tape(), turbo_tape);
+        }
+    }
+
+    #[test]
     fn a_kempston_count_is_one_framebuffer_pixel() {
         let system = SpectrumSystem {
             current: Model::SpectrumIssue3Ram48kPal,
             kempston_mouse: true,
+            turbo_tape: false,
         };
         let runtime = SpectrumRuntimeKind::Issue3Ram48k(Box::new(
             emu198x_runtime_sinclair_zx_spectrum::SpectrumIssue3Ram48kRuntime::blank(),
@@ -431,6 +451,7 @@ mod tests {
         let system = SpectrumSystem {
             current: Model::SpectrumIssue3Ram48kPal,
             kempston_mouse: false,
+            turbo_tape: false,
         };
         let runtime = Spectrum::default().build_runtime().expect("configured ROM");
         assert!(system.host_character_keys(&runtime, '€').is_none());
@@ -502,6 +523,7 @@ mod tests {
         let system = SpectrumSystem {
             current: Model::SpectrumIssue3Ram48kPal,
             kempston_mouse: false,
+            turbo_tape: false,
         };
         let runtime = Spectrum::default().build_runtime().expect("configured ROM");
         let ticks = u64::from(runtime.frame_halfcycles());
@@ -549,6 +571,7 @@ mod tests {
         let system = SpectrumSystem {
             current: Model::SpectrumIssue3Ram48kPal,
             kempston_mouse: false,
+            turbo_tape: false,
         };
         let keyword = system
             .host_keyword_modifier()
@@ -616,6 +639,7 @@ mod tests {
         let system = SpectrumSystem {
             current: Model::SpectrumIssue3Ram48kPal,
             kempston_mouse: false,
+            turbo_tape: false,
         };
         let runtime = Spectrum::default().build_runtime().expect("configured ROM");
         let ticks = u64::from(runtime.frame_halfcycles());
@@ -671,6 +695,7 @@ mod tests {
         let system = SpectrumSystem {
             current: Model::SpectrumIssue3Ram48kPal,
             kempston_mouse: false,
+            turbo_tape: false,
         };
         let app = Spectrum::default();
         let runtime = app.build_runtime().expect("configured 48K ROM");

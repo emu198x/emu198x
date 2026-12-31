@@ -192,6 +192,8 @@ pub struct C64System {
     keyboard_joystick: bool,
     /// A user-port adapter is plugged in.
     four_joysticks: bool,
+    /// `--turbo-tape`: start with the tape fast-forwarding.
+    turbo_tape: bool,
 }
 
 impl UiSystem for C64System {
@@ -286,6 +288,10 @@ impl UiSystem for C64System {
             return true;
         }
         false
+    }
+
+    fn starts_fast_forwarding_tape(&self) -> bool {
+        self.turbo_tape
     }
 
     fn tape_playing(&self, runtime: &Self::Runtime) -> bool {
@@ -488,6 +494,7 @@ impl UiApp for C64 {
             model: self.model,
             keyboard_joystick: false,
             four_joysticks: self.user_port_joysticks.is_some(),
+            turbo_tape: self.turbo_tape,
         }
     }
 
@@ -568,6 +575,7 @@ mod tests {
             model: Model::C64cNtsc.into(),
             keyboard_joystick: false,
             four_joysticks: false,
+            turbo_tape: false,
         };
         let ids: Vec<_> = system.variants().iter().map(|v| v.id.to_string()).collect();
         assert_eq!(ids, C64Variant::VARIANT_IDS);
@@ -580,6 +588,7 @@ mod tests {
             model: Model::C64PalBreadbin.into(),
             keyboard_joystick: false,
             four_joysticks: false,
+            turbo_tape: false,
         };
         // Key-down flips the mode and consumes the key.
         assert!(c64system_handle_pageup(&mut system, true));
@@ -608,6 +617,7 @@ mod tests {
             model: Model::C64PalBreadbin.into(),
             keyboard_joystick: false,
             four_joysticks: false,
+            turbo_tape: false,
         };
         // Off: arrows are keyboard keys, no host control.
         assert!(system.map_keys(KeyCode::ArrowUp).is_some());
@@ -626,6 +636,7 @@ mod tests {
             model: Model::C64PalBreadbin.into(),
             keyboard_joystick: false,
             four_joysticks: false,
+            turbo_tape: false,
         }
     }
 
@@ -696,6 +707,7 @@ mod tests {
             model: C128Model::C128Pal.into(),
             keyboard_joystick: false,
             four_joysticks: false,
+            turbo_tape: false,
         };
         assert!(system.window_title().contains("Commodore 128"));
         let mut runtime = C64RuntimeKind::blank(C128Model::C128Pal.into());
@@ -752,6 +764,17 @@ mod tests {
 
     fn system() -> C64System {
         C64::default().ui_system()
+    }
+
+    #[test]
+    fn turbo_tape_starts_the_window_fast_forwarding() {
+        for turbo_tape in [false, true] {
+            let app = C64 {
+                turbo_tape,
+                ..C64::default()
+            };
+            assert_eq!(app.ui_system().starts_fast_forwarding_tape(), turbo_tape);
+        }
     }
 
     #[test]
