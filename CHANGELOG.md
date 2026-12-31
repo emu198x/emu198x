@@ -4,6 +4,15 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.77.2] - 2026-12-31
+
+
+### Fixed
+
+- *(amiga)* Read paddles, buttons and collisions as the hardware does
+- Run VIC-20 programs from .t64 files and open every media type
+- *(amiga)* Send serial data at its real speed and draw lines as the blitter does
+
 ## [0.77.1] - 2026-12-30
 
 
