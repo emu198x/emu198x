@@ -16,7 +16,7 @@ use std::borrow::Cow;
 use std::path::Path;
 
 use emu198x_common_nintendo_nes::{FB_HEIGHT, FB_WIDTH};
-use emu198x_runtime_nintendo_nes::{ApuChannel, InputDevices, Model, NesRuntime};
+use emu198x_runtime_nintendo_nes::{ApuChannel, ControllerPort, InputDevices, Model, NesRuntime};
 use emu198x_shell::MachineError;
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{
@@ -95,6 +95,7 @@ pub struct NesSystem {
     firmware: FirmwareOverrides,
     next_disk_side: usize,
     input_devices: InputDevices,
+    paddle_port: Option<ControllerPort>,
 }
 
 impl UiApp for Nes {
@@ -108,6 +109,7 @@ impl UiApp for Nes {
             firmware: self.firmware_overrides(),
             next_disk_side: 0,
             input_devices: self.input_devices,
+            paddle_port: self.paddle_port,
         }
     }
 }
@@ -116,9 +118,14 @@ impl UiSystem for NesSystem {
     type Runtime = NesRuntime;
 
     /// With `--input zapper` the Zapper is in port 2: the mouse aims it
-    /// and the left button is its trigger.
+    /// and the left button is its trigger. With `--input paddle` it turns an
+    /// Arkanoid controller's knob instead.
     fn aim_port(&self) -> Option<u8> {
-        (self.input_devices == InputDevices::Zapper).then_some(2)
+        match self.paddle_port {
+            Some(ControllerPort::One) => Some(1),
+            Some(ControllerPort::Two) => Some(2),
+            None => (self.input_devices == InputDevices::Zapper).then_some(2),
+        }
     }
 
     fn window_title(&self) -> String {
@@ -153,6 +160,9 @@ impl UiSystem for NesSystem {
     }
 
     fn other_players(&self) -> &'static [PlayerInputMap<'static>] {
+        if self.paddle_port.is_some() {
+            return &[];
+        }
         match self.input_devices {
             InputDevices::Controllers => &OTHER_PLAYERS[..1],
             // The Zapper has port 2.
@@ -365,6 +375,15 @@ mod tests {
             let expected: Vec<_> = ports.iter().map(|&p| ButtonTarget::new(p, "a")).collect();
             assert_eq!(found, expected, "{input_devices:?}");
         }
+    }
+
+    #[test]
+    fn the_mouse_and_not_a_gamepad_drives_a_paddle() {
+        let mut app = Nes::default();
+        assert_eq!(app.ui_system().aim_port(), None);
+        app.paddle_port = Some(ControllerPort::Two);
+        assert_eq!(app.ui_system().aim_port(), Some(2));
+        assert!(app.ui_system().other_players().is_empty());
     }
 
     #[test]
