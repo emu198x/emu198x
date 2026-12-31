@@ -68,3 +68,12 @@ keeps only the newest. The test now empties those samples on both sides before
 it compares saves, and the lengths and fingerprints in
 `interrupt-sample-point.txt` were taken again that way. They came out the same
 with 0.1.1 and 0.1.2, so nothing else in a save changed.
+
+## Noise generator left out of the comparison
+
+The PSG's fixed noise rates were nearly twice too fast until
+`emu198x-ti-sn76489` 0.1.4 (#211). The noise generator runs even while it is
+silent, as it is here, so its counter, shift register and levels no longer match
+the originals. The test now clears them on both sides before it compares saves,
+and the fingerprints were taken again that way. They came out the same with
+0.1.3 and 0.1.4, so nothing else in a save changed.

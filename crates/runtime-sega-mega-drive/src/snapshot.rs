@@ -21,14 +21,21 @@ use crate::runtime::MegaDriveRuntime;
 ///
 /// Version 4 adds the 68000's interrupt level history. Version 3 is read
 /// through the layout before it and restores with an empty history.
-const SNAPSHOT_VERSION: u16 = 4;
-/// Version 5 is version 4 followed by the adapter in the controller ports.
-/// It is written only while one is plugged in, so every other save stays
-/// readable by older releases.
-const ADAPTER_VERSION: u16 = 5;
-/// Version 6 is version 4 followed by the adapter, if any, and the
+///
+/// Version 7 marks saves whose PSG holds its noise clock's level (#211), in a
+/// bit that version 4 left clear. An older release may not be able to read it.
+/// The layout is the same, and an older save loads with the clock low.
+/// Versions 8 and 9 are versions 5 and 6 with the same change.
+const SNAPSHOT_VERSION: u16 = 7;
+/// Version 8 is version 7 followed by the adapter in the controller ports.
+/// It is written only while one is plugged in.
+const ADAPTER_VERSION: u16 = 8;
+/// Version 9 is version 7 followed by the adapter, if any, and the
 /// cartridge's own RAM. It is written only for a cartridge that has RAM.
-const CARTRIDGE_RAM_VERSION: u16 = 6;
+const CARTRIDGE_RAM_VERSION: u16 = 9;
+/// Versions 8 and 9 from before the PSG saved its noise clock.
+const ADAPTER_BEFORE_NOISE_CLOCK: u16 = 5;
+const CARTRIDGE_RAM_BEFORE_NOISE_CLOCK: u16 = 6;
 /// The last version saved before the 68000's prefetch interrupt latch.
 const BEFORE_PREFETCH_LATCH: u16 = 2;
 /// The last version saved before the 68000's interrupt level history.
@@ -91,14 +98,7 @@ pub(crate) fn decode(runtime: &mut MegaDriveRuntime, bytes: &[u8]) -> Result<(),
             reason: format!("decode failed: {reason}"),
         }
     })?;
-    if !matches!(
-        version,
-        BEFORE_PREFETCH_LATCH
-            | BEFORE_INTERRUPT_HISTORY
-            | SNAPSHOT_VERSION
-            | ADAPTER_VERSION
-            | CARTRIDGE_RAM_VERSION
-    ) {
+    if !(BEFORE_PREFETCH_LATCH..=CARTRIDGE_RAM_VERSION).contains(&version) {
         return Err(MachineError::InvalidSnapshot {
             reason: format!(
                 "unsupported snapshot version {version}; expected {BEFORE_PREFETCH_LATCH} to {CARTRIDGE_RAM_VERSION}"
@@ -120,9 +120,13 @@ pub(crate) fn decode(runtime: &mut MegaDriveRuntime, bytes: &[u8]) -> Result<(),
     })?;
     debug_assert_eq!(snapshot.version, version);
     let (adapter, ram_state) = match version {
-        ADAPTER_VERSION => postcard::from_bytes::<Adapter>(rest).map(|a| (Some(a), None)),
-        CARTRIDGE_RAM_VERSION => postcard::from_bytes::<(Option<Adapter>, CartridgeRamState)>(rest)
-            .map(|(adapter, ram)| (adapter, Some(ram))),
+        ADAPTER_VERSION | ADAPTER_BEFORE_NOISE_CLOCK => {
+            postcard::from_bytes::<Adapter>(rest).map(|a| (Some(a), None))
+        }
+        CARTRIDGE_RAM_VERSION | CARTRIDGE_RAM_BEFORE_NOISE_CLOCK => {
+            postcard::from_bytes::<(Option<Adapter>, CartridgeRamState)>(rest)
+                .map(|(adapter, ram)| (adapter, Some(ram)))
+        }
         _ => Ok((None, None)),
     }
     .map_err(|reason| MachineError::InvalidSnapshot {

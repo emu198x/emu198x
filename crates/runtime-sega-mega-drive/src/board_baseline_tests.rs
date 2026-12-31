@@ -141,7 +141,7 @@ type Field = (u64, u64, u32, u32, Vec<u32>, Vec<u32>);
 /// A save in the version-2 layout, without the 68000's prefetch latch.
 fn in_v2_layout(save: impl FnOnce() -> Vec<u8>) -> Vec<u8> {
     let mut bytes = motorola_68000::snapshot_layout::with_layout_before_prefetch_latch(save);
-    assert_eq!(bytes[0], 4, "current writer");
+    assert_eq!(bytes[0], 7, "current writer");
     bytes[0] = 2;
     bytes
 }
@@ -150,27 +150,34 @@ fn in_v2_layout(save: impl FnOnce() -> Vec<u8>) -> Vec<u8> {
 /// history: the bytes the re-captured fingerprints were taken from.
 fn in_v3_layout(save: impl FnOnce() -> Vec<u8>) -> Vec<u8> {
     let mut bytes = motorola_68000::snapshot_layout::with_layout_before_interrupt_history(save);
-    assert_eq!(bytes[0], 4, "current writer");
+    assert_eq!(bytes[0], 7, "current writer");
     bytes[0] = 3;
     bytes
 }
 
-/// Empties the PSG's per-channel samples, which nothing in the machine reads.
-/// The originals hold every one since power-on; `emu198x-ti-sn76489` 0.1.2
-/// keeps only the newest, so they are left out of the comparison.
-fn drop_channel_samples(r: &mut MegaDriveRuntime) {
-    let _ = r
-        .machine_mut()
-        .expect("machine")
-        .psg_mut()
-        .take_channel_buffers();
+/// Clears the parts of the PSG that have changed since the originals were
+/// saved, so that everything else can be compared.
+///
+/// Nothing in the machine reads its per-channel samples. The originals hold
+/// every one since power-on; `emu198x-ti-sn76489` 0.1.2 keeps only the newest.
+///
+/// The noise generator runs even while it is silent, as it is here. Until
+/// 0.1.4 its fixed rates were nearly twice too fast (#211), so its counter,
+/// shift register and levels have moved on by a different amount.
+fn clear_changed_sound_state(r: &mut MegaDriveRuntime) {
+    let psg = r.machine_mut().expect("machine").psg_mut();
+    let _ = psg.take_channel_buffers();
+    let mut registers = Vec::new();
+    psg.save_state(&mut registers);
+    registers[21..26].fill(0);
+    psg.load_state(&registers).expect("PSG registers");
 }
 
-/// An original version-2 save without those samples.
-fn without_channel_samples(model: Model, save: &[u8]) -> Vec<u8> {
+/// An original version-2 save without that state.
+fn without_changed_sound_state(model: Model, save: &[u8]) -> Vec<u8> {
     let mut r = MegaDriveRuntime::blank(model);
     r.restore(save).expect("original save");
-    drop_channel_samples(&mut r);
+    clear_changed_sound_state(&mut r);
     in_v2_layout(|| r.snapshot().expect("snapshot, v2 layout"))
 }
 
@@ -203,12 +210,12 @@ fn original_market_boards_keep_v2_bytes_pixels_clocks_and_stereo_samples() {
                 if pbc { "pbc" } else { "native" }
             );
             let mut r = specimen(model, pbc);
-            drop_channel_samples(&mut r);
+            clear_changed_sound_state(&mut r);
             let state = r.snapshot().expect("snapshot");
             let state_v2 = in_v2_layout(|| r.snapshot().expect("snapshot, v2 layout"));
             let state_v3 = in_v3_layout(|| r.snapshot().expect("snapshot, v3 layout"));
             let out = output(&mut r);
-            drop_channel_samples(&mut r);
+            clear_changed_sound_state(&mut r);
             let final_v2 = in_v2_layout(|| r.snapshot().expect("final, v2 layout"));
             let final_v3 = in_v3_layout(|| r.snapshot().expect("final, v3 layout"));
             if let Some(dir) = std::env::var_os("EMU198X_MEGA_DRIVE_CAPTURE") {
@@ -232,8 +239,8 @@ fn original_market_boards_keep_v2_bytes_pixels_clocks_and_stereo_samples() {
                 std::fs::read(root().join(format!("{name}.output"))).expect("original output");
             let (expected_fields, expected_final): (Vec<Field>, Vec<u8>) =
                 postcard::from_bytes(&expected).expect("original fields");
-            let expected_state = without_channel_samples(model, &saved);
-            let expected_final = without_channel_samples(model, &expected_final);
+            let expected_state = without_changed_sound_state(model, &saved);
+            let expected_final = without_changed_sound_state(model, &expected_final);
 
             // Direct path: the specimen was built on this engine.
             let (fields, _): (Vec<Field>, Vec<u8>) =
@@ -258,7 +265,7 @@ fn original_market_boards_keep_v2_bytes_pixels_clocks_and_stereo_samples() {
             // Restored path: the original v2 envelope migrates byte-exactly.
             let mut restored = MegaDriveRuntime::blank(model);
             restored.restore(&saved).expect("original save");
-            assert_eq!(restored.snapshot().expect("current save")[0], 4);
+            assert_eq!(restored.snapshot().expect("current save")[0], 7);
             assert!(
                 in_v2_layout(|| restored.snapshot().expect("reencoded")) == saved,
                 "{name}: reencoded save"
@@ -270,7 +277,7 @@ fn original_market_boards_keep_v2_bytes_pixels_clocks_and_stereo_samples() {
                 fields == expected_fields,
                 "{name}: restored pixels, clocks and stereo samples"
             );
-            drop_channel_samples(&mut restored);
+            clear_changed_sound_state(&mut restored);
             let final_v2 = in_v2_layout(|| restored.snapshot().expect("final, v2 layout"));
             let final_v3 = in_v3_layout(|| restored.snapshot().expect("final, v3 layout"));
             recaptured.check(
@@ -376,5 +383,23 @@ fn a_version_3_save_loads_without_the_interrupt_level_history() {
             in_v3_layout(|| restored.snapshot().expect("resave")) == legacy,
             "every saved byte survives the migration"
         );
+    }
+}
+
+/// Version 4 is version 7 without the PSG's noise clock, which an older save
+/// restores low.
+#[test]
+fn a_version_4_save_restores_what_it_held() {
+    for model in Model::ALL {
+        let saved = std::fs::read(root().join(format!("{}-native.state", model.variant_id())))
+            .expect("original state");
+        let mut original = MegaDriveRuntime::blank(model);
+        original.restore(&saved).expect("version-2 restore");
+        let current = original.snapshot().expect("current save");
+        let mut legacy = current.clone();
+        legacy[0] = 4;
+        let mut restored = MegaDriveRuntime::blank(model);
+        restored.restore(&legacy).expect("version-4 restore");
+        assert!(restored.snapshot().expect("resave") == current);
     }
 }
