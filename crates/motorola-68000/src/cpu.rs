@@ -762,6 +762,17 @@ pub struct Cpu68000 {
     #[serde(skip)]
     pub variant_decode_hook: Option<fn(&mut Cpu68000, u16) -> bool>,
 
+    /// The least number of clocks the instruction about to execute can take,
+    /// on a CPU whose timing comes from a table. Zero sets no minimum.
+    #[serde(skip)]
+    pub variant_minimum_clocks: Option<fn(&Cpu68000) -> u16>,
+    /// Clocks still owed to that minimum. It counts down from the
+    /// instruction's promotion, so it is negative until the instruction
+    /// executes and adds its own. Kept outside this type's saved form:
+    /// a machine that saves a CPU with a minimum saves this beside it.
+    #[serde(skip)]
+    clocks_owed: i32,
+
     /// 68020+ brief-extension-word scaled index (×1 / ×2 / ×4 / ×8).
     ///
     /// On the 68000 / 68010 bits 10-9 of the brief extension word
@@ -1342,6 +1353,8 @@ impl Cpu68000 {
             instruction_starts: 0,
             opcode_at_start: 0,
             variant_decode_hook: None,
+            variant_minimum_clocks: None,
+            clocks_owed: 0,
             variant_scaled_index: false,
             variant_six_word_frame: false,
             variant_format2_vectors: false,
@@ -1527,6 +1540,8 @@ impl Cpu68000 {
         self.instruction_starts = 1;
         self.trace_pending = None;
         self.prefetch_ahead = None;
+        // The fetch that promoted this instruction took its first clock.
+        self.clocks_owed = -1;
     }
 
     /// Take the most recent internally rejected odd-address transfer.
@@ -1641,6 +1656,9 @@ impl Cpu68000 {
         // 68020+ wrapper lowers this to 3 via its TimingClass.
         let min_bus = self.variant_min_bus_clocks;
         let mut completed_bus_cycle = None;
+        // The CPU works on while it fetches ahead, but not while it waits for
+        // its data.
+        let mut waiting_for_data = false;
         match &mut self.state {
             State::Idle => {}
             State::Internal { cycles } => {
@@ -1660,6 +1678,11 @@ impl Cpu68000 {
                 cycle_count,
             } => {
                 *cycle_count = cycle_count.saturating_add(1);
+                waiting_for_data = *cycle_count > min_bus
+                    && !matches!(
+                        fc,
+                        FunctionCode::SupervisorProgram | FunctionCode::UserProgram
+                    );
                 if *cycle_count >= min_bus {
                     // The machine layer writes bus_status before this
                     // tick based on the output pins (addr, fc, rw, etc.)
@@ -1743,6 +1766,20 @@ impl Cpu68000 {
 
         self.retire_fetched_ahead_instruction();
         self.sample_interrupt_level();
+        if !waiting_for_data {
+            self.clocks_owed = self.clocks_owed.saturating_sub(1);
+        }
+    }
+
+    /// Clocks owed to the current instruction's minimum, for a saved state.
+    #[must_use]
+    pub const fn clocks_owed(&self) -> i32 {
+        self.clocks_owed
+    }
+
+    /// Restore [`Self::clocks_owed`].
+    pub const fn restore_clocks_owed(&mut self, clocks: i32) {
+        self.clocks_owed = clocks;
     }
 
     /// End an instruction that already made its final prefetch at its last
@@ -1782,7 +1819,7 @@ impl Cpu68000 {
     /// Process all instant ops at the front of the queue.
     fn process_instant_ops(&mut self) {
         while let Some(op) = self.micro_ops.front() {
-            if !op.is_instant() {
+            if !op.is_instant() || !matches!(self.state, State::Idle) {
                 break;
             }
             let op = self
@@ -1811,6 +1848,12 @@ impl Cpu68000 {
     /// interrupt is recognised comes after it, as the next instruction's
     /// Execute begins (see [`Self::take_interrupt_at_boundary`]).
     fn end_instruction(&mut self) {
+        if self.clocks_owed > 0 {
+            let cycles = self.clocks_owed.min(i32::from(u8::MAX)) as u8;
+            self.state = State::Internal { cycles };
+            self.micro_ops.push_front(MicroOp::PromoteIRC);
+            return;
+        }
         // A 68881/2 arithmetic exception raised by the just-retired
         // FP instruction is delivered here, before the next
         // instruction (and before interrupt sampling): `irc_addr`
@@ -1978,6 +2021,7 @@ impl Cpu68000 {
     /// and we queue a fetch for the next word plus an Execute to
     /// decode the new opcode.
     fn promote_pipeline(&mut self) {
+        self.clocks_owed = 0;
         let fetched_ahead = self.prefetch_ahead.take();
         let previous = (self.ir, self.instr_start_pc);
         self.instr_start_pc = self.irc_addr;
