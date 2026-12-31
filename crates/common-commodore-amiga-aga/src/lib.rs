@@ -38,7 +38,7 @@ use emu198x_commodore_paula_8364::bits::{
 };
 use emu198x_commodore_paula_8364::decode as paula_decode;
 pub use emu198x_commodore_paula_8364::{
-    AudioControls, AudioField, IntSource, Paula8364, PaulaChannel, PotCharge,
+    AudioControls, AudioField, IntSource, Paula8364, PaulaChannel, PotCharge, SerialPort,
 };
 pub use emu198x_peripheral_commodore_amiga_floppy::Adf;
 pub use emu198x_peripheral_commodore_amiga_floppy::{
@@ -1225,6 +1225,17 @@ impl<C: Configuration> A1200Core<C> {
     /// Restore it after [`Self::restore_snapshot_state`].
     pub fn restore_pot_charge(&mut self, charge: PotCharge) {
         self.paula.restore_pot_charge(charge);
+    }
+
+    /// Words in flight on the serial port. Paula's saved form leaves it out.
+    #[must_use]
+    pub fn serial_port(&self) -> SerialPort {
+        self.paula.serial_port()
+    }
+
+    /// Restore [`Self::serial_port`] on a machine whose state is in place.
+    pub fn restore_serial_port(&mut self, port: SerialPort) {
+        self.paula.restore_serial_port(port);
     }
 
     /// Fit or remove the four-player adapter in the parallel port.

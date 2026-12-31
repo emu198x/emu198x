@@ -871,6 +871,8 @@ pub trait AmigaDriver {
                 let dmacon = self.agnus().dmacon;
                 self.audio_tick_cck(dmacon, None);
 
+                self.paula_mut().tick_serial_cck();
+
                 // ── Paula disk engine — DSKBYTR byte-latch + WORDEQUAL
                 // delay. Ticked once per CCK. Paula owns the DMA arm
                 // flip-flop, FIFO, word countdown, WORDSYNC gate and DSKBLK

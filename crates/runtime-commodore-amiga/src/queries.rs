@@ -439,6 +439,7 @@ fn decode_serdatr_bits(val: u16) -> Value {
             ("RBF", 0x4000),
             ("TBE", 0x2000),
             ("TSRE", 0x1000),
+            ("RXD", 0x0800),
         ],
     )
 }
