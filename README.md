@@ -85,6 +85,7 @@ can't load a save from a newer save version.
 | Machine | Save version | Also loads |
 |---|---|---|
 | Spectrum 16K, 48K, 128K and +2 | 27 | 26, from after v0.72.0 |
+| Spectrum +3 | 29 | 20 and 22 to 25 |
 | Pentagon 128 and Scorpion ZS 256 | 28 | 19 and 21 |
 | Atari 7800 | 8 | 7 |
 | Commodore 64 | 28 | 25, 26 and 27 |
