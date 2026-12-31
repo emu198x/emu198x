@@ -9,13 +9,15 @@
 //! keys are mapped. Compiled only with the `ui` Cargo feature; the shared
 //! launcher opens the window when no automation flag is given.
 
-use emu198x_shell::{FamilyRuntime, FirmwareOverrides, MachineError, build_variant};
+use emu198x_shell::{
+    FamilyRuntime, FirmwareOverrides, MachineCore, MachineError, build_replacement,
+};
 use std::borrow::Cow;
 use std::time::Duration;
 
 use emu198x_runtime_commodore_pet::{Model, PetRuntime};
 use emu198x_ui::launch::UiApp;
-use emu198x_ui::{ButtonInputMap, KeyCode, UiSystem, VariantInfo};
+use emu198x_ui::{ButtonInputMap, KeyCode, MediaEvent, UiSystem, VariantInfo};
 
 use crate::app::CommodorePet;
 
@@ -103,13 +105,38 @@ impl UiSystem for PetSystem {
             operation: "unknown PET variant",
         })?;
         *runtime =
-            build_variant::<PetRuntime>(model, &FirmwareOverrides::none()).map_err(|err| {
+            build_replacement(runtime, model, &FirmwareOverrides::none()).map_err(|err| {
                 MachineError::Host {
                     reason: err.to_string(),
                 }
             })?;
         self.model = model;
         Ok(())
+    }
+
+    fn tape_playing(&self, runtime: &Self::Runtime) -> bool {
+        runtime
+            .machine()
+            .is_some_and(|machine| machine.datasette().is_playing())
+    }
+
+    fn tape_export_filter(&self) -> Option<(&'static str, &'static str)> {
+        Some(("PET tape recording", "tap"))
+    }
+
+    fn export_tape(&self, runtime: &Self::Runtime) -> Result<Vec<u8>, String> {
+        runtime.export_media("tape-1", "tap").map_err(|_| {
+            "There is no finished tape recording to export. Insert a blank tape, type SAVE, press Play for RECORD and PLAY, and wait for READY.".to_owned()
+        })
+    }
+
+    fn blank_media(&self, slot: &str) -> Option<Vec<u8>> {
+        (slot == "tape-1").then(Vec::new)
+    }
+
+    /// A reset leaves the tape in, as on a real PET.
+    fn keeps_media(&self, _slot: &str, event: MediaEvent) -> bool {
+        event == MediaEvent::Reset
     }
 
     fn button_map(&self) -> &'static ButtonInputMap {
