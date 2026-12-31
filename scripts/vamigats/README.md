@@ -46,6 +46,9 @@ change that "gains" them breaks them:
 - `CPU/IPL/DIV` `DIVS1`, `DIVS2`, `DIVU1` and `DIVU2` on the 68000. The real
   68000 takes the interrupt after the divide in bands where vAmiga takes it
   one instruction later.
+- `_plus` scripts with a super-hires section, such as `shres`, `colorlag`,
+  `spralign` and `diwclip1`. The A500+ pairs its colour registers in
+  super-hires and hides sprites 4 to 7. The reference images show neither.
 
 Before citing a gain, or a smaller difference, as evidence, open the script's
 `*_A500_*.JPG` and check that it shows what the new output shows.

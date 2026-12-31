@@ -913,7 +913,14 @@ impl<C: DeniseChip> Denise<C> {
             // Resolve all retained samples, including the odd 35 ns samples
             // that the hires transport used to discard. A slower source is
             // held for the corresponding number of output samples.
-            let samples = C::OUTPUT_SAMPLES_PER_LORES as usize;
+            // Super Denise draws super-hires with twice the samples its
+            // frame keeps, and chooses their colours in pairs. Resolve them
+            // all, then show each frame pixel as the mean of its two samples.
+            // The frame cannot hold both, and keeping one would lose the other
+            // pixel's colour. The mean is a choice about the frame, not a
+            // fact about the chip.
+            let kept = C::OUTPUT_SAMPLES_PER_LORES as usize;
+            let samples = kept.max(usize::from(dbg.output_samples_per_fb_pixel));
             let mut playfield = [0; 4];
             let mut color = [0; 4];
             let mut sprite = [false; 4];
@@ -928,6 +935,13 @@ impl<C: DeniseChip> Denise<C> {
             let mut composed_pixels = self
                 .ocs
                 .resolve_output_samples_argb(playfield, color, sprite, samples);
+            if samples == kept * 2 {
+                for pixel in 0..kept {
+                    composed_pixels[pixel] =
+                        mean_argb(composed_pixels[pixel * 2], composed_pixels[pixel * 2 + 1]);
+                }
+            }
+            let samples = kept;
             output_samples_advanced = true;
             let border_blanking =
                 border_gates.map(|gate| self.ocs.border_blanking_for_output(gate));
@@ -1119,6 +1133,11 @@ impl<C: DeniseChip> Denise<C> {
             words,
         }
     }
+}
+
+/// The mean of two opaque colours, channel by channel.
+const fn mean_argb(a: u32, b: u32) -> u32 {
+    (a & b) + (((a ^ b) & 0xFEFE_FEFE) >> 1)
 }
 
 #[cfg(test)]
@@ -2098,6 +2117,50 @@ mod tests {
                 expected
             );
         }
+    }
+
+    /// The two frame pixels of one super-hires lores pixel.
+    fn superhires_frame_pixels(word: u16, color05: u16) -> [u32; 2] {
+        use emu198x_commodore_agnus_ocs::Agnus;
+        use emu198x_commodore_denise_ecs::DeniseEcs;
+
+        let mut agnus = Agnus::new();
+        agnus.vpos = 50;
+        agnus.hpos = 96;
+        agnus.diwstrt = 0x2C81;
+        agnus.diwstop = 0xF4C1;
+        agnus.bplcon0 = 0x1240;
+
+        let mut denise = Denise::<DeniseEcs>::new();
+        settle_window(&mut denise, agnus.diwstrt, agnus.diwstop);
+        denise.horizontal_diw_active = true;
+        denise.ocs.write_word(0x18A, color05);
+        let memory = Memory::new(vec![0; 2]);
+        let line_ccks = agnus.current_line_ccks();
+        denise.tick(0, None, true, &mut agnus, &memory, line_ccks);
+        denise.ocs.write_word(0x110, word); // BPL1DAT.
+        denise.tick(1, None, true, &mut agnus, &memory, line_ccks);
+
+        let row = u32::from(agnus.vpos - 0x19) * 2;
+        let x = (row * FB_WIDTH + u32::from(agnus.hpos - 0x2C) * 4 + 2) as usize;
+        [denise.framebuffer()[x], denise.framebuffer()[x + 1]]
+    }
+
+    #[test]
+    fn a_superhires_frame_pixel_is_the_mean_of_its_two_samples() {
+        // Super Denise shows the upper half of a register for two super-hires
+        // pixels, then its lower half. The A500+ photographs of vAmigaTS
+        // shramp1 to shramp6 show those stripes.
+        assert_eq!(
+            superhires_frame_pixels(0xFFFF, 0x0300),
+            [0xFF00_0000, 0xFFFF_0000]
+        );
+        // Pixels 0 and 2 are COLOR05 and pixels 1 and 3 are COLOR00, so each
+        // frame pixel holds one of each.
+        assert_eq!(
+            superhires_frame_pixels(0xAAAA, 0x0F0F),
+            [0xFF7F_007F, 0xFF7F_007F]
+        );
     }
 
     #[test]
