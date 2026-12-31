@@ -90,3 +90,55 @@ fn an_a530s_fast_ram_is_on_the_accelerator() {
     assert_eq!(board.ram_size().mib(), 8);
     build(config).expect("builds");
 }
+
+#[test]
+fn an_a2000_takes_several_boards_in_order() {
+    for model in [Model::A2000OcsPal, Model::A2000OcsNtsc] {
+        for list in [
+            &[2048, 512][..],
+            &[512, 2048],
+            &[4096, 4096],
+            &[4096, 2048, 1024, 512, 512],
+        ] {
+            let config = model.config().with_fast_boards(list).expect("fits");
+            assert_eq!(config.fast_boards_kb(), list);
+            assert_eq!(config.ram().fast_kb, list.iter().sum::<u32>());
+            build(config).unwrap_or_else(|err| panic!("{model:?} {list:?}: {err}"));
+            // Other sizes can change without disturbing the boards.
+            let config = config.with_memory(Some(512), Some(512), None);
+            assert_eq!(config.expect("fits").fast_boards_kb(), list);
+        }
+    }
+}
+
+#[test]
+fn one_size_means_the_same_in_a_list() {
+    for model in Model::VARIANTS {
+        for &size in model.memory_choices().fast_kb {
+            assert_eq!(
+                model.config().with_fast_boards(&[size]),
+                model.config().with_memory(None, None, Some(size)),
+            );
+        }
+    }
+}
+
+#[test]
+fn a_list_the_model_cannot_hold_is_refused_with_the_reason() {
+    let refuse =
+        |model: Model, list: &[u32]| model.config().with_fast_boards(list).expect_err("refuses");
+    for model in Model::VARIANTS {
+        if !matches!(model, Model::A2000OcsPal | Model::A2000OcsNtsc) {
+            let text = refuse(model, &[1024, 1024]);
+            assert!(text.contains("only the A2000"), "{model:?}: {text}");
+        }
+    }
+    let text = refuse(Model::A2000OcsPal, &[64; 6]);
+    assert!(text.contains("5 Zorro II slots"), "{text}");
+    let text = refuse(Model::A2000OcsPal, &[8192, 64]);
+    assert!(text.contains("room for 8M"), "{text}");
+    for size in [0, 192, 3072, u32::MAX] {
+        let text = refuse(Model::A2000OcsPal, &[2048, size]);
+        assert!(text.contains("takes fast RAM of 64K"), "{text}");
+    }
+}

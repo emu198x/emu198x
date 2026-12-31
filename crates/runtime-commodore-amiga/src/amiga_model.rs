@@ -181,7 +181,19 @@ pub struct AmigaConfig {
     ram: RamConfig,
     cpu: CpuConfig,
     accelerator: Option<Accelerator>,
+    /// The size of each generic Zorro II RAM board in KiB, in the order they
+    /// are fitted, when there are several. Unused entries are zero. All zero
+    /// means one board of `ram.fast_kb`, or none.
+    ///
+    /// Not serialised: a save already holds the boards themselves, and
+    /// restoring one takes the sizes from there.
+    #[serde(skip)]
+    pub(crate) fast_boards_kb: [u32; ZORRO_II_SLOTS],
 }
+
+/// Zorro II slots in an A2000 (Commodore, *A500/A2000 Technical Reference
+/// Manual*, 1987).
+pub(crate) const ZORRO_II_SLOTS: usize = 5;
 
 impl AmigaConfig {
     /// Construct a complete machine configuration.
@@ -197,6 +209,7 @@ impl AmigaConfig {
             ram,
             cpu,
             accelerator,
+            fast_boards_kb: [0; ZORRO_II_SLOTS],
         }
     }
 
@@ -226,10 +239,13 @@ impl AmigaConfig {
 
     /// Return this configuration with a caller-supplied generic RAM layout.
     ///
-    /// Accelerator-local RAM is unaffected.
+    /// Accelerator-local RAM is unaffected. `ram.fast_kb` describes one
+    /// board, so any others are taken out: fit them again with
+    /// [`with_fast_boards`](Self::with_fast_boards).
     #[must_use]
     pub const fn with_ram(mut self, ram: RamConfig) -> Self {
         self.ram = ram;
+        self.fast_boards_kb = [0; ZORRO_II_SLOTS];
         self
     }
 

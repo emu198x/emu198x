@@ -21,8 +21,8 @@ use common_commodore_amiga_ecs::{
     AudioControls as EcsAudioControls, PaulaChannel as EcsPaulaChannel,
 };
 use common_commodore_amiga_ocs::{
-    AudioControls, Configuration as OcsConfiguration, FB_HEIGHT, FB_WIDTH, OcsBoard, OcsCore,
-    PaulaChannel, RamConfig,
+    AudioControls, AutoconfigBoard, Configuration as OcsConfiguration, FB_HEIGHT, FB_WIDTH,
+    OcsBoard, OcsCore, PaulaChannel, RamConfig,
 };
 use emu198x_peripheral_commodore_amiga_floppy::{Adf, MAX_DRIVES};
 use emu198x_shell::{
@@ -1305,7 +1305,17 @@ pub(crate) fn build_amiga_ocs<C: OcsConfiguration>(
     if let Some(Accelerator::GvpA530(board_config)) = config.accelerator() {
         OcsCore::<C>::with_gvp_a530_config(firmware_rom.to_vec(), config.ram(), board_config)
     } else {
-        let mut machine = OcsCore::<C>::with_ram_config(firmware_rom.to_vec(), config.ram());
+        let mut ram = config.ram();
+        if config.has_several_fast_boards() {
+            // The core fits one board itself, so fit all of them here.
+            ram.fast_kb = 0;
+        }
+        let mut machine = OcsCore::<C>::with_ram_config(firmware_rom.to_vec(), ram);
+        if config.has_several_fast_boards() {
+            for size_kb in config.fast_boards_kb() {
+                machine.fit_autoconfig_board(AutoconfigBoard::fast_ram(size_kb));
+            }
+        }
         if config.cpu().model() == CpuModel::M68010 {
             machine.fit_mc68010();
         }
