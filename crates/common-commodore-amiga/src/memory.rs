@@ -481,6 +481,12 @@ impl Memory {
         byte
     }
 
+    /// Whether chip or slow RAM answers a read of `addr`.
+    #[must_use]
+    pub fn reads_ram(&self, addr: u32) -> bool {
+        self.peek_byte_inner(addr).1
+    }
+
     /// The byte at `addr`, and whether reading it drives the chip bus. ROM is
     /// on the processor's side of the bus buffers, so it does not.
     fn peek_byte_inner(&self, addr: u32) -> (u8, bool) {
@@ -524,7 +530,9 @@ impl Memory {
         // Unmapped read: no device responds, so the bus floats high.
         // Archive parity and the current autoconfig probe expect
         // absent devices to read back as open bus ($FF bytes / $FFFF
-        // words), not as residue from the previous transfer.
+        // words), not as residue from the previous transfer. The A500's
+        // empty expansion memory differs; the board handles that before it
+        // gets here.
         (0xFF, false)
     }
 

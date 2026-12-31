@@ -76,6 +76,9 @@ const GARY_CUSTOM_GAP_TOP: u32 = 0x00DE_0000;
 const GARY_ROM_ALIAS_BASE: u32 = 0x00E0_0000;
 const GARY_ROM_ALIAS_TOP: u32 = 0x00E8_0000;
 const KICKSTART_BASE: u32 = 0x00F8_0000;
+/// `$200000-$9FFFFF`: the expansion memory space, one bank to Gary (BANK14).
+const EXPANSION_MEMORY_BASE: u32 = 0x0020_0000;
+const EXPANSION_MEMORY_TOP: u32 = 0x00A0_0000;
 /// Zorro-II autoconfig probe window — the first unconfigured board
 /// answers here until `expansion.library` writes its base-address
 /// pair to `$E8004A` / `$E80048`.
@@ -2611,11 +2614,47 @@ impl<C: Configuration> OcsCore<C> {
         })
     }
 
+    /// What the 68000 reads from expansion memory that is not there.
+    ///
+    /// Nothing drives the processor's data bus, so it keeps the last word that
+    /// was on it: the processor's own prefetch. Photographs of an A500 without
+    /// Fast RAM show it. vAmigaTS `uninit1` copies the words at
+    /// `$200000-$201B58` to COLOR00, which turns $180: the extension word of its
+    /// own `MOVE.W (A2)+,$180(A1)` is $0180. `uninit2` displays all 16 bits of
+    /// `$200000`, and they are $3A3C, the opcode after the read.
+    ///
+    /// DMA does not change the word. It moves on `DRD[15:0]`, and Gary enables
+    /// the latch from there to the processor's `D[15:0]` only for a chip-bus
+    /// read (Commodore, *A500/A2000 Gary Specification*, NCDR). WinUAE also
+    /// returns the prefetch.
+    ///
+    /// The photographs cover an A500 running a program from chip or slow RAM.
+    /// WinUAE returns zero to a program in ROM, and on an A2000. Nothing shows
+    /// what hardware does there, with a 68010 or at other addresses, so
+    /// those still read $FFFF.
+    fn undriven_expansion_word(&self, addr: u32) -> Option<u16> {
+        let empty = (EXPANSION_MEMORY_BASE..EXPANSION_MEMORY_TOP).contains(&addr)
+            && self.gary.decode(addr) == ChipSelect::Unmapped
+            && !self.memory.overlay();
+        (empty
+            && matches!(C::BOARD, OcsBoard::A500Rev5 | OcsBoard::A500Rev6A)
+            && self.cpu.model() == CpuModel::M68000
+            && self.memory.reads_ram(self.cpu.regs.pc))
+        .then(|| self.cpu_base().irc)
+    }
+
     /// Memory fallback: chip RAM (with OVL gating reads to ROM), slow
     /// RAM, ROM, and unmapped reads (floating bus) all live here.
     /// Writes go through the watch-range diagnostic before landing.
     fn dispatch_memory(&mut self, tx: &BusTransaction) -> BusResponse {
         if tx.is_read {
+            if let Some(word) = self.undriven_expansion_word(tx.addr) {
+                return if tx.is_word {
+                    BusResponse::Word(word)
+                } else {
+                    BusResponse::Byte(word.to_be_bytes()[(tx.addr & 1) as usize])
+                };
+            }
             let addr = self.gary_rom_alias(tx.addr);
             if tx.is_word {
                 BusResponse::Word(self.memory.read_word(addr))
