@@ -327,6 +327,12 @@ pub trait AmigaMachine {
     /// Restore it on a machine whose state is already in place.
     fn restore_pot_charge(&mut self, charge: common_commodore_amiga_ocs::PotCharge);
 
+    /// Words in flight on the serial port, also in the envelope's tail.
+    fn serial_port(&self) -> common_commodore_amiga_ocs::SerialPort;
+
+    /// Restore it on a machine whose state is already in place.
+    fn restore_serial_port(&mut self, port: common_commodore_amiga_ocs::SerialPort);
+
     // ---------- media ----------
 
     /// Fit an empty drive at `unit` (DF1 to DF3; DF0 is always fitted).
@@ -1263,6 +1269,7 @@ macro_rules! amiga_variant_query_paths {
     "paula.serial.serdatr_bits.RBF",
     "paula.serial.serdatr_bits.TBE",
     "paula.serial.serdatr_bits.TSRE",
+    "paula.serial.serdatr_bits.RXD",
     "paula.serial.receive_data",
     "paula.serial.receive_full",
     "paula.serial.receive_overrun",
@@ -1735,6 +1742,14 @@ impl<C: OcsConfiguration> AmigaMachine for OcsCore<C> {
         OcsCore::<C>::restore_pot_charge(self, charge);
     }
 
+    fn serial_port(&self) -> common_commodore_amiga_ocs::SerialPort {
+        OcsCore::<C>::serial_port(self)
+    }
+
+    fn restore_serial_port(&mut self, port: common_commodore_amiga_ocs::SerialPort) {
+        OcsCore::<C>::restore_serial_port(self, port);
+    }
+
     fn fit_floppy_drive(&mut self, unit: usize) -> bool {
         self.fit_drive(unit)
     }
@@ -2128,6 +2143,14 @@ impl<C: EcsConfiguration> AmigaMachine for EcsCore<C> {
 
     fn restore_pot_charge(&mut self, charge: common_commodore_amiga_ocs::PotCharge) {
         EcsCore::<C>::restore_pot_charge(self, charge);
+    }
+
+    fn serial_port(&self) -> common_commodore_amiga_ocs::SerialPort {
+        EcsCore::<C>::serial_port(self)
+    }
+
+    fn restore_serial_port(&mut self, port: common_commodore_amiga_ocs::SerialPort) {
+        EcsCore::<C>::restore_serial_port(self, port);
     }
 
     fn fit_floppy_drive(&mut self, unit: usize) -> bool {
@@ -2556,6 +2579,14 @@ impl<C: A1200Configuration> AmigaMachine for A1200Core<C> {
 
     fn restore_pot_charge(&mut self, charge: common_commodore_amiga_ocs::PotCharge) {
         A1200Core::<C>::restore_pot_charge(self, charge);
+    }
+
+    fn serial_port(&self) -> common_commodore_amiga_ocs::SerialPort {
+        A1200Core::<C>::serial_port(self)
+    }
+
+    fn restore_serial_port(&mut self, port: common_commodore_amiga_ocs::SerialPort) {
+        A1200Core::<C>::restore_serial_port(self, port);
     }
 
     fn fit_floppy_drive(&mut self, unit: usize) -> bool {

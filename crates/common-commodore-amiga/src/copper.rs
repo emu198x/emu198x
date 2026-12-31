@@ -110,7 +110,8 @@ pub struct Copper {
     pub stopped: bool,
     /// COPCON bit 1 (CDANG — "copper danger"). When 1, the copper is
     /// allowed to MOVE to registers below $80 (blitter + Agnus I/O
-    /// space). Power-on default is 0, which matches the KS 1.3 boot
+    /// space). An OCS Agnus still refuses those below $40, which the
+    /// machine checks. Power-on default is 0, which matches the KS 1.3 boot
     /// path. Set via the $DFF02E write at the custom-register bus.
     pub cdang: bool,
     /// `true` when the copper actually drove a chip-RAM read on the

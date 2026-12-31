@@ -403,12 +403,57 @@ fn sync_match_without_wordsync_does_not_raise_dsksyn() {
 fn serdat_write_via_bus_raises_int_tbe() {
     let mut amiga = AmigaOcs::new(zero_rom());
     amiga.poke_word(0x00DF_F030, 0x0100 | 0x41); // stop-bit + 'A'
+    propagate(&mut amiga);
     assert_ne!(
         amiga.intreq() & IntSource::Tbe.mask(),
         0,
         "SERDAT write through the bus must raise INT_TBE"
     );
     assert_eq!(amiga.paula().serdat(), 0x0141);
+}
+
+/// Two words written back to back come round a loopback plug at the rate
+/// SERPER sets, and an unacknowledged first word is marked overrun.
+#[test]
+fn a_loopback_receives_two_words_at_the_programmed_rate() {
+    for serper in [30_u16, 371] {
+        let word_ccks = 10 * (u64::from(serper) + 1);
+        let mut amiga = AmigaOcs::new(zero_rom());
+        amiga.poke_word(0x00DF_F032, serper);
+        amiga.poke_word(0x00DF_F030, 0x0141);
+        let start = amiga.tick_count();
+        let mut second_written = false;
+        let mut arrivals = Vec::new();
+        while arrivals.len() < 2 {
+            amiga.tick();
+            let paula = amiga.paula_mut();
+            paula.set_serial_rxd(paula.serial_txd());
+            let status = amiga.read_word(0x00DF_F018);
+            let ccks = (amiga.tick_count() - start) / common_commodore_amiga::TICKS_PER_CCK;
+            assert!(ccks < 3 * word_ccks, "SERPER {serper}: {status:04X}");
+            if !second_written && amiga.intreq() & IntSource::Tbe.mask() != 0 {
+                second_written = true;
+                assert!(ccks < 8, "the shift register was free");
+                amiga.poke_word(0x00DF_F030, 0x0142);
+            }
+            if status & 0x03FF == 0x0141 + arrivals.len() as u16 {
+                arrivals.push(ccks);
+            }
+        }
+        // The stop bit is sampled half a bit before the word ends.
+        let half_bit = u64::from(serper).div_ceil(2);
+        assert!(
+            arrivals[0].abs_diff(word_ccks - half_bit) <= 3,
+            "{arrivals:?}"
+        );
+        assert!(
+            (arrivals[1] - arrivals[0]).abs_diff(word_ccks) <= 1,
+            "{arrivals:?}"
+        );
+        assert_eq!(amiga.read_word(0x00DF_F018) & 0xC000, 0xC000);
+        amiga.poke_word(0x00DF_F09C, 0x0800);
+        assert_eq!(amiga.read_word(0x00DF_F018) & 0xC000, 0);
+    }
 }
 
 #[test]
@@ -444,6 +489,10 @@ fn int_tbe_gated_behind_intena_tbe_bit() {
     let mut amiga = AmigaOcs::new(zero_rom());
     amiga.poke_word(0x00DF_F09A, 0xC001); // SET INTEN + TBE
     amiga.poke_word(0x00DF_F030, 0x0100);
+    // The word has to reach the shift register first.
+    for _ in 0..4 * common_commodore_amiga::TICKS_PER_CCK {
+        amiga.tick();
+    }
     propagate(&mut amiga);
     assert_eq!(amiga.cpu().ipl, 1, "TBE → IPL 1");
 }

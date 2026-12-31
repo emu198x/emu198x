@@ -47,7 +47,7 @@ use emu198x_commodore_paula_8364::bits::{
 };
 use emu198x_commodore_paula_8364::decode as paula_decode;
 pub use emu198x_commodore_paula_8364::{
-    AudioControls, AudioField, IntSource, Paula8364, PaulaChannel, PotCharge,
+    AudioControls, AudioField, IntSource, Paula8364, PaulaChannel, PotCharge, SerialPort,
 };
 pub use emu198x_peripheral_commodore_amiga_floppy::Adf;
 pub use emu198x_peripheral_commodore_amiga_floppy::{
@@ -1323,6 +1323,17 @@ impl<C: Configuration> OcsCore<C> {
         self.paula.restore_pot_charge(charge);
     }
 
+    /// Words in flight on the serial port. Paula's saved form leaves it out.
+    #[must_use]
+    pub fn serial_port(&self) -> SerialPort {
+        self.paula.serial_port()
+    }
+
+    /// Restore [`Self::serial_port`] on a machine whose state is in place.
+    pub fn restore_serial_port(&mut self, port: SerialPort) {
+        self.paula.restore_serial_port(port);
+    }
+
     /// Fit or remove the four-player adapter in the parallel port.
     pub fn set_parallel_joysticks(&mut self, fitted: bool) {
         self.parallel_joysticks = fitted.then(ParallelJoysticks::default);
@@ -1727,6 +1738,12 @@ impl<C: Configuration> OcsCore<C> {
 
     /// Dispatch a Copper MOVE before Denise renders the current output tick.
     fn dispatch_copper_write(&mut self, offset: u16, val: u16) {
+        // The danger bit only opens $040-$07E on an OCS Agnus. Below that a
+        // MOVE stops the Copper whatever COPCON says. The 8372A allows it.
+        if offset < 0x040 && !self.agnus.is_fat_8372a() {
+            self.copper.stopped = true;
+            return;
+        }
         if matches!(offset, 0x08E | 0x090 | 0x1E4) {
             self.denise.write_word_before_output_tick(offset, val);
             match offset {
@@ -4122,6 +4139,22 @@ mod tests {
         );
     }
 
+    #[test]
+    fn the_danger_bit_opens_registers_below_40_only_on_the_8372a() {
+        let mut ocs = AmigaOcs::with_ram_config(vec![0; 256 * 1024], RamConfig::bare());
+        let mut fat = AmigaOcs::with_fat_agnus_ram_config(vec![0; 256 * 1024], RamConfig::bare());
+        ocs.copper.write_copcon(0x0002);
+        fat.copper.write_copcon(0x0002);
+
+        ocs.dispatch_copper_write(0x040, 0x1234);
+        assert_eq!((ocs.agnus.bltcon0, ocs.copper.stopped), (0x1234, false));
+
+        ocs.dispatch_copper_write(0x032, 0x0173);
+        fat.dispatch_copper_write(0x032, 0x0173);
+        assert_eq!((ocs.paula.serper(), ocs.copper.stopped), (0, true));
+        assert_eq!((fat.paula.serper(), fat.copper.stopped), (0x0173, false));
+    }
+
     /// Behind the A530's bridge a CIA access is still a VPA cycle on the
     /// motherboard's 68000 bus, so it waits for the E clock in motherboard
     /// time: the motherboard access comes six clocks after the CIAs count, as
@@ -5102,12 +5135,13 @@ mod tests {
         ] {
             let mut amiga = AmigaOcs::new(vec![0; 256 * 1024]);
             amiga.agnus.bltcon0 = 0x0BCA; // USEA+C+D, standard line minterm
-            amiga.agnus.bltcon1 = 0x001B; // X-major +X/+Y, ONEDOT, LINE
+            amiga.agnus.bltcon1 = 0x005B; // SIGN, X-major +X/+Y, ONEDOT, LINE
             amiga.agnus.blt_apt = 0x0000_FFFE;
             amiga.agnus.blt_amod = 0;
             amiga.agnus.blt_bmod = 0;
             amiga.agnus.blt_cmod = -2;
             amiga.agnus.blt_adat = 0x8000;
+            amiga.agnus.blt_afwm = 0xFFFF;
             amiga.agnus.blt_bdat = 0xFFFF;
             amiga.agnus.blt_cpt = 0x2000;
             amiga.agnus.blt_dpt = 0x2000;
