@@ -32,6 +32,7 @@ pub mod extra_joysticks;
 pub mod memory;
 pub mod paula_ipl;
 mod ram_config;
+pub mod raw_track;
 pub mod rtc;
 
 pub use board::{

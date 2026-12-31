@@ -457,7 +457,16 @@ pub trait AmigaDriver {
         self.dispatch_custom_write(offset, val);
     }
     fn feed_next_write_word(&mut self);
-    fn feed_next_mfm_word(&mut self);
+    /// Move the disk on under the head: a word of a track encoded from sectors,
+    /// or a cell of a raw one. Returns the CCKs until the next.
+    fn feed_next_mfm_word(&mut self) -> u16;
+    /// The CIA E clock, which also times the floppy drives.
+    fn e_clock_hz(&self) -> u64 {
+        match self.agnus().region {
+            AgnusRegion::Pal => PAL_SYSTEM_TICK_HZ / CIA_E_CLOCK_DIVISOR,
+            AgnusRegion::Ntsc => NTSC_SYSTEM_TICK_HZ / CIA_E_CLOCK_DIVISOR,
+        }
+    }
     /// CCKs between rotational MFM words at the selected region and ADKCON
     /// rate.
     ///
@@ -888,12 +897,13 @@ pub trait AmigaDriver {
                 let write_stream_active = self.paula().disk_write_stream_active();
                 if write_stream_active || self.drives().read_data_available() {
                     if self.track_pacer() <= 1 {
-                        if write_stream_active {
+                        let interval = if write_stream_active {
                             self.feed_next_write_word();
+                            self.disk_word_cck_interval()
                         } else {
-                            self.feed_next_mfm_word();
-                        }
-                        self.set_track_pacer(self.disk_word_cck_interval());
+                            self.feed_next_mfm_word()
+                        };
+                        self.set_track_pacer(interval);
                     } else {
                         self.set_track_pacer(self.track_pacer() - 1);
                     }
@@ -918,10 +928,7 @@ pub trait AmigaDriver {
                 // mechanical state and feeds status back onto CIA-A PRA.
                 // CIA-B FLAG pin is wired to the floppy /INDEX pulse on the
                 // Amiga; a selected drive emits one index pulse per revolution.
-                let e_clock_hz = match self.agnus().region {
-                    AgnusRegion::Pal => PAL_SYSTEM_TICK_HZ / CIA_E_CLOCK_DIVISOR,
-                    AgnusRegion::Ntsc => NTSC_SYSTEM_TICK_HZ / CIA_E_CLOCK_DIVISOR,
-                };
+                let e_clock_hz = self.e_clock_hz();
                 if self.drives_mut().tick(e_clock_hz) {
                     self.cia_b_mut().flag_falling_edge();
                 }
