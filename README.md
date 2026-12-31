@@ -75,16 +75,21 @@ Examples:
 - Dragon `--tape game.cas --autoload` runs through the ROM cassette path.
 - Dragon `--snapshot game.pak` restores machine state; it is not cartridge media.
 
-## Spectrum native save compatibility
+## Native save compatibility
 
-Emu198x v0.72.0 and earlier can't share native saves with later releases for the
-16K, 48K, 128K and +2. Those machines now use save version 26, which stores each
-Microdrive's own fields, and refuse older saves before changing anything. We have
-no converter: keep the older emulator if you need to resume an older save.
+Each table row says which earlier saves the current version still loads. A save
+that can't be loaded is refused before anything changes. We have no converter:
+keep the older emulator if you need to resume an older save. An older emulator
+can't load a save from a newer save version.
 
-The other Spectrum, Timex, Pentagon and Scorpion models keep their save versions.
-Portable snapshots (`.sna`, `.z80` and `.szx`) and Microdrive cartridge files
-aren't affected.
+| Machine | Save version | Also loads |
+|---|---|---|
+| Spectrum 16K, 48K, 128K and +2 | 27 | 26, from after v0.72.0 |
+| Pentagon 128 and Scorpion ZS 256 | 28 | 19 and 21 |
+| Commodore PET | 7 | none: saves from v0.78.0 and earlier no longer load |
+
+Portable Spectrum snapshots (`.sna`, `.z80` and `.szx`) and Microdrive cartridge
+files aren't affected.
 
 ## Building
 
