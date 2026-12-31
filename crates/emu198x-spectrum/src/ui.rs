@@ -40,7 +40,7 @@ use emu198x_ui::{
     MediaEvent, UiSystem, VariantInfo,
 };
 
-use crate::app::Spectrum;
+use crate::app::{DEFAULT_DISK_SLOT, Spectrum, has_beta_disk};
 
 const DEFAULT_SCALE: u32 = 2;
 
@@ -287,9 +287,25 @@ impl UiSystem for SpectrumSystem {
         })
     }
 
-    /// The recording is kept apart from the tape in the deck.
-    fn keeps_media(&self, slot: &str, _event: MediaEvent) -> bool {
-        slot == "tape-1"
+    /// The recording is kept apart from the tape in the deck, and a disk stays
+    /// in its drive through a reset.
+    fn keeps_media(&self, slot: &str, event: MediaEvent) -> bool {
+        slot == "tape-1" || event == MediaEvent::Reset
+    }
+
+    fn exports_disk(&self, slot: &str) -> bool {
+        slot == DEFAULT_DISK_SLOT && has_beta_disk(self.current)
+    }
+
+    fn export_disk(
+        &self,
+        runtime: &Self::Runtime,
+        slot: &str,
+    ) -> Result<(Vec<u8>, &'static str), String> {
+        let disk = runtime
+            .export_media(slot, "trd")
+            .map_err(|err| err.to_string())?;
+        Ok((disk, "trd"))
     }
 
     fn starts_fast_forwarding_tape(&self) -> bool {
@@ -419,6 +435,37 @@ mod tests {
         assert_eq!(system.mouse_device(), Some("mouse-1"));
         system.current = Model::SpectrumPlus3;
         assert_eq!(system.mouse_device(), None, "the +3 hosts no Kempston");
+    }
+
+    #[test]
+    fn a_beta_disk_is_exported_with_what_was_written() {
+        use emu198x_runtime_sinclair_zx_spectrum::ScorpionZS256Runtime;
+        use emu198x_shell::{MachineCore, MediaImage, MediaKind, MediaSet};
+
+        let system = |current| SpectrumSystem {
+            current,
+            kempston_mouse: false,
+            turbo_tape: false,
+        };
+        for model in Model::ALL {
+            let clone = matches!(model, Model::Pentagon128 | Model::ScorpionZS256);
+            assert_eq!(system(model).exports_disk("disk-a"), clone, "{model:?}");
+        }
+        let scorpion = system(Model::ScorpionZS256);
+        assert!(scorpion.keeps_media("disk-a", MediaEvent::Reset));
+        assert!(!scorpion.keeps_media("disk-a", MediaEvent::Eject));
+
+        let mut runtime =
+            SpectrumRuntimeKind::ScorpionZS256(Box::new(ScorpionZS256Runtime::blank()));
+        assert!(scorpion.export_disk(&runtime, "disk-a").is_err(), "empty");
+        let mut disk = vec![0; 655_360];
+        disk[0x8e3] = 0x16;
+        disk[0x8e7] = 0x10;
+        let mut media = MediaSet::new();
+        media.push(MediaImage::new("disk-a", MediaKind::Disk, &disk).writable(true));
+        runtime.load_media(&media).expect("a disk in drive A");
+        let exported = scorpion.export_disk(&runtime, "disk-a").expect("export");
+        assert!(exported == (disk, "trd"));
     }
 
     #[test]
