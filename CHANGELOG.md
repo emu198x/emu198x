@@ -4,6 +4,14 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.78.0] - 2026-12-31
+
+
+### Added
+
+- *(spectrum)* Start from a snapshot named on the command line
+- Make --turbo-tape fast-forward the tape on the Spectrum and C64
+
 ## [0.77.3] - 2026-12-31
 
 
