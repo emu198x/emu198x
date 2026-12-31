@@ -442,7 +442,7 @@ mod catalogue_tests {
         });
         let mut runtime = app.build_ui_runtime().expect("native runtime");
         let mut system = app.ui_system();
-        assert_eq!(system.variants().len(), 2);
+        assert_eq!(system.variants().len(), 3);
         for model in Model::ALL {
             system
                 .switch_variant(&mut runtime, model.variant_id())
@@ -464,7 +464,7 @@ mod catalogue_tests {
                 )
             );
         }
-        assert!(system.switch_variant(&mut runtime, "dendy").is_err());
+        assert!(system.switch_variant(&mut runtime, "secam").is_err());
         assert!(runtime.machine().is_some());
         assert_eq!(system.frame_ticks(&runtime), runtime.model().frame_ticks());
         assert_eq!(system.framebuffer_size(&runtime), (FB_WIDTH, FB_HEIGHT));
