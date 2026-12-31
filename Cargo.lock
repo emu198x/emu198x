@@ -4289,9 +4289,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-ui"
-version = "0.50.8"
+version = "0.50.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d05570677acb59fe6e4c9dd66de47be5c219f47fd34ad2ed7796eba58296b36a"
+checksum = "f378a12232430c7a8f0d95c9fb7cdbfac3804f09a279b904b8551e2dcd6b2b1e"
 dependencies = [
  "emu198x-native-video",
  "emu198x-pointer",

@@ -147,8 +147,8 @@ pub struct Spectrum {
     pub play_tape: bool,
     /// Run the BASIC autoload sequence on `tape-1` once boot is detected.
     pub autoload_tape: bool,
-    /// `--turbo-tape`: accepted for compatibility; fast-load is armed in
-    /// the window with Cmd/Ctrl+Shift+F.
+    /// `--turbo-tape`: open the window with the tape fast-forwarding. The
+    /// real load runs, without waiting between frames.
     pub turbo_tape: bool,
     /// `--kempston-mouse`: capture the host mouse as a Kempston mouse on
     /// the machines that host one (16K, 48K, +, 128K, +2).
@@ -265,7 +265,8 @@ impl MachineApp for Spectrum {
                     Pentagon and Scorpion accept TRD and SCL images
     --play-tape     start tape transport on tape-1 immediately
     --autoload-tape wait for boot, type LOAD \"\", and start tape-1
-    --turbo-tape    (accepted; arm fast-load in the UI with Cmd/Ctrl+Shift+F)
+    --turbo-tape    in the window, run without waiting while a tape plays;
+                    Cmd/Ctrl+Shift+F turns it off. Headless always does
     --kempston-mouse  capture the host mouse as a Kempston mouse
                     (all classic PCB/RAM profiles, 128K and +2)
     --multiface PATH
