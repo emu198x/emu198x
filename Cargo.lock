@@ -1473,9 +1473,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-nintendo-nes"
-version = "0.54.0"
+version = "0.54.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a3e3251087f50dd8e3658b268e2b227c2c26edcbd7f14b773b6ef07cc48bcd44"
+checksum = "d61139a3e456ad79d2b9cfe7685b9313496c63c04b0863dede0f6b80df7bcac1"
 dependencies = [
  "emu198x-mos-6502",
  "emu198x-nintendo-nes-cartridge",
@@ -2318,18 +2318,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-nintendo-nes-ntsc"
-version = "0.54.0"
+version = "0.54.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a5083230e3fd317fb1a012987f2749a0f3102ee0abf898dd591ef49f0fb1e10d"
+checksum = "a2aba2849c0f0dfccbde8b1ece51fb694bc00081d3fbdfa4a24c12aeb239a0b6"
 dependencies = [
  "emu198x-common-nintendo-nes",
 ]
 
 [[package]]
 name = "emu198x-machine-nintendo-nes-pal"
-version = "0.54.0"
+version = "0.54.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7531b547055cca29e66b6ea6ae3bb82f8b53da568bda27dfe8f3da41bfa470fb"
+checksum = "4c886d371013a68f35eab55b6041a0516adbd1b114246afe79dc0cad5d318184"
 dependencies = [
  "emu198x-common-nintendo-nes",
 ]
@@ -3163,9 +3163,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-nintendo-nes-cartridge"
-version = "0.54.0"
+version = "0.54.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3c1410cb6f8898c1d8bc4e5710c7f7856722ec0b818a6b0bbba13901d4e1b965"
+checksum = "40e77684fa6a9f70297604b206c7392c3aabeab35a7168d60918b0b1eb1605a7"
 dependencies = [
  "emu198x-gi-ay-3-8910",
  "emu198x-ricoh-ppu-2c02",
@@ -3684,9 +3684,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-nintendo-nes"
-version = "0.55.2"
+version = "0.55.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "52b7c0c20fa4c83cb10f0256dbf8baee74cefb337848a2317e387180439d11e3"
+checksum = "fb94971abc00a18717f54eb3209a3720a5047e0fd4f762cb5ea5988eda01e1df"
 dependencies = [
  "emu198x-common-nintendo-nes",
  "emu198x-machine-nintendo-nes-ntsc",

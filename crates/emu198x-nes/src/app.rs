@@ -6,7 +6,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use emu198x_runtime_nintendo_nes::{
-    FDS_BIOS_FIRMWARE_ID, FDS_DISK_SLOT, InputDevices, Model, NesRuntime, NesSessionQueryProvider,
+    ControllerPort, FDS_BIOS_FIRMWARE_ID, FDS_DISK_SLOT, InputDevices, Model, NesRuntime,
+    NesSessionQueryProvider,
 };
 use emu198x_shell::launch::{Args, CommonCli, LaunchError, MachineApp, script_report};
 use emu198x_shell::mcp::ToolRegistry;
@@ -78,6 +79,8 @@ pub struct Nes {
     pub fds_bios: Option<PathBuf>,
     /// `--input`: what is plugged into the controller ports.
     pub input_devices: InputDevices,
+    /// `--input paddle`: the port an Arkanoid controller is in instead.
+    pub paddle_port: Option<ControllerPort>,
     /// Whether a bare ROM path (no flag) has been taken; only one is allowed.
     positional_rom: bool,
 }
@@ -132,14 +135,15 @@ fn parse_media_arg(spec: &str) -> Result<MediaArg, LaunchError> {
     })
 }
 
-fn parse_input_devices(name: &str) -> Result<InputDevices, LaunchError> {
+fn parse_input_devices(name: &str) -> Result<(InputDevices, Option<ControllerPort>), LaunchError> {
     Ok(match name {
-        "controllers" | "pads" => InputDevices::Controllers,
-        "zapper" => InputDevices::Zapper,
-        "four-score" | "fourscore" => InputDevices::FourScore,
+        "controllers" | "pads" => (InputDevices::Controllers, None),
+        "zapper" => (InputDevices::Zapper, None),
+        "four-score" | "fourscore" => (InputDevices::FourScore, None),
+        "paddle" => (InputDevices::Controllers, Some(ControllerPort::Two)),
         _ => {
             return Err(LaunchError::Usage(format!(
-                "unknown --input `{name}`; expected controllers, zapper or four-score"
+                "unknown --input `{name}`; expected controllers, zapper, paddle or four-score"
             )));
         }
     })
@@ -317,6 +321,9 @@ impl Nes {
         let mut runtime = build_variant::<NesRuntime>(self.model, &self.firmware_overrides())
             .map_err(|err| LaunchError::Run(err.to_string()))?;
         runtime.set_input_devices(self.input_devices);
+        if let Some(port) = self.paddle_port {
+            runtime.plug_in_paddle(port);
+        }
         runtime
             .load_media(&startup_media::media_set(&loaded))
             .map_err(|err| LaunchError::Run(format!("machine preparation failed: {err}")))?;
@@ -356,6 +363,7 @@ impl MachineApp for Nes {
                     alias for --media cartridge-1:cartridge=PATH, --disk for
                     --media disk-1:disk=PATH
     --input DEVICES controllers | zapper (pad 1, Zapper in port 2) |
+                    paddle (pad 1, Arkanoid controller in port 2) |
                     four-score (four pads) [default: controllers]
     --battery-save PATH     load/write cartridge battery RAM sidecar (default <rom>.sav)
     --no-battery-save       disable automatic .sav load/write
@@ -377,6 +385,8 @@ impl MachineApp for Nes {
     Right Shift     Select
     Enter           Start
     Mouse           Zapper (with --input zapper): aim; left button fires
+                    Arkanoid controller (with --input paddle): left and
+                    right turn the knob; left button fires
     1-5             toggle Pulse 1, Pulse 2, Triangle, Noise, DMC
     6-0             cycle Pulse 1, Pulse 2, Triangle, Noise, DMC gain";
 
@@ -404,7 +414,9 @@ impl MachineApp for Nes {
             "--smoke-report" => self.smoke_report = Some(args.path(flag)?),
             "--smoke-screenshot-dir" => self.smoke_screenshot_dir = Some(args.path(flag)?),
             "--battery-save" => self.battery_save = Some(args.path(flag)?),
-            "--input" => self.input_devices = parse_input_devices(&args.value(flag)?)?,
+            "--input" => {
+                (self.input_devices, self.paddle_port) = parse_input_devices(&args.value(flag)?)?;
+            }
             "--no-battery-save" => self.no_battery_save = true,
             positional if !positional.starts_with('-') => {
                 if self.positional_rom {
@@ -901,6 +913,10 @@ pub(crate) mod tests {
         assert_eq!(app.input_devices, InputDevices::FourScore);
         let (app, _, _) = parsed(&["game.nes"]);
         assert_eq!(app.input_devices, InputDevices::Controllers);
+        assert_eq!(app.paddle_port, None);
+        let (app, _, _) = parsed(&["--input", "paddle", "game.nes"]);
+        assert_eq!(app.input_devices, InputDevices::Controllers);
+        assert_eq!(app.paddle_port, Some(ControllerPort::Two));
         assert!(parse_input_devices("light-gun").is_err());
     }
 
