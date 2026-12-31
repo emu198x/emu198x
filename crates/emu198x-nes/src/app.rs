@@ -66,7 +66,9 @@ impl MediaArg {
 /// The machine configuration the flags build up.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Nes {
-    pub model: Model,
+    /// `--model` or `--region`. Without one the cartridge chooses: see
+    /// [`Nes::model`].
+    pub chosen_model: Option<Model>,
     pub media: Vec<MediaArg>,
     /// `--assert-blargg`: fail the run unless the Blargg status at $6000 is 0.
     pub assert_blargg: bool,
@@ -217,6 +219,12 @@ pub(crate) fn load_battery_save(
     }
 }
 
+/// The console for a cartridge when the user has not chosen one: NTSC, unless
+/// a NES 2.0 header asks for another.
+pub(crate) fn model_for(image: &[u8]) -> Model {
+    Model::for_cartridge(image).unwrap_or_default()
+}
+
 /// The save file of one cartridge.
 pub(crate) struct BatterySave {
     path: PathBuf,
@@ -288,6 +296,15 @@ fn load_media_bytes(
 }
 
 impl Nes {
+    /// The console to start: the one chosen, or else the one the cartridge
+    /// asks for.
+    pub(crate) fn model(&self) -> Model {
+        self.chosen_model.unwrap_or_else(|| {
+            self.launched_cartridge()
+                .map_or_else(Model::default, |image| model_for(&image))
+        })
+    }
+
     /// Firmware pins from the command line: the FDS BIOS, if given.
     pub(crate) fn firmware_overrides(&self) -> FirmwareOverrides {
         let mut overrides = FirmwareOverrides::none();
@@ -318,7 +335,7 @@ impl Nes {
         }
 
         let loaded = load_media_bytes(&self.media)?;
-        let mut runtime = build_variant::<NesRuntime>(self.model, &self.firmware_overrides())
+        let mut runtime = build_variant::<NesRuntime>(self.model(), &self.firmware_overrides())
             .map_err(|err| LaunchError::Run(err.to_string()))?;
         runtime.set_input_devices(self.input_devices);
         if let Some(port) = self.paddle_port {
@@ -353,7 +370,8 @@ impl MachineApp for Nes {
     const MACHINE_OPTIONS: &'static str =
         "    --rom PATH      iNES/NES 2.0 ROM image or zip containing one ROM candidate
                     (also accepted as a bare positional path)
-    --model ID      nintendo-nes-ntsc | nintendo-nes-pal [default: NTSC]
+    --model ID      nintendo-nes-ntsc | nintendo-nes-pal [default: what a
+                    NES 2.0 header asks for, otherwise NTSC]
     --region MODE   ntsc | pal
     --disk PATH     Famicom Disk System .fds image (NTSC model; needs the
                     FDS BIOS); a bare .fds path does the same
@@ -398,12 +416,13 @@ impl MachineApp for Nes {
         match flag {
             "--model" | "--region" => {
                 let id = args.value(flag)?;
-                self.model = Model::from_variant_id(&id).ok_or_else(|| {
+                let model = Model::from_variant_id(&id).ok_or_else(|| {
                     LaunchError::Usage(format!(
                         "unknown NES model `{id}`; expected {}",
                         Model::VARIANT_IDS.join(", ")
                     ))
                 })?;
+                self.chosen_model = Some(model);
             }
             "--media" => self.media.push(parse_media_arg(&args.value(flag)?)?),
             "--rom" => self.media.push(MediaArg::cartridge(args.path(flag)?)),
@@ -434,14 +453,14 @@ impl MachineApp for Nes {
     }
 
     fn frame_ticks(&self) -> u64 {
-        self.model.frame_ticks()
+        self.model().frame_ticks()
     }
 
     fn query_provider(&self) -> NesSessionQueryProvider {
         NesSessionQueryProvider
     }
 
-    /// Blank NTSC machine, then the media, then the battery `.sav`. The
+    /// Blank machine, then the media, then the battery `.sav`. The
     /// window and the headless loop both start from this.
     fn build_runtime(&self) -> Result<NesRuntime, LaunchError> {
         self.configured_runtime(true)
@@ -678,7 +697,7 @@ fn run_smoke_matrix(app: &Nes, common: &CommonCli) -> Result<SmokeMatrixReport, 
             .map(|dir| dir.join(format!("{index:04}-{}.png", safe_stem(rom))));
         let result = script_report(
             &Nes {
-                model: app.model,
+                chosen_model: app.chosen_model,
                 media: vec![MediaArg::cartridge(rom.clone())],
                 assert_blargg: app.assert_blargg,
                 ..Nes::default()
