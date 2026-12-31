@@ -126,3 +126,53 @@ fn malformed_szx_reports_the_parser_error() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("SZX truncated"), "wrong error: {stderr}");
 }
+
+#[test]
+fn a_snapshot_can_replace_the_boot() {
+    let dir = FixtureDir::new("launch");
+    let path = dir.0.join("game.szx");
+    fs::write(&path, snapshot_48k()).expect("write SZX");
+    let rom = dir.0.join("zero.rom");
+    fs::write(&rom, [0; 16_384]).expect("write synthetic firmware");
+    let script = dir.0.join("read.json");
+    let read = json!({"action": "memory_read", "addr": 36864, "len": 1});
+    fs::write(
+        &script,
+        json!([read, {"action": "run_frames", "frames": 1}, read]).to_string(),
+    )
+    .expect("write script");
+    let run = |extra: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_emu198x-spectrum"))
+            .arg("--rom")
+            .arg(&rom)
+            .arg("--script")
+            .arg(&script)
+            .arg(&path)
+            .args(extra)
+            .output()
+            .expect("run")
+    };
+    let output = run(&[]);
+    assert!(output.status.success(), "{output:?}");
+    let report: Value = serde_json::from_slice(&output.stdout).expect("report");
+    let seen: Vec<_> = report["observations"]
+        .as_array()
+        .expect("observations")
+        .iter()
+        .filter(|observation| observation["kind"] == "memory_read")
+        .map(|observation| observation["bytes"].clone())
+        .collect();
+    assert_eq!(seen, [json!([0]), json!([0x5a])]);
+
+    for (extra, reason) in [
+        (&["--machine", "spectrum_128k"][..], "conflicts"),
+        (&["--autoload-tape"], "mutually exclusive"),
+    ] {
+        let output = run(extra);
+        assert!(!output.status.success(), "{extra:?}");
+        assert!(
+            String::from_utf8_lossy(&output.stderr).contains(reason),
+            "{output:?}"
+        );
+    }
+}

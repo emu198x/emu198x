@@ -165,16 +165,14 @@ pub struct SpectrumSystem {
 impl UiApp for Spectrum {
     type System = SpectrumSystem;
 
-    /// Starts on the variant `--machine` names, which is the one
-    /// [`Spectrum::build_runtime`] boots; an unknown id fails there, so
-    /// 48K here is only ever the default.
+    /// Starts on the variant that [`Spectrum::build_runtime`] boots; it
+    /// fails wherever [`Spectrum::boot`] does, so 48K here is only ever the
+    /// default.
     fn ui_system(&self) -> SpectrumSystem {
         SpectrumSystem {
             current: self
-                .machine
-                .as_deref()
-                .and_then(Model::from_variant_id)
-                .unwrap_or(Model::SpectrumIssue3Ram48kPal),
+                .boot()
+                .map_or(Model::SpectrumIssue3Ram48kPal, |(model, _)| model),
             kempston_mouse: self.kempston_mouse,
         }
     }

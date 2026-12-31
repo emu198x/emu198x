@@ -8,8 +8,9 @@
 //! registers the Spectrum tool set — so [`MachineApp::run_script`] and
 //! [`MachineApp::run_mcp`] are overridden to call them.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
+use emu198x_common_sinclair_zx_spectrum::snapshot::Snapshot;
 use emu198x_runtime_sinclair_zx_spectrum::{
     DEFAULT_TAPE_AUTOLOAD_BOOT_FRAMES, DEFAULT_TAPE_AUTOLOAD_SLOT, Model, SD_CARD_SLOT,
     SpectrumLiveAccess, SpectrumRuntimeKind, SpectrumSessionQueryProvider, autoload_basic_tape,
@@ -25,7 +26,8 @@ use serde_json::{Map, Value};
 use thiserror::Error;
 
 use crate::mcp::tools::SpectrumSession;
-use crate::script::runner::{ScriptInputs, run_script};
+use crate::portable_snapshot::{is_portable_snapshot_path, parse_portable_snapshot_at};
+use crate::script::runner::{ScriptInputs, resolve_boot_model, run_script};
 
 const DEFAULT_TAPE_SLOT: &str = "tape-1";
 pub(crate) const DEFAULT_DISK_SLOT: &str = "disk-a";
@@ -136,6 +138,9 @@ pub struct Spectrum {
     /// Tape media to load into `tape-1` before anything runs. A bare
     /// positional argument is the tape too, the UI's original spelling.
     pub tape: Option<PathBuf>,
+    /// Portable snapshot to start from, in place of a power-on boot. A bare
+    /// `.sna`, `.z80` or `.szx` argument is one too.
+    pub snapshot: Option<PathBuf>,
     /// Read-only floppy to mount in drive A at startup.
     pub disk: Option<PathBuf>,
     /// Start tape transport on `tape-1` immediately.
@@ -168,22 +173,33 @@ pub struct Spectrum {
 }
 
 impl Spectrum {
-    /// The variant `--machine` asks for, else 48K.
+    /// The variant to boot, and the snapshot to put in it. `--machine` picks
+    /// the variant, then the snapshot, else 48K.
     ///
     /// # Errors
     ///
     /// A usage error naming the accepted identifiers when the id is not
-    /// a variant.
-    fn boot_model(&self) -> Result<Model, LaunchError> {
-        match self.machine.as_deref() {
-            Some(id) => Model::from_variant_id(id).ok_or_else(|| {
-                LaunchError::Usage(format!(
-                    "--machine: unknown machine id `{id}`; expected one of {}",
-                    Model::VARIANT_IDS.join(", ")
-                ))
-            }),
-            None => Ok(Model::SpectrumIssue3Ram48kPal),
+    /// a variant, and an error when the snapshot cannot be read or is of
+    /// another machine.
+    pub(crate) fn boot(&self) -> Result<(Model, Option<Snapshot>), LaunchError> {
+        if self.snapshot.is_some() && self.autoload_tape {
+            return Err(LaunchError::Usage(
+                "--snapshot and --autoload-tape are mutually exclusive".to_owned(),
+            ));
         }
+        let snapshot = match &self.snapshot {
+            Some(path) => Some(
+                parse_portable_snapshot_at(path)
+                    .map_err(|e| format!("--snapshot {}: {e}", path.display()))?,
+            ),
+            None => None,
+        };
+        let model = resolve_boot_model(
+            self.machine.as_deref(),
+            snapshot.as_ref().map(|snapshot| snapshot.model),
+        )
+        .map_err(|e| LaunchError::Usage(e.to_string()))?;
+        Ok((model, snapshot))
     }
 }
 
@@ -241,6 +257,10 @@ impl MachineApp for Spectrum {
     --tape PATH     TAP/TZX/PZX/CSW image or zip containing one tape candidate,
                     loaded into slot tape-1 (a bare PATH argument means
                     the same)
+    --snapshot PATH start from a .sna, .z80 or .szx snapshot, or a zip holding
+                    one, instead of booting. Picks the machine unless
+                    --machine is given (a bare PATH with one of those
+                    three extensions means the same)
     --disk PATH     mount a read-only floppy in drive A on a disk-capable profile
                     Pentagon and Scorpion accept TRD and SCL images
     --play-tape     start tape transport on tape-1 immediately
@@ -289,6 +309,7 @@ impl MachineApp for Spectrum {
             "--rom" => self.rom.push(args.value(flag)?),
             "--machine" => self.machine = Some(args.value(flag)?),
             "--tape" => self.tape = Some(args.path(flag)?),
+            "--snapshot" => self.snapshot = Some(args.path(flag)?),
             "--disk" => self.disk = Some(args.path(flag)?),
             "--play-tape" => self.play_tape = true,
             "--autoload-tape" => self.autoload_tape = true,
@@ -299,6 +320,19 @@ impl MachineApp for Spectrum {
             "--microdrive" => self.microdrives.push(args.path(flag)?),
             "--divmmc" => self.divmmc = Some(args.path(flag)?),
             "--sd-card" => self.sd_card = Some(args.path(flag)?),
+            // A zip can hold either, and has always been a tape here.
+            positional
+                if !positional.starts_with('-')
+                    && !positional.to_ascii_lowercase().ends_with(".zip")
+                    && is_portable_snapshot_path(Path::new(positional)) =>
+            {
+                if self.snapshot.is_some() {
+                    return Err(LaunchError::Usage(
+                        "only one snapshot is supported".to_owned(),
+                    ));
+                }
+                self.snapshot = Some(PathBuf::from(positional));
+            }
             positional if !positional.starts_with('-') => {
                 if self.tape.is_some() {
                     return Err(LaunchError::Usage(
@@ -348,7 +382,7 @@ impl MachineApp for Spectrum {
         if self.sd_card.is_some() && self.divmmc.is_none() {
             return Err(LaunchError::Usage("--sd-card needs --divmmc".to_owned()));
         }
-        let model = self.boot_model()?;
+        let (model, snapshot) = self.boot()?;
         let overrides = firmware_overrides(&self.rom, model)?;
         let mut runtime =
             build_variant::<SpectrumRuntimeKind>(model, &overrides).map_err(|e| e.to_string())?;
@@ -372,6 +406,10 @@ impl MachineApp for Spectrum {
             runtime
                 .attach_interface1(&rom)
                 .map_err(|e| format!("--interface1 {}: {e}", path.display()))?;
+        }
+
+        if let Some(snapshot) = &snapshot {
+            runtime.apply_snapshot(snapshot);
         }
 
         let frame_ticks = u64::from(runtime.frame_halfcycles());
@@ -475,12 +513,16 @@ impl MachineApp for Spectrum {
             ));
         }
 
+        if self.snapshot.is_some() {
+            self.boot()?;
+        }
         let report = run_script(ScriptInputs {
             script: common.script.clone(),
             frames: common.frames,
             screenshot: common.screenshot.clone(),
             audio_capture: common.audio_capture.clone(),
             machine: self.machine.clone(),
+            snapshot: self.snapshot.clone(),
             tape: self.tape.clone(),
             disk: self.disk.clone(),
             play_tape: self.play_tape,
@@ -505,7 +547,12 @@ impl MachineApp for Spectrum {
     /// MCP mode boots the requested variant and resolves `--rom` against
     /// that bundle. The bespoke server preserves the Spectrum tool surface.
     fn run_mcp(&self, _raw_args: &[String]) -> Result<(), LaunchError> {
-        crate::mcp::run(self.boot_model()?, &self.rom).map_err(LaunchError::from)
+        if self.snapshot.is_some() {
+            return Err(LaunchError::Usage(
+                "--snapshot is not for MCP mode; call its load_snapshot tool".to_owned(),
+            ));
+        }
+        crate::mcp::run(self.boot()?.0, &self.rom).map_err(LaunchError::from)
     }
 
     fn register_mcp_tools(
@@ -562,6 +609,21 @@ mod tests {
     }
 
     #[test]
+    fn a_bare_snapshot_is_told_from_a_tape_by_its_extension() {
+        let snapshot = Some(PathBuf::from("Game.Z80"));
+        for list in [&["Game.Z80"][..], &["--snapshot", "Game.Z80"]] {
+            let (app, _, _) = parsed(list);
+            assert_eq!((&app.snapshot, &app.tape), (&snapshot, &None));
+        }
+        let (app, _, _) = parsed(&["game.sna", "level2.tap"]);
+        assert_eq!(app.snapshot, Some(PathBuf::from("game.sna")));
+        assert_eq!(app.tape, Some(PathBuf::from("level2.tap")));
+        // A zip has always been a tape.
+        assert_eq!(parsed(&["game.zip"]).0.snapshot, None);
+        assert!(parse::<Spectrum>(&args(&["a.sna", "b.szx"])).is_err());
+    }
+
+    #[test]
     fn a_second_positional_tape_is_a_usage_error() {
         let err = parse::<Spectrum>(&args(&["a.tap", "b.tap"])).expect_err("rejects");
         assert_eq!(
@@ -598,9 +660,9 @@ mod tests {
         // the error carries the catalogue's list of accepted ids.
         let (app, _, _) = parsed(&["--headless", "--machine", "spectrum_999k"]);
         assert_eq!(app.machine.as_deref(), Some("spectrum_999k"));
-        assert!(app.boot_model().is_err());
+        assert!(app.boot().is_err());
         let (app, _, _) = parsed(&["--machine", "spectrum_128k"]);
-        assert_eq!(app.boot_model().expect("known id"), Model::Spectrum128KPal);
+        assert_eq!(app.boot().expect("known id").0, Model::Spectrum128KPal);
     }
 
     #[test]
