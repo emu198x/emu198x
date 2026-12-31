@@ -32,6 +32,13 @@ use crate::script::runner::{ScriptInputs, resolve_boot_model, run_script};
 
 const DEFAULT_TAPE_SLOT: &str = "tape-1";
 pub(crate) const DEFAULT_DISK_SLOT: &str = "disk-a";
+
+/// Whether `model` has the Beta 128 disk interface, whose disks can be written
+/// in memory and exported.
+pub(crate) fn has_beta_disk(model: Model) -> bool {
+    matches!(model, Model::Pentagon128 | Model::ScorpionZS256)
+}
+
 /// The Interface 1's Microdrive slots, in drive order.
 const MICRODRIVE_SLOTS: [&str; 8] = [
     "microdrive-1",
@@ -151,7 +158,8 @@ pub struct Spectrum {
     /// Portable snapshot to start from, in place of a power-on boot. A bare
     /// `.sna`, `.z80` or `.szx` argument is one too.
     pub snapshot: Option<PathBuf>,
-    /// Read-only floppy to mount in drive A at startup.
+    /// Floppy to mount in drive A at startup. The window lets a Pentagon or a
+    /// Scorpion write to it in memory; the file is never changed.
     pub disk: Option<PathBuf>,
     /// Start tape transport on `tape-1` immediately.
     pub play_tape: bool,
@@ -298,8 +306,10 @@ impl MachineApp for Spectrum {
                     one, instead of booting. Picks the machine unless
                     --machine is given (a bare PATH with one of those
                     three extensions means the same)
-    --disk PATH     mount a read-only floppy in drive A on a disk-capable profile
-                    Pentagon and Scorpion accept TRD and SCL images
+    --disk PATH     put a floppy in drive A on a disk-capable profile, read-only
+                    Pentagon and Scorpion accept TRD and SCL images, and in
+                    the window can write to them. The file is never changed:
+                    File menu > Export saves the disk as a new TRD
     --play-tape     start tape transport on tape-1 immediately
     --autoload-tape wait for boot, type LOAD \"\", and start tape-1
     --turbo-tape    in the window, run without waiting while a tape plays;
@@ -481,11 +491,10 @@ impl MachineApp for Spectrum {
         if let Some(path) = &self.disk {
             let disk = read_media_asset(path, MediaKind::Disk).map_err(|err| err.to_string())?;
             let mut media = MediaSet::new();
-            media.push(MediaImage::new(
-                DEFAULT_DISK_SLOT,
-                MediaKind::Disk,
-                &disk.bytes,
-            ));
+            media.push(
+                MediaImage::new(DEFAULT_DISK_SLOT, MediaKind::Disk, &disk.bytes)
+                    .writable(has_beta_disk(model)),
+            );
             session.load_media(&media).map_err(|err| err.to_string())?;
         }
 
