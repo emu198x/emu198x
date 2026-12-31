@@ -12,15 +12,16 @@ use std::path::{Path, PathBuf};
 
 use emu198x_common_sinclair_zx_spectrum::snapshot::Snapshot;
 use emu198x_runtime_sinclair_zx_spectrum::{
-    DEFAULT_TAPE_AUTOLOAD_BOOT_FRAMES, DEFAULT_TAPE_AUTOLOAD_SLOT, Model, SD_CARD_SLOT,
-    SpectrumLiveAccess, SpectrumRuntimeKind, SpectrumSessionQueryProvider, autoload_basic_tape,
+    DEFAULT_TAPE_AUTOLOAD_BOOT_FRAMES, DEFAULT_TAPE_AUTOLOAD_SLOT, Model, ROM_CARTRIDGE_SLOT,
+    SD_CARD_SLOT, SpectrumLiveAccess, SpectrumRuntimeKind, SpectrumSessionQueryProvider,
+    autoload_basic_tape,
 };
 use emu198x_shell::launch::{Args, CommonCli, LaunchError, MachineApp};
 use emu198x_shell::mcp::ToolRegistry;
 use emu198x_shell::{
-    AssetLoadError, ControlCommand, FirmwareOverrides, HeadlessSession, MachineError, MediaImage,
-    MediaKind, MediaSet, MediaTransportAction, MediaTransportCommand, NativeAudioError, QueryError,
-    build_variant, read_media_asset,
+    AssetLoadError, ControlCommand, FirmwareOverrides, HeadlessSession, MachineCore, MachineError,
+    MediaImage, MediaKind, MediaSet, MediaTransportAction, MediaTransportCommand, NativeAudioError,
+    QueryError, build_variant, read_media_asset,
 };
 use serde_json::{Map, Value};
 use thiserror::Error;
@@ -78,6 +79,15 @@ pub enum AppError {
     // wrong the moment `--rom` could supply one (#842).
     #[error("Spectrum ROM unavailable: {path}")]
     MissingRom { path: String },
+
+    /// The machine refused the ROM cartridge.
+    #[error("--cartridge {}: {reason}", path.display())]
+    Cartridge {
+        /// The image that was given.
+        path: PathBuf,
+        /// Why the machine refused it.
+        reason: String,
+    },
 
     #[error("tape transport requested without tape media")]
     MissingTape,
@@ -164,6 +174,8 @@ pub struct Spectrum {
     /// `--microdrive PATH`, repeatable: `.mdr` cartridges for Microdrives
     /// 1 to 8, in order. Needs `--interface1`.
     pub microdrives: Vec<PathBuf>,
+    /// `--cartridge PATH`: a 16 KB ROM cartridge for the Interface 2.
+    pub cartridge: Option<PathBuf>,
     /// `--divmmc PATH`: the 8 KB DivMMC EEPROM image, such as esxDOS, to
     /// plug in. It is never bundled.
     pub divmmc: Option<PathBuf>,
@@ -223,6 +235,31 @@ pub(crate) fn firmware_overrides(
     Ok(overrides)
 }
 
+/// Puts the 16 KB image at `path` in the Interface 2's socket, which starts
+/// the machine again.
+///
+/// # Errors
+///
+/// When the file cannot be read, or the machine refuses it.
+pub(crate) fn insert_rom_cartridge(
+    runtime: &mut SpectrumRuntimeKind,
+    path: &Path,
+) -> Result<(), AppError> {
+    let cartridge = read_media_asset(path, MediaKind::Cartridge)?;
+    let mut media = MediaSet::new();
+    media.push(MediaImage::new(
+        ROM_CARTRIDGE_SLOT,
+        MediaKind::Cartridge,
+        &cartridge.bytes,
+    ));
+    runtime
+        .load_media(&media)
+        .map_err(|error| AppError::Cartridge {
+            path: path.to_owned(),
+            reason: error.to_string(),
+        })
+}
+
 impl MachineApp for Spectrum {
     type Runtime = SpectrumRuntimeKind;
     type Query = SpectrumSessionQueryProvider;
@@ -279,6 +316,10 @@ impl MachineApp for Spectrum {
     --microdrive PATH
                     an .mdr cartridge for the next Microdrive, 1 to 8;
                     repeatable, needs --interface1
+    --cartridge PATH
+                    start with this 16 KB Interface 2 ROM cartridge, on
+                    classic PCB/RAM profiles and the 128K/+2. Not with
+                    --multiface or --divmmc
     --divmmc PATH   plug in a DivMMC with this 8 KB EEPROM image (esxDOS)
     --sd-card PATH  a raw SD card image, a whole number of 512 KB, for the
                     DivMMC; needs --divmmc";
@@ -319,6 +360,7 @@ impl MachineApp for Spectrum {
             "--multiface" => self.multiface = Some(args.path(flag)?),
             "--interface1" => self.interface1 = Some(args.path(flag)?),
             "--microdrive" => self.microdrives.push(args.path(flag)?),
+            "--cartridge" => self.cartridge = Some(args.path(flag)?),
             "--divmmc" => self.divmmc = Some(args.path(flag)?),
             "--sd-card" => self.sd_card = Some(args.path(flag)?),
             // A zip can hold either, and has always been a tape here.
@@ -407,6 +449,11 @@ impl MachineApp for Spectrum {
             runtime
                 .attach_interface1(&rom)
                 .map_err(|e| format!("--interface1 {}: {e}", path.display()))?;
+        }
+
+        // A cartridge restarts the machine, so the snapshot goes in after it.
+        if let Some(path) = &self.cartridge {
+            insert_rom_cartridge(&mut runtime, path).map_err(|e| e.to_string())?;
         }
 
         if let Some(snapshot) = &snapshot {
@@ -526,6 +573,7 @@ impl MachineApp for Spectrum {
             snapshot: self.snapshot.clone(),
             tape: self.tape.clone(),
             disk: self.disk.clone(),
+            cartridge: self.cartridge.clone(),
             play_tape: self.play_tape,
             autoload_tape: self.autoload_tape,
             rom: self.rom.clone(),
@@ -568,6 +616,7 @@ impl MachineApp for Spectrum {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use emu198x_runtime_sinclair_zx_spectrum::SpectrumIssue3Ram48kRuntime;
     use emu198x_shell::launch::{Mode, Outcome, Parsed, parse, run_headless, usage};
 
     fn args(list: &[&str]) -> Vec<String> {
@@ -744,6 +793,31 @@ mod tests {
             app.build_runtime().is_err(),
             "a Microdrive needs the Interface 1"
         );
+    }
+
+    #[test]
+    fn the_cartridge_flag_parses() {
+        let (app, _, _) = parsed(&["--cartridge", "jetpac.rom"]);
+        assert_eq!(app.cartridge, Some(PathBuf::from("jetpac.rom")));
+        assert_eq!(app.tape, None);
+    }
+
+    #[test]
+    fn a_cartridge_goes_into_the_interface_2() {
+        let path = std::env::temp_dir().join(format!(
+            "emu198x-spectrum-cartridge-{}.rom",
+            std::process::id()
+        ));
+        std::fs::write(&path, [0x5a; 16 * 1024]).expect("write the image");
+        let mut runtime =
+            SpectrumRuntimeKind::Issue3Ram48k(Box::new(SpectrumIssue3Ram48kRuntime::blank()));
+        let result = insert_rom_cartridge(&mut runtime, &path);
+        std::fs::write(&path, [0x5a; 8 * 1024]).expect("write a short image");
+        let refused = insert_rom_cartridge(&mut runtime, &path);
+        std::fs::remove_file(&path).expect("remove the image");
+        result.expect("a 16 KB image fits");
+        assert!(matches!(refused, Err(AppError::Cartridge { .. })));
+        assert_eq!(runtime.read_byte(0), 0x5a);
     }
 
     #[test]
