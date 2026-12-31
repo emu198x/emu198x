@@ -43,7 +43,8 @@ pub struct Amiga {
     /// and `--fast-ram`).
     pub chip_ram: Option<u32>,
     pub slow_ram: Option<u32>,
-    pub fast_ram: Option<u32>,
+    /// One size for each fast RAM board, in the order they are fitted.
+    pub fast_ram: Option<Vec<u32>>,
     pub rom_dir: Option<PathBuf>,
     pub kickstart: Option<PathBuf>,
     pub disk: Option<PathBuf>,
@@ -97,7 +98,11 @@ impl Amiga {
         let config = self
             .model
             .config()
-            .with_memory(self.chip_ram, self.slow_ram, self.fast_ram)
+            .with_memory(self.chip_ram, self.slow_ram, None)
+            .and_then(|config| match &self.fast_ram {
+                Some(sizes) => config.with_fast_boards(sizes),
+                None => Ok(config),
+            })
             .map_err(LaunchError::Usage)?;
         Ok(match self.cpu {
             Some(cpu) => config.with_cpu_model(cpu),
@@ -226,6 +231,8 @@ impl MachineApp for Amiga {
     --fast-ram SIZE      fast RAM on one expansion board: 0, or 64K to 8M in
                          powers of two, on every model [default: the model's
                          own]. a500-gvp-a530: 1M, 2M, 4M or 8M, on the A530.
+                         An a2000 takes a list, such as 2M,512K: up to five
+                         boards, fitted in that order, of 8M in all.
                          An a1200 runs it at 16 bits, slower than a CPU-slot card.
     --disk PATH          insert one ADF image into DF0:
     --disk1 PATH         insert an ADF into DF1:, fitting that drive
@@ -289,7 +296,14 @@ impl MachineApp for Amiga {
             }
             "--chip-ram" => self.chip_ram = Some(ram_size(flag, &args.value(flag)?)?),
             "--slow-ram" => self.slow_ram = Some(ram_size(flag, &args.value(flag)?)?),
-            "--fast-ram" => self.fast_ram = Some(ram_size(flag, &args.value(flag)?)?),
+            "--fast-ram" => {
+                self.fast_ram = Some(
+                    args.value(flag)?
+                        .split(',')
+                        .map(|size| ram_size(flag, size))
+                        .collect::<Result<_, _>>()?,
+                );
+            }
             "--disk" => self.disk = Some(args.path(flag)?),
             "--disk-writable" => self.disk_writable = true,
             "--hdf" => self.hdf = Some(args.path(flag)?),
@@ -477,6 +491,26 @@ mod tests {
         let (app, _, _) = parsed(&["--chip-ram", "512k", "--slow-ram", "1m", "--fast-ram", "0"]);
         let ram = app.config().expect("fits").ram();
         assert_eq!((ram.chip_kb, ram.slow_kb, ram.fast_kb), (512, 1024, 0));
+    }
+
+    #[test]
+    fn a_list_of_fast_ram_sizes_fits_several_boards_in_an_a2000() {
+        let (app, _, _) = parsed(&["--fast-ram", "2M,512K", "--model", "a2000"]);
+        let config = app.config().expect("fits");
+        assert_eq!(config.fast_boards_kb(), [2048, 512]);
+        assert_eq!(config.ram().fast_kb, 2560);
+
+        let (app, _, _) = parsed(&["--fast-ram", "2M,512K"]);
+        let err = app.config().expect_err("an A500 takes one");
+        assert!(matches!(err, LaunchError::Usage(ref text) if text.contains("only the A2000")));
+
+        for list in ["2M,", ",2M", "2M,,2M", "2M 512K"] {
+            let err = parse::<Amiga>(&args(&["--fast-ram", list])).expect_err("rejects");
+            assert!(
+                err.to_string().contains("--fast-ram expects a size"),
+                "{list}"
+            );
+        }
     }
 
     #[test]

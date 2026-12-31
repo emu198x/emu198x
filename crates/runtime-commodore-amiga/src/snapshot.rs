@@ -599,6 +599,26 @@ pub(crate) fn decode<M: AmigaMachine>(
             ),
         });
     }
+    // The configuration's saved form holds the total. The boards are in the
+    // machine, and must come to that total.
+    let boards = M::snapshot_fast_boards_kb(&envelope.machine);
+    if boards.len() > 1 {
+        let config = envelope
+            .config
+            .with_fast_boards(&boards)
+            .map_err(|reason| MachineError::InvalidSnapshot {
+                reason: format!("invalid Amiga configuration: {reason}"),
+            })?;
+        if config.ram() != envelope.config.ram() {
+            return Err(MachineError::InvalidSnapshot {
+                reason: format!(
+                    "fast RAM mismatch: the boards hold {boards:?} KiB, the configuration says {}",
+                    envelope.config.ram().fast_kb
+                ),
+            });
+        }
+        envelope.config = config;
+    }
     if let Err(error) = crate::runtime::validate_config(envelope.config, runtime.model().chipset())
     {
         return Err(MachineError::InvalidSnapshot {

@@ -255,6 +255,7 @@ fn runtime_configuration_snapshot(config: AmigaConfig) -> Value {
             "chip_kb": ram.chip_kb,
             "slow_kb": ram.slow_kb,
             "fast_kb": ram.fast_kb,
+            "fast_boards_kb": config.fast_boards_kb(),
         },
         "cpu": {
             "model": cpu_model_name(cpu.model()),

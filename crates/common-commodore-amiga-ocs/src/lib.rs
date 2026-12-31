@@ -7,6 +7,7 @@
 //! Current milestone: **M6 — beam counter + VBL interrupt.**
 
 mod agnus;
+mod autoconfig_chain;
 mod denise;
 use std::collections::VecDeque;
 use std::marker::PhantomData;
@@ -64,6 +65,8 @@ use motorola_68000::bus::{
 };
 use motorola_68000::cpu::State;
 use rtc::Msm6242Rtc;
+
+use autoconfig_chain::AutoconfigChain;
 
 const CUSTOM_BASE: u32 = 0x00DF_0000;
 const CUSTOM_TOP: u32 = 0x00E0_0000;
@@ -313,12 +316,12 @@ pub struct OcsCore<C: Configuration> {
     /// Battery-backed old-address RTC (`$DC0000`) used by A500+A501-
     /// style configurations. Advances from completed emulated system ticks.
     rtc: Msm6242Rtc,
-    /// Zorro-II autoconfig board, present when the `RamConfig` asks
-    /// for fast RAM. `None` when `fast_kb == 0`. Answers at the probe
-    /// window `$E80000-$E8007F` until `expansion.library` writes both
-    /// halves of the base-address pair; thereafter serves RAM from
-    /// its assigned base.
-    autoconfig: Option<AutoconfigBoard>,
+    /// Zorro-II boards: one when the `RamConfig` asks for fast RAM, and any
+    /// that [`Self::fit_autoconfig_board`] adds. Each in turn answers at the
+    /// probe window `$E80000-$E8007F` until `expansion.library` writes both
+    /// halves of its base-address pair; thereafter it serves RAM from its
+    /// assigned base.
+    autoconfig: AutoconfigChain,
     cia_a: Cia,
     cia_b: Cia,
     paula: Paula8364,
@@ -483,7 +486,7 @@ pub struct OcsSnapshot<C: Configuration> {
     prev_cia_a_spmode: bool,
     gary: Gary,
     rtc: Msm6242Rtc,
-    autoconfig: Option<AutoconfigBoard>,
+    autoconfig: AutoconfigChain,
     cia_a: Cia,
     cia_b: Cia,
     paula: Paula8364,
@@ -513,6 +516,12 @@ pub struct OcsSnapshot<C: Configuration> {
 }
 
 impl<C: Configuration> OcsSnapshot<C> {
+    /// The generic Zorro II boards in the save, in the order they are fitted.
+    #[must_use]
+    pub fn autoconfig_boards(&self) -> &[AutoconfigBoard] {
+        self.autoconfig.boards()
+    }
+
     /// C1 bus-cycle state, which travels outside this struct's serde layout.
     #[must_use]
     pub fn c1_bus_sync(&self) -> common_commodore_amiga::c1_sync::C1BusSync {
@@ -800,12 +809,13 @@ impl<C: Configuration> OcsCore<C> {
         // (still-valid) fast_kb values are rounded down to the nearest
         // supported size, dropping the remainder. In practice the
         // preset surface only asks for supported sizes.
-        let autoconfig = if cfg.fast_kb == 0 {
+        let autoconfig: AutoconfigChain = if cfg.fast_kb == 0 {
             None
         } else {
             let size = Self::zorro_size_for_kib(cfg.fast_kb);
             size.map(AutoconfigBoard::fast_ram)
-        };
+        }
+        .into();
         let mut cpu = ActiveCpu::from_model(CpuModel::M68000)
             .expect("MC68000 is a supported active Amiga CPU");
         let ssp = memory.read_long(0x000000);
@@ -1454,9 +1464,23 @@ impl<C: Configuration> OcsCore<C> {
     /// Read-only access to the Zorro-II fast-RAM autoconfig board, if
     /// one is present. `None` when the `RamConfig` had `fast_kb == 0`
     /// or the size wasn't one of the supported autoconfig sizes.
+    ///
+    /// With several boards fitted this is the first in the chain.
     #[must_use]
     pub fn autoconfig(&self) -> Option<&AutoconfigBoard> {
-        self.autoconfig.as_ref()
+        self.autoconfig_boards().first()
+    }
+
+    /// Every Zorro-II board, in the order the Autoconfig chain reaches them.
+    /// A GVP A530 comes before them all and is not listed.
+    #[must_use]
+    pub fn autoconfig_boards(&self) -> &[AutoconfigBoard] {
+        self.autoconfig.boards()
+    }
+
+    /// Fit another Zorro-II board, after the ones already in the chain.
+    pub fn fit_autoconfig_board(&mut self, board: AutoconfigBoard) {
+        self.autoconfig.push(board);
     }
 
     /// Round an arbitrary fast-RAM size in KiB down to the nearest
@@ -1469,50 +1493,26 @@ impl<C: Configuration> OcsCore<C> {
         TIERS.iter().copied().find(|&t| kib >= t)
     }
 
-    /// Read a word from the autoconfig board's RAM window, if the
-    /// board is configured and the address lands inside its assigned
-    /// range. Returns `None` otherwise so the caller falls through to
-    /// the next handler.
+    /// Read a word from the board mapped at the address. Returns `None`
+    /// where there is none, so the caller falls through to the next handler.
     fn autoconfig_fast_ram_read_word(&self, addr24: u32) -> Option<u16> {
-        let board = self.autoconfig.as_ref()?;
-        let hi = board.read_ram_byte(addr24)?;
-        let lo = board.read_ram_byte(addr24.wrapping_add(1)).unwrap_or(0);
+        let hi = self.autoconfig.read_ram_byte(addr24)?;
+        let lo = self
+            .autoconfig
+            .read_ram_byte(addr24.wrapping_add(1))
+            .unwrap_or(0);
         Some((u16::from(hi) << 8) | u16::from(lo))
     }
 
-    /// Read a byte from the autoconfig board's RAM window, if the
-    /// board is configured and the address lands inside its assigned
-    /// range. Returns `None` otherwise.
-    fn autoconfig_fast_ram_read_byte(&self, addr24: u32) -> Option<u8> {
-        self.autoconfig.as_ref()?.read_ram_byte(addr24)
-    }
-
-    /// Write a byte to the autoconfig board's RAM window if the
-    /// address lands inside its range. Returns `true` when the write
-    /// was absorbed by the board, `false` to let the caller continue
-    /// with the default handler.
-    fn autoconfig_fast_ram_write_byte(&mut self, addr24: u32, val: u8) -> bool {
-        let Some(board) = self.autoconfig.as_mut() else {
-            return false;
-        };
-        let Some(base) = board.base() else {
-            return false;
-        };
-        let size = board.ram_size();
-        if addr24 < base || addr24 >= base + size {
-            return false;
-        }
-        board.write_ram_byte(addr24, val);
-        true
-    }
-
-    /// Write a word to the autoconfig board's RAM window if the
-    /// address lands inside its range. Returns `true` on absorption.
+    /// Write a word to the board mapped at the address. Returns `true`
+    /// when a board absorbed it, `false` to let the caller continue with
+    /// the default handler.
     fn autoconfig_fast_ram_write_word(&mut self, addr24: u32, val: u16) -> bool {
-        if !self.autoconfig_fast_ram_write_byte(addr24, (val >> 8) as u8) {
+        if !self.autoconfig.write_ram_byte(addr24, (val >> 8) as u8) {
             return false;
         }
-        self.autoconfig_fast_ram_write_byte(addr24.wrapping_add(1), val as u8);
+        self.autoconfig
+            .write_ram_byte(addr24.wrapping_add(1), val as u8);
         true
     }
 
@@ -1553,9 +1553,7 @@ impl<C: Configuration> OcsCore<C> {
                 .as_ref()
                 .map_or(0xFFFF, |board| board.read_autoconfig_word(offset))
         } else {
-            self.autoconfig
-                .as_ref()
-                .map_or(0xFFFF, |board| board.read_word(offset))
+            self.autoconfig.read_probe_word(offset)
         }
     }
 
@@ -1564,8 +1562,8 @@ impl<C: Configuration> OcsCore<C> {
             if let Some(board) = self.gvp_a530.as_mut() {
                 board.write_autoconfig_word(offset, value);
             }
-        } else if let Some(board) = self.autoconfig.as_mut() {
-            board.write_word(offset, value);
+        } else {
+            self.autoconfig.write_probe_word(offset, value);
         }
     }
 
@@ -2522,14 +2520,14 @@ impl<C: Configuration> OcsCore<C> {
             if tx.is_word {
                 Some(BusResponse::Word(word))
             } else {
-                let byte = self.autoconfig_fast_ram_read_byte(tx.addr).unwrap_or(0);
+                let byte = self.autoconfig.read_ram_byte(tx.addr).unwrap_or(0);
                 Some(BusResponse::Byte(byte))
             }
         } else {
             let absorbed = if tx.is_word {
                 self.autoconfig_fast_ram_write_word(tx.addr, tx.data)
             } else {
-                self.autoconfig_fast_ram_write_byte(tx.addr, tx.data as u8)
+                self.autoconfig.write_ram_byte(tx.addr, tx.data as u8)
             };
             absorbed.then_some(BusResponse::WriteAck)
         }
@@ -3336,9 +3334,7 @@ impl<C: Configuration> AmigaDriver for OcsCore<C> {
         if let Some(board) = self.gvp_a530.as_mut() {
             board.reset();
         }
-        if let Some(board) = self.autoconfig.as_mut() {
-            board.reset();
-        }
+        self.autoconfig.reset();
         if let Some(bridge) = self.motherboard_bridge.as_mut() {
             bridge.reset();
         }

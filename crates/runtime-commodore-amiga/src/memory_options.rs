@@ -22,6 +22,9 @@
 //! - **An A1200 takes 1 or 2 MiB of chip RAM and up to 8 MiB of fast RAM**
 //!   (*A1200 User's Guide*, 1992). An accelerator could hold more, outside the
 //!   68EC020's 24-bit address space.
+//! - **An A2000 has five Zorro II slots** on one configuration chain, so its
+//!   8 MiB can be spread over up to five boards (*A500/A2000 Technical Reference
+//!   Manual*, 1987). Every other model here takes one board.
 //! - **A GVP A530 holds its own fast RAM:** 1, 2, 4 or 8 MiB (*A530 Turbo User's
 //!   Guide*, 1992).
 //!
@@ -32,11 +35,14 @@
 
 use gvp_a530::{A530Config, A530RamSize};
 
-use crate::amiga_model::{Accelerator, AmigaConfig};
+use crate::amiga_model::{Accelerator, AmigaConfig, ZORRO_II_SLOTS};
 use crate::profiles::Model;
 
 /// Every size of Autoconfig memory board, and no board, in KiB.
 const AUTOCONFIG: &[u32] = &[0, 64, 128, 256, 512, 1024, 2048, 4096, 8192];
+
+/// The expansion area from `$200000` to `$9FFFFF`, in KiB.
+const EXPANSION_KB: u32 = 8192;
 
 /// The sizes of each kind of RAM that a model can be fitted with, in KiB.
 ///
@@ -120,7 +126,9 @@ impl AmigaConfig {
         }
 
         let Some(fast_kb) = fast_kb else {
-            return Ok(self.with_ram(ram));
+            let mut config = self.with_ram(ram);
+            config.fast_boards_kb = self.fast_boards_kb;
+            return Ok(config);
         };
         if let Some(Accelerator::GvpA530(board)) = self.accelerator() {
             let size = u8::try_from(fast_kb / 1024)
@@ -137,6 +145,80 @@ impl AmigaConfig {
         }
         ram.fast_kb = fast_kb;
         Ok(self.with_ram(ram))
+    }
+
+    /// This configuration with its fast RAM on several Zorro II boards, one
+    /// for each size in KiB, fitted in that order.
+    ///
+    /// A single size means the same as it does to
+    /// [`with_memory`](Self::with_memory), on every model.
+    ///
+    /// # Errors
+    ///
+    /// Says why when the model takes only one board, there are more boards
+    /// than slots, no board comes in one of the sizes, or the sizes come to
+    /// more than the 8 MiB that the expansion area holds.
+    pub fn with_fast_boards(self, sizes_kb: &[u32]) -> Result<Self, String> {
+        if let &[size] = sizes_kb {
+            return self.with_memory(None, None, Some(size));
+        }
+        let model = self.model();
+        let name = model.display_name();
+        if !matches!(model, Model::A2000OcsPal | Model::A2000OcsNtsc) {
+            return Err(format!(
+                "the {name} takes one fast RAM size, not {}: only the A2000 has \
+                 slots for several boards",
+                sizes_kb.len()
+            ));
+        }
+        if sizes_kb.len() > ZORRO_II_SLOTS {
+            return Err(format!(
+                "the {name} has {ZORRO_II_SLOTS} Zorro II slots, not enough for {} boards",
+                sizes_kb.len()
+            ));
+        }
+        let boards = &AUTOCONFIG[1..];
+        if let Some(&size) = sizes_kb.iter().find(|size| !boards.contains(size)) {
+            return Err(refusal(model, "fast", size, boards));
+        }
+        let total: u32 = sizes_kb.iter().sum();
+        if total > EXPANSION_KB {
+            return Err(format!(
+                "the {name} has room for {} of expansion memory, not {}",
+                size_text(EXPANSION_KB),
+                size_text(total)
+            ));
+        }
+        let mut ram = self.ram();
+        ram.fast_kb = total;
+        let mut config = self.with_ram(ram);
+        config.fast_boards_kb[..sizes_kb.len()].copy_from_slice(sizes_kb);
+        Ok(config)
+    }
+
+    /// The size in KiB of each generic Zorro II RAM board, in the order they
+    /// are fitted. Empty when there is none; an A530's own RAM isn't one.
+    #[must_use]
+    pub fn fast_boards_kb(self) -> Vec<u32> {
+        if self.has_several_fast_boards() {
+            return self
+                .fast_boards_kb
+                .into_iter()
+                .filter(|&size| size != 0)
+                .collect();
+        }
+        // The board is the largest that the asked-for size can fill.
+        AUTOCONFIG
+            .iter()
+            .rev()
+            .copied()
+            .find(|&size| size != 0 && self.ram().fast_kb >= size)
+            .into_iter()
+            .collect()
+    }
+
+    pub(crate) const fn has_several_fast_boards(&self) -> bool {
+        self.fast_boards_kb[0] != 0
     }
 }
 

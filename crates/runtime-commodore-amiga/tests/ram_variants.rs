@@ -274,3 +274,246 @@ fn kickstart_13_configures_a530_local_ram_during_boot() -> Result<(), Box<dyn Er
     );
     Ok(())
 }
+
+/// The ranges of 24-bit fast memory in Exec's free memory list, and the bytes
+/// free in each. Empty until Exec has built the list.
+fn exec_fast_memory(machine: &dyn Fn(u32) -> u16) -> Vec<(std::ops::Range<u32>, u32)> {
+    // Offsets from the exec/execbase.h and exec/memory.h includes.
+    const MEM_LIST: u32 = 0x142;
+    const MEMF_FAST: u16 = 1 << 2;
+    let long = |addr: u32| u32::from(machine(addr)) << 16 | u32::from(machine(addr + 2));
+    let exec = long(4);
+    let plausible = |addr: u32| addr != 0 && addr & 1 == 0 && addr < 0x00F8_0000;
+    if !plausible(exec) {
+        return Vec::new();
+    }
+    let mut ranges = Vec::new();
+    let mut node = long(exec + MEM_LIST);
+    while plausible(node) && ranges.len() < 16 {
+        let next = long(node);
+        if next == 0 {
+            break;
+        }
+        if machine(node + 14) & MEMF_FAST != 0 {
+            ranges.push((long(node + 20)..long(node + 24), long(node + 28)));
+        }
+        node = next;
+    }
+    ranges
+}
+
+fn a2000_with_boards(
+    sizes_kb: &[u32],
+    rom: Vec<u8>,
+) -> Result<runtime_commodore_amiga::AmigaA2000CrRev6PalRuntime, Box<dyn Error>> {
+    let config = Model::A2000OcsPal.config().with_fast_boards(sizes_kb)?;
+    Ok(runtime_commodore_amiga::AmigaA2000CrRev6PalRuntime::with_config(config, rom)?)
+}
+
+fn run_frames(
+    rt: &mut runtime_commodore_amiga::AmigaA2000CrRev6PalRuntime,
+    frames: u64,
+) -> Result<(), Box<dyn Error>> {
+    use emu198x_shell::{
+        HostIo, MachineCore, MachineTime, NullAudioSink, NullFrameSink, NullTraceSink,
+    };
+    let target = rt.time().get() + frames * runtime_commodore_amiga::A500_PAL_FRAME_TICKS;
+    rt.run_until(
+        MachineTime::new(target),
+        &mut HostIo {
+            input_events: &[],
+            frame_sink: &mut NullFrameSink,
+            audio_sink: &mut NullAudioSink,
+            trace_sink: &mut NullTraceSink,
+        },
+    )?;
+    Ok(())
+}
+
+/// Where each board answers, in chain order.
+fn board_bases(rt: &runtime_commodore_amiga::AmigaA2000CrRev6PalRuntime) -> Vec<Option<u32>> {
+    rt.machine()
+        .autoconfig_boards()
+        .iter()
+        .map(common_commodore_amiga_ocs::AutoconfigBoard::base)
+        .collect()
+}
+
+/// Every Kickstart that suits an A2000 finds the boards one after the other,
+/// gives each its own addresses, and adds all of their memory to its list.
+///
+/// No-op for each Kickstart image that is absent.
+#[test]
+fn kickstart_adds_every_zorro_board_in_an_a2000_to_free_memory() -> Result<(), Box<dyn Error>> {
+    let roms = PathBuf::from(std::env::var("HOME")?).join(".emu198x/roms/commodore-amiga");
+    for name in ["kick12.rom", "kick13.rom", "kick204.rom", "kick31.rom"] {
+        let Ok(rom) = std::fs::read(roms.join(name)) else {
+            emu198x_test_skip::record(&format!("skipping: {name} is missing"));
+            continue;
+        };
+        for sizes in [
+            &[2048, 512][..],
+            &[4096, 4096],
+            &[4096, 2048, 1024, 512, 512],
+        ] {
+            let mut rt = a2000_with_boards(sizes, rom.clone())?;
+            let mut boards = Vec::new();
+            let mut free = Vec::new();
+            let mut joined = false;
+            for _ in 0..30 {
+                run_frames(&mut rt, 10)?;
+                boards = rt
+                    .machine()
+                    .autoconfig_boards()
+                    .iter()
+                    .filter_map(|board| Some(board.base()?..board.base()? + board.ram_size()))
+                    .collect();
+                free = exec_fast_memory(&|addr| rt.machine().read_word(addr));
+                // Exec keeps a header at the start of a region.
+                joined = boards.len() == sizes.len()
+                    && boards.iter().all(|board| {
+                        free.iter().any(|(range, _)| {
+                            range.start <= board.start + 0x40 && range.end >= board.end
+                        })
+                    });
+                if joined {
+                    break;
+                }
+            }
+            println!("{name} {sizes:?}: boards {boards:06X?}, free {free:06X?}");
+            assert!(joined, "{name} {sizes:?}: {boards:06X?} not in {free:06X?}");
+            for (index, board) in boards.iter().enumerate() {
+                assert!(board.start >= 0x0020_0000 && board.end <= 0x00A0_0000);
+                for other in &boards[index + 1..] {
+                    assert!(
+                        board.end <= other.start || other.end <= board.start,
+                        "{name}: {boards:06X?} overlap"
+                    );
+                }
+            }
+            // The system has taken little of it.
+            let total: u32 = sizes.iter().sum::<u32>() * 1024;
+            let bytes: u32 = free.iter().map(|(_, bytes)| bytes).sum();
+            assert!(
+                bytes <= total && bytes > total - 256 * 1024,
+                "{name} {sizes:?}: {bytes} of {total} bytes free"
+            );
+        }
+    }
+    Ok(())
+}
+
+/// Machine code that maps two boards at $400000 and $600000, then counts in
+/// the first long word of each for ever.
+fn two_board_program() -> Vec<u8> {
+    let mut rom = blank_kickstart();
+    let mut code: Vec<u16> = Vec::new();
+    for high in [0x4000, 0x6000] {
+        // move.w #0,$E8004A ; move.w #high,$E80048
+        code.extend([0x33FC, 0x0000, 0x00E8, 0x004A]);
+        code.extend([0x33FC, high, 0x00E8, 0x0048]);
+    }
+    // loop: addq.l #1,$400000 ; addq.l #1,$600000 ; bra.s loop
+    code.extend([0x52B9, 0x0040, 0x0000, 0x52B9, 0x0060, 0x0000, 0x60F2]);
+    for (index, word) in code.into_iter().enumerate() {
+        rom[8 + index * 2..][..2].copy_from_slice(&word.to_be_bytes());
+    }
+    rom
+}
+
+#[test]
+fn a_save_with_two_boards_carries_on_in_a_machine_started_without_them()
+-> Result<(), Box<dyn Error>> {
+    use emu198x_shell::MachineCore;
+
+    let mut original = a2000_with_boards(&[2048, 512], two_board_program())?;
+    run_frames(&mut original, 3)?;
+    assert_eq!(
+        board_bases(&original),
+        [Some(0x0040_0000), Some(0x0060_0000)]
+    );
+    let counts = |rt: &runtime_commodore_amiga::AmigaA2000CrRev6PalRuntime| {
+        [0x0040_0000, 0x0060_0000].map(|addr| {
+            u32::from(rt.machine().read_word(addr)) << 16
+                | u32::from(rt.machine().read_word(addr + 2))
+        })
+    };
+    let saved_counts = counts(&original);
+    assert!(
+        saved_counts.iter().all(|&count| count > 1000),
+        "{saved_counts:?}"
+    );
+    let save = original.snapshot()?;
+
+    for started_with in [&[0][..], &[512], &[512, 2048], &[2048, 512]] {
+        let mut restored = a2000_with_boards(started_with, two_board_program())?;
+        restored.restore(&save)?;
+        assert_eq!(restored.config(), original.config());
+        assert_eq!(counts(&restored), saved_counts);
+        assert_eq!(restored.snapshot()?, save, "from {started_with:?}");
+        if started_with == [0] {
+            run_frames(&mut original, 3)?;
+        }
+        run_frames(&mut restored, 3)?;
+        assert!(counts(&restored)[1] > saved_counts[1]);
+        assert_eq!(restored.snapshot()?, original.snapshot()?);
+
+        // The restored machine still knows about both boards.
+        restored.reset(emu198x_shell::ResetKind::Hard);
+        assert_eq!(board_bases(&restored), [None, None]);
+    }
+    Ok(())
+}
+
+#[test]
+fn a_hard_reset_keeps_two_boards_and_configures_them_again() -> Result<(), Box<dyn Error>> {
+    use emu198x_shell::{MachineCore, ResetKind};
+
+    let mut rt = a2000_with_boards(&[2048, 512], two_board_program())?;
+    run_frames(&mut rt, 3)?;
+    let first = board_bases(&rt);
+    assert!(first.iter().all(Option::is_some));
+    rt.reset(ResetKind::Hard);
+    assert_eq!(board_bases(&rt), [None, None]);
+    assert_eq!(
+        rt.machine()
+            .autoconfig_boards()
+            .iter()
+            .map(common_commodore_amiga_ocs::AutoconfigBoard::ram_size)
+            .collect::<Vec<_>>(),
+        [2048 * 1024, 512 * 1024]
+    );
+    run_frames(&mut rt, 3)?;
+    assert_eq!(board_bases(&rt), first);
+    Ok(())
+}
+
+/// The configuration in a save says how much fast RAM there is in all, so
+/// boards that come to anything else don't load.
+#[test]
+fn a_save_whose_boards_disagree_with_its_configuration_is_refused() -> Result<(), Box<dyn Error>> {
+    use common_commodore_amiga_ocs::AutoconfigBoard;
+    use emu198x_shell::MachineCore;
+
+    let mut rt = a2000_with_boards(&[512], blank_kickstart())?;
+    rt.machine_mut()
+        .fit_autoconfig_board(AutoconfigBoard::fast_ram(512));
+    let save = rt.snapshot()?;
+    let mut fresh = a2000_with_boards(&[512], blank_kickstart())?;
+    let before = fresh.snapshot()?;
+    let error = fresh.restore(&save).expect_err("a board too many");
+    assert!(error.to_string().contains("fast RAM mismatch"), "{error}");
+    assert_eq!(fresh.snapshot()?, before);
+
+    // Two boards that add up, but not in a machine that takes only one.
+    let mut rt = AmigaA500Rev5PalRuntime::with_config(
+        Model::A500OcsPal.config().with_fast_boards(&[1024])?,
+        blank_kickstart(),
+    )?;
+    rt.machine_mut()
+        .fit_autoconfig_board(AutoconfigBoard::fast_ram(1024));
+    let save = rt.snapshot()?;
+    let error = rt.restore(&save).expect_err("one slot").to_string();
+    assert!(error.contains("only the A2000"), "{error}");
+    Ok(())
+}

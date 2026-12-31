@@ -182,6 +182,12 @@ pub trait AmigaMachine {
         jump: Option<u8>,
     ) -> Result<(), String>;
 
+    /// The size in KiB of each generic Zorro II RAM board in a save, for a
+    /// machine that can hold several.
+    fn snapshot_fast_boards_kb(_state: &Self::Snapshot) -> Vec<u32> {
+        Vec::new()
+    }
+
     /// Upgrade the one legacy v66 board flag while retaining all other fields.
     fn migrate_v66_snapshot(_state: &mut Self::Snapshot, _config: AmigaConfig) {}
 
@@ -424,7 +430,7 @@ struct MachineConfigurationState<'a> {
     cpu_domain_phase_coherent: bool,
     chip_ram_bytes: usize,
     slow_ram_bytes: usize,
-    fast_ram: Option<&'a AutoconfigBoard>,
+    fast_ram: &'a [AutoconfigBoard],
     a530_config: Option<A530Config>,
     a530_ram_bytes: Option<u32>,
     a530_autoconfig_state: Option<AutoconfigState>,
@@ -504,19 +510,22 @@ fn validate_machine_configuration(
             ram.slow_kb as usize * 1024
         ));
     }
-    let expected_fast_ram_bytes = [8192, 4096, 2048, 1024, 512, 256, 128, 64]
-        .into_iter()
-        .find(|&kib| ram.fast_kb >= kib)
-        .map(|kib| kib * 1024);
-    if state.fast_ram.map(AutoconfigBoard::ram_size) != expected_fast_ram_bytes {
+    let fast_ram_kb: Vec<u32> = state
+        .fast_ram
+        .iter()
+        .map(|board| board.ram_size() / 1024)
+        .collect();
+    let expected_fast_ram_kb = config.fast_boards_kb();
+    if fast_ram_kb != expected_fast_ram_kb {
         return Err(format!(
-            "generic Fast RAM mismatch: machine has {:?} bytes, configuration requires {expected_fast_ram_bytes:?}",
-            state.fast_ram.map(AutoconfigBoard::ram_size)
+            "generic Fast RAM mismatch: machine has boards of {fast_ram_kb:?} KiB, configuration requires {expected_fast_ram_kb:?}",
         ));
     }
-    if state.fast_ram.is_some_and(|board| {
-        !board.configuration_is_coherent() || !board.has_default_fast_ram_identity()
-    }) {
+    if state
+        .fast_ram
+        .iter()
+        .any(|board| !board.configuration_is_coherent() || !board.has_default_fast_ram_identity())
+    {
         return Err(
             "generic Fast RAM backing, Autoconfig identity, and configuration disagree".into(),
         );
@@ -591,45 +600,48 @@ const fn expected_agnus_id(model: Model) -> u16 {
     }
 }
 
+/// Check the boards in chain order, a GVP A530 before the generic ones: each
+/// is hidden until the one before it is configured or shut up, and no two may
+/// answer at the same address.
 fn validate_autoconfig_chain(
-    first_state: Option<AutoconfigState>,
-    first_ram_bytes: Option<u32>,
-    downstream: Option<&AutoconfigBoard>,
+    a530_state: Option<AutoconfigState>,
+    a530_ram_bytes: Option<u32>,
+    fast_ram: &[AutoconfigBoard],
 ) -> Result<(), String> {
-    let Some(first_state) = first_state else {
-        return Ok(());
-    };
+    let a530 = a530_state.zip(a530_ram_bytes);
+    let chain: Vec<_> = a530
+        .into_iter()
+        .chain(
+            fast_ram
+                .iter()
+                .map(|board| (board.state(), board.ram_size())),
+        )
+        .collect();
 
-    if matches!(
-        first_state,
-        AutoconfigState::Unconfigured | AutoconfigState::WaitingHighBase { .. }
-    ) && downstream.is_some_and(|board| board.state() != AutoconfigState::Unconfigured)
-    {
+    if chain.windows(2).any(|pair| {
+        matches!(
+            pair[0].0,
+            AutoconfigState::Unconfigured | AutoconfigState::WaitingHighBase { .. }
+        ) && pair[1].0 != AutoconfigState::Unconfigured
+    }) {
         return Err(
-            "downstream Fast RAM advanced before the preceding GVP A530 left the probe window"
-                .into(),
+            "an Autoconfig board advanced before the one ahead of it left the probe window".into(),
         );
     }
 
-    let (AutoconfigState::Configured { base: first_base }, Some(first_size), Some(downstream)) =
-        (first_state, first_ram_bytes, downstream)
-    else {
-        return Ok(());
-    };
-    let Some(downstream_base) = downstream.base() else {
-        return Ok(());
-    };
-
-    let first_end = first_base
-        .checked_add(first_size)
-        .ok_or_else(|| "GVP A530 mapped range overflows the address space".to_owned())?;
-    let downstream_end = downstream_base
-        .checked_add(downstream.ram_size())
-        .ok_or_else(|| "generic Fast RAM mapped range overflows the address space".to_owned())?;
-    if first_base < downstream_end && downstream_base < first_end {
+    let mut ranges = Vec::new();
+    for (state, size) in chain {
+        if let AutoconfigState::Configured { base } = state {
+            let end = base.checked_add(size).ok_or_else(|| {
+                "an Autoconfig board's mapped range overflows the address space".to_owned()
+            })?;
+            ranges.push(base..end);
+        }
+    }
+    ranges.sort_by_key(|range| range.start);
+    if ranges.windows(2).any(|pair| pair[1].start < pair[0].end) {
         return Err("configured Autoconfig board ranges overlap".into());
     }
-
     Ok(())
 }
 
@@ -1634,6 +1646,14 @@ impl<C: OcsConfiguration> AmigaMachine for OcsCore<C> {
         state.settle_paula_ipl_stage();
     }
 
+    fn snapshot_fast_boards_kb(state: &Self::Snapshot) -> Vec<u32> {
+        state
+            .autoconfig_boards()
+            .iter()
+            .map(|board| board.ram_size() / 1024)
+            .collect()
+    }
+
     fn migrate_v67_snapshot(state: &mut Self::Snapshot, config: AmigaConfig) {
         if matches!(config.model(), Model::A2000OcsPal | Model::A2000OcsNtsc) {
             state.enable_onboard_rtc();
@@ -1825,7 +1845,7 @@ impl<C: OcsConfiguration> AmigaMachine for OcsCore<C> {
                 cpu_domain_phase_coherent: self.cpu_domain_phase_is_coherent(),
                 chip_ram_bytes: self.memory().chip_ram_size(),
                 slow_ram_bytes: self.memory().slow_ram_size(),
-                fast_ram: self.autoconfig(),
+                fast_ram: self.autoconfig_boards(),
                 a530_config: self.gvp_a530().map(|board| board.config()),
                 a530_ram_bytes: self.gvp_a530().map(|board| board.ram_size()),
                 a530_autoconfig_state: self.gvp_a530().map(|board| board.autoconfig_state()),
@@ -2239,7 +2259,7 @@ impl<C: EcsConfiguration> AmigaMachine for EcsCore<C> {
                 cpu_domain_phase_coherent: self.cpu_domain_phase_is_coherent(),
                 chip_ram_bytes: self.memory().chip_ram_size(),
                 slow_ram_bytes: self.memory().slow_ram_size(),
-                fast_ram: self.autoconfig(),
+                fast_ram: self.autoconfig().map_or(&[], std::slice::from_ref),
                 a530_config: None,
                 a530_ram_bytes: None,
                 a530_autoconfig_state: None,
@@ -2680,7 +2700,7 @@ impl<C: A1200Configuration> AmigaMachine for A1200Core<C> {
                 cpu_domain_phase_coherent: self.cpu_domain_phase_is_coherent(),
                 chip_ram_bytes: self.memory().chip_ram_size(),
                 slow_ram_bytes: self.memory().slow_ram_size(),
-                fast_ram: self.autoconfig(),
+                fast_ram: self.autoconfig().map_or(&[], std::slice::from_ref),
                 a530_config: None,
                 a530_ram_bytes: None,
                 a530_autoconfig_state: None,
@@ -4051,7 +4071,7 @@ mod tests {
         let error = validate_autoconfig_chain(
             Some(AutoconfigState::Unconfigured),
             Some(1024 * 1024),
-            Some(&downstream),
+            std::slice::from_ref(&downstream),
         )
         .expect_err("the downstream board cannot be probed before the A530");
         assert!(error.contains("advanced before"));
@@ -4066,7 +4086,7 @@ mod tests {
         let error = validate_autoconfig_chain(
             Some(AutoconfigState::Configured { base: 0x0020_0000 }),
             Some(1024 * 1024),
-            Some(&downstream),
+            std::slice::from_ref(&downstream),
         )
         .expect_err("two boards cannot own the same mapped range");
         assert!(error.contains("overlap"));
@@ -4081,7 +4101,7 @@ mod tests {
         validate_autoconfig_chain(
             Some(AutoconfigState::Configured { base: 0x0020_0000 }),
             Some(1024 * 1024),
-            Some(&downstream),
+            std::slice::from_ref(&downstream),
         )
         .expect("the downstream board may configure after the A530");
     }
@@ -4140,7 +4160,7 @@ mod tests {
                 cpu_domain_phase_coherent: machine.cpu_domain_phase_is_coherent(),
                 chip_ram_bytes: machine.memory().chip_ram_size(),
                 slow_ram_bytes: machine.memory().slow_ram_size(),
-                fast_ram: None,
+                fast_ram: &[],
                 a530_config: None,
                 a530_ram_bytes: None,
                 a530_autoconfig_state: None,

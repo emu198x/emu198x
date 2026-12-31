@@ -764,7 +764,7 @@ fn runtime_configuration_queries_expose_complete_immutable_construction_intent()
     );
     assert_exact_object_fields(
         &query_value(&stock, "runtime.configuration.ram"),
-        &["chip_kb", "fast_kb", "slow_kb"],
+        &["chip_kb", "fast_boards_kb", "fast_kb", "slow_kb"],
     );
     assert_exact_object_fields(
         &query_value(&stock, "runtime.configuration.cpu"),
@@ -792,7 +792,7 @@ fn runtime_configuration_queries_expose_complete_immutable_construction_intent()
     );
     assert_eq!(
         query_value(&stock, "runtime.configuration.ram"),
-        json!({"chip_kb": 512, "slow_kb": 0, "fast_kb": 0}),
+        json!({"chip_kb": 512, "slow_kb": 0, "fast_kb": 0, "fast_boards_kb": []}),
     );
     assert_eq!(
         query_value(&stock, "runtime.configuration.cpu"),
@@ -823,7 +823,7 @@ fn runtime_configuration_queries_expose_complete_immutable_construction_intent()
     );
     assert_eq!(
         query_value(&a1200, "runtime.configuration.ram"),
-        json!({"chip_kb": 2048, "slow_kb": 0, "fast_kb": 0}),
+        json!({"chip_kb": 2048, "slow_kb": 0, "fast_kb": 0, "fast_boards_kb": []}),
     );
 }
 
@@ -2074,4 +2074,18 @@ fn disk_queries_flip_after_load_media() {
         .expect("query succeeds")
         .expect("path present");
     assert_eq!(inserted.value, json!(true));
+}
+
+#[test]
+fn configuration_reports_the_total_fast_ram_and_each_board() {
+    let config = Model::A2000OcsPal
+        .config()
+        .with_fast_boards(&[2048, 512])
+        .expect("fits");
+    let a2000 = runtime_commodore_amiga::AmigaA2000CrRev6PalRuntime::blank_with_config(config)
+        .expect("builds");
+    assert_eq!(
+        query_value(&a2000, "runtime.configuration.ram"),
+        json!({"chip_kb": 1024, "slow_kb": 0, "fast_kb": 2560, "fast_boards_kb": [2048, 512]}),
+    );
 }
