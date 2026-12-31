@@ -169,7 +169,7 @@ impl Cpu68000 {
 
     /// Queue the internal clocks an operation spends on registers alone.
     /// A CPU with a minimum per instruction already counts them.
-    fn push_execution_clocks(&mut self, clocks: u8) {
+    pub(crate) fn push_execution_clocks(&mut self, clocks: u8) {
         if self.variant_minimum_clocks.is_none() {
             self.micro_ops.push(MicroOp::Internal(clocks));
         }

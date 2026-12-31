@@ -9,6 +9,11 @@
 //! * full-format indexed modes, which use the brief-format figure;
 //! * memory bit fields, which use the figure for fewer than five bytes;
 //! * instructions that enter or leave an exception, which return 0.
+//!
+//! A figure is a minimum, so it can't shorten an instruction whose own steps
+//! take longer. The 68020 finishes some writes alongside other work, and the
+//! core runs them one after another, so `BSR`, `LINK` and some stores take one
+//! to four clocks more than the manual gives.
 
 use motorola_68000::Cpu68000;
 
@@ -115,6 +120,8 @@ fn move_clocks(source: Ea, destination: Ea, long: bool) -> u16 {
                 Ea::Register => 2,
                 Ea::PreDecrement | Ea::Displacement => 5,
                 Ea::AbsoluteLong => 6,
+                // The table gives an immediate word no more than a register.
+                Ea::Index if source == Ea::Immediate => 5,
                 Ea::Index => 7,
                 _ => 4,
             }
@@ -203,6 +210,16 @@ fn immediate_clocks(opcode: u16, next: u16) -> u16 {
     operation + ea.fetch_after_immediate(size == 2)
 }
 
+/// The operand of a long multiply or divide, fetched after its extension
+/// word. The manual's own example gives `DIVS.L #$10000,D3:D4` 6 clocks here.
+fn long_operand(ea: Ea) -> u16 {
+    if ea == Ea::Immediate {
+        6
+    } else {
+        ea.fetch_after_immediate(false)
+    }
+}
+
 /// Opcodes `$4xxx`.
 fn miscellaneous_clocks(opcode: u16, next: u16) -> u16 {
     let field = opcode & 0x3F;
@@ -213,6 +230,8 @@ fn miscellaneous_clocks(opcode: u16, next: u16) -> u16 {
     let single = |address: u16| if ea.is_memory() { 4 + address } else { 2 };
     match opcode {
         0x4E71 => return 2,
+        // TRAPV that does not trap.
+        0x4E76 => return 4,
         0x4E74 | 0x4E75 => return 10,
         0x4E77 => return 14,
         0x4E7A => return 6,
@@ -246,13 +265,13 @@ fn miscellaneous_clocks(opcode: u16, next: u16) -> u16 {
         0x4AC0 if opcode == 0x4AFC => 0,
         0x4AC0 if mode == 0 => 4,
         0x4AC0 => 12 + ea.calculate(),
-        0x4C00 => 43 + ea.fetch_after_immediate(false),
+        0x4C00 => 43 + long_operand(ea),
         0x4C40 => {
             let operation = if next & 0x0800 != 0 { 90 } else { 78 };
-            operation + ea.fetch_after_immediate(false)
+            operation + long_operand(ea)
         }
         0x4E80 => 5 + ea.jump(),
-        0x4EC0 => 1 + ea.jump(),
+        0x4EC0 => 4 + ea.jump(),
         _ => match opcode & 0xFF00 {
             0x4200 => single(ea.calculate()),
             0x4000 | 0x4400 | 0x4600 => single(ea.fetch(long)),
@@ -314,10 +333,11 @@ pub(crate) fn clocks(cpu: &Cpu68000) -> u16 {
             let expires = cpu.regs.d[usize::from(opcode & 7)] & 0xFFFF == 0;
             if !holds && expires { 10 } else { 6 }
         }
-        // Scc, and TRAPcc, which shares its encoding.
-        0x5 if opcode & 0x00C0 == 0x00C0 => match ea {
-            Ea::Register => 4,
-            _ if opcode & 0x3F >= 0x3A => 4,
+        // Scc, and TRAPcc that does not trap, which shares its encoding.
+        0x5 if opcode & 0x00C0 == 0x00C0 => match (ea, opcode & 0x3F) {
+            (Ea::Register, _) | (_, 0x3C) => 4,
+            (_, 0x3A) => 6,
+            (_, 0x3B) => 8,
             _ => 6 + ea.calculate(),
         },
         0x5 if ea.is_memory() => 4 + ea.fetch(false),
