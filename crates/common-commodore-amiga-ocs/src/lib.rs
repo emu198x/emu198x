@@ -89,6 +89,7 @@ const AUTOCONFIG_BASE: u32 = 0x00E8_0000;
 const AUTOCONFIG_TOP: u32 = 0x00E8_0080;
 
 pub use common_commodore_amiga::RamConfig;
+use common_commodore_amiga::raw_track::{feed_raw_cell, raw_track_words};
 
 /// One entry in the diagnostic blit log.
 pub type BlitLogEntry = (u64, u32, u16, u16, u32, u32, u32, u32, u16);
@@ -296,7 +297,8 @@ pub struct OcsCore<C: Configuration> {
     /// is selected or a new disk is inserted; `None` if no disk is present or the head is at a
     /// cylinder we haven't encoded yet this access.
     track_cache: Option<(usize, u32, u32, Vec<u8>)>,
-    /// Word cursor into `track_cache.3` — next word to feed to Paula.
+    /// Word cursor into `track_cache.3` — next word to feed to Paula. On a
+    /// raw track, `common_commodore_amiga::raw_track` keeps its cell here.
     track_word_cursor: usize,
     /// CCKs remaining before the next MFM word is pushed to Paula.
     /// One word every `DISK_BYTE_CCK_SLOW * 2` CCKs in 250 kbit/s
@@ -1639,7 +1641,13 @@ impl<C: Configuration> OcsCore<C> {
     ///
     /// This advances the rotating stream and DSKBYTR/DSKDATR state only.
     /// Agnus-granted cells independently move queued words to chip RAM.
-    fn feed_next_mfm_word(&mut self) {
+    ///
+    /// A raw track moves one cell at a time instead: see
+    /// [`common_commodore_amiga::raw_track`]. Returns the CCKs until the next
+    /// word or cell.
+    fn feed_next_mfm_word(&mut self) -> u16 {
+        let word_interval = self.disk_word_cck_interval();
+        let e_clock_hz = self.e_clock_hz();
         let unit = self.drives.dma_unit();
         let drive = self.drives.dma_drive();
         let cyl = drive.cylinder();
@@ -1651,22 +1659,36 @@ impl<C: Configuration> OcsCore<C> {
         if need_refresh {
             let Some(bytes) = drive.encode_mfm_track() else {
                 self.track_cache = None;
-                return;
+                return word_interval;
             };
             let word_count = bytes.len() / 2;
             self.track_word_cursor = if word_count == 0 {
                 0
+            } else if drive.may_have_raw_tracks() {
+                // Beside raw tracks, every track starts at the index pulse.
+                drive.position_in(word_count as u32, e_clock_hz) as usize
             } else {
                 self.track_word_cursor % word_count
             };
             self.track_cache = Some((unit, cyl, head, bytes));
         }
         let Some((_, _, _, bytes)) = &self.track_cache else {
-            return;
+            return word_interval;
         };
+        let drive = self.drives.dma_drive();
+        if let Some(cells) = drive.raw_track_cells() {
+            return feed_raw_cell(
+                &mut self.track_word_cursor,
+                bytes,
+                cells,
+                drive,
+                e_clock_hz,
+                &mut self.paula,
+            );
+        }
         let word_count = bytes.len() / 2;
         if word_count == 0 {
-            return;
+            return word_interval;
         }
         // Wrap the cursor at end-of-track so a DMA transfer that
         // exceeds one revolution gets a second copy of the track's
@@ -1686,6 +1708,7 @@ impl<C: Configuration> OcsCore<C> {
         self.track_word_cursor += 1;
 
         self.paula.receive_disk_read_word(word);
+        word_interval
     }
 
     /// Drain one rotational write-stream word from Paula's FIFO to the drive.
@@ -2220,15 +2243,19 @@ impl<C: Configuration> OcsCore<C> {
             .map_or((None, None, 0), |(_, cylinder, head, bytes)| {
                 (Some(*cylinder), Some(*head), bytes.len())
             });
+        let (word_cursor, word_interval_ccks) = match self.drives.dma_drive().raw_track_cells() {
+            Some(cells) => raw_track_words(self.track_word_cursor, cells, self.e_clock_hz()),
+            None => (self.track_word_cursor, self.disk_word_cck_interval()),
+        };
         AmigaTrackStreamDiagnosticSnapshot {
             cache_present: self.track_cache.is_some(),
             cache_cylinder,
             cache_head,
             cache_bytes,
             word_count: cache_bytes / 2,
-            word_cursor: self.track_word_cursor,
+            word_cursor,
             pacer_ccks: self.track_pacer,
-            word_interval_ccks: self.disk_word_cck_interval(),
+            word_interval_ccks,
         }
     }
 
@@ -3231,8 +3258,8 @@ impl<C: Configuration> AmigaDriver for OcsCore<C> {
     fn feed_next_write_word(&mut self) {
         OcsCore::<C>::feed_next_write_word(self);
     }
-    fn feed_next_mfm_word(&mut self) {
-        OcsCore::<C>::feed_next_mfm_word(self);
+    fn feed_next_mfm_word(&mut self) -> u16 {
+        OcsCore::<C>::feed_next_mfm_word(self)
     }
     fn refresh_cia_a_external_inputs(&mut self) {
         OcsCore::<C>::refresh_cia_a_external_inputs(self);

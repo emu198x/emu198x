@@ -1878,7 +1878,9 @@ fn tool_insert_media(args: Value, s: &mut impl AmigaCtx) -> Result<Value, ToolEr
     match kind {
         "adf" => {
             let adf = Adf::from_bytes(bytes)
-                .map_err(|err| ToolError::Execution(format!("parse ADF: {err:?}")))?;
+                .map_err(|err| ToolError::Execution(format!("parse ADF: {err}")))?;
+            // An extended ADF is always write-protected.
+            let writable = writable && !adf.is_extended();
             s.live_mut()
                 .insert_floppy0_writable(adf, change_pending, writable);
             Ok(json!({
@@ -2418,7 +2420,7 @@ pub fn register_amiga_tools<C: AmigaCtx + 'static>(registry: &mut ToolRegistry<C
             "change_pending": {"type": "boolean", "default": true,
                                "description": "Use insert_adf_with_change_pending so KS sees a disk-change event."},
             "writable": {"type": "boolean", "default": false,
-                         "description": "Mount writable so the guest can SAVE. Default false: archive media mounts read-only (rejects SAVE with DSKPROT). A SAVE to a writable mount persists via save_disk (sidecar by default)."}
+                         "description": "Mount writable so the guest can SAVE. Default false: archive media mounts read-only (rejects SAVE with DSKPROT). A SAVE to a writable mount persists via save_disk (sidecar by default). An extended ADF is always read-only."}
         }
     });
     let save_disk_schema = json!({
@@ -2856,6 +2858,29 @@ mod tests {
             A500_PAL_FRAME_TICKS,
             AmigaSessionQueryProvider,
         )
+    }
+
+    #[test]
+    fn insert_media_says_an_extended_adf_is_protected_and_why_one_is_refused() {
+        let mut image = b"UAE-1ADF\0\0\0\x01\0\0\0\x01\0\0\0\x04\0\0\0\x20".to_vec();
+        image.extend([0xA2, 0x45, 0x55, 0x55]);
+        let path = std::env::temp_dir().join(format!("emu198x-mcp-{}.adf", std::process::id()));
+        let mut session = boot();
+        let mut insert = |bytes: &[u8]| {
+            std::fs::write(&path, bytes).expect("a disk image");
+            let args = json!({"kind": "adf", "path": path, "writable": true});
+            tool_insert_media(args, &mut session)
+        };
+        let ordinary = insert(&vec![0; 80 * 2 * 11 * 512]).expect("an ordinary ADF");
+        assert_eq!(ordinary["writable"], true);
+        let extended = insert(&image).expect("an extended ADF");
+        assert_eq!(extended["writable"], false);
+        let error = insert(&image[..20]).expect_err("a short image");
+        assert!(
+            format!("{error:?}").contains("parse ADF: corrupt extended ADF"),
+            "{error:?}"
+        );
+        let _ = std::fs::remove_file(path);
     }
 
     /// The bespoke Amiga tool surface registers on, and drives, the shared

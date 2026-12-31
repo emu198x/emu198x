@@ -309,6 +309,56 @@ mod tests {
         let _ = fs::remove_file(script_path);
     }
 
+    /// The image holds one raw track. `--disk-writable` is on, to show that the
+    /// file stays as it was.
+    #[test]
+    fn an_extended_adf_opens_as_a_file_and_in_a_zip() {
+        use std::io::Write as _;
+
+        let mut image = b"UAE-1ADF\0\0\0\x01\0\0\0\x01\0\0\0\x04\0\0\0\x1F".to_vec();
+        image.extend([0xA2, 0x45, 0x55, 0x54]);
+        let mut zipped = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        zipped
+            .start_file("raw.adf", zip::write::SimpleFileOptions::default())
+            .expect("a zip entry");
+        zipped.write_all(&image).expect("its bytes");
+        let zipped = zipped.finish().expect("a zip").into_inner();
+
+        let temp = std::env::temp_dir().join(format!("emu198x-amiga-{}-eadf", std::process::id()));
+        fs::create_dir_all(&temp).expect("a temporary folder");
+        let kickstart = temp.join("kick13.rom");
+        fs::write(&kickstart, dummy_kickstart()).expect("a dummy ROM");
+        let run = |name: &str, bytes: &[u8]| {
+            let disk = temp.join(name);
+            fs::write(&disk, bytes).expect("a disk image");
+            let result = run_cli(
+                &Amiga {
+                    model: Model::A500OcsPal,
+                    kickstart: Some(kickstart.clone()),
+                    disk: Some(disk.clone()),
+                    disk_writable: true,
+                    print_queries: vec!["disk.inserted".to_owned()],
+                    ..Amiga::default()
+                },
+                &CommonCli {
+                    frames: 2,
+                    ..CommonCli::default()
+                },
+            );
+            assert_eq!(fs::read(&disk).expect("the image"), bytes, "{name}");
+            result
+        };
+        for (name, bytes) in [("raw.adf", &image), ("raw.zip", &zipped)] {
+            let result = run(name, bytes).expect("the disk opens");
+            assert_eq!(result.query_values[0].value, Value::Bool(true), "{name}");
+        }
+        let error = run("short.adf", &image[..image.len() - 1])
+            .expect_err("a short image")
+            .to_string();
+        assert!(error.contains("corrupt extended ADF: track 0"), "{error}");
+        let _ = fs::remove_dir_all(temp);
+    }
+
     #[test]
     fn run_can_capture_png_and_wav() {
         let temp_dir = std::env::temp_dir();
