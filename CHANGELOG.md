@@ -4,6 +4,20 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.81.0] - 2026-12-31
+
+
+### Added
+
+- *(atari-7800)* Play Absolute and Activision cartridges
+- *(einstein)* Play timed music and open unusual disks
+- *(amiga)* Open extended ADFs and play their raw tracks
+
+
+### Fixed
+
+- *(sound)* Play SN76489 noise at the right speed
+
 ## [0.80.0] - 2026-12-31
 
 
