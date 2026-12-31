@@ -121,6 +121,8 @@ fn partial_prefetch_and_holding_register_restore_tick_for_tick()
         let bytes = postcard::to_allocvec(&original)?;
         let mut restored: Cpu68020 = postcard::from_bytes(&bytes)?;
         assert!(restored.variant_longword_prefetch);
+        // A machine saves this beside the CPU.
+        restored.restore_clocks_owed(original.clocks_owed());
         assert_eq!(bytes, postcard::to_allocvec(&restored)?);
         // Mutation during a partial transfer affects still-unread bytes;
         // mutation after phase four must retain the earlier sibling.

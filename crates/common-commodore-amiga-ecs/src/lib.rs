@@ -1177,6 +1177,18 @@ impl<C: Configuration> EcsCore<C> {
         self.paula.restore_serial_port(port);
     }
 
+    /// Clocks the CPU still owes its instruction's minimum time. The CPU's
+    /// saved form leaves it out.
+    #[must_use]
+    pub const fn cpu_clocks_owed(&self) -> i32 {
+        self.cpu.as_base().clocks_owed()
+    }
+
+    /// Restore [`Self::cpu_clocks_owed`] on a machine whose state is in place.
+    pub const fn restore_cpu_clocks_owed(&mut self, clocks: i32) {
+        self.cpu.as_base_mut().restore_clocks_owed(clocks);
+    }
+
     /// Fit or remove the four-player adapter in the parallel port.
     pub fn set_parallel_joysticks(&mut self, fitted: bool) {
         self.parallel_joysticks = fitted.then(ParallelJoysticks::default);

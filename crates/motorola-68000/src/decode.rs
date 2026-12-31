@@ -167,6 +167,14 @@ impl Cpu68000 {
         self.micro_ops.push(MicroOp::Execute);
     }
 
+    /// Queue the internal clocks an operation spends on registers alone.
+    /// A CPU with a minimum per instruction already counts them.
+    fn push_execution_clocks(&mut self, clocks: u8) {
+        if self.variant_minimum_clocks.is_none() {
+            self.micro_ops.push(MicroOp::Internal(clocks));
+        }
+    }
+
     /// Decode the opcode in IR and begin execution.
     ///
     /// If `in_followup` is set, routes to `continue_instruction` instead.
@@ -203,6 +211,11 @@ impl Cpu68000 {
         // instruction that sets T1 is not traced and the one that clears it is.
         if self.regs.sr & 0x8000 != 0 {
             self.trace_pending = Some(self.instr_start_pc);
+        }
+
+        if let Some(minimum) = self.variant_minimum_clocks {
+            let clocks = self.clocks_owed() + i32::from(minimum(self));
+            self.restore_clocks_owed(clocks);
         }
 
         let opcode = self.ir;
@@ -318,7 +331,7 @@ impl Cpu68000 {
                     };
                     if size == Size::Long {
                         let clocks = if self.mc68010_timing() { 2 } else { 4 };
-                        self.micro_ops.push(MicroOp::Internal(clocks));
+                        self.push_execution_clocks(clocks);
                     }
                 } else {
                     // Memory mode: -(Ay),-(Ax) — uses followup tags
@@ -372,10 +385,7 @@ impl Cpu68000 {
                     }
                     _ => {}
                 }
-                let d: u8 = 2;
-                if d > 0 {
-                    self.micro_ops.push(MicroOp::Internal(d));
-                }
+                self.push_execution_clocks(2);
                 return;
             }
         }
@@ -965,7 +975,7 @@ impl Cpu68000 {
                     base + (count as u8) * 2
                 };
                 if delay > 0 {
-                    self.micro_ops.push(MicroOp::Internal(delay));
+                    self.push_execution_clocks(delay);
                 }
             }
             return;
@@ -3135,7 +3145,7 @@ impl Cpu68000 {
                             38 + 2 * src_word.count_ones()
                         };
                         let internal = total.saturating_sub(4) as u8;
-                        self.micro_ops.push(MicroOp::Internal(internal));
+                        self.push_execution_clocks(internal);
                     }
                     (0xC000, 7) => {
                         // MULS: signed word multiply
@@ -3162,7 +3172,7 @@ impl Cpu68000 {
                             38 + 2 * transitions
                         };
                         let internal = total.saturating_sub(4) as u8;
-                        self.micro_ops.push(MicroOp::Internal(internal));
+                        self.push_execution_clocks(internal);
                     }
                     (0x8000, 3) => {
                         // DIVU: unsigned word divide
@@ -3211,7 +3221,7 @@ impl Cpu68000 {
                         };
                         let internal = total_cycles.saturating_sub(4);
                         if internal > 0 {
-                            self.micro_ops.push(MicroOp::Internal(internal));
+                            self.push_execution_clocks(internal);
                         }
                     }
                     (0x8000, 7) => {
@@ -3264,7 +3274,7 @@ impl Cpu68000 {
                         };
                         let internal = total_cycles.saturating_sub(4);
                         if internal > 0 {
-                            self.micro_ops.push(MicroOp::Internal(internal));
+                            self.push_execution_clocks(internal);
                         }
                     }
                     _ => {}

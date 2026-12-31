@@ -333,6 +333,13 @@ pub trait AmigaMachine {
     /// Restore it on a machine whose state is already in place.
     fn restore_serial_port(&mut self, port: common_commodore_amiga_ocs::SerialPort);
 
+    /// Clocks the CPU still owes its instruction's minimum time, also in the
+    /// envelope's tail.
+    fn cpu_clocks_owed(&self) -> i32;
+
+    /// Restore it on a machine whose state is already in place.
+    fn restore_cpu_clocks_owed(&mut self, clocks: i32);
+
     // ---------- media ----------
 
     /// Fit an empty drive at `unit` (DF1 to DF3; DF0 is always fitted).
@@ -1750,6 +1757,14 @@ impl<C: OcsConfiguration> AmigaMachine for OcsCore<C> {
         OcsCore::<C>::restore_serial_port(self, port);
     }
 
+    fn cpu_clocks_owed(&self) -> i32 {
+        OcsCore::<C>::cpu_clocks_owed(self)
+    }
+
+    fn restore_cpu_clocks_owed(&mut self, clocks: i32) {
+        OcsCore::<C>::restore_cpu_clocks_owed(self, clocks);
+    }
+
     fn fit_floppy_drive(&mut self, unit: usize) -> bool {
         self.fit_drive(unit)
     }
@@ -2151,6 +2166,14 @@ impl<C: EcsConfiguration> AmigaMachine for EcsCore<C> {
 
     fn restore_serial_port(&mut self, port: common_commodore_amiga_ocs::SerialPort) {
         EcsCore::<C>::restore_serial_port(self, port);
+    }
+
+    fn cpu_clocks_owed(&self) -> i32 {
+        EcsCore::<C>::cpu_clocks_owed(self)
+    }
+
+    fn restore_cpu_clocks_owed(&mut self, clocks: i32) {
+        EcsCore::<C>::restore_cpu_clocks_owed(self, clocks);
     }
 
     fn fit_floppy_drive(&mut self, unit: usize) -> bool {
@@ -2587,6 +2610,14 @@ impl<C: A1200Configuration> AmigaMachine for A1200Core<C> {
 
     fn restore_serial_port(&mut self, port: common_commodore_amiga_ocs::SerialPort) {
         A1200Core::<C>::restore_serial_port(self, port);
+    }
+
+    fn cpu_clocks_owed(&self) -> i32 {
+        A1200Core::<C>::cpu_clocks_owed(self)
+    }
+
+    fn restore_cpu_clocks_owed(&mut self, clocks: i32) {
+        A1200Core::<C>::restore_cpu_clocks_owed(self, clocks);
     }
 
     fn fit_floppy_drive(&mut self, unit: usize) -> bool {

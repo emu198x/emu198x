@@ -11,20 +11,11 @@
 //!    for a curated instruction set and lock those values against
 //!    regression, annotating each with the UM § 8 figure and the delta.
 //!
-//! ## Why not assert equality with the UM totals
-//!
-//! Our engine is a sequential, no-overlap clock accumulator
-//! (bus cycle = `variant_min_bus_clocks`, plus `Internal(n)` delays), so
-//! structurally it targets the UM's **Cache Case** (cache on) and
-//! **Worst Case** (cache off) columns — both defined as "no instruction
-//! overlap." The UM **Best Case** column assumes cross-instruction
-//! pipeline overlap (head/tail) that this model does not represent.
-//! Even within CC/WC the UM figures are empirical and do not decompose
-//! into our `(bus×3 + internal)` form (e.g. Calculate EA `(d8,An,Xn)` is
-//! CC 4 = all internal, but WC 5 = 3 bus + 2 internal — the internal
-//! part is not constant across cache states). So exact UM-total matching
-//! is not achievable here; the golden records what we produce and cites
-//! the UM as the reference target.
+//! Each instruction also takes at least the manual's cache-case clocks,
+//! which `cached_clocks.rs` checks with code in the cache and a 32-bit bus.
+//! Here the cache is off and the bus carries a word at a time, so an
+//! instruction that uses the bus runs longer than the manual's figure. The
+//! best case, where instructions overlap, is not modelled.
 
 #![allow(clippy::unwrap_used)]
 
@@ -115,6 +106,10 @@ fn run(words: &[u16], knobs: Knobs, setup: impl FnOnce(&mut Cpu68020, &mut Mem))
     cpu.variant_min_bus_clocks = knobs.min_bus;
     cpu.variant_constant_shift_timing = knobs.constant_shift;
     cpu.variant_um_ea_calc_timing = knobs.um_ea_calc;
+    if !(knobs.constant_shift && knobs.um_ea_calc) {
+        // One part of the 68000 model: measure it without the 68020's table.
+        cpu.variant_minimum_clocks = None;
+    }
     if knobs.cache_on {
         cpu.regs.cacr = 0x01;
     }
@@ -334,27 +329,18 @@ fn phase4_indexed_ea_costs_um_cache_case() {
 
 // ─── Characterization golden (cites UM § 8; asserts our own values) ──
 //
-// These lock the model's current elapsed-clock output against
-// regression. Each line cites the relevant UM § 8 figure so divergence
-// is visible and intentional. They are NOT equality assertions against
-// the UM (see the module header for why that is not achievable).
+// These lock the model's current elapsed clocks against regression. See the
+// module header for why some run longer than the manual's figures.
 
 #[test]
 fn golden_clock_counts() {
     let k = Knobs::m68020(); // cache off → UM Worst-Case column
 
-    // NOP — UM § 8.2.11 lists NOP at 2(0/0/0) cache / worst case (a
-    // pipeline sync). Our model charges the instruction-boundary
-    // prefetch instead.
-    // Golden values are our model's current output; the comment on each
-    // gives the UM § 8 reference and the delta. UM column = Worst Case
-    // (cache off, no overlap), which these knobs select.
-
-    // NOP — UM lists NOP as a 2-clock pipeline sync. Our model charges
-    // only the instruction-boundary prefetch (served here in 1 tick),
-    // so we undercount by 1; NOP carries no EA or operand work.
+    // The minimum comes from the cache-case column (tests/cached_clocks.rs).
+    // These have the cache off and one word per bus cycle, so they run
+    // longer where the bus does.
     let nop = run(&[NOP], k, |_, _| {});
-    assert_eq!(nop.ticks, 1, "NOP golden (UM ≈ 2; we charge prefetch only)");
+    assert_eq!(nop.ticks, 2, "NOP: UM 2");
 
     // MOVE.L (A0),D0 — Fetch EA (An) + MOVE.L. The long read is two word
     // bus cycles in our 16-bit-fetch model; with the 3-clock bus that is
@@ -375,9 +361,9 @@ fn golden_clock_counts() {
     assert_eq!(move_idx.ticks, 17, "MOVE.W (d8,A0,Xn),D2 golden");
     assert_eq!(move_idx.data_cycles, 1, "one operand word read");
 
-    // ASL.L #1,D0 vs #8 — constant on the 020 (Phase 2); both 5 here.
+    // ASL.L #1,D0 vs #8: UM 8, whatever the count.
     let asl1 = run(&[ASL_L_1_D0], k, |cpu, _| cpu.regs.d[0] = 0x0F0F_0F0F);
     let asl8 = run(&[ASL_L_8_D0], k, |cpu, _| cpu.regs.d[0] = 0x0F0F_0F0F);
-    assert_eq!(asl1.ticks, 5, "ASL.L #1,D0 golden");
-    assert_eq!(asl8.ticks, 5, "ASL.L #8,D0 golden (constant-time)");
+    assert_eq!(asl1.ticks, 8, "ASL.L #1,D0");
+    assert_eq!(asl8.ticks, 8, "ASL.L #8,D0");
 }

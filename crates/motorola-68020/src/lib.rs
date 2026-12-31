@@ -151,6 +151,7 @@
 //! the line-F exception on an FPU instruction regardless of which
 //! processor package is fitted.
 
+mod cache_case;
 pub mod cpu;
 
 pub use cpu::Cpu68020;
