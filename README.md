@@ -70,6 +70,7 @@ Do not treat this README as the detailed status matrix. For boot depth, required
 Examples:
 
 - Spectrum `--autoload-tape` drives the real ROM editor and tape transport; it is not an instant-load trap.
+- Spectrum `--snapshot game.z80` starts from a saved machine state, `.sna`, `.z80` or `.szx`; it skips the boot and any tape.
 - C64 `--disk game.d64 --autoload-disk` mounts media into the drive path and types the real load command.
 - Dragon `--tape game.cas --autoload` runs through the ROM cassette path.
 - Dragon `--snapshot game.pak` restores machine state; it is not cartridge media.

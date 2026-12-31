@@ -13,7 +13,7 @@
 //! `LoadSnapshot` (so a 128K-family snapshot boots its own runtime),
 //! else 48K.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use emu198x_common_sinclair_zx_spectrum::snapshot::SnapshotModel;
 use emu198x_runtime_sinclair_zx_spectrum::{
@@ -42,6 +42,8 @@ pub struct ScriptInputs {
     /// Variant to boot, as a family variant id. `None` keeps the
     /// default 48K boot policy.
     pub machine: Option<String>,
+    /// Portable snapshot to start from, in place of a power-on boot.
+    pub snapshot: Option<PathBuf>,
     /// Tape media to load before script execution.
     pub tape: Option<PathBuf>,
     /// Read-only disk to load before script execution.
@@ -80,7 +82,7 @@ pub struct RunnerReport {
 }
 
 /// Runs the script. The boot variant comes from `--machine` when
-/// given, otherwise from the first portable `LoadSnapshot` step: if
+/// given, otherwise from `--snapshot` or the first portable `LoadSnapshot` step: if
 /// that targets a 128K-family snapshot, boots that variant and
 /// pre-applies the snapshot. Failing both, eager-boots 48K.
 ///
@@ -110,7 +112,10 @@ pub fn run_script(inputs: ScriptInputs) -> Result<RunnerReport, AppError> {
     // executing against a hybrid memory map. The session holds the
     // family enum either way, so picking the variant is just a
     // `Model`; one boot path covers all of them.
-    let preload = detect_first_portable_snapshot(json_script.as_ref())?;
+    let preload = match &inputs.snapshot {
+        Some(path) => Some(preload_snapshot(path)?),
+        None => detect_first_portable_snapshot(json_script.as_ref())?,
+    };
     let boot_model =
         resolve_boot_model(inputs.machine.as_deref(), preload.as_ref().map(|p| p.model))?;
 
@@ -172,7 +177,7 @@ pub fn run_script(inputs: ScriptInputs) -> Result<RunnerReport, AppError> {
         // When a snapshot was pre-applied, skip the first matching
         // portable `LoadSnapshot` step (already applied above); a
         // later `LoadSnapshot` still runs normally.
-        let mut snapshot_skipped = preload.is_none();
+        let mut snapshot_skipped = preload.is_none() || inputs.snapshot.is_some();
         for step in &script.steps {
             if !snapshot_skipped
                 && let ScriptStep::LoadSnapshot { path } = step
@@ -305,7 +310,7 @@ pub(crate) fn boot_variant(
 /// then applying a snapshot built for a different one is the exact
 /// failure the snapshot pre-scan exists to prevent, so the conflict is
 /// refused rather than resolved by precedence.
-fn resolve_boot_model(
+pub(crate) fn resolve_boot_model(
     requested: Option<&str>,
     preload_model: Option<SnapshotModel>,
 ) -> Result<Model, AppError> {
@@ -329,7 +334,7 @@ fn resolve_boot_model(
             } else {
                 Err(AppError::InvalidMachine {
                     reason: format!(
-                        "{} conflicts with the script's first portable snapshot, \
+                        "{} conflicts with the snapshot to load first, \
                          which is a {} image",
                         requested.variant_id(),
                         implied.variant_id()
@@ -363,6 +368,12 @@ struct PreloadedSnapshot {
     model: SnapshotModel,
 }
 
+fn preload_snapshot(path: &Path) -> Result<PreloadedSnapshot, AppError> {
+    let snapshot = parse_portable_snapshot_at(path)?;
+    let model = snapshot.model;
+    Ok(PreloadedSnapshot { snapshot, model })
+}
+
 /// Scans the script for the first portable `LoadSnapshot` step and
 /// parses the referenced file. Returns `None` if the script has no
 /// portable LoadSnapshot (or no script at all). Errors only on I/O
@@ -377,9 +388,7 @@ fn detect_first_portable_snapshot(
         if let ScriptStep::LoadSnapshot { path } = step
             && is_portable_snapshot_path(path)
         {
-            let snapshot = parse_portable_snapshot_at(path)?;
-            let model = snapshot.model;
-            return Ok(Some(PreloadedSnapshot { snapshot, model }));
+            return preload_snapshot(path).map(Some);
         }
     }
     Ok(None)
