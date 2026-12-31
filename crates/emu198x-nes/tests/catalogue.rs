@@ -126,6 +126,47 @@ fn explicit_catalogue_model_starts_the_same_cartridge_and_save() {
 }
 
 #[test]
+fn a_nes2_header_chooses_the_console_unless_the_user_does() {
+    let fixture = Fixture::new();
+    let rom = fixture.0.join("game.nes");
+    let plain = std::fs::read(&rom).expect("cartridge");
+    const NTSC: &str = "nintendo-nes-ntsc";
+    const PAL: &str = "nintendo-nes-pal";
+    // Bytes 7, 9 and 12, the option, and the console.
+    for (flags7, tv, timing, chosen, expected) in [
+        (0x08, 0, 0, None, NTSC),
+        (0x08, 0, 1, None, PAL),
+        (0x08, 0, 2, None, NTSC),
+        (0x08, 0, 3, None, NTSC),
+        (0x08, 0, 1, Some("ntsc"), NTSC),
+        (0x08, 0, 0, Some("pal"), PAL),
+        // iNES, plain, with its PAL bit, and with a stray byte 12.
+        (0x00, 0, 0, None, NTSC),
+        (0x00, 1, 0, None, NTSC),
+        (0x00, 0, 1, None, NTSC),
+    ] {
+        let mut image = plain.clone();
+        (image[7], image[9], image[12]) = (flags7, tv, timing);
+        std::fs::write(&rom, image).expect("cartridge");
+        let mut command = fixture.script(json!([
+            {"action":"query","path":"session.profile.profile_id"},
+            {"action":"query","path":"session.native_frame_ticks"}
+        ]));
+        command.arg("--rom").arg(&rom);
+        if let Some(region) = chosen {
+            command.args(["--region", region]);
+        }
+        let report = output(&mut command);
+        assert_eq!(
+            report["observations"][0]["result"]["value"], expected,
+            "{flags7:02x} {tv} {timing} {chosen:?}"
+        );
+        let lines = if expected == PAL { 312 } else { 262 };
+        assert_eq!(report["observations"][1]["result"]["value"], 341 * lines);
+    }
+}
+
+#[test]
 fn mcp_mounts_media_and_save_once_without_firmware_or_home() {
     let fixture = Fixture::new();
     let spec = format!(

@@ -23,7 +23,7 @@ use emu198x_ui::{
     ButtonInputMap, ButtonTarget, HostControl, KeyCode, PlayerInputMap, UiSystem, VariantInfo,
 };
 
-use crate::app::{BatterySave, DEFAULT_CARTRIDGE_SLOT, Nes};
+use crate::app::{BatterySave, DEFAULT_CARTRIDGE_SLOT, Nes, model_for};
 
 const DEFAULT_SCALE: u32 = 3;
 const INPUT_SLICES_PER_FRAME: u32 = 4;
@@ -88,6 +88,8 @@ static OTHER_PLAYERS: [PlayerInputMap<'static>; 3] = [
 /// inserts next.
 pub struct NesSystem {
     model: Model,
+    /// Whether the user chose the model, so that cartridges don't.
+    model_chosen: bool,
     /// Where the cartridge now in saves, if it does.
     battery_save: Option<BatterySave>,
     /// `--no-battery-save`: later cartridges don't save either.
@@ -103,7 +105,8 @@ impl UiApp for Nes {
 
     fn ui_system(&self) -> NesSystem {
         NesSystem {
-            model: self.model,
+            model: self.model(),
+            model_chosen: self.chosen_model.is_some(),
             battery_save: BatterySave::launched(self),
             no_battery_save: self.no_battery_save,
             firmware: self.firmware_overrides(),
@@ -111,6 +114,19 @@ impl UiApp for Nes {
             input_devices: self.input_devices,
             paddle_port: self.paddle_port,
         }
+    }
+}
+
+impl NesSystem {
+    /// Rebuild the console as `model`, with the same cartridge or disk.
+    fn become_model(&mut self, runtime: &mut NesRuntime, model: Model) -> Result<(), MachineError> {
+        *runtime = build_replacement(runtime, model, &self.firmware).map_err(|err| {
+            MachineError::Host {
+                reason: err.to_string(),
+            }
+        })?;
+        self.model = model;
+        Ok(())
     }
 }
 
@@ -192,12 +208,8 @@ impl UiSystem for NesSystem {
         let model = Model::from_variant_id(id).ok_or(MachineError::UnsupportedOperation {
             operation: "unknown NES region",
         })?;
-        *runtime = build_replacement(runtime, model, &self.firmware).map_err(|err| {
-            MachineError::Host {
-                reason: err.to_string(),
-            }
-        })?;
-        self.model = model;
+        self.become_model(runtime, model)?;
+        self.model_chosen = true;
         Ok(())
     }
 
@@ -246,7 +258,8 @@ impl UiSystem for NesSystem {
         self.on_exit(runtime)
     }
 
-    /// Follow the new cartridge's own `.sav`, as at launch.
+    /// Follow the new cartridge's own `.sav`, and the console it asks for
+    /// unless the user chose one, as at launch.
     fn media_changed(
         &mut self,
         runtime: &mut Self::Runtime,
@@ -254,6 +267,14 @@ impl UiSystem for NesSystem {
         path: Option<&Path>,
     ) -> Result<(), String> {
         self.battery_save = None;
+        if slot == DEFAULT_CARTRIDGE_SLOT
+            && !self.model_chosen
+            && let Some(model) = runtime.cartridge_bytes().map(model_for)
+            && model != self.model
+        {
+            self.become_model(runtime, model)
+                .map_err(|err| err.to_string())?;
+        }
         let Some(path) = path.filter(|_| slot == DEFAULT_CARTRIDGE_SLOT && !self.no_battery_save)
         else {
             return Ok(());
@@ -695,5 +716,65 @@ mod battery_save_tests {
         play(&mut runtime, 0x11);
         system.on_exit(&mut runtime).expect("exit");
         assert_eq!(folder.saved("first.sav"), 0x11);
+    }
+
+    /// A battery cartridge whose NES 2.0 header asks for PAL.
+    fn pal_cartridge(folder: &Folder) -> PathBuf {
+        let mut image = battery_ines();
+        image[7] |= 0x08;
+        image[12] = 1;
+        let path = folder.path("pal.nes");
+        std::fs::write(&path, image).expect("cartridge");
+        path
+    }
+
+    #[test]
+    fn each_cartridge_gets_the_console_it_asks_for() {
+        let folder = Folder::new();
+        let pal = pal_cartridge(&folder);
+        folder.save("pal.sav", 0x22);
+        let (mut system, mut runtime) = open(&folder.app());
+        assert_eq!(runtime.model(), Model::NesNtsc);
+        swap(&mut system, &mut runtime, &pal).expect("swap");
+        assert_eq!(runtime.model(), Model::NesPal);
+        assert_eq!(
+            system.current_variant().as_deref(),
+            Some("nintendo-nes-pal")
+        );
+        assert_eq!(ram(&runtime), 0x22, "its save goes in the new console");
+        play(&mut runtime, 0x33);
+        // The other's header says nothing, so back to the default.
+        swap(&mut system, &mut runtime, &folder.path("first.nes")).expect("swap");
+        assert_eq!(folder.saved("pal.sav"), 0x33);
+        assert_eq!(runtime.model(), Model::NesNtsc);
+
+        let mut app = folder.app();
+        app.media[0].path = pal;
+        let (system, runtime) = open(&app);
+        assert_eq!(runtime.model(), Model::NesPal, "at launch");
+        assert_eq!(
+            system.current_variant().as_deref(),
+            Some("nintendo-nes-pal")
+        );
+    }
+
+    #[test]
+    fn a_console_the_user_chose_stays() {
+        let folder = Folder::new();
+        let pal = pal_cartridge(&folder);
+        let mut app = folder.app();
+        app.chosen_model = Some(Model::NesNtsc);
+        let (mut system, mut runtime) = open(&app);
+        swap(&mut system, &mut runtime, &pal).expect("swap");
+        assert_eq!(runtime.model(), Model::NesNtsc, "chosen at launch");
+
+        app.chosen_model = None;
+        app.media[0].path = pal;
+        let (mut system, mut runtime) = open(&app);
+        system
+            .switch_variant(&mut runtime, "nintendo-nes-pal")
+            .expect("choose what is already there");
+        swap(&mut system, &mut runtime, &folder.path("first.nes")).expect("swap");
+        assert_eq!(runtime.model(), Model::NesPal, "chosen from the menu");
     }
 }
