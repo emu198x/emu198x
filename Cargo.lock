@@ -1475,9 +1475,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-nintendo-nes"
-version = "0.54.2"
+version = "0.55.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7242c3b71eeccdac78a95551cbed30abd71c300bf44d05ab0f28abf9746e3527"
+checksum = "2e7c256725b65d650dfe7001cfb835d3f873db9a1b481f2422687078e00270d2"
 dependencies = [
  "emu198x-mos-6502",
  "emu198x-nintendo-nes-cartridge",
@@ -2319,19 +2319,28 @@ dependencies = [
 ]
 
 [[package]]
-name = "emu198x-machine-nintendo-nes-ntsc"
-version = "0.54.2"
+name = "emu198x-machine-nintendo-nes-dendy"
+version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9eb5151f4fbe1a9bf3ebd0e8287f361b8b3c30f4344732a4c1d2b197357bc067"
+checksum = "8974a34259bff90c2990c786cd392b4f3637b781d252bfbe47557018d201c2b4"
+dependencies = [
+ "emu198x-common-nintendo-nes",
+]
+
+[[package]]
+name = "emu198x-machine-nintendo-nes-ntsc"
+version = "0.55.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6115626c7b4a52e6b6e6e63a99bd9b9e19bd1a21cf7b01c3c9501506fe6c8180"
 dependencies = [
  "emu198x-common-nintendo-nes",
 ]
 
 [[package]]
 name = "emu198x-machine-nintendo-nes-pal"
-version = "0.54.2"
+version = "0.55.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "46e54ee9967fa44eb6deda9d17f59971355f5b94da1c272e10c6745acc2433a8"
+checksum = "6486ceeafce157b6ab358f012e1bf11fc4df205d3c911b08feb01277a07de7d7"
 dependencies = [
  "emu198x-common-nintendo-nes",
 ]
@@ -3687,11 +3696,12 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-nintendo-nes"
-version = "0.55.4"
+version = "0.57.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "670fb58747df4c2659bf52f6adff019a5c83725fb21c7b9038ec627e47e22349"
+checksum = "d1b97e122241288f765f5e691903e6e97db2b93a807667b4bf80506556fd30d0"
 dependencies = [
  "emu198x-common-nintendo-nes",
+ "emu198x-machine-nintendo-nes-dendy",
  "emu198x-machine-nintendo-nes-ntsc",
  "emu198x-machine-nintendo-nes-pal",
  "emu198x-nintendo-nes-cartridge",

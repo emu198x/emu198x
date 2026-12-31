@@ -109,6 +109,8 @@ fn explicit_catalogue_model_starts_the_same_cartridge_and_save() {
         ("ntsc", "nintendo-nes-ntsc"),
         ("nintendo-nes-pal", "nintendo-nes-pal"),
         ("pal", "nintendo-nes-pal"),
+        ("nintendo-nes-dendy", "nintendo-nes-dendy"),
+        ("dendy", "nintendo-nes-dendy"),
     ] {
         let report = output(
             fixture
@@ -132,12 +134,15 @@ fn a_nes2_header_chooses_the_console_unless_the_user_does() {
     let plain = std::fs::read(&rom).expect("cartridge");
     const NTSC: &str = "nintendo-nes-ntsc";
     const PAL: &str = "nintendo-nes-pal";
+    const DENDY: &str = "nintendo-nes-dendy";
     // Bytes 7, 9 and 12, the option, and the console.
     for (flags7, tv, timing, chosen, expected) in [
         (0x08, 0, 0, None, NTSC),
         (0x08, 0, 1, None, PAL),
         (0x08, 0, 2, None, NTSC),
-        (0x08, 0, 3, None, NTSC),
+        (0x08, 0, 3, None, DENDY),
+        (0x08, 0, 3, Some("ntsc"), NTSC),
+        (0x08, 0, 0, Some("dendy"), DENDY),
         (0x08, 0, 1, Some("ntsc"), NTSC),
         (0x08, 0, 0, Some("pal"), PAL),
         // iNES, plain, with its PAL bit, and with a stray byte 12.
@@ -161,7 +166,7 @@ fn a_nes2_header_chooses_the_console_unless_the_user_does() {
             report["observations"][0]["result"]["value"], expected,
             "{flags7:02x} {tv} {timing} {chosen:?}"
         );
-        let lines = if expected == PAL { 312 } else { 262 };
+        let lines = if expected == NTSC { 262 } else { 312 };
         assert_eq!(report["observations"][1]["result"]["value"], 341 * lines);
     }
 }
@@ -208,7 +213,7 @@ fn blank_mcp_is_allowed_and_unknown_models_are_rejected() {
     assert!(
         !fixture
             .command()
-            .args(["--mcp", "--model", "dendy"])
+            .args(["--mcp", "--model", "secam"])
             .output()
             .expect("MCP")
             .status

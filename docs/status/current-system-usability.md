@@ -3,7 +3,7 @@
 
 # Current system usability
 
-Every Emu198x machine, where it ships from, and where the evidence for each one lives. 118 machines across 36 shipping crates. A crate with a repository beside it is built and released there, not here.
+Every Emu198x machine, where it ships from, and where the evidence for each one lives. 119 machines across 36 shipping crates. A crate with a repository beside it is built and released there, not here.
 
 ## How to read this
 
@@ -79,6 +79,7 @@ Every Emu198x machine, where it ships from, and where the evidence for each one 
 | `nintendo-game-boy-advance` | `emu198x-game-boy` | 0 (board tests in [emu198x/nintendo-game-boy](https://github.com/emu198x/nintendo-game-boy)) | 1 | [system:game-boy-advance](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+label%3Asystem%3Agame-boy-advance) | [Game Boy Advance CGB mode 100%](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+milestone%3A%22Game+Boy+Advance+CGB+mode+100%25%22) |
 | `nintendo-game-boy-color` | `emu198x-game-boy` | 0 (board tests in [emu198x/nintendo-game-boy](https://github.com/emu198x/nintendo-game-boy)) | 1 | [system:game-boy-color](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+label%3Asystem%3Agame-boy-color) | [Game Boy Color 100%](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+milestone%3A%22Game+Boy+Color+100%25%22) |
 | `nintendo-game-boy-pocket` | `emu198x-game-boy` | 0 (board tests in [emu198x/nintendo-game-boy](https://github.com/emu198x/nintendo-game-boy)) | 1 | [system:game-boy-pocket](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+label%3Asystem%3Agame-boy-pocket) | [Game Boy Pocket 100%](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+milestone%3A%22Game+Boy+Pocket+100%25%22) |
+| `nintendo-nes-dendy` | `emu198x-nes` | 0 (board tests in [emu198x/nintendo-nes](https://github.com/emu198x/nintendo-nes)) | 1 | [system:nes](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+label%3Asystem%3Anes) | [NES 100%](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+milestone%3A%22NES+100%25%22) |
 | `nintendo-nes-ntsc` | `emu198x-nes` | 0 (board tests in [emu198x/nintendo-nes](https://github.com/emu198x/nintendo-nes)) | 1 | [system:nes](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+label%3Asystem%3Anes) | [NES 100%](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+milestone%3A%22NES+100%25%22) |
 | `nintendo-nes-pal` | `emu198x-nes` | 0 (board tests in [emu198x/nintendo-nes](https://github.com/emu198x/nintendo-nes)) | 1 | [system:nes](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+label%3Asystem%3Anes) | [NES 100%](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+milestone%3A%22NES+100%25%22) |
 | `nintendo-snes-ntsc` | `emu198x-snes` | 0 (board tests in [emu198x/nintendo-snes](https://github.com/emu198x/nintendo-snes)) | 1 | [system:snes](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+label%3Asystem%3Asnes) | [SNES 100%](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+milestone%3A%22SNES+100%25%22) |

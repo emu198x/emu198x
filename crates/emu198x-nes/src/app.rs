@@ -370,9 +370,9 @@ impl MachineApp for Nes {
     const MACHINE_OPTIONS: &'static str =
         "    --rom PATH      iNES/NES 2.0 ROM image or zip containing one ROM candidate
                     (also accepted as a bare positional path)
-    --model ID      nintendo-nes-ntsc | nintendo-nes-pal [default: what a
-                    NES 2.0 header asks for, otherwise NTSC]
-    --region MODE   ntsc | pal
+    --model ID      nintendo-nes-ntsc | nintendo-nes-pal | nintendo-nes-dendy
+                    [default: what a NES 2.0 header asks for, otherwise NTSC]
+    --region MODE   ntsc | pal | dendy
     --disk PATH     Famicom Disk System .fds image (NTSC model; needs the
                     FDS BIOS); a bare .fds path does the same
     --fds-bios PATH 8 KB FDS BIOS (default: EMU198X_FDS_BIOS, or disksys.rom
