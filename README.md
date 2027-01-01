@@ -96,7 +96,7 @@ can't load a save from a newer save version.
 | Master System and Game Gear | 12 | 10 and 11 |
 | Mega Drive | 7, or 8 with an adapter plugged in and 9 with cartridge RAM | 2 to 6 |
 | Memotech MTX | 9 | 5 to 8 |
-| SG-1000 | 7 | 6, and 5 for the NTSC models |
+| SG-1000 | 8 | 6 and 7, and 5 for the NTSC models |
 | Sord M5 | 7 | 5 and 6 |
 | NES, Famicom Disk System and Dendy | 8 | 3 to 7 |
 | Commodore PET | 7 | none: saves from v0.78.0 and earlier no longer load |

@@ -174,6 +174,7 @@ mod tests {
         std::fs::write(&cart, vec![0x5a; 8192]).expect("cartridge");
         let app = Sg1000 {
             cart: Some(cart.clone()),
+            cart_type: None,
             model: Model::Sg1000Ntsc,
         };
         let mut runtime = app.build_ui_runtime().expect("window runtime");
