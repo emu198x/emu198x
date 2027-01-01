@@ -855,7 +855,8 @@ fn combined_refresh_display_replays_through_live_service_on_every_chipset()
     ) -> Result<(), Box<dyn Error>> {
         // At h2, the timing register suppresses the display data strobe.
         // At h4, refresh's $1fe leaves BPL1DAT selected, using refresh's PT.
-        // Alice ORs the plane's PT into that address and writes it back.
+        // Alice and original Agnus OR the plane's PT into that address and
+        // write it back; the 8372A doesn't.
         for (reservation_hpos, data_selected) in [(1, false), (3, true)] {
             AmigaDriver::agnus_mut(original.machine_mut()).hpos = reservation_hpos - 1;
             for _ in 0..2 {
@@ -863,7 +864,8 @@ fn combined_refresh_display_replays_through_live_service_on_every_chipset()
             }
             let alice = AmigaDriver::agnus(original.machine()).max_bitplanes == 8;
             let refresh = AmigaDriver::agnus(original.machine()).refresh_dma_pointer();
-            let captured = if alice { refresh | 0x9000 } else { refresh };
+            let combines = alice || AmigaDriver::agnus(original.machine()).agnus_id < 0x2000;
+            let captured = if combines { refresh | 0x9000 } else { refresh };
             AmigaDriver::memory_mut(original.machine_mut()).write_word(captured, 0xABCD);
             let a = AmigaDriver::agnus_mut(original.machine_mut());
             a.bpl_pt[0] = 0x9000;
@@ -888,8 +890,8 @@ fn combined_refresh_display_replays_through_live_service_on_every_chipset()
                     assert_eq!(t.address, captured);
                     assert_eq!(
                         a.bpl_pt[0],
-                        if alice { captured } else { 0x9000 },
-                        "only Alice's fixed admission uses the display pointer"
+                        if combines { captured } else { 0x9000 },
+                        "the 8372A's fixed admission leaves the display pointer alone"
                     );
                 } else if elapsed <= 4 {
                     let plan = a.dma_service_plan().expect("retained combined service");

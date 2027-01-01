@@ -30,6 +30,15 @@ The tests load all ones before replaying the Alice rows, and expect those 96
 pointers to stay where they were. I have no A1200 photograph of a sprite in a
 refresh slot, so the sprite rows stand as compiled.
 
+The 40 original-Agnus bitplane rows disagree with hardware too. The compiled
+source gives the plane the refresh address alone. Dirk Hoffmann's photographs of
+an A500 with original Agnus running vAmigaTS `hwstop1`, `hwstop2` and `hwstop7`
+show the plane's own data on lines that share a slot, so its pointer takes part.
+They fit an OR of the two addresses but don't show it directly. The test ORs the
+plane's starting pointer into those rows' address, refresh result and bitplane
+result, and checks the steps and data strobes as compiled. The 40 8372A rows are
+compared unchanged.
+
 The 800 sprite rows cover all eight channels, both control/data identities,
 both words, the same fixed signals and all supported widths. A suppressed
 sprite strobe increments the live sprite pointer after refresh has advanced
