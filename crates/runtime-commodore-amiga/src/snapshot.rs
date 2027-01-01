@@ -17,7 +17,7 @@ use emu198x_shell::{MachineError, MachineTime};
 use serde::{Deserialize, Serialize};
 
 use crate::runtime::AmigaRuntime;
-use crate::variants::{AmigaMachine, HDF_GEOMETRY};
+use crate::variants::{AmigaMachine, DeniseShifterStages, HDF_GEOMETRY};
 use crate::{AmigaConfig, Model};
 use common_commodore_amiga::c1_sync::{C1BusSync, EnvelopeCarriesC1Sync};
 use common_commodore_amiga::paula_ipl::PaulaIplStage;
@@ -100,7 +100,11 @@ use motorola_68000::interrupt_sample::InterruptLevelHistory;
 // time. Older saves restore owing none.
 // Version 85 appends the last CCK in which an A1200's CPU used the chip bus.
 // Older saves restore with none, so the CPU may use the next CCK.
-const SNAPSHOT_VERSION: u32 = 85;
+// Version 86 appends Denise's BPLCON writes still on their way to the shifters.
+// Older saves restore with none in flight.
+const SNAPSHOT_VERSION: u32 = 86;
+/// The version that first appended the A1200 CPU's last chip-bus cycle.
+const CHIP_BUS_TAIL: u32 = 85;
 /// The version that first appended the clocks the CPU owes.
 const CLOCKS_OWED_TAIL: u32 = 84;
 /// The version that first appended the serial port.
@@ -337,6 +341,7 @@ fn encode_as<M: AmigaMachine>(
                     runtime.machine().serial_port(),
                     runtime.machine().cpu_clocks_owed(),
                     runtime.machine().last_cpu_chip_bus_cck(),
+                    M::snapshot_denise_shifter_stages(&envelope.machine),
                 ),
                 bytes,
             );
@@ -416,8 +421,10 @@ pub(crate) fn decode<M: AmigaMachine>(
     let mut serial_port = SerialPort::default();
     let mut cpu_clocks_owed = 0;
     let mut last_cpu_chip_bus_cck = None;
+    let mut denise_stages = DeniseShifterStages::default();
     let read = || match version {
         SNAPSHOT_VERSION
+        | CHIP_BUS_TAIL
         | CLOCKS_OWED_TAIL
         | SERIAL_PORT_TAIL
         | POT_CHARGE_TAIL
@@ -440,8 +447,8 @@ pub(crate) fn decode<M: AmigaMachine>(
                 (u32, u8),
             )>(bytes)?;
             let trailing = match version {
-                SNAPSHOT_VERSION | CLOCKS_OWED_TAIL | SERIAL_PORT_TAIL | POT_CHARGE_TAIL
-                | LEAN_BODY | JOYSTICK_TAIL => {
+                SNAPSHOT_VERSION | CHIP_BUS_TAIL | CLOCKS_OWED_TAIL | SERIAL_PORT_TAIL
+                | POT_CHARGE_TAIL | LEAN_BODY | JOYSTICK_TAIL => {
                     let ((state, extra), trailing) =
                         postcard::take_from_bytes::<(Option<GayleIdeState>, ExtraJoysticks)>(rest)?;
                     ide = state;
@@ -456,8 +463,11 @@ pub(crate) fn decode<M: AmigaMachine>(
                     if version >= CLOCKS_OWED_TAIL {
                         (cpu_clocks_owed, trailing) = postcard::take_from_bytes(trailing)?;
                     }
-                    if version >= SNAPSHOT_VERSION {
+                    if version >= CHIP_BUS_TAIL {
                         (last_cpu_chip_bus_cck, trailing) = postcard::take_from_bytes(trailing)?;
+                    }
+                    if version >= SNAPSHOT_VERSION {
+                        (denise_stages, trailing) = postcard::take_from_bytes(trailing)?;
                     }
                     trailing
                 }
@@ -673,6 +683,7 @@ pub(crate) fn decode<M: AmigaMachine>(
     M::restore_snapshot_display_gate_delay(&mut envelope.machine, display_gate_delay)
         .map_err(|reason| MachineError::InvalidSnapshot { reason })?;
     M::set_snapshot_blitter_interrupt_stage(&mut envelope.machine, blitter_interrupt);
+    M::restore_snapshot_denise_shifter_stages(&mut envelope.machine, denise_stages);
     if let Some((levels, lookback)) = interrupt_history {
         let history = InterruptLevelHistory::new(levels, lookback)
             .map_err(|reason| MachineError::InvalidSnapshot { reason })?;
@@ -816,6 +827,7 @@ mod tests {
                         SerialPort::default(),
                         0_i32,
                         Option::<u64>::None,
+                        DeniseShifterStages::default(),
                     ),
                 ),
             ))
@@ -960,9 +972,12 @@ mod tests {
         }
 
         // Version 84 ended before this field, and opens the next CCK.
+        // Version 86 adds Denise's stages after it.
+        let stages = postcard::to_allocvec(&DeniseShifterStages::default()).expect("encode stages");
         let field = postcard::to_allocvec(&source.machine().last_cpu_chip_bus_cck())
             .expect("encode field")
-            .len();
+            .len()
+            + stages.len();
         let mut old = encode(&source).expect("encode");
         old.truncate(old.len() - field);
         old[0] = CLOCKS_OWED_TAIL as u8;
@@ -977,7 +992,36 @@ mod tests {
         let mut future = encode(&source).expect("encode");
         future.truncate(future.len() - field);
         future.extend(postcard::to_allocvec(&Some(u64::MAX)).expect("encode field"));
+        future.extend(stages);
         assert!(decode(&mut restored, &future).is_err());
+    }
+
+    #[test]
+    fn a_scroll_and_a_dropped_word_in_denise_survive_a_saved_state() {
+        use crate::AmigaA500Rev6APalRuntime;
+
+        let stages = (Some((0x55, 2)), (1, 2));
+        let mut source = AmigaA500Rev6APalRuntime::blank();
+        let mut state = source.machine().snapshot_state();
+        state.restore_denise_shifter_stages(stages);
+        source
+            .machine_mut()
+            .restore_snapshot_state(state)
+            .expect("install");
+        let mut saved = encode(&source).expect("encode");
+        let mut restored = AmigaA500Rev6APalRuntime::blank();
+        let now = |runtime: &AmigaA500Rev6APalRuntime| {
+            runtime.machine().snapshot_state().denise_shifter_stages()
+        };
+        decode(&mut restored, &saved).expect("restore");
+        assert_eq!(now(&restored), stages);
+
+        // Version 85 is the same save without them.
+        let tail = postcard::to_allocvec(&stages).expect("encode");
+        saved.truncate(saved.len() - tail.len());
+        saved[0] = CHIP_BUS_TAIL as u8;
+        decode(&mut restored, &saved).expect("restore a version 85 save");
+        assert_eq!(now(&restored), DeniseShifterStages::default());
     }
 
     #[test]
@@ -998,11 +1042,13 @@ mod tests {
             source.machine().serial_port()
         );
 
-        // Version 82 is the same save without the port and the CPU's state.
+        // Version 82 is the same save without the port, the CPU's state and
+        // Denise's stages.
         let port = postcard::to_allocvec(&(
             source.machine().serial_port(),
             source.machine().cpu_clocks_owed(),
             source.machine().last_cpu_chip_bus_cck(),
+            DeniseShifterStages::default(),
         ))
         .expect("encode");
         saved.truncate(saved.len() - port.len());

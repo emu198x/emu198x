@@ -91,7 +91,7 @@ can't load a save from a newer save version.
 | Commodore 64 | 28 | 25, 26 and 27 |
 | Commodore 128 | 32 | 28 to 31, and 25, which has no disk drives: the ones plugged in stay |
 | BBC Micro | 14 | 10 to 13 |
-| Amiga | 85 | 66 to 84 |
+| Amiga | 86 | 66 to 85 |
 | ColecoVision | 7 | 5 and 6 |
 | Master System and Game Gear | 12 | 10 and 11 |
 | Mega Drive | 7, or 8 with an adapter plugged in and 9 with cartridge RAM | 2 to 6 |
