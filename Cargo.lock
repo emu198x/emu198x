@@ -1479,9 +1479,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-nintendo-nes"
-version = "0.55.1"
+version = "0.55.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ac519709d535823c49eb4fb8ab1c6d733e41e69db138ef43912952c678f2f3a5"
+checksum = "6637779dc774fb3f9539a2de21a0ef414a3e8ab0b0ad0d33c0e298bf2eaddc27"
 dependencies = [
  "emu198x-mos-6502",
  "emu198x-nintendo-nes-cartridge",
@@ -2324,27 +2324,27 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-nintendo-nes-dendy"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b60b052865a1fcf0d9c6f07f976ffb6dd33ed5985b385a48a68156365a8c0fbe"
+checksum = "0fa872cc95aea5fe361fde65055604310b8db7a4e8fb041a392a8f1953b478f4"
 dependencies = [
  "emu198x-common-nintendo-nes",
 ]
 
 [[package]]
 name = "emu198x-machine-nintendo-nes-ntsc"
-version = "0.55.1"
+version = "0.55.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "37b6a7c58d0f02b21a3eb7559d747cfe5a0432d56990bb3027c03fc50da20f62"
+checksum = "1a5118b3de4d4a040f05d9ee85b591be76f721705ac807b0308e3455fc034997"
 dependencies = [
  "emu198x-common-nintendo-nes",
 ]
 
 [[package]]
 name = "emu198x-machine-nintendo-nes-pal"
-version = "0.55.1"
+version = "0.55.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dbdd737ec83d1d866375a276941db234ee189463773c22bb2cc9c39b1782b20f"
+checksum = "1d739bea129d3ad5a87c186c1b3d976c374a2b9f0cab767f843d944138aa5b4f"
 dependencies = [
  "emu198x-common-nintendo-nes",
 ]
@@ -3701,9 +3701,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-nintendo-nes"
-version = "0.57.1"
+version = "0.57.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a37ca42a84093fcf94330affd62718e7351a2caedda3bc4d12d35fcbf5604199"
+checksum = "85d7b7419bb9a06d2a84f7ecc8caa692c19c123e4e08bc8db80a6fec57d5bc66"
 dependencies = [
  "emu198x-common-nintendo-nes",
  "emu198x-machine-nintendo-nes-dendy",

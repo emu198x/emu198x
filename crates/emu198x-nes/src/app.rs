@@ -63,6 +63,16 @@ impl MediaArg {
     }
 }
 
+/// Which side of a Power Pad is up. The console can't tell: turning the mat over
+/// only swaps left and right.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MatSide {
+    /// Eight coloured circles, and nothing in the corners.
+    A,
+    /// Twelve numbers.
+    B,
+}
+
 /// The machine configuration the flags build up.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Nes {
@@ -83,6 +93,8 @@ pub struct Nes {
     pub input_devices: InputDevices,
     /// `--input paddle`: the port an Arkanoid controller is in instead.
     pub paddle_port: Option<ControllerPort>,
+    /// `--input power-pad`: a Power Pad is in port 2 instead, this side up.
+    pub power_pad: Option<MatSide>,
     /// Whether a bare ROM path (no flag) has been taken; only one is allowed.
     positional_rom: bool,
 }
@@ -137,15 +149,19 @@ fn parse_media_arg(spec: &str) -> Result<MediaArg, LaunchError> {
     })
 }
 
-fn parse_input_devices(name: &str) -> Result<(InputDevices, Option<ControllerPort>), LaunchError> {
+type Devices = (InputDevices, Option<ControllerPort>, Option<MatSide>);
+
+fn parse_input_devices(name: &str) -> Result<Devices, LaunchError> {
     Ok(match name {
-        "controllers" | "pads" => (InputDevices::Controllers, None),
-        "zapper" => (InputDevices::Zapper, None),
-        "four-score" | "fourscore" => (InputDevices::FourScore, None),
-        "paddle" => (InputDevices::Controllers, Some(ControllerPort::Two)),
+        "controllers" | "pads" => (InputDevices::Controllers, None, None),
+        "zapper" => (InputDevices::Zapper, None, None),
+        "four-score" | "fourscore" => (InputDevices::FourScore, None, None),
+        "paddle" => (InputDevices::Controllers, Some(ControllerPort::Two), None),
+        "power-pad" | "power-pad-b" => (InputDevices::Controllers, None, Some(MatSide::B)),
+        "power-pad-a" => (InputDevices::Controllers, None, Some(MatSide::A)),
         _ => {
             return Err(LaunchError::Usage(format!(
-                "unknown --input `{name}`; expected controllers, zapper, paddle or four-score"
+                "unknown --input `{name}`; expected controllers, zapper, paddle, power-pad, power-pad-a or four-score"
             )));
         }
     })
@@ -341,6 +357,9 @@ impl Nes {
         if let Some(port) = self.paddle_port {
             runtime.plug_in_paddle(port);
         }
+        if self.power_pad.is_some() {
+            runtime.plug_in_power_pad(ControllerPort::Two);
+        }
         runtime
             .load_media(&startup_media::media_set(&loaded))
             .map_err(|err| LaunchError::Run(format!("machine preparation failed: {err}")))?;
@@ -382,6 +401,8 @@ impl MachineApp for Nes {
                     --media disk-1:disk=PATH
     --input DEVICES controllers | zapper (pad 1, Zapper in port 2) |
                     paddle (pad 1, Arkanoid controller in port 2) |
+                    power-pad (pad 1, Power Pad in port 2, numbered side B
+                    up) | power-pad-a (the same, side A up) |
                     four-score (four pads) [default: controllers]
     --battery-save PATH     load/write cartridge battery RAM sidecar (default <rom>.sav)
     --no-battery-save       disable automatic .sav load/write
@@ -405,6 +426,10 @@ impl MachineApp for Nes {
     Mouse           Zapper (with --input zapper): aim; left button fires
                     Arkanoid controller (with --input paddle): left and
                     right turn the knob; left button fires
+    R T Y U         Power Pad (with --input power-pad): buttons 1-4,
+    F G H J         5-8 and
+    V B N M         9-12, laid out as on the mat. With power-pad-a each
+                    row runs the other way, 4-1, 8-5 and 12-9
     1-5             toggle Pulse 1, Pulse 2, Triangle, Noise, DMC
     6-0             cycle Pulse 1, Pulse 2, Triangle, Noise, DMC gain";
 
@@ -434,7 +459,8 @@ impl MachineApp for Nes {
             "--smoke-screenshot-dir" => self.smoke_screenshot_dir = Some(args.path(flag)?),
             "--battery-save" => self.battery_save = Some(args.path(flag)?),
             "--input" => {
-                (self.input_devices, self.paddle_port) = parse_input_devices(&args.value(flag)?)?;
+                (self.input_devices, self.paddle_port, self.power_pad) =
+                    parse_input_devices(&args.value(flag)?)?;
             }
             "--no-battery-save" => self.no_battery_save = true,
             positional if !positional.starts_with('-') => {
@@ -936,6 +962,17 @@ pub(crate) mod tests {
         let (app, _, _) = parsed(&["--input", "paddle", "game.nes"]);
         assert_eq!(app.input_devices, InputDevices::Controllers);
         assert_eq!(app.paddle_port, Some(ControllerPort::Two));
+        assert_eq!(app.power_pad, None);
+        for (name, side) in [
+            ("power-pad", MatSide::B),
+            ("power-pad-b", MatSide::B),
+            ("power-pad-a", MatSide::A),
+        ] {
+            let (app, _, _) = parsed(&["--input", "paddle", "--input", name, "game.nes"]);
+            assert_eq!(app.input_devices, InputDevices::Controllers);
+            assert_eq!(app.paddle_port, None);
+            assert_eq!(app.power_pad, Some(side), "{name}");
+        }
         assert!(parse_input_devices("light-gun").is_err());
     }
 
