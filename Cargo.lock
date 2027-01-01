@@ -1306,9 +1306,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-commodore-c128"
-version = "0.57.0"
+version = "0.57.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e813c2a819903eb26604c7072f3f78af2e4c4c7a6e54d1c99664496906ec00ee"
+checksum = "96575d05b919042a6c2ec540c34b83329751a18dcd037fcdb616b8d7036a4d27"
 dependencies = [
  "emu198x-common-commodore-c64",
  "emu198x-common-commodore-iec",
@@ -1317,6 +1317,7 @@ dependencies = [
  "emu198x-mos-sid-6581",
  "emu198x-mos-vic-ii",
  "emu198x-zilog-z80",
+ "format198x-commodore-c64-crt",
  "serde",
  "serde-big-array",
  "thiserror 2.0.27",
@@ -1324,9 +1325,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-commodore-c64"
-version = "0.57.9"
+version = "0.57.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "616395479153572420ff586f0047445d8146efca014b32e79d4104ba1717c995"
+checksum = "28e8e70b0a230bf3a7071671fd7e45c467bad8091d76d6bc8b9e974b60606602"
 dependencies = [
  "emu198x-commodore-datasette",
  "emu198x-common-commodore-iec",
@@ -2097,54 +2098,54 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-commodore-c128-ntsc"
-version = "0.56.0"
+version = "0.56.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c1a4d415e280503194bfa362de968a84d462e6a13a8c9f1e236317a9ed87d512"
+checksum = "59a0e7e12950e2ef692e2ee538bfe73176e083c4a2c4c9d62d0fea06b7a6705f"
 dependencies = [
  "emu198x-common-commodore-c128",
 ]
 
 [[package]]
 name = "emu198x-machine-commodore-c128-pal"
-version = "0.56.0"
+version = "0.56.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3212f33b2719839ed3f50ea4ffa0428c2e60832378328bb65ea8a30411ad0ec1"
+checksum = "8640392940302de42a381163a745b770630b1a8c5990738afbf9a4afd2dc9ad6"
 dependencies = [
  "emu198x-common-commodore-c128",
 ]
 
 [[package]]
 name = "emu198x-machine-commodore-c64-ntsc-breadbin"
-version = "0.55.8"
+version = "0.55.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7bcc0a596fb15128aac648805eac66c2f3f1f7cc92b1ccd2f6decdc28ded158a"
+checksum = "4ac6912ef73cebbfd6acc54d36ac44951d73722772b23a1ba484bc2cee9fda9b"
 dependencies = [
  "emu198x-common-commodore-c64",
 ]
 
 [[package]]
 name = "emu198x-machine-commodore-c64-pal-breadbin"
-version = "0.55.8"
+version = "0.55.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "497696ad7e719cb83222c177ed0c41afd759ad92fc6496b5f1e75b0791cd4bb9"
+checksum = "85156decdcc4f2d0ffc8d84eb298117b1ce6a70895309eba21a60f6747676164"
 dependencies = [
  "emu198x-common-commodore-c64",
 ]
 
 [[package]]
 name = "emu198x-machine-commodore-c64c-ntsc"
-version = "0.55.8"
+version = "0.55.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a6f519f20f5115adb743c93cf2aabdfd61376fe4555e20ffd4089f628c57b010"
+checksum = "dbaa62d1c316f62077e6671c1a673f6ef278e7d28b2149a43bf25900da4122d1"
 dependencies = [
  "emu198x-common-commodore-c64",
 ]
 
 [[package]]
 name = "emu198x-machine-commodore-c64c-pal"
-version = "0.55.8"
+version = "0.55.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a9716b11fb903a95a1759fc945c3de7aa3c72f40afd4fb5122e9c31e23951338"
+checksum = "5494f1f00f3f100e5670a7d8cb1858937714ee03cd7ae05309011d2161ccb806"
 dependencies = [
  "emu198x-common-commodore-c64",
 ]
@@ -3510,9 +3511,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-commodore-c64"
-version = "0.60.0"
+version = "0.60.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9517e3373efcb317b9fd0bac9c37d0bfb7393a807d9b99af2dd0feca756c23e1"
+checksum = "c13f965fbba48884688d6239127aa6ce1d208bd3a0626522661da9ee99f78026"
 dependencies = [
  "emu198x-common-commodore-c128",
  "emu198x-common-commodore-c64",
@@ -4606,9 +4607,9 @@ checksum = "e24dd5eca584e085c2122a1f1b637e51711cf50f8a04343cb7627b4b1929e2ea"
 
 [[package]]
 name = "format198x-commodore-c64-crt"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0d9bd397ecb1c4f0ba52ba7a667f4e32ef0e8356036c76f39e82146ec094c55f"
+checksum = "5a5b91f56786c624448f6a8e7e80372391ebfc4b7d92cef940ec28babad87396"
 
 [[package]]
 name = "format198x-commodore-c64-d64"
