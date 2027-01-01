@@ -23,6 +23,8 @@
 //!   [`set_port_drive`](UiSystem::set_port_drive) back the Machine → Drives menu,
 //!   letting the user pick a 1541/1571/1581 (or none) per IEC device 8–11.
 //!   Models whose DOS ROM was not loaded show disabled.
+//! - **Cartridges**: plugging one in or taking it out restarts the machine,
+//!   which is when it looks for one.
 //! - **Tape**: F9/F10 transport + F11 turbo come free from the harness, gated on
 //!   the `tape-1` slot; [`tape_playing`](UiSystem::tape_playing) drives turbo.
 //!
@@ -30,18 +32,19 @@
 //! window when no automation flag is given, with the runtime `app.rs` built.
 
 use std::borrow::Cow;
+use std::path::Path;
 use std::time::Duration;
 
 use emu198x_runtime_commodore_c64::{AsC64Runtime, C64RuntimeKind, C64Variant, DriveKind};
 use emu198x_shell::launch::{LaunchError, MachineApp};
-use emu198x_shell::{FirmwareOverrides, MachineError, build_variant};
+use emu198x_shell::{FirmwareOverrides, MachineCore, MachineError, ResetKind, build_variant};
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{
     ButtonInputMap, ButtonTarget, DriveOption, DrivePortInfo, HostControl, KeyCode, MediaEvent,
     PlayerInputMap, UiSystem, VariantInfo,
 };
 
-use crate::app::{C64, hold_commodore_key, start_in_c64_mode};
+use crate::app::{C64, CARTRIDGE_SLOT, hold_commodore_key, start_in_c64_mode};
 
 const DEFAULT_SCALE: u32 = 2;
 const INPUT_SLICES_PER_FRAME: u32 = 8;
@@ -161,10 +164,10 @@ fn map_c64_keys(code: KeyCode) -> Option<&'static [&'static str]> {
         KeyCode::Backslash => &["plus"],
         KeyCode::Backquote => &["leftarrow"],
         KeyCode::Tab => &["runstop"],
+        KeyCode::F12 => &["restore"],
         // The C128's 40/80 DISPLAY key; a C64 has no such key and drops it.
         KeyCode::End => &["40/80"],
         _ => return None,
-        KeyCode::F12 => &["restore"],
     })
 }
 
@@ -275,6 +278,22 @@ impl UiSystem for C64System {
         }
         hold_commodore_key(runtime, false);
         Ok(())
+    }
+
+    /// A machine looks for a cartridge only as it starts, and pulling one out
+    /// takes the running program with it. So either restarts the machine, as if
+    /// it had been done with the power off.
+    fn media_changed(
+        &mut self,
+        runtime: &mut Self::Runtime,
+        slot: &str,
+        _path: Option<&Path>,
+    ) -> Result<(), String> {
+        if slot != CARTRIDGE_SLOT {
+            return Ok(());
+        }
+        runtime.reset(ResetKind::Hard);
+        self.after_reset(runtime).map_err(|err| err.to_string())
     }
 
     fn handle_key(&mut self, runtime: &mut Self::Runtime, code: KeyCode, pressed: bool) -> bool {
@@ -557,6 +576,7 @@ mod tests {
         assert_eq!(map_c64_keys(KeyCode::F2), Some(&["lshift", "f1"][..]));
         assert_eq!(map_c64_keys(KeyCode::F8), Some(&["lshift", "f7"][..]));
         assert_eq!(map_c64_keys(KeyCode::Tab), Some(&["runstop"][..]));
+        assert_eq!(map_c64_keys(KeyCode::F12), Some(&["restore"][..]));
         assert_eq!(map_c64_keys(KeyCode::AltLeft), Some(&["commodore"][..]));
         // Page Up is never a C64 matrix key (it toggles keyboard-joystick mode).
         assert_eq!(map_c64_keys(KeyCode::PageUp), None);
@@ -576,7 +596,6 @@ mod tests {
     }
 
     #[test]
-        assert_eq!(map_c64_keys(KeyCode::F12), Some(&["restore"][..]));
     fn the_variant_menu_lists_every_model_by_its_id() {
         let system = C64System {
             model: Model::C64cNtsc.into(),
@@ -757,6 +776,41 @@ mod tests {
         assert!(!pressed(&mut runtime));
     }
 
+    /// Changing a cartridge restarts the machine; changing a disk does not.
+    #[test]
+    fn only_a_cartridge_change_restarts_the_machine() {
+        for model in [
+            C128Model::C128Pal.into(),
+            C64Variant::from(Model::C64PalBreadbin),
+        ] {
+            let mut system = C64System {
+                model,
+                ..blank_system()
+            };
+            let mut runtime = C64RuntimeKind::blank(model);
+            runtime
+                .run_until(
+                    MachineTime::new(20_000),
+                    &mut HostIo {
+                        input_events: &[],
+                        frame_sink: &mut NullFrameSink,
+                        audio_sink: &mut NullAudioSink,
+                        trace_sink: &mut NullTraceSink,
+                    },
+                )
+                .expect("run");
+            let ran = runtime.time();
+            system
+                .media_changed(&mut runtime, "drive-8", None)
+                .expect("a disk");
+            assert_eq!(runtime.time(), ran, "{model:?}");
+            system
+                .media_changed(&mut runtime, "cartridge-1", None)
+                .expect("a cartridge");
+            assert!(runtime.time() < ran, "{model:?}");
+        }
+    }
+
     #[test]
     fn page_down_leaves_a_c64_on_its_one_screen() {
         let mut system = blank_system();
@@ -768,8 +822,9 @@ mod tests {
 
     use emu198x_runtime_commodore_c64::C64SessionQueryProvider;
     use emu198x_shell::{
-        ControlCommand, HeadlessSession, MachineCore, MediaImage, MediaKind, MediaSet,
-        MediaTransportAction, MediaTransportCommand, ResetKind,
+        ControlCommand, HeadlessSession, HostIo, MachineCore, MachineTime, MediaImage, MediaKind,
+        MediaSet, MediaTransportAction, MediaTransportCommand, NullAudioSink, NullFrameSink,
+        NullTraceSink, ResetKind,
     };
 
     type Session = HeadlessSession<C64RuntimeKind, C64SessionQueryProvider>;
