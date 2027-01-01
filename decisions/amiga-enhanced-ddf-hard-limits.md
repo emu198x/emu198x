@@ -144,8 +144,27 @@ begin. What the shared slot does depends on the chip:
 
 | Chip | Address | The plane's pointer afterwards |
 |---|---|---|
-| Original Agnus, 8372A | the refresh pointer | the refresh pointer, stepped |
+| Original Agnus | the plane's pointer OR the refresh pointer | the same address, stepped |
+| 8372A | the refresh pointer | the refresh pointer, stepped |
 | Alice | the plane's pointer OR the refresh pointer | the same address, not stepped |
+
+"Stepped" is for a slot that also carries a timing strobe, where the plane's
+word is lost. In a plain refresh slot, such as the one `hwstop1` shares, the
+word is read and the plane's pointer keeps the address, so the next fetch reads
+it again. Both come from the FS-UAE corpus. The photographs below don't test
+them, because `hwstop1` repeats one byte across its bitplane.
+
+Original Agnus also writes the address back to the refresh pointer, which steps
+in every shared slot.
+Photographs of an A500 with original Agnus running vAmigaTS `hwstop1`,
+`hwstop2` and `hwstop7` show the plane's own data on lines that share a slot, so
+the refresh pointer cannot have replaced its address. They fit an OR of the two
+but don't show it directly. In `hwstop1` and `hwstop2` the last such line runs
+past the end of chip RAM, showing what look like the exception vectors at
+address 0. A recording of `hwstop8` shows the same rows flickering as the
+refresh pointer moves. Emu198x flickers too, but faster: it does not reproduce
+the period. This table first gave original Agnus the 8372A's rule, from the
+FS-UAE corpus and with no photograph behind it (emu198x/emu198x#2491).
 
 Alice writes that address back to the refresh pointer too, so a second clash on
 the line can hand one plane's address to another. Photographs of an A1200 fix

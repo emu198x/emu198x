@@ -16,6 +16,9 @@ fn edge(chip: &mut Agnus) {
         chip.sample_bitplane_dma_address(request);
     }
 }
+/// Where each bitplane row's own pointer starts.
+const BITPLANE_POINTER: u32 = 0x30000;
+
 /// The reference starts Alice's refresh pointer at all ones. A1200 photographs
 /// rule that out as a starting value, so load it here to compare the rest.
 fn start_refresh_where_reference_does(chip: &mut Agnus) {
@@ -78,7 +81,7 @@ fn combined_bitplane_refresh_service_matches_all_compiled_reference_rows() {
             fmode: chip.fmode,
             add_modulo: true,
         };
-        chip.bpl_pt[r[2] as usize] = 0x30000;
+        chip.bpl_pt[r[2] as usize] = BITPLANE_POINTER;
         chip.bpl1mod = -6;
         chip.bpl2mod = -6;
         assert!(chip.reserve_display_dma(selected));
@@ -106,7 +109,21 @@ fn combined_bitplane_refresh_service_matches_all_compiled_reference_rows() {
                 fixed_register: r[3] as u16,
             }
         );
-        assert_eq!(transfer.address, r[5], "captured refresh address");
+        // The reference gives an original-Agnus bitplane the refresh address
+        // alone. A500 OCS photographs of vAmigaTS `hwstop1`, `hwstop2` and
+        // `hwstop7` show the plane's own data in that slot, so its pointer
+        // takes part. The two OR, and the row's steps still apply.
+        let plane_bits = if r[0] == 0 {
+            assert_eq!(r[5] & BITPLANE_POINTER, 0, "reference drops the plane");
+            BITPLANE_POINTER
+        } else {
+            0
+        };
+        assert_eq!(
+            transfer.address,
+            plane_bits | r[5],
+            "captured refresh address"
+        );
         assert_eq!(selected.rga_register() & r[3] as u16, r[4] as u16);
         chip.service_combined_refresh_dma(transfer);
         let mut denise = Denise::<DeniseOcs>::new();
@@ -139,7 +156,7 @@ fn combined_bitplane_refresh_service_matches_all_compiled_reference_rows() {
             );
             assert_eq!(r[9], 0);
         }
-        assert_eq!(chip.refresh_dma_pointer(), r[6]);
+        assert_eq!(chip.refresh_dma_pointer(), plane_bits | r[6]);
         // The reference steps an Alice bitplane whose data strobe was
         // suppressed. A1200 photographs of vAmigaTS `doublematch1` show that
         // Alice does not.
@@ -147,7 +164,7 @@ fn combined_bitplane_refresh_service_matches_all_compiled_reference_rows() {
             assert_eq!(r[7], r[5] + (2 << r[1]), "reference step");
             r[5]
         } else {
-            r[7]
+            plane_bits | r[7]
         };
         assert_eq!(
             chip.bpl_pt[r[2] as usize], bitplane_after,

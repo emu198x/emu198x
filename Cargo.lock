@@ -1062,9 +1062,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-commodore-agnus-ocs"
-version = "0.2.5"
+version = "0.2.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b572db804a4772963f1682fbbdd683891a577126b87191b42b2c6a269065090e"
+checksum = "b86d4e36c8d1fe9dcbbaf583aae5d2c2203d1a4c6dfc1eb46d0f6db273bc761c"
 dependencies = [
  "serde",
 ]
