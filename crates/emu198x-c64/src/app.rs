@@ -44,6 +44,8 @@ pub(crate) const DEFAULT_TRACE_LIMIT: usize = 512;
 pub(crate) const DEFAULT_TAPE_SLOT: &str = "tape-1";
 pub(crate) const DEFAULT_DISK_SLOT: &str = "drive-8";
 pub(crate) const CARTRIDGE_SLOT: &str = "cartridge-1";
+/// The function ROM socket inside a C128.
+pub(crate) const INTERNAL_ROM_SLOT: &str = "internal-rom";
 
 /// Baud the emulated modem answers at unless `--esp-at-baud` says otherwise.
 ///
@@ -89,6 +91,8 @@ pub struct C64 {
     pub tape: Option<PathBuf>,
     /// `--cart PATH`: a cartridge to start with.
     pub cart: Option<PathBuf>,
+    /// `--function-rom PATH`: a ROM for the C128's internal socket.
+    pub function_rom: Option<PathBuf>,
     pub autoload_disk: bool,
     pub autoload_run: bool,
     pub autoload_tape: bool,
@@ -134,6 +138,7 @@ impl Default for C64 {
             disk_writable: false,
             tape: None,
             cart: None,
+            function_rom: None,
             autoload_disk: false,
             autoload_run: false,
             autoload_tape: false,
@@ -211,6 +216,8 @@ impl MachineApp for C64 {
     --cart PATH          start with this cartridge (.crt) plugged in. A C128
                          goes to C64 mode for a C64 one, and takes its own too,
                          as .crt or as the bare ROM
+    --function-rom PATH  C128: fit this bare 16 or 32 KB ROM in the socket inside
+                         the machine
     --autoload-disk      wait for READY. and type LOAD\"*\",8,1 for drive-8
                          (C64 only; a C128 starts a boot disk by itself)
     --autoload-run       after --autoload-disk loads, wait for it and type RUN
@@ -289,6 +296,7 @@ impl MachineApp for C64 {
             "--disk" => self.disk = Some(args.path(flag)?),
             "--tape" => self.tape = Some(args.path(flag)?),
             "--cart" | "--cartridge" => self.cart = Some(args.path(flag)?),
+            "--function-rom" => self.function_rom = Some(args.path(flag)?),
             "--autoload-disk" => self.autoload_disk = true,
             "--autoload-run" => self.autoload_run = true,
             "--autoload-tape" => self.autoload_tape = true,
@@ -516,6 +524,18 @@ impl C64 {
                     .to_owned(),
             ));
         }
+        if self.function_rom.is_some() && !matches!(self.model, C64Variant::C128(_)) {
+            return Err(LaunchError::Run(
+                "--function-rom needs a C128 model (--model c128-pal or c128-ntsc)".to_owned(),
+            ));
+        }
+        if self.function_rom.is_some() && self.load_snapshot.is_some() {
+            return Err(LaunchError::Run(
+                "--function-rom starts the machine, so it can't be used with --load-snapshot, \
+                 whose snapshot holds the ROM that was fitted"
+                    .to_owned(),
+            ));
+        }
         if self.cart.is_some() && self.load_snapshot.is_some() {
             return Err(LaunchError::Run(
                 "--cart starts the machine, so it can't be used with --load-snapshot, whose \
@@ -548,19 +568,21 @@ impl C64 {
         )
         .map_err(|err| format!("boot failed: {err}"))?;
 
-        // Before the machine first runs, which is when it looks for one.
-        if let Some(path) = &self.cart {
+        // Before the machine first runs, which is when it looks for them.
+        for (path, slot, what) in [
+            (&self.cart, CARTRIDGE_SLOT, "cartridge"),
+            (&self.function_rom, INTERNAL_ROM_SLOT, "function ROM"),
+        ] {
+            let Some(path) = path else {
+                continue;
+            };
             let loaded = read_media_asset(path, MediaKind::Cartridge)
-                .map_err(|err| format!("failed to load cartridge {}: {err}", path.display()))?;
+                .map_err(|err| format!("failed to load {what} {}: {err}", path.display()))?;
             let mut media = MediaSet::new();
-            media.push(MediaImage::new(
-                CARTRIDGE_SLOT,
-                MediaKind::Cartridge,
-                &loaded.bytes,
-            ));
+            media.push(MediaImage::new(slot, MediaKind::Cartridge, &loaded.bytes));
             machine
                 .load_media(&media)
-                .map_err(|err| format!("cartridge load failed: {err}"))?;
+                .map_err(|err| format!("{what} load failed: {err}"))?;
         }
 
         if self.eighty_column {
@@ -1267,6 +1289,18 @@ mod tests {
             assert_eq!(app.cart, Some(PathBuf::from("game.crt")));
         }
         let (app, _, _) = parsed(&["--cart", "game.crt", "--load-snapshot", "x.state"]);
+        let err = app.boot_runtime().map(|_| ()).expect_err("refused");
+        assert!(err.to_string().contains("--load-snapshot"), "{err}");
+    }
+
+    #[test]
+    fn only_a_c128_has_a_function_rom_socket() {
+        let (app, _, _) = parsed(&["--function-rom", "chip.rom"]);
+        assert_eq!(app.function_rom, Some(PathBuf::from("chip.rom")));
+        let err = app.boot_runtime().map(|_| ()).expect_err("a C64");
+        assert!(err.to_string().contains("C128"), "{err}");
+        let c128 = ["--model", "c128-pal", "--function-rom", "chip.rom"];
+        let (app, _, _) = parsed(&[&c128[..], &["--load-snapshot", "x.state"]].concat());
         let err = app.boot_runtime().map(|_| ()).expect_err("refused");
         assert!(err.to_string().contains("--load-snapshot"), "{err}");
     }
