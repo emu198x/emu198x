@@ -1306,9 +1306,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-commodore-c128"
-version = "0.56.7"
+version = "0.56.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7c008a8cc495f149a75f796b394d0421d5f75d6279b4a002e6857f234b53a9b"
+checksum = "d9d12f35034cb1e03ea875c0a9ca9f4f7189ab37aac63ea69efc78930fda901b"
 dependencies = [
  "emu198x-common-commodore-c64",
  "emu198x-common-commodore-iec",
@@ -1324,9 +1324,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-commodore-c64"
-version = "0.57.6"
+version = "0.57.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a52843273b62e87f0f4e3ac11cd7e711b675d2edd738a7dceb65ae90d1b274fe"
+checksum = "02f82456263558e0fa1de1d31849909cafb91a387d5d94e179aaec660cae84a0"
 dependencies = [
  "emu198x-commodore-datasette",
  "emu198x-common-commodore-iec",
@@ -2097,18 +2097,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-commodore-c128-ntsc"
-version = "0.55.7"
+version = "0.55.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a37e07bab1c34df9da5fb5ff0442b8672be4b46c77aae798ed830f2b5a5dfe6a"
+checksum = "f7e0baf23e000b050b45b2b2812d647a116b117edb754149f7924c9719eaceae"
 dependencies = [
  "emu198x-common-commodore-c128",
 ]
 
 [[package]]
 name = "emu198x-machine-commodore-c128-pal"
-version = "0.55.7"
+version = "0.55.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "69b07c05e912546b86cc39c72119f81232977b1631ae653016876fc2c9d0a727"
+checksum = "b8b25bdd76d9479ec921e71c195295d7d51f29e47284ad9ccaeaa3951cab889a"
 dependencies = [
  "emu198x-common-commodore-c128",
 ]
@@ -3510,9 +3510,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-commodore-c64"
-version = "0.58.10"
+version = "0.58.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ae3dd79ce4f383b3d71753b2832ad865f71befb8c0725d30fa50c372670a64d0"
+checksum = "ef7ce12cfcd4af00e06aac2ad08a3c224acad2382a7378c975225e0253f3ae31"
 dependencies = [
  "emu198x-common-commodore-c128",
  "emu198x-common-commodore-c64",

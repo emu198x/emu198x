@@ -40,7 +40,7 @@ use emu198x_ui::{
     PlayerInputMap, UiSystem, VariantInfo,
 };
 
-use crate::app::C64;
+use crate::app::{C64, hold_commodore_key, start_in_c64_mode};
 
 const DEFAULT_SCALE: u32 = 2;
 const INPUT_SLICES_PER_FRAME: u32 = 8;
@@ -192,6 +192,8 @@ pub struct C64System {
     four_joysticks: bool,
     /// `--turbo-tape`: start with the tape fast-forwarding.
     turbo_tape: bool,
+    /// `--c64-mode`: each reset holds the C128's Commodore key down.
+    c64_mode: bool,
 }
 
 impl UiSystem for C64System {
@@ -260,6 +262,17 @@ impl UiSystem for C64System {
         } else {
             None
         }
+    }
+
+    /// Keys stay down through a reset, and Command is both the Commodore key
+    /// and part of the reset shortcut. So the key goes up here, or the
+    /// shortcut would always start a C128 in C64 mode.
+    fn after_reset(&mut self, runtime: &mut Self::Runtime) -> Result<(), MachineError> {
+        if self.c64_mode {
+            return start_in_c64_mode(runtime);
+        }
+        hold_commodore_key(runtime, false);
+        Ok(())
     }
 
     fn handle_key(&mut self, runtime: &mut Self::Runtime, code: KeyCode, pressed: bool) -> bool {
@@ -391,6 +404,7 @@ impl UiSystem for C64System {
                 }
             })?;
         self.model = model;
+        self.c64_mode = false;
         Ok(())
     }
 
@@ -484,6 +498,7 @@ impl UiApp for C64 {
             keyboard_joystick: false,
             four_joysticks: self.user_port_joysticks.is_some(),
             turbo_tape: self.turbo_tape,
+            c64_mode: self.c64_mode,
         }
     }
 
@@ -565,6 +580,7 @@ mod tests {
             keyboard_joystick: false,
             four_joysticks: false,
             turbo_tape: false,
+            c64_mode: false,
         };
         let ids: Vec<_> = system.variants().iter().map(|v| v.id.to_string()).collect();
         assert_eq!(ids, C64Variant::VARIANT_IDS);
@@ -578,6 +594,7 @@ mod tests {
             keyboard_joystick: false,
             four_joysticks: false,
             turbo_tape: false,
+            c64_mode: false,
         };
         // Key-down flips the mode and consumes the key.
         assert!(c64system_handle_pageup(&mut system, true));
@@ -607,6 +624,7 @@ mod tests {
             keyboard_joystick: false,
             four_joysticks: false,
             turbo_tape: false,
+            c64_mode: false,
         };
         // Off: arrows are keyboard keys, no host control.
         assert!(system.map_keys(KeyCode::ArrowUp).is_some());
@@ -626,6 +644,7 @@ mod tests {
             keyboard_joystick: false,
             four_joysticks: false,
             turbo_tape: false,
+            c64_mode: false,
         }
     }
 
@@ -697,6 +716,7 @@ mod tests {
             keyboard_joystick: false,
             four_joysticks: false,
             turbo_tape: false,
+            c64_mode: false,
         };
         assert!(system.window_title().contains("Commodore 128"));
         let mut runtime = C64RuntimeKind::blank(C128Model::C128Pal.into());
@@ -715,6 +735,25 @@ mod tests {
         assert_eq!(map_c64_keys(KeyCode::End), Some(&["40/80"][..]));
     }
 
+    /// Command+Shift+R is still down as the machine resets.
+    #[test]
+    fn the_reset_shortcut_does_not_hold_the_commodore_key() {
+        let mut system = C64System {
+            model: C128Model::C128Pal.into(),
+            ..blank_system()
+        };
+        let mut runtime = C64RuntimeKind::blank(C128Model::C128Pal.into());
+        let pressed = |runtime: &mut C64RuntimeKind| {
+            let c128 = runtime.as_c128_mut().expect("a C128");
+            c128.machine_mut().keyboard_mut().scan(0x7F) & 0x20 == 0
+        };
+        hold_commodore_key(&mut runtime, true);
+        runtime.reset(ResetKind::Hard);
+        assert!(pressed(&mut runtime), "a reset leaves the key down");
+        system.after_reset(&mut runtime).expect("reset");
+        assert!(!pressed(&mut runtime));
+    }
+
     #[test]
     fn page_down_leaves_a_c64_on_its_one_screen() {
         let mut system = blank_system();
@@ -726,8 +765,8 @@ mod tests {
 
     use emu198x_runtime_commodore_c64::C64SessionQueryProvider;
     use emu198x_shell::{
-        ControlCommand, HeadlessSession, MediaImage, MediaKind, MediaSet, MediaTransportAction,
-        MediaTransportCommand,
+        ControlCommand, HeadlessSession, MachineCore, MediaImage, MediaKind, MediaSet,
+        MediaTransportAction, MediaTransportCommand, ResetKind,
     };
 
     type Session = HeadlessSession<C64RuntimeKind, C64SessionQueryProvider>;
