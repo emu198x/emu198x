@@ -16,7 +16,7 @@
 //! Each tool returns a JSON object (or array) inside the
 //! `ToolResponse::success_text` body — the client parses the JSON.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use emu198x_peripheral_commodore_amiga_floppy::Adf;
 use emu198x_shell::HeadlessSession;
@@ -1902,13 +1902,23 @@ fn tool_insert_media(args: Value, s: &mut impl AmigaCtx) -> Result<Value, ToolEr
 
 /// Derive the sidecar save path for a source image: `Game.adf` →
 /// `Game.save.adf`. Preserves the original extension, except that a disk
-/// packed with gzip (`Game.adz`, `Game.adf.gz`) is saved unpacked. Falls
-/// back to `.adf` / a `disk` stem for pathological inputs.
+/// packed with gzip (`Game.adz`, `Game.adf.gz`) or held in a zip is saved as a
+/// plain ADF. Falls back to `.adf` / a `disk` stem for pathological inputs.
 fn sidecar_path(source: &str) -> PathBuf {
     let p = PathBuf::from(gunzipped_name(source).as_deref().unwrap_or(source));
     let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("disk");
-    let ext = p.extension().and_then(|s| s.to_str()).unwrap_or("adf");
+    let ext = match p.extension().and_then(|s| s.to_str()) {
+        Some(ext) if !is_zip(source) => ext,
+        _ => "adf",
+    };
     p.with_file_name(format!("{stem}.save.{ext}"))
+}
+
+/// Whether `path` names a zip archive.
+fn is_zip(path: &str) -> bool {
+    Path::new(path)
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("zip"))
 }
 
 /// `save_disk` — persist DF0's current image to a host ADF.
@@ -1927,9 +1937,9 @@ fn tool_save_disk(args: Value, s: &mut impl AmigaCtx) -> Result<Value, ToolError
         .get("overwrite")
         .and_then(Value::as_bool)
         .unwrap_or(false);
-    if overwrite && gunzipped_name(path).is_some() {
+    if overwrite && (is_zip(path) || gunzipped_name(path).is_some()) {
         return Err(ToolError::InvalidArguments(format!(
-            "save_disk: {path} is a gzip file, and the disk is saved as a plain ADF; \
+            "save_disk: {path} is a packed file, and the disk is saved as a plain ADF; \
              leave out `overwrite` to save it beside the source"
         )));
     }
@@ -2449,7 +2459,7 @@ pub fn register_amiga_tools<C: AmigaCtx + 'static>(registry: &mut ToolRegistry<C
         "properties": {
             "path": {"type": "string", "description": "Source image path. By default the save lands beside it as <stem>.save.<ext> (e.g. Game.adf or Game.adz → Game.save.adf), leaving the source untouched."},
             "overwrite": {"type": "boolean", "default": false,
-                          "description": "Write `path` in place instead of a sidecar. Only for a writable work disk; never an archive, and refused for a gzip file."}
+                          "description": "Write `path` in place instead of a sidecar. Only for a writable work disk; refused for a zip or gzip file."}
         }
     });
     // run_until_pc / run_until_any_pc / run_until_mem_change / step are served
@@ -2889,7 +2899,7 @@ pub(crate) mod tests {
         assert_eq!(sidecar_path("noext"), PathBuf::from("noext.save.adf"));
         assert_eq!(sidecar_path("a.ipf"), PathBuf::from("a.save.ipf"));
         // What is saved is an ADF, whatever the source was packed in.
-        for source in ["disks/Game.adz", "disks/Game.adf.gz"] {
+        for source in ["disks/Game.adz", "disks/Game.adf.gz", "disks/Game.ZIP"] {
             assert_eq!(sidecar_path(source), PathBuf::from("disks/Game.save.adf"));
         }
     }
@@ -2959,9 +2969,17 @@ pub(crate) mod tests {
             assert_eq!(&std::fs::read(&path).expect("the source"), bytes, "{name}");
         }
 
+        for (name, bytes) in [("Game.adz", &packed), ("Game.zip", &zipped)] {
+            let source = folder.join(name);
+            tool_save_disk(json!({"path": source, "overwrite": true}), &mut session)
+                .expect_err("an ADF must not replace a packed file");
+            assert_eq!(
+                &std::fs::read(&source).expect("the source"),
+                bytes,
+                "{name}"
+            );
+        }
         let source = folder.join("Game.adz");
-        tool_save_disk(json!({"path": source, "overwrite": true}), &mut session)
-            .expect_err("an ADF must not replace a gzip file");
         tool_save_disk(json!({"path": source}), &mut session).expect("a save beside it");
         let read = |name: &str| std::fs::read(folder.join(name)).expect("a file");
         assert_eq!(read("Game.adz"), packed);
