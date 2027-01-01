@@ -87,7 +87,7 @@ pub struct C64 {
     /// export the result. The file is never changed.
     pub disk_writable: bool,
     pub tape: Option<PathBuf>,
-    /// `--cart PATH`: a `.crt` cartridge to start with.
+    /// `--cart PATH`: a cartridge to start with.
     pub cart: Option<PathBuf>,
     pub autoload_disk: bool,
     pub autoload_run: bool,
@@ -208,8 +208,9 @@ impl MachineApp for C64 {
                          or .p00 (PC64 container)
     --disk PATH          insert one D64 image into drive-8 at startup
     --tape PATH          insert one TAP image into datasette slot at startup
-    --cart PATH          start with this C64 cartridge (.crt) plugged in. A C128
-                         goes to C64 mode for it
+    --cart PATH          start with this cartridge (.crt) plugged in. A C128
+                         goes to C64 mode for a C64 one, and takes its own too,
+                         as .crt or as the bare ROM
     --autoload-disk      wait for READY. and type LOAD\"*\",8,1 for drive-8
                          (C64 only; a C128 starts a boot disk by itself)
     --autoload-run       after --autoload-disk loads, wait for it and type RUN
