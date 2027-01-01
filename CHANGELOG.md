@@ -4,6 +4,21 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.87.0] - 2027-01-01
+
+
+### Added
+
+- *(c128)* Plug in a RAM expansion, and load from a 1571 by default
+- *(c128)* Boot CP/M, and power on with a RAM pattern
+
+
+### Fixed
+
+- *(68020)* Stop MOVEM reading a word too many
+- *(amiga)* Tune the LED audio filter to its real cutoff
+- *(amiga)* Give the A1000 its own audio filter
+
 ## [0.86.0] - 2027-01-01
 
 
