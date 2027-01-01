@@ -4,6 +4,21 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.83.0] - 2027-01-01
+
+
+### Added
+
+- *(c64)* Start a C128 in C64 mode
+- *(c64)* Press RESTORE with F12
+- *(c64)* Use C64 cartridges, joysticks and a mouse on a C128
+
+
+### Fixed
+
+- *(nes)* Stop saved states and memory growing while a game plays
+- *(amiga)* Limit the A1200's processor to one chip-bus slot in two
+
 ## [0.82.0] - 2027-01-01
 
 
