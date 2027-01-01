@@ -4,6 +4,14 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.86.0] - 2027-01-01
+
+
+### Added
+
+- *(c64)* Run a C128 at 2 MHz
+- *(c128)* Load several times faster from a 1571 or 1581
+
 ## [0.85.0] - 2027-01-01
 
 
