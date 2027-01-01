@@ -2,15 +2,22 @@
 
 use std::path::PathBuf;
 
-use emu198x_runtime_sega_sg_1000::{Model, Sg1000Runtime, Sg1000SessionQueryProvider};
+use emu198x_runtime_sega_sg_1000::{
+    CartridgeType, Model, Sg1000Runtime, Sg1000SessionQueryProvider,
+};
 use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
-use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant};
+use emu198x_shell::{
+    FirmwareOverrides, MachineCore, MediaImage, MediaKind, MediaSet, build_variant,
+};
 use serde_json::{Map, Value};
 
 /// Parsed launch options; the runtime owns model and firmware definitions.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Sg1000 {
     pub cart: Option<PathBuf>,
+    /// `--cart-type KIND`: what the `--cart` image's cartridge has besides its
+    /// ROM. Overrides the checksums of known games.
+    pub cart_type: Option<CartridgeType>,
     pub model: Model,
 }
 
@@ -18,8 +25,34 @@ impl Default for Sg1000 {
     fn default() -> Self {
         Self {
             cart: None,
+            cart_type: None,
             model: Model::Sg1000Ntsc,
         }
+    }
+}
+
+impl Sg1000 {
+    fn configured_runtime(&self) -> Result<Sg1000Runtime, LaunchError> {
+        if self.cart_type.is_some() && self.cart.is_none() {
+            return Err(LaunchError::Usage(
+                "--cart-type describes a --cart image; pass --cart PATH too".to_owned(),
+            ));
+        }
+        let mut runtime = build_variant::<Sg1000Runtime>(self.model, &FirmwareOverrides::none())
+            .map_err(|err| LaunchError::Run(err.to_string()))?;
+        if let Some(path) = &self.cart {
+            let rom = read_media(path, MediaKind::Cartridge, "--cart")?;
+            let mut image = MediaImage::new("cartridge-1", MediaKind::Cartridge, &rom);
+            if let Some(cart_type) = self.cart_type {
+                image = image.cart_type(cart_type.name());
+            }
+            let mut media = MediaSet::new();
+            media.push(image);
+            runtime
+                .load_media(&media)
+                .map_err(|err| LaunchError::Run(err.to_string()))?;
+        }
+        Ok(runtime)
     }
 }
 
@@ -32,6 +65,8 @@ impl MachineApp for Sg1000 {
     const MACHINE_OPTIONS: &'static str =
         "    --cart PATH     cartridge ROM, or a .zip of one (required; a bare
                     PATH is accepted too)
+    --cart-type KIND  the cartridge's own RAM, if the game is not a known one:
+                    plain | ram-2k | ram-8k | adapter-a | adapter-b
     --model ID      sega-sg-1000-ntsc | sega-sg-1000-pal | sega-sg-1000-ii-ntsc
     --region MODE   ntsc | pal [default: ntsc]; last selector wins";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
@@ -45,6 +80,13 @@ impl MachineApp for Sg1000 {
     fn parse_flag(&mut self, flag: &str, args: &mut Args) -> Result<bool, LaunchError> {
         match flag {
             "--cart" => self.cart = Some(args.path(flag)?),
+            "--cart-type" => {
+                self.cart_type = Some(
+                    args.value(flag)?
+                        .parse()
+                        .map_err(|err| LaunchError::Usage(format!("{flag}: {err}")))?,
+                );
+            }
             "--model" => {
                 let id = args.value(flag)?;
                 self.model = Model::from_variant_id(&id).ok_or_else(|| {
@@ -90,32 +132,20 @@ impl MachineApp for Sg1000 {
                 "provide a cartridge with --cart PATH".to_owned(),
             ));
         }
-        build_variant::<Sg1000Runtime>(self.model, &FirmwareOverrides::none())
-            .map_err(|err| LaunchError::Run(err.to_string()))
+        self.configured_runtime()
     }
 
     fn build_mcp_runtime(&self) -> Result<Sg1000Runtime, LaunchError> {
-        build_variant::<Sg1000Runtime>(self.model, &FirmwareOverrides::none())
-            .map_err(|err| LaunchError::Run(err.to_string()))
+        self.configured_runtime()
     }
 
-    fn startup_media(&self) -> Result<Vec<(String, MediaKind, Vec<u8>)>, LaunchError> {
-        let Some(path) = &self.cart else {
-            return Ok(Vec::new());
-        };
-        Ok(vec![(
-            "cartridge-1".to_owned(),
-            MediaKind::Cartridge,
-            read_media(path, MediaKind::Cartridge, "--cart")?,
-        )])
-    }
-
+    /// The runtime already holds the cartridge.
     fn mcp_startup_media(
         &self,
         _slots: &[emu198x_shell::MediaSlot],
         _raw_args: &[String],
     ) -> Result<Vec<(String, MediaKind, Vec<u8>)>, LaunchError> {
-        self.startup_media()
+        Ok(Vec::new())
     }
 
     fn report(&self, runtime: &Sg1000Runtime, report: &mut Map<String, Value>) {
@@ -189,6 +219,44 @@ mod tests {
         };
         assert_eq!(app.cart, Some(PathBuf::from("game.sg")));
         assert_eq!(app.model, Model::Sg1000Ntsc);
+    }
+
+    #[test]
+    fn a_cart_type_reaches_the_cartridge() {
+        let path = std::env::temp_dir().join(format!("sg-1000-cart-type-{}", std::process::id()));
+        std::fs::write(&path, [0x76; 0x8000]).expect("cartridge");
+        let cart = path.to_str().expect("path");
+        for (flags, expected) in [
+            (vec!["--cart", cart], CartridgeType::Plain),
+            (
+                vec!["--cart", cart, "--cart-type", "ram-8k"],
+                CartridgeType::Ram8K,
+            ),
+        ] {
+            let Parsed::Run { app, .. } = parse::<Sg1000>(&args(&flags)).expect("parses") else {
+                panic!("expected a run");
+            };
+            for runtime in [app.build_runtime(), app.build_mcp_runtime()] {
+                let runtime = runtime.expect("runtime");
+                let machine = runtime.machine().expect("machine");
+                assert_eq!(machine.cartridge_type(), expected);
+            }
+        }
+        std::fs::remove_file(path).expect("cleanup");
+    }
+
+    #[test]
+    fn a_bad_cart_type_is_a_usage_error() {
+        let bad = parse::<Sg1000>(&args(&["--cart-type", "sega"])).expect_err("rejects");
+        assert!(matches!(bad, LaunchError::Usage(text) if text.contains("plain | ram-2k")));
+        let app = Sg1000 {
+            cart_type: Some(CartridgeType::Ram8K),
+            ..Sg1000::default()
+        };
+        let Err(LaunchError::Usage(text)) = app.build_mcp_runtime() else {
+            panic!("expected a usage error");
+        };
+        assert!(text.contains("--cart PATH"), "{text}");
     }
 
     #[test]
