@@ -346,6 +346,24 @@ pub trait AmigaMachine {
     /// Restore it on a machine whose state is already in place.
     fn restore_cpu_clocks_owed(&mut self, clocks: i32);
 
+    /// The last CCK in which the CPU used the chip bus, also in the envelope's
+    /// tail. `None` on a machine that keeps no gap between such cycles.
+    fn last_cpu_chip_bus_cck(&self) -> Option<u64> {
+        None
+    }
+
+    /// Restore it on a machine whose state is already in place.
+    ///
+    /// # Errors
+    ///
+    /// Returns the reason when the machine can't be in that state.
+    fn restore_last_cpu_chip_bus_cck(&mut self, cck: Option<u64>) -> Result<(), String> {
+        match cck {
+            None => Ok(()),
+            Some(_) => Err("this machine keeps no gap between chip-bus cycles".into()),
+        }
+    }
+
     // ---------- media ----------
 
     /// Fit an empty drive at `unit` (DF1 to DF3; DF0 is always fitted).
@@ -2638,6 +2656,14 @@ impl<C: A1200Configuration> AmigaMachine for A1200Core<C> {
 
     fn restore_cpu_clocks_owed(&mut self, clocks: i32) {
         A1200Core::<C>::restore_cpu_clocks_owed(self, clocks);
+    }
+
+    fn last_cpu_chip_bus_cck(&self) -> Option<u64> {
+        A1200Core::<C>::last_cpu_chip_bus_cck(self)
+    }
+
+    fn restore_last_cpu_chip_bus_cck(&mut self, cck: Option<u64>) -> Result<(), String> {
+        A1200Core::<C>::restore_last_cpu_chip_bus_cck(self, cck)
     }
 
     fn fit_floppy_drive(&mut self, unit: usize) -> bool {

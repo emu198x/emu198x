@@ -75,6 +75,7 @@ const AUTOCONFIG_TOP: u32 = 0x00E8_0080;
 pub type BlitLogEntry = (u64, u32, u16, u16, u32, u32, u32, u32, u16);
 
 pub use common_commodore_amiga::RamConfig;
+use common_commodore_amiga::chip_bus_spacing::ChipBusSpacing;
 use common_commodore_amiga::raw_track::{feed_raw_cell, raw_track_words};
 
 /// Convert drive status (active-high booleans) into the CIA-A PRA
@@ -205,6 +206,8 @@ pub struct A1200Core<C: Configuration> {
     cpu_domain_phase: CpuDomainPhase,
     /// C1 bus-cycle state carried between system ticks.
     c1_bus_sync: common_commodore_amiga::c1_sync::C1BusSync,
+    /// When the processor last used the chip bus.
+    chip_bus_spacing: ChipBusSpacing,
     memory: Memory,
     /// Floppy drives DF0 to DF3 — head / motor / MFM track encoder per
     /// drive. They respond to CIA-B PRB control pulses and feed CIA-A
@@ -725,6 +728,7 @@ impl<C: Configuration> A1200Core<C> {
             cpu_clock: CpuClock::from_ratio(2, 1),
             cpu_domain_phase: CpuDomainPhase::default(),
             c1_bus_sync: common_commodore_amiga::c1_sync::C1BusSync::default(),
+            chip_bus_spacing: ChipBusSpacing::default(),
             memory,
             drives,
             track_cache: None,
@@ -1250,6 +1254,33 @@ impl<C: Configuration> A1200Core<C> {
     /// Restore [`Self::cpu_clocks_owed`] on a machine whose state is in place.
     pub const fn restore_cpu_clocks_owed(&mut self, clocks: i32) {
         self.cpu.as_base_mut().restore_clocks_owed(clocks);
+    }
+
+    /// The last CCK, counted from power-on, in which the CPU used the chip
+    /// bus. The machine snapshot leaves it out.
+    #[must_use]
+    pub const fn last_cpu_chip_bus_cck(&self) -> Option<u64> {
+        self.chip_bus_spacing.last_cck()
+    }
+
+    /// Restore [`Self::last_cpu_chip_bus_cck`] on a machine whose state is in
+    /// place. A save that lacks it restores `None`, which leaves the next CCK
+    /// open to the CPU.
+    ///
+    /// # Errors
+    ///
+    /// Returns the reason when the CCK is later than the machine's clock.
+    pub fn restore_last_cpu_chip_bus_cck(&mut self, cck: Option<u64>) -> Result<(), String> {
+        let now = self.tick_count / TICKS_PER_CCK;
+        if let Some(cck) = cck
+            && cck > now
+        {
+            return Err(format!(
+                "last processor chip-bus cycle is in CCK {cck}, after the clock's {now}"
+            ));
+        }
+        self.chip_bus_spacing = ChipBusSpacing::with_last_cck(cck);
+        Ok(())
     }
 
     /// Fit or remove the four-player adapter in the parallel port.
@@ -2630,6 +2661,9 @@ impl<C: Configuration> A1200Core<C> {
         self.cpu_clock = snap.cpu_clock;
         self.cpu_domain_phase = snap.cpu_domain_phase;
         self.c1_bus_sync = snap.c1_bus_sync;
+        // The snapshot doesn't carry this, and its clock may be earlier than
+        // the CCK held here.
+        self.chip_bus_spacing = ChipBusSpacing::default();
         self.memory = snap.memory;
         self.drives = snap.drives;
         self.track_cache = snap.track_cache;
@@ -2745,6 +2779,9 @@ impl<C: Configuration> AmigaDriver for A1200Core<C> {
     }
     fn cpu_custom_register_offset(&self, addr24: u32) -> Option<u16> {
         self.custom_offset_for_addr(addr24)
+    }
+    fn chip_bus_spacing_mut(&mut self) -> Option<&mut ChipBusSpacing> {
+        Some(&mut self.chip_bus_spacing)
     }
     fn memory_mut(&mut self) -> &mut Memory {
         &mut self.memory
@@ -4069,6 +4106,33 @@ mod bus_plan_dispatch_tests {
     }
 
     #[test]
+    fn a_cck_the_cpu_lets_pass_is_not_a_refusal_for_blitter_slowdown() {
+        // The CPU used CCK 48, so 49 was never open to it: DMA has refused it
+        // only in 50 and 51. Blitter slowdown needs three refusals.
+        for (cck, cycle_count, asserted) in [(51, 9, false), (52, 13, true)] {
+            let mut amiga = AmigaA1200::new(vec![0; 512 * 1024]);
+            amiga.tick_count = cck * TICKS_PER_CCK;
+            amiga.chip_bus_spacing.record(48);
+            amiga.agnus.record_disk_bus_usage(true);
+            amiga.cpu.state = State::BusCycle {
+                op: MicroOp::WriteWord,
+                addr: 0x0000_1000,
+                fc: FunctionCode::SupervisorData,
+                is_read: false,
+                is_word: true,
+                data: Some(0x5AA5),
+                cycle_count,
+            };
+            amiga.cpu.bus_status = BusStatus::Wait;
+            assert_eq!(
+                <AmigaA1200 as AmigaDriver>::cpu_blitter_slowdown_asserted(&mut amiga),
+                asserted,
+                "CCK {cck}"
+            );
+        }
+    }
+
+    #[test]
     fn concrete_alice_plan_releases_demoted_bitplane_slot_to_cpu() {
         let mut amiga = AmigaA1200::new(vec![0; 512 * 1024]);
         amiga.agnus.vpos = 0x0020;
@@ -4197,6 +4261,8 @@ mod bus_plan_dispatch_tests {
         assert_eq!(amiga.memory.read_chip_ram_byte(ADDR + 1), 0x34);
         assert_eq!(amiga.memory.read_chip_ram_byte(ADDR + 2), 0x5A);
 
+        // The CPU can't use the next CCK, so its read comes two later.
+        amiga.tick_count += 2 * TICKS_PER_CCK;
         amiga.cpu.state = State::BusCycle {
             op: MicroOp::ReadWord,
             addr: ADDR,

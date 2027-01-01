@@ -17,6 +17,7 @@
 pub mod blitter_interrupt;
 pub mod board;
 pub mod c1_sync;
+pub mod chip_bus_spacing;
 pub mod cia;
 pub mod clock;
 pub mod copper;

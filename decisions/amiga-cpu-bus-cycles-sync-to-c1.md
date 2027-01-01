@@ -155,7 +155,9 @@ so does `vblank6`, once VERTB comes from the line strobe
   `test-data/commodore-amiga/own-bus-cell/`, on top of the earlier ones.
   Pictures and sound are identical, and the A1200 baseline is unchanged. The
   first version's layer is `c1-sync/`, approved on 2026-12-07.
-- **A1200:** the 68020 path keeps its answer point.
+- **A1200:** the 68020 path keeps its answer point. Since 2027-01-01 it also
+  leaves a CCK between its chip-bus cycles; see
+  [amiga-chip-bus-register-wait.md](amiga-chip-bus-register-wait.md).
 
 ## Rejected
 

@@ -25,6 +25,54 @@ The A2000 board PAL equations in the same Technical Reference Manual agree:
 slow-RAM chip timing match this. They are implementation precedent, not the
 hardware authority.
 
+## The A1200's processor gets one slot in two
+
+Adopted 2027-01-01 for #2437. An A1200's 68EC020 can use at most one chip-bus
+slot (one colour clock, CCK) in two. After a cycle in one CCK, the next is
+never the processor's, even if DMA leaves it free. The limit covers every cycle
+that `cpu_cycle_uses_chip_bus` covers. A PAL machine can then move a long word
+in every second CCK, or 7.09 MB/s. Before this, `MOVEM.L` writes could take
+every CCK, 14.2 MB/s.
+
+Commodore stated the limit when it described the chips meant to replace AA.
+The *1993 International Amiga Developers Conference Notes*, "An Overview of the
+Advanced Amiga Architecture", section 2.3.2, p. 200:
+
+> The CPU access to Chip RAM is improved over past systems. [...] Also, AAA's
+> dynamic chip bus slot allocation allows the CPU to get in more often, it's
+> not limited to one out of every two slots.
+
+That is a statement about "past systems", not a measurement of an A1200, and it
+names chip RAM only. We have no reading from a real A1200 for the rate, or for
+register cycles. I apply the limit to registers too because Agnus arbitrates
+them with chip RAM, as above, and WinUAE gives both the same timing.
+
+WinUAE's cycle-exact 68020 path (`wait_cpu_cycle_read_ce020` and
+`wait_cpu_cycle_write_ce020`) does three things:
+
+1. It waits for the next CCK boundary.
+2. It lets one CCK pass, then takes the first one that DMA leaves free.
+3. It lets the rest of that CCK pass before the processor goes on.
+
+Steps 2 and 3 keep two accesses at least two CCKs apart, and that gap is all we
+implement. It runs from the CCK the processor used, so a CCK that DMA refuses
+counts towards it, and it takes no account of where a line starts. Copperline
+disagrees about writes: it ends a 68020 write after three processor clocks, so
+successive writes can come closer together. It gives no hardware measurement
+for that.
+
+Still open, until someone measures a real A1200:
+
+- **How long one access takes.** WinUAE's steps 1 and 2 also delay an access
+  that follows a long gap. We don't. The Fingerprint probe's polling loop reads
+  a register every 17 processor clocks, so the limit never holds it up. It still
+  counts 133,540 passes with DMA off, against FS-UAE's 94,313.
+- **Whether a register read takes longer than a chip-RAM read.** Copperline adds
+  one CCK to a register read, to match FS-UAE's count.
+
+The limit is for the stock 68EC020 only. The 68000 boards and the A530 keep
+their own rules.
+
 ## Implementation
 
 `AmigaDriver::cpu_cycle_uses_chip_bus` is the one predicate for "this CPU
@@ -38,12 +86,13 @@ supplies its custom-register decode through `cpu_custom_register_offset`.
 `crates/runtime-commodore-amiga/tests/chip_bus_probe.rs` runs the Amiga
 Fingerprint probe's INTREQR loop. It asserts that slow-RAM code and chip-RAM
 code count equal passes on `a500-a501` in every display mode. It also asserts
-that the A1200's cached loop slows when display DMA takes slots.
+that the A1200's cached loop slows when display DMA takes slots, and that its
+processor's chip-bus cycles stay at least two CCKs apart with and without DMA.
 
-This does not settle the A1200's absolute loop speed. The fixed loop still
-counts about 2.7 times FS-UAE's figure with DMA off. CCK framing of 68020
-chip-bus cycles and 68020 cached-instruction timing remain open until
-real-hardware counts are available.
+`ChipBusSpacing` holds the last CCK an A1200's processor used. Save version 85
+carries it; an older save leaves the next CCK open. A CCK that passes only to
+keep the gap is not a refusal by DMA, so it does not count toward blitter
+slowdown. WinUAE also counts only the CCKs that DMA held.
 
 ## Frozen v67 baseline
 
