@@ -896,6 +896,7 @@ fn audio_filter_queries_are_complete_dynamic_and_side_effect_free() {
     assert_exact_object_fields(
         &query_value(&a500, "runtime.audio_filter"),
         &[
+            "a1000_low_pass",
             "led_always_on",
             "led_low_pass",
             "led_stage_engaged",
@@ -938,6 +939,10 @@ fn audio_filter_queries_are_complete_dynamic_and_side_effect_free() {
     assert!(
         !a1200_paths.contains(&"runtime.audio_filter.static_low_pass.a1".to_owned()),
         "an absent A1200 low-pass stage must not advertise coefficient leaves",
+    );
+    assert_eq!(
+        query_value(&a1200, "runtime.audio_filter.a1000_low_pass"),
+        Value::Null,
     );
     assert_eq!(
         query_value(&a1200, "runtime.audio_filter.led_always_on"),
