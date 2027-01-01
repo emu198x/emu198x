@@ -4,6 +4,20 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.88.0] - 2027-01-01
+
+
+### Added
+
+- *(nes)* Play Power Pad games with --input power-pad
+- *(amiga)* Connect the PCMCIA slot of the A600 and A1200
+
+
+### Fixed
+
+- *(spectrum)* Load Platoon and The New Zealand Story on the +3
+- *(c64)* Keep programs intact when a cartridge freezes them
+
 ## [0.87.0] - 2027-01-01
 
 
