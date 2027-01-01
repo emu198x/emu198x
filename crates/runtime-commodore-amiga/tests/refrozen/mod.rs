@@ -27,6 +27,8 @@
 //!   `decisions/motorola-68000-interrupt-sample-point.md`.
 //! - `chip-bus-word/`: ROM, CIA and Fast RAM transfers leave the last
 //!   chip-bus word alone. Approved 2026-12-17; see its README.
+//! - `a1200-slot-gap/`: an A1200's processor uses at most one chip-bus slot in
+//!   two. Approved 2027-01-01; see `decisions/amiga-chip-bus-register-wait.md`.
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -94,7 +96,7 @@ struct Layer {
 }
 
 /// Oldest first. A new correction appends its layer.
-const LAYERS: [Layer; 5] = [
+const LAYERS: [Layer; 6] = [
     Layer {
         directory: "long-fields",
         shape: assert_long_field_shape,
@@ -114,6 +116,10 @@ const LAYERS: [Layer; 5] = [
     Layer {
         directory: "chip-bus-word",
         shape: assert_final_save_shape,
+    },
+    Layer {
+        directory: "a1200-slot-gap",
+        shape: assert_guest_progress_shape,
     },
 ];
 
