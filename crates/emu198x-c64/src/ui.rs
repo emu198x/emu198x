@@ -23,8 +23,8 @@
 //!   [`set_port_drive`](UiSystem::set_port_drive) back the Machine → Drives menu,
 //!   letting the user pick a 1541/1571/1581 (or none) per IEC device 8–11.
 //!   Models whose DOS ROM was not loaded show disabled.
-//! - **Cartridges**: plugging one in or taking it out restarts the machine,
-//!   which is when it looks for one.
+//! - **Cartridges**, and the ROM in a C128's internal socket: plugging one in or
+//!   taking it out restarts the machine, which is when it looks for one.
 //! - **Tape**: F9/F10 transport + F11 turbo come free from the harness, gated on
 //!   the `tape-1` slot; [`tape_playing`](UiSystem::tape_playing) drives turbo.
 //!
@@ -44,7 +44,7 @@ use emu198x_ui::{
     PlayerInputMap, UiSystem, VariantInfo,
 };
 
-use crate::app::{C64, CARTRIDGE_SLOT, hold_commodore_key, start_in_c64_mode};
+use crate::app::{C64, CARTRIDGE_SLOT, INTERNAL_ROM_SLOT, hold_commodore_key, start_in_c64_mode};
 
 const DEFAULT_SCALE: u32 = 2;
 const INPUT_SLICES_PER_FRAME: u32 = 8;
@@ -280,7 +280,7 @@ impl UiSystem for C64System {
         Ok(())
     }
 
-    /// A machine looks for a cartridge only as it starts, and pulling one out
+    /// A machine looks for a cartridge or function ROM only as it starts, and pulling one out
     /// takes the running program with it. So either restarts the machine, as if
     /// it had been done with the power off.
     fn media_changed(
@@ -289,7 +289,7 @@ impl UiSystem for C64System {
         slot: &str,
         _path: Option<&Path>,
     ) -> Result<(), String> {
-        if slot != CARTRIDGE_SLOT {
+        if !matches!(slot, CARTRIDGE_SLOT | INTERNAL_ROM_SLOT) {
             return Ok(());
         }
         runtime.reset(ResetKind::Hard);
@@ -776,9 +776,10 @@ mod tests {
         assert!(!pressed(&mut runtime));
     }
 
-    /// Changing a cartridge restarts the machine; changing a disk does not.
+    /// Changing a cartridge or a function ROM restarts the machine; changing a
+    /// disk does not.
     #[test]
-    fn only_a_cartridge_change_restarts_the_machine() {
+    fn only_a_cartridge_or_rom_change_restarts_the_machine() {
         for model in [
             C128Model::C128Pal.into(),
             C64Variant::from(Model::C64PalBreadbin),
@@ -788,26 +789,29 @@ mod tests {
                 ..blank_system()
             };
             let mut runtime = C64RuntimeKind::blank(model);
-            runtime
-                .run_until(
-                    MachineTime::new(20_000),
-                    &mut HostIo {
-                        input_events: &[],
-                        frame_sink: &mut NullFrameSink,
-                        audio_sink: &mut NullAudioSink,
-                        trace_sink: &mut NullTraceSink,
-                    },
-                )
-                .expect("run");
-            let ran = runtime.time();
-            system
-                .media_changed(&mut runtime, "drive-8", None)
-                .expect("a disk");
-            assert_eq!(runtime.time(), ran, "{model:?}");
-            system
-                .media_changed(&mut runtime, "cartridge-1", None)
-                .expect("a cartridge");
-            assert!(runtime.time() < ran, "{model:?}");
+            for (slot, restarts) in [
+                ("drive-8", false),
+                ("cartridge-1", true),
+                ("internal-rom", true),
+            ] {
+                let until = runtime.time().saturating_add(20_000);
+                runtime
+                    .run_until(
+                        until,
+                        &mut HostIo {
+                            input_events: &[],
+                            frame_sink: &mut NullFrameSink,
+                            audio_sink: &mut NullAudioSink,
+                            trace_sink: &mut NullTraceSink,
+                        },
+                    )
+                    .expect("run");
+                let ran = runtime.time();
+                system
+                    .media_changed(&mut runtime, slot, None)
+                    .expect("changed");
+                assert_eq!(runtime.time() < ran, restarts, "{model:?} {slot}");
+            }
         }
     }
 
@@ -822,9 +826,9 @@ mod tests {
 
     use emu198x_runtime_commodore_c64::C64SessionQueryProvider;
     use emu198x_shell::{
-        ControlCommand, HeadlessSession, HostIo, MachineCore, MachineTime, MediaImage, MediaKind,
-        MediaSet, MediaTransportAction, MediaTransportCommand, NullAudioSink, NullFrameSink,
-        NullTraceSink, ResetKind,
+        ControlCommand, HeadlessSession, HostIo, MachineCore, MediaImage, MediaKind, MediaSet,
+        MediaTransportAction, MediaTransportCommand, NullAudioSink, NullFrameSink, NullTraceSink,
+        ResetKind,
     };
 
     type Session = HeadlessSession<C64RuntimeKind, C64SessionQueryProvider>;
