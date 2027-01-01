@@ -43,6 +43,7 @@ pub(crate) const DEFAULT_IMPORT_BOOT_FRAMES: u32 = 200;
 pub(crate) const DEFAULT_TRACE_LIMIT: usize = 512;
 pub(crate) const DEFAULT_TAPE_SLOT: &str = "tape-1";
 pub(crate) const DEFAULT_DISK_SLOT: &str = "drive-8";
+pub(crate) const CARTRIDGE_SLOT: &str = "cartridge-1";
 
 /// Baud the emulated modem answers at unless `--esp-at-baud` says otherwise.
 ///
@@ -86,6 +87,8 @@ pub struct C64 {
     /// export the result. The file is never changed.
     pub disk_writable: bool,
     pub tape: Option<PathBuf>,
+    /// `--cart PATH`: a `.crt` cartridge to start with.
+    pub cart: Option<PathBuf>,
     pub autoload_disk: bool,
     pub autoload_run: bool,
     pub autoload_tape: bool,
@@ -130,6 +133,7 @@ impl Default for C64 {
             disk: None,
             disk_writable: false,
             tape: None,
+            cart: None,
             autoload_disk: false,
             autoload_run: false,
             autoload_tape: false,
@@ -204,6 +208,8 @@ impl MachineApp for C64 {
                          or .p00 (PC64 container)
     --disk PATH          insert one D64 image into drive-8 at startup
     --tape PATH          insert one TAP image into datasette slot at startup
+    --cart PATH          start with this C64 cartridge (.crt) plugged in. A C128
+                         goes to C64 mode for it
     --autoload-disk      wait for READY. and type LOAD\"*\",8,1 for drive-8
                          (C64 only; a C128 starts a boot disk by itself)
     --autoload-run       after --autoload-disk loads, wait for it and type RUN
@@ -256,13 +262,13 @@ impl MachineApp for C64 {
     F1-F8                C64 function keys
     Alt / Command        Commodore key
     Tab                  Run/Stop
+    F12                  RESTORE
     Gamepads             the first used is gameport 2, the second gameport 1
     Page Down            C128: show the 40- or the 80-column screen
     Machine menu         switch between the C64 models and the C128 live";
 
     fn firmware_help() -> String {
         emu198x_shell::firmware_help::<Self::Runtime>()
-    F12                  RESTORE
     }
 
     fn parse_flag(&mut self, flag: &str, args: &mut Args) -> Result<bool, LaunchError> {
@@ -281,6 +287,7 @@ impl MachineApp for C64 {
             "--load" => self.load = Some(args.path(flag)?),
             "--disk" => self.disk = Some(args.path(flag)?),
             "--tape" => self.tape = Some(args.path(flag)?),
+            "--cart" | "--cartridge" => self.cart = Some(args.path(flag)?),
             "--autoload-disk" => self.autoload_disk = true,
             "--autoload-run" => self.autoload_run = true,
             "--autoload-tape" => self.autoload_tape = true,
@@ -508,6 +515,13 @@ impl C64 {
                     .to_owned(),
             ));
         }
+        if self.cart.is_some() && self.load_snapshot.is_some() {
+            return Err(LaunchError::Run(
+                "--cart starts the machine, so it can't be used with --load-snapshot, whose \
+                 snapshot holds the cartridge that was in"
+                    .to_owned(),
+            ));
+        }
         let firmware_storage = self.load_firmware_bytes()?;
         let mut firmware = FirmwareSet::new();
         for image in &firmware_storage {
@@ -533,6 +547,21 @@ impl C64 {
         )
         .map_err(|err| format!("boot failed: {err}"))?;
 
+        // Before the machine first runs, which is when it looks for one.
+        if let Some(path) = &self.cart {
+            let loaded = read_media_asset(path, MediaKind::Cartridge)
+                .map_err(|err| format!("failed to load cartridge {}: {err}", path.display()))?;
+            let mut media = MediaSet::new();
+            media.push(MediaImage::new(
+                CARTRIDGE_SLOT,
+                MediaKind::Cartridge,
+                &loaded.bytes,
+            ));
+            machine
+                .load_media(&media)
+                .map_err(|err| format!("cartridge load failed: {err}"))?;
+        }
+
         if self.eighty_column {
             // The KERNAL reads the key once, at reset, so it is held from
             // power-on; the window shows the screen BASIC will use.
@@ -547,14 +576,16 @@ impl C64 {
         let wants_c64_hardware = self.georam_kb.is_some()
             || self.reu_kb.is_some()
             || self.supercpu_rom.is_some()
-            || self.mouse_1351_port.is_some()
             || self.user_port_joysticks.is_some()
             || self.esp_at_tcp
             || self.ultimate_net;
+        if let Some(port) = self.mouse_1351_port {
+            plug_in_mouse(&mut machine, port);
+        }
         let Some(c64) = machine.as_c64_mut() else {
             if wants_c64_hardware {
                 return Err(LaunchError::Run(
-                    "--georam, --reu, --supercpu, --mouse-1351, --user-port-joysticks, \
+                    "--georam, --reu, --supercpu, --user-port-joysticks, \
                      --esp-at-tcp and --ultimate-net fit C64 hardware the C128 does not model yet"
                         .to_owned(),
                 ));
@@ -582,10 +613,6 @@ impl C64 {
             c64.set_supercpu(Some((rom, superram)))
                 .map_err(|err| LaunchError::Run(format!("invalid --supercpu: {err}")))?;
         }
-        if let Some(port) = self.mouse_1351_port {
-            c64.set_mouse_1351(Some(port));
-        }
-
         if let Some(adapter) = self.user_port_joysticks {
             if self.esp_at_tcp {
                 return Err(LaunchError::Usage(
@@ -820,7 +847,16 @@ fn parse_superram_size(value: &str) -> Result<usize, LaunchError> {
     }
 }
 
-/// Parse a `--mouse-1351` control-port number. The C64 has two control ports.
+/// Plug a 1351 into a control port of either machine.
+fn plug_in_mouse(machine: &mut C64RuntimeKind, port: u8) {
+    if let Some(c128) = machine.as_c128_mut() {
+        c128.set_mouse_1351(Some(port));
+    } else if let Some(c64) = machine.as_c64_mut() {
+        c64.set_mouse_1351(Some(port));
+    }
+}
+
+/// Parse a `--mouse-1351` control-port number. The C64 and C128 have two.
 fn parse_mouse_port(value: &str) -> Result<u8, LaunchError> {
     match value.parse::<u8>() {
         Ok(port @ (1 | 2)) => Ok(port),
@@ -1198,12 +1234,40 @@ mod tests {
     }
 
     #[test]
+    fn a_mouse_plugs_into_either_machine() {
+        for model in [
+            C128Model::C128Ntsc.into(),
+            C64Variant::from(Model::C64PalBreadbin),
+        ] {
+            let mut machine = C64RuntimeKind::blank(model);
+            plug_in_mouse(&mut machine, 1);
+            let port = match (machine.as_c64(), machine.as_c128()) {
+                (Some(c64), _) => c64.mouse_1351_port(),
+                (_, Some(c128)) => c128.mouse_1351_port(),
+                _ => None,
+            };
+            assert_eq!(port, Some(1), "{model:?}");
+        }
+    }
+
+    #[test]
     fn a_c128_takes_a_disk_but_not_the_c64s_autoload() {
         let (mut app, _, _) = parsed(&["--model", "c128-pal", "--disk", "game.d64"]);
         app.check_media_flags().expect("--disk is for both");
         app.autoload_disk = true;
         let err = app.check_media_flags().expect_err("LOAD\"*\",8,1");
         assert!(err.to_string().contains("DLOAD"), "{err}");
+    }
+
+    #[test]
+    fn a_cartridge_goes_in_at_power_on() {
+        for flag in ["--cart", "--cartridge"] {
+            let (app, _, _) = parsed(&[flag, "game.crt"]);
+            assert_eq!(app.cart, Some(PathBuf::from("game.crt")));
+        }
+        let (app, _, _) = parsed(&["--cart", "game.crt", "--load-snapshot", "x.state"]);
+        let err = app.boot_runtime().map(|_| ()).expect_err("refused");
+        assert!(err.to_string().contains("--load-snapshot"), "{err}");
     }
 
     #[test]
