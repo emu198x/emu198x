@@ -208,6 +208,11 @@ other drive hardware is not exposed. Tape Play/Stop is available where the
 runtime provides explicit transport commands. Memotech currently has firmware
 and keyboard operation without media slots.
 
+An Amiga also takes an ADF packed with gzip, named `.adz` or `.adf.gz`. The page
+unpacks it, so the machine, a saved session and an exported disk all see an ADF.
+A damaged file, or one that unpacks to more than 32 MiB, is refused.
+`check-gzip.mjs` checks this, and runs with every build.
+
 ## Save and browser checks
 
 `check-save-file.mjs` checks the binary save envelope, SHA-256 corruption checks,

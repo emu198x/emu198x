@@ -4,6 +4,7 @@ import {sessionControls} from './session-controls.js';
 import {amigaMouse} from './mouse.js';
 import {framePresenter} from './presentation.js';
 import {joystickFor,withJoystick} from './joystick.js';
+import {gunzip,gunzippedName} from './gzip.js';
 export function mountPlayer(root, system, asset, selectVariant) {
 const $ = id => root.getElementById(id);
 const listeners = new AbortController();
@@ -96,14 +97,18 @@ async function readFile(input) {
   if (selected.size > 32 * 1024 * 1024) throw new Error('Choose an unpacked file smaller than 32 MiB.');
   return new Uint8Array(await selected.arrayBuffer());
 }
+// A file's types: its own and, when it is packed, the one inside it.
+const extension=name=>name.split('.').pop().toLowerCase();
+const accepts=(accept,name)=>[name,gunzippedName(name) ?? name].every(part=>accept.split(',').includes(`.${extension(part)}`));
 async function mediaFile() {
   if(exampleMedia)return exampleMedia;
   const selected = $('media').files[0];
   if (!selected) { await readFile($('media')); return null; }
-  const format = selected.name.split('.').pop().toLowerCase();
+  const unpacked=gunzippedName(selected.name), name=unpacked ?? selected.name, format=extension(name);
   const accept=fleet ? slot()?.accept || '' : system.media;
-  if (!accept.split(',').includes(`.${format}`)) throw new Error(`Choose one of these formats: ${accept}.`);
-  return {name:selected.name,format,slot:fleet ? (slot()?.id==='snapshot' ? format : slot()?.id) : undefined,bytes:await readFile($('media'))};
+  if (!accepts(accept,selected.name)) throw new Error(`Choose one of these formats: ${accept}.`);
+  const bytes=await readFile($('media'));
+  return {name,format,slot:fleet ? (slot()?.id==='snapshot' ? format : slot()?.id) : undefined,bytes:unpacked ? await gunzip(bytes) : bytes};
 }
 async function startMachine(propagateErrors = false) {
   if(disposed || $('start').disabled)return;
@@ -484,9 +489,11 @@ async function loadMedia({name,bytes}) {
  if(disposed)throw new Error('The player was closed.');
  if($('start').disabled)throw new Error('Wait for the current machine to finish starting.');
  if(typeof name!=='string' || !(bytes instanceof Uint8Array) || !bytes.length || bytes.length>32*1024*1024)throw new Error('Supply a named program smaller than 32 MiB.');
- const format=name.split('.').pop().toLowerCase();
- const target=fleet?slots.find(s=>s.accept.split(',').includes(`.${format}`)):null;
- if(!(fleet?target:system.media.split(',').includes(`.${format}`)))throw new Error('This program does not match the selected machine.');
+ const target=fleet?slots.find(s=>accepts(s.accept,name)):null;
+ if(!(fleet?target:accepts(system.media,name)))throw new Error('This program does not match the selected machine.');
+ const unpacked=gunzippedName(name);
+ if(unpacked) { const current=generation; bytes=await gunzip(bytes); name=unpacked; if(disposed || current!==generation)return false; }
+ const format=extension(name);
  if(target)$('slot').value=target.id;
  exampleMedia={name,format,slot:target?(target.id==='snapshot'?format:target.id):undefined,bytes:bytes.slice(),autorun:format==='prg' && system.family==='commodore-c64' && bytes[0]===1 && bytes[1]===8?'run':undefined};
  return Boolean(await startMachine(true));

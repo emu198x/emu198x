@@ -57,7 +57,7 @@ try {
     for(const file of [`${name}.d.ts`,`${name}_bg.wasm.d.ts`,'package.json','.gitignore'])rmSync(path.join(out,file),{force:true});
   }
   cpSync(path.join(root,'LICENSE'),path.join(stage,'LICENSE.txt'));
-  execFileSync(process.execPath,[path.join(root,'web-player/check-save-file.mjs')],{cwd:root,stdio:'inherit'});
+  for(const check of ['check-save-file.mjs','check-gzip.mjs'])execFileSync(process.execPath,[path.join(root,'web-player',check)],{cwd:root,stdio:'inherit'});
   execFileSync(process.execPath,[path.join(root,'web-player/check-bundled-firmware.mjs'),stage],{cwd:root,stdio:'inherit'});
   execFileSync(process.execPath,[path.join(root,'web-player/check-worker.mjs'),stage],{cwd:root,stdio:'inherit'});
   execFileSync(process.execPath,[path.join(root,'web-player/check-fleet.mjs'),stage],{cwd:root,stdio:'inherit'});

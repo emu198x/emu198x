@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
+import {gzipSync} from 'node:zlib';
 import path from 'node:path';
 if(!process.env.DOM_PACKAGE || !process.argv[2])throw new Error('Set DOM_PACKAGE to happy-dom/lib/index.js and pass the built player directory.');
 const {Window}=await import(pathToFileURL(process.env.DOM_PACKAGE));
@@ -28,7 +29,7 @@ function mount(kind,selectedVariant,joystick=false){
  const cleanup=mountPlayer(root,{...catalog.find(x=>x.kind===kind || x.family===kind),selectedVariant,joystick},asset);
  return {host,root,canvas,cleanup,$:id=>root.getElementById(id)};
 }
-function file(input,name){Object.defineProperty(input,'files',{configurable:true,value:[new window.File([new Uint8Array(64)],name)]});}
+function file(input,name,bytes=new Uint8Array(64)){Object.defineProperty(input,'files',{configurable:true,value:[new window.File([bytes],name)]});}
 const gb=mount('game-boy');
 assert.equal(workers.length,0,'Mounting must not download or start emulation');
 assert.equal(gb.$('begin').textContent,'Choose a cartridge');assert(gb.$('firmware-settings').hidden);
@@ -51,6 +52,17 @@ amiga.canvas.requestPointerLock=()=>{amiga.root.pointerLockElement=amiga.canvas;
 document.exitPointerLock=()=>{amiga.root.pointerLockElement=null;document.pointerLockElement=null;document.dispatchEvent(new window.Event('pointerlockchange'));};
 amiga.$('capture-mouse').click();assert.equal(amiga.$('capture-mouse').getAttribute('aria-pressed'),'true','Shadow-root pointer lock must be recognised');
 document.dispatchEvent(new window.KeyboardEvent('keydown',{code:'Escape'}));assert.equal(amiga.root.pointerLockElement,null);
+// The worker is sent the disk inside a gzip file, under the disk's own name.
+const disk=Uint8Array.from({length:901120},(_,i)=>i>>9), amigaWorker=workers.at(-1);
+for(const name of ['Game.adz','Game.adf.gz']) {
+ file(amiga.$('media'),name,gzipSync(disk));await amiga.$('media').onchange();
+ const load=amigaWorker.calls.findLast(call=>call.command==='load');assert.equal(load.args[0],'adf',name);assert.deepEqual(load.args[1],disk,name);
+ amigaWorker.calls.length=0;
+}
+for(const [name,why] of [['Game.adz',/damaged or cut short/],['Game.d64.gz',/Choose one of these formats/]]) {
+ file(amiga.$('media'),name);await amiga.$('media').onchange();
+ assert.match(amiga.$('status').textContent,why);assert(!amigaWorker.calls.some(call=>call.command==='load'),name);
+}
 for(const player of [gb,nes,amiga])player.cleanup();
 assert(workers.every(worker=>worker.terminated));assert.equal(animations.size,0,'Disconnected players must cancel their animation loops');
 // Every declared model must produce its own setup without starting WASM.
