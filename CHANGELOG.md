@@ -4,6 +4,14 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.85.0] - 2027-01-01
+
+
+### Added
+
+- *(c64)* Fit a function ROM inside the C128
+- *(c64)* Use tapes and the extra keys on a C128
+
 ## [0.84.0] - 2027-01-01
 
 
