@@ -220,11 +220,7 @@ fn run_cli(cli: &C64, common: &CommonCli) -> Result<RunnerReport, LaunchError> {
             );
             trace_collector = Some(TraceCollector::with_limit(cli.trace_limit));
         }
-        if !session
-            .machine()
-            .as_c64()
-            .is_some_and(|c64| c64.machine().tape_is_loaded())
-        {
+        if !query_bool(&session, "tape.loaded")? {
             return Err(LaunchError::Run(
                 "--autoload-tape requires tape media in slot tape-1".to_owned(),
             ));
@@ -234,7 +230,7 @@ fn run_cli(cli: &C64, common: &CommonCli) -> Result<RunnerReport, LaunchError> {
             autoload_basic_tape_with_trace_sink(
                 &mut session,
                 DEFAULT_TAPE_AUTOLOAD_SLOT,
-                DEFAULT_TAPE_AUTOLOAD_BOOT_FRAMES,
+                cli.tape_boot_frames(),
                 DEFAULT_TAPE_AUTOLOAD_WAIT_FRAMES,
                 collector,
             )
@@ -243,7 +239,7 @@ fn run_cli(cli: &C64, common: &CommonCli) -> Result<RunnerReport, LaunchError> {
             autoload_basic_tape(
                 &mut session,
                 DEFAULT_TAPE_AUTOLOAD_SLOT,
-                DEFAULT_TAPE_AUTOLOAD_BOOT_FRAMES,
+                cli.tape_boot_frames(),
                 DEFAULT_TAPE_AUTOLOAD_WAIT_FRAMES,
             )
             .map_err(|err| format!("tape autoload failed: {err}"))?;
