@@ -4,6 +4,21 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.82.0] - 2027-01-01
+
+
+### Added
+
+- *(c128)* Load programs from disk
+
+
+### Fixed
+
+- *(amiga)* Time A1200 jumps and some rarer instructions as the manual does
+- Stop memory growing while an Atari 5200 or 800XL plays
+- *(c64)* Move, stretch and recolour sprites on the dot the write lands
+- *(amiga)* Show the picture rows an original Agnus fetches from the line before
+
 ## [0.81.0] - 2026-12-31
 
 
