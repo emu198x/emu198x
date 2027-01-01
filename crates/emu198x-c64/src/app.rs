@@ -262,6 +262,7 @@ impl MachineApp for C64 {
 
     fn firmware_help() -> String {
         emu198x_shell::firmware_help::<Self::Runtime>()
+    F12                  RESTORE
     }
 
     fn parse_flag(&mut self, flag: &str, args: &mut Args) -> Result<bool, LaunchError> {

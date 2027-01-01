@@ -11,6 +11,7 @@
 //!   C64-matrix key names (the cursor combos, the shifted function keys, the
 //!   platform-key Commodore alias). In keyboard-joystick mode (toggled with
 //!   Page Up) the arrow keys + Space fall through to the gameport-2 joystick.
+//!   RESTORE, which is off the matrix, is F12.
 //! - **Gamepad / keyboard-joystick**: [`C64_JOYSTICK_MAP`] drives gameport 2
 //!   (port 0); every face button is the single C64 fire.
 //! - **Variants**: the four C64 models and the PAL and NTSC C128 as the
@@ -163,6 +164,7 @@ fn map_c64_keys(code: KeyCode) -> Option<&'static [&'static str]> {
         // The C128's 40/80 DISPLAY key; a C64 has no such key and drops it.
         KeyCode::End => &["40/80"],
         _ => return None,
+        KeyCode::F12 => &["restore"],
     })
 }
 
@@ -574,6 +576,7 @@ mod tests {
     }
 
     #[test]
+        assert_eq!(map_c64_keys(KeyCode::F12), Some(&["restore"][..]));
     fn the_variant_menu_lists_every_model_by_its_id() {
         let system = C64System {
             model: Model::C64cNtsc.into(),
