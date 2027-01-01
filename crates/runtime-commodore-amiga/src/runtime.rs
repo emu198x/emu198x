@@ -393,7 +393,8 @@ impl<M: AmigaMachine> AmigaRuntime<M> {
 
     /// Replace the live machine after an independently restored candidate has
     /// passed all snapshot validation.
-    pub(crate) fn replace_machine(&mut self, machine: M) {
+    pub(crate) fn replace_machine(&mut self, mut machine: M) {
+        machine.keep_pcmcia_card_from(&mut self.machine);
         self.machine = machine;
     }
 

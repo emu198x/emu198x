@@ -14,7 +14,8 @@ use common_commodore_amiga::driver::{AmigaDriver, CpuBoundary};
 pub use common_commodore_amiga::{
     AMIGA_CPU_BOUNDARY_QUEUE_CAPACITY, AmigaInputDiagnosticSnapshot, AmigaMemoryWriteRecord,
     AmigaMemoryWriteSource, AmigaSchedulerDiagnosticSnapshot, AmigaTrackStreamDiagnosticSnapshot,
-    BlitterInterruptStage, ExtraJoysticks, ParallelJoysticks, PaulaIplStage,
+    BlitterInterruptStage, ExtraJoysticks, ParallelJoysticks, PaulaIplStage, PcmciaSlot,
+    PcmciaSlotState, SlotCard,
 };
 use common_commodore_amiga::{ActiveCpu, CpuClock, CpuDomainPhase, cia, copper, memory, rtc};
 
@@ -28,7 +29,7 @@ pub use copper::Copper;
 pub use denise::{Denise, FB_HEIGHT, FB_WIDTH};
 pub use emu198x_commodore_amiga_autoconfig::{AutoconfigBoard, AutoconfigState};
 pub use emu198x_commodore_gary::{ChipSelect, Gary};
-use emu198x_commodore_gayle::{AGA_GAYLE_ID_PORT, GayleRegisterState};
+use emu198x_commodore_gayle::{AGA_GAYLE_ID_PORT, GayleRegisterState, PCMCIA_ATTR_START};
 pub use emu198x_commodore_gayle::{
     Gayle, GayleDiagnosticSnapshot, GayleIdeState, IdeGeometry, InvalidIdeImage,
 };
@@ -270,6 +271,8 @@ pub struct A1200Core<C: Configuration> {
     /// Gayle control registers at `$DA8000-$DABFFF`, PCMCIA slot
     /// routing.
     gayle: Gayle,
+    /// The PCMCIA slot Gayle decodes, and the card in it.
+    pcmcia: PcmciaSlot,
     tick_count: u64,
     /// Sub-CCK phase: 0 at the first tick of a CCK (fetch/reload
     /// events fire here), 1 at the second tick. Flips each tick.
@@ -808,6 +811,7 @@ impl<C: Configuration> A1200Core<C> {
             copper: Copper::new(),
             denise: Denise::new(),
             gayle: Gayle::new(),
+            pcmcia: PcmciaSlot::default(),
             tick_count: 0,
             cck_phase: 0,
             // Initialise as `true` because at reset the beam is at
@@ -965,6 +969,55 @@ impl<C: Configuration> A1200Core<C> {
             self.gayle = std::mem::take(&mut previous.gayle);
             self.gayle.reset();
         }
+    }
+
+    /// Put a card in the PCMCIA slot, returning any card it replaces. Gayle
+    /// sees it arrive, and can interrupt, on the next tick.
+    pub fn insert_pcmcia_card(&mut self, card: SlotCard) -> Option<SlotCard> {
+        self.pcmcia.insert(card)
+    }
+
+    /// Take the card out of the PCMCIA slot.
+    pub fn remove_pcmcia_card(&mut self) -> Option<SlotCard> {
+        self.pcmcia.remove()
+    }
+
+    /// Move a card to a freshly rebuilt board, as if its power had been cycled.
+    pub fn remount_pcmcia_from(&mut self, previous: &mut Self) {
+        self.pcmcia
+            .power_cycle_from(&mut previous.pcmcia, &mut self.gayle);
+    }
+
+    /// Keep the card of the board that a loaded save replaces.
+    pub fn keep_pcmcia_card_from(&mut self, previous: &mut Self) {
+        self.pcmcia.keep_card_from(&mut previous.pcmcia);
+    }
+
+    /// Slot state that the board snapshot's Gayle registers don't hold.
+    #[must_use]
+    pub fn pcmcia_slot_state(&self) -> Option<PcmciaSlotState> {
+        self.pcmcia.state(&self.gayle)
+    }
+
+    /// Restore the slot state after restoring the board registers.
+    pub fn restore_pcmcia_slot_state(&mut self, state: PcmciaSlotState) {
+        self.pcmcia.restore_state(&mut self.gayle, Some(state));
+    }
+
+    /// Whether the PCMCIA slot answers a CPU access to `addr`.
+    fn pcmcia_answers(&self, addr: u32) -> bool {
+        self.pcmcia.has_card()
+            && self.pcmcia.answers(
+                &self.gayle,
+                addr,
+                self.autoconfig_fast_ram_read_byte(addr).is_some(),
+            )
+    }
+
+    /// The PCMCIA slot's windows at `$600000-$A5FFFF`, when a card has them.
+    fn dispatch_pcmcia(&mut self, tx: &BusTransaction) -> Option<BusResponse> {
+        self.pcmcia_answers(tx.addr)
+            .then(|| self.pcmcia.access(&mut self.gayle, tx))
     }
 
     /// Read-only memory access (for tests inspecting OVL state etc.).
@@ -1620,6 +1673,17 @@ impl<C: Configuration> A1200Core<C> {
             }
             return;
         }
+        if self
+            .dispatch_pcmcia(&BusTransaction {
+                addr: addr24,
+                is_read: false,
+                is_word: true,
+                data: val,
+            })
+            .is_some()
+        {
+            return;
+        }
         // Fast-RAM window for a configured autoconfig board.
         if self.autoconfig_fast_ram_write_word(addr24, val) {
             return;
@@ -1928,6 +1992,17 @@ impl<C: Configuration> A1200Core<C> {
 
     /// Backdoor for tests: write a byte as if the CPU did it.
     pub fn poke_byte(&mut self, addr: u32, val: u8) {
+        if self
+            .dispatch_pcmcia(&BusTransaction {
+                addr: addr & 0xFF_FFFF,
+                is_read: false,
+                is_word: false,
+                data: u16::from(val),
+            })
+            .is_some()
+        {
+            return;
+        }
         if let Some(reg) = cia::decode_cia_a(addr) {
             self.cia_a.write(reg, val);
             self.memory.set_overlay(self.cia_a.ovl());
@@ -2139,6 +2214,9 @@ impl<C: Configuration> A1200Core<C> {
         }
         if self.selects_gayle(addr24) {
             return self.gayle.peek_bus_word(addr24);
+        }
+        if self.pcmcia_answers(addr24) {
+            return self.pcmcia.peek_word(&self.gayle, addr24);
         }
         // Zorro-II autoconfig probe window.
         if (AUTOCONFIG_BASE..AUTOCONFIG_TOP).contains(&addr24) {
@@ -2703,6 +2781,7 @@ impl<C: Configuration> A1200Core<C> {
         self.copper = snap.copper;
         self.denise = snap.denise;
         self.gayle = Gayle::from_register_state(snap.gayle);
+        self.pcmcia.restore_state(&mut self.gayle, None);
         self.tick_count = snap.tick_count;
         self.cck_phase = snap.cck_phase;
         self.prev_vertb_level = snap.prev_vertb_level;
@@ -2765,7 +2844,11 @@ impl<C: Configuration> AmigaDriver for A1200Core<C> {
         &mut self.paula
     }
     fn cia_decoder(&self) -> cia::CiaDecoder {
-        cia::CiaDecoder::Gayle
+        if self.pcmcia_answers(PCMCIA_ATTR_START) {
+            cia::CiaDecoder::GayleWithCard
+        } else {
+            cia::CiaDecoder::Gayle
+        }
     }
 
     fn cia_a(&self) -> &Cia {
@@ -2847,9 +2930,7 @@ impl<C: Configuration> AmigaDriver for A1200Core<C> {
         self.paula.write_intena(0x7FFF);
         self.paula.write_intreq(0x7FFF);
         self.paula.write_adkcon(0x7FFF);
-        if self.gayle.has_ide() {
-            self.gayle.reset();
-        }
+        self.pcmcia.reset_gayle(&mut self.gayle);
         if let Some(board) = self.autoconfig.as_mut() {
             board.reset();
         }
@@ -3154,13 +3235,10 @@ impl<C: Configuration> AmigaDriver for A1200Core<C> {
 
     fn end_paula_ipl_tick(&mut self) {
         if self.gayle.has_ide() {
-            // The task file completes on a board clock event. Gayle's INT2*
-            // shares Paula's PORTS input with CIA-A (A1200 service schematics).
+            // The task file completes on a board clock event.
             self.gayle.service_ide();
-            if self.gayle.int2_pending() {
-                self.paula.raise(IntSource::Ports);
-            }
         }
+        self.pcmcia.service(&mut self.gayle, &mut self.paula);
         let level = self.paula.compute_ipl();
         self.paula_ipl.end_system_tick(level);
     }
@@ -3174,6 +3252,7 @@ impl<C: Configuration> AmigaDriver for A1200Core<C> {
         // between the CIA pair and the RTC, matching the A600 integration.
         self.dispatch_cias(tx)
             .or_else(|| self.dispatch_gayle(tx))
+            .or_else(|| self.dispatch_pcmcia(tx))
             .or_else(|| self.dispatch_rtc(tx))
             .or_else(|| self.dispatch_autoconfig(tx))
             .or_else(|| self.dispatch_fast_ram(tx))

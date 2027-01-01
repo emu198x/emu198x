@@ -29,6 +29,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+use common_commodore_amiga::PcmciaSlotState;
 use emu198x_commodore_gayle::{GayleIdeState, IdeGeometry};
 
 use crate::live_access::AmigaLiveAccess;
@@ -251,6 +252,24 @@ pub trait AmigaMachine {
     /// Borrow the writable IDE image when no write is in flight.
     fn export_writable_ide(&self) -> Option<&[u8]> {
         None
+    }
+
+    /// PCMCIA slot state outside the saved-state layout. `None` while the slot
+    /// is empty and not held in reset, and on a board without one.
+    fn pcmcia_slot_state(&self) -> Option<PcmciaSlotState> {
+        None
+    }
+
+    /// Restore the PCMCIA slot on a fresh board candidate.
+    fn restore_pcmcia_slot_state(&mut self, _state: PcmciaSlotState) -> Result<(), String> {
+        Err("the board has no PCMCIA slot".into())
+    }
+
+    /// Keep the PCMCIA card of the board that a loaded save replaces.
+    fn keep_pcmcia_card_from(&mut self, _previous: &mut Self)
+    where
+        Self: Sized,
+    {
     }
 
     /// Advance the machine by one tick (master / 4 = half-CCK).
@@ -2133,6 +2152,24 @@ impl<C: EcsConfiguration> AmigaMachine for EcsCore<C> {
         crate::runtime::build_amiga_ecs(config, firmware)
     }
 
+    fn pcmcia_slot_state(&self) -> Option<PcmciaSlotState> {
+        EcsCore::<C>::pcmcia_slot_state(self)
+    }
+
+    fn restore_pcmcia_slot_state(&mut self, state: PcmciaSlotState) -> Result<(), String> {
+        EcsCore::<C>::restore_pcmcia_slot_state(self, state)
+    }
+
+    fn keep_pcmcia_card_from(&mut self, previous: &mut Self) {
+        EcsCore::<C>::keep_pcmcia_card_from(self, previous);
+    }
+
+    fn rebuild(&mut self, firmware: &[u8], config: AmigaConfig) {
+        let mut rebuilt = Self::build(firmware, config);
+        rebuilt.remount_pcmcia_from(self);
+        *self = rebuilt;
+    }
+
     fn tick(&mut self) {
         EcsCore::<C>::tick(self);
     }
@@ -2579,9 +2616,23 @@ impl<C: A1200Configuration> AmigaMachine for A1200Core<C> {
         A1200Core::<C>::export_writable_ide(self)
     }
 
+    fn pcmcia_slot_state(&self) -> Option<PcmciaSlotState> {
+        A1200Core::<C>::pcmcia_slot_state(self)
+    }
+
+    fn restore_pcmcia_slot_state(&mut self, state: PcmciaSlotState) -> Result<(), String> {
+        A1200Core::<C>::restore_pcmcia_slot_state(self, state);
+        Ok(())
+    }
+
+    fn keep_pcmcia_card_from(&mut self, previous: &mut Self) {
+        A1200Core::<C>::keep_pcmcia_card_from(self, previous);
+    }
+
     fn rebuild(&mut self, firmware: &[u8], config: AmigaConfig) {
         let mut rebuilt = Self::build(firmware, config);
         rebuilt.remount_ide_from(self);
+        rebuilt.remount_pcmcia_from(self);
         *self = rebuilt;
     }
 
