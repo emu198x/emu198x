@@ -1306,9 +1306,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-commodore-c128"
-version = "0.56.6"
+version = "0.56.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fe9c39ca23748e41a7c01087b6497309935fe7db78f65dfb326809e3446dbc4b"
+checksum = "e7c008a8cc495f149a75f796b394d0421d5f75d6279b4a002e6857f234b53a9b"
 dependencies = [
  "emu198x-common-commodore-c64",
  "emu198x-common-commodore-iec",
@@ -1324,9 +1324,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-commodore-c64"
-version = "0.57.5"
+version = "0.57.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "90f0f5bfffb19d9d77705b471e204b36fb2a3d7657db6cc9e7573d0830761bf5"
+checksum = "a52843273b62e87f0f4e3ac11cd7e711b675d2edd738a7dceb65ae90d1b274fe"
 dependencies = [
  "emu198x-commodore-datasette",
  "emu198x-common-commodore-iec",
@@ -2097,54 +2097,54 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-commodore-c128-ntsc"
-version = "0.55.6"
+version = "0.55.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "508d4ca87d2ccb790b5bb0f88fd7295bee5cd862c6c911e805d0d62a083d38a6"
+checksum = "a37e07bab1c34df9da5fb5ff0442b8672be4b46c77aae798ed830f2b5a5dfe6a"
 dependencies = [
  "emu198x-common-commodore-c128",
 ]
 
 [[package]]
 name = "emu198x-machine-commodore-c128-pal"
-version = "0.55.6"
+version = "0.55.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f5733c8eac6dd5265f2cca58f1888ec5ea59ad4b9367b5d29d0c77f218ca48e1"
+checksum = "69b07c05e912546b86cc39c72119f81232977b1631ae653016876fc2c9d0a727"
 dependencies = [
  "emu198x-common-commodore-c128",
 ]
 
 [[package]]
 name = "emu198x-machine-commodore-c64-ntsc-breadbin"
-version = "0.55.5"
+version = "0.55.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "30feb2169ab574cb030305f12b03b33e0ba727878e3e8ce84c460fe08a8bf565"
+checksum = "a94481c55380dc7b37607ce78ddca02760be614727e7d58b8e1a8551541ff817"
 dependencies = [
  "emu198x-common-commodore-c64",
 ]
 
 [[package]]
 name = "emu198x-machine-commodore-c64-pal-breadbin"
-version = "0.55.5"
+version = "0.55.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a79530f4cd4d272f341c2f36212a817076d2ba1a5c3f8bc3cddc08ce530ccb0a"
+checksum = "a2d03c9aa1b3d521a30a71b878a8f59c3ebe86aaaa2cf4c3e469c35f62186096"
 dependencies = [
  "emu198x-common-commodore-c64",
 ]
 
 [[package]]
 name = "emu198x-machine-commodore-c64c-ntsc"
-version = "0.55.5"
+version = "0.55.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3d033a80b15748f19a9cfe5b389f3739eb5263ef0e51535cb6c0bc05e55d83fc"
+checksum = "9d252d84d4e7f3122acb6f8a2a87c08a87682798f32088711a99289f63f89d2a"
 dependencies = [
  "emu198x-common-commodore-c64",
 ]
 
 [[package]]
 name = "emu198x-machine-commodore-c64c-pal"
-version = "0.55.5"
+version = "0.55.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b2f1056157672ad85eb2339197cdbb2f0eae728d84ffb623142255f38c669a05"
+checksum = "965d71149f625195706714b76f3012bb2bbee7bce7cdc7512af3b2887d432384"
 dependencies = [
  "emu198x-common-commodore-c64",
 ]
@@ -2998,9 +2998,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-mos-vic-ii"
-version = "0.1.3"
+version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4be3e8ab98a765eec2601855483a61fc61a0befbf596d3adf23c595c841d7ec0"
+checksum = "af312e26f6963d36a4db0e7fd4389c88ba026e2ab63510c578e4679c128ff5e4"
 dependencies = [
  "serde",
  "serde-big-array",
@@ -3510,9 +3510,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-commodore-c64"
-version = "0.58.9"
+version = "0.58.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "15c5c282834c6bd929ca6548bbbd62311e0d8c130dbaea76aab042ded36011d8"
+checksum = "ae3dd79ce4f383b3d71753b2832ad865f71befb8c0725d30fa50c372670a64d0"
 dependencies = [
  "emu198x-common-commodore-c128",
  "emu198x-common-commodore-c64",

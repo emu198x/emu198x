@@ -68,7 +68,11 @@ audio_routing_version = 9
 # opened border shows the last character's background. `catalogue run`
 # passes all thirteen entries, ordinary and fresh-runtime replay, with the
 # version-10 hashes.
-frame_routing_version = 11
+# Version 12 is #1681 and #1630: sprites are drawn as their cell leaves the
+# colour stage, so a mid-line write to a sprite register lands on its dot.
+# `catalogue run` passes all thirteen entries, ordinary and fresh-runtime
+# replay, with the version-11 hashes.
+frame_routing_version = 12
 
 [[system.firmware]]
 variant = "pal"
