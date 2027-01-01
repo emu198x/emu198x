@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {gzipSync} from 'node:zlib';
+import {gunzip,gunzippedName} from './src/gzip.js';
+for(const [name,inner] of [['Game.adz','Game.adf'],['Game.ADZ','Game.adf'],['Game.adf.gz','Game.adf'],['Game.d64.GZ','Game.d64'],['Game.adf',null],['Game.zip',null],['.gz',null],['adz',null]])assert.equal(gunzippedName(name),inner,name);
+const image=Uint8Array.from({length:901120},(_,i)=>(i*i)>>7);
+const packed=new Uint8Array(gzipSync(image));
+assert.deepEqual(await gunzip(packed),image);
+const changed=(at,to)=>{const copy=packed.slice();copy.set(to,at<0?copy.length+at:at);return copy;};
+for(const [what,bytes] of Object.entries({'not gzip':image,'an empty file':new Uint8Array(),'cut short':packed.slice(0,packed.length>>1),'no trailer':packed.slice(0,-8),'a wrong checksum':changed(-8,[packed.at(-8)^1]),'a wrong size':changed(-4,[packed.at(-4)^1]),'corrupt data':changed(packed.length>>1,new Uint8Array(64).fill(255))}))await assert.rejects(gunzip(bytes),/damaged or cut short/,what);
+const limit=32*1024*1024;
+assert.equal((await gunzip(new Uint8Array(gzipSync(new Uint8Array(limit))))).length,limit);
+await assert.rejects(gunzip(new Uint8Array(gzipSync(new Uint8Array(limit+1)))),/more than 32 MiB/);
+console.log('Gzip files: names, contents, damage and the size limit passed.');
