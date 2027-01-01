@@ -89,7 +89,7 @@ can't load a save from a newer save version.
 | Pentagon 128 and Scorpion ZS 256 | 28 | 19 and 21 |
 | Atari 7800 | 8 | 7 |
 | Commodore 64 | 28, or 36 with a 1571 attached | 25 to 28 |
-| Commodore 128 | 35, or 36 with a 1571 attached | 28 to 35, and 25, which has no disk drives: the ones plugged in stay |
+| Commodore 128 | 36, 37 with a RAM expansion, or 35 with neither that nor a 1571 | 28 to 37, and 25, which has no disk drives: the ones plugged in stay |
 | BBC Micro | 14 | 10 to 13 |
 | Amiga | 86 | 66 to 85 |
 | ColecoVision | 7 | 5 and 6 |
