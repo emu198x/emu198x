@@ -15,11 +15,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use emu198x_runtime_commodore_c64::{
-    AsC64Runtime, C64RuntimeKind, C64SessionQueryProvider, C64Variant, DEFAULT_DISK_AUTOLOAD_SLOT,
-    DEFAULT_DISK_AUTOLOAD_WAIT_FRAMES, DEFAULT_TAPE_AUTOLOAD_BOOT_FRAMES,
-    DEFAULT_TAPE_AUTOLOAD_SLOT, DEFAULT_TAPE_AUTOLOAD_WAIT_FRAMES, Model, UserPortJoysticks,
-    autoload_basic_disk, autoload_basic_disk_and_run, autoload_basic_tape,
-    file_loader::load_host_file,
+    AsC64Runtime, C64RuntimeKind, C64SessionQueryProvider, C64Variant,
+    C128_TAPE_AUTOLOAD_BOOT_FRAMES, DEFAULT_DISK_AUTOLOAD_SLOT, DEFAULT_DISK_AUTOLOAD_WAIT_FRAMES,
+    DEFAULT_TAPE_AUTOLOAD_BOOT_FRAMES, DEFAULT_TAPE_AUTOLOAD_SLOT,
+    DEFAULT_TAPE_AUTOLOAD_WAIT_FRAMES, Model, UserPortJoysticks, autoload_basic_disk,
+    autoload_basic_disk_and_run, autoload_basic_tape, file_loader::load_host_file,
 };
 use emu198x_shell::launch::{Args, CommonCli, LaunchError, MachineApp};
 use emu198x_shell::mcp::ToolRegistry;
@@ -221,7 +221,8 @@ impl MachineApp for C64 {
     --autoload-disk      wait for READY. and type LOAD\"*\",8,1 for drive-8
                          (C64 only; a C128 starts a boot disk by itself)
     --autoload-run       after --autoload-disk loads, wait for it and type RUN
-    --autoload-tape      wait for READY., press SHIFT+RUN/STOP, and start tape-1
+    --autoload-tape      wait for READY., load and run the first program on the
+                         tape, and start tape-1
     --start-tape         start the inserted tape immediately at startup
     --turbo-tape         in the window, run without waiting while a tape plays;
                          Cmd/Ctrl+Shift+F turns it off. Headless always does
@@ -273,6 +274,10 @@ impl MachineApp for C64 {
     F12                  RESTORE
     Gamepads             the first used is gameport 2, the second gameport 1
     Page Down            C128: show the 40- or the 80-column screen
+    Escape, number pad   C128: the same keys
+    F9 / F10 / F11       C128: TAB, HELP, and CAPS LOCK on or off
+    Right Alt            C128: ALT
+    Pause / Insert       C128: NO SCROLL and LINE FEED
     Machine menu         switch between the C64 models and the C128 live";
 
     fn firmware_help() -> String {
@@ -386,7 +391,7 @@ impl MachineApp for C64 {
             autoload_basic_tape(
                 &mut session,
                 DEFAULT_TAPE_AUTOLOAD_SLOT,
-                DEFAULT_TAPE_AUTOLOAD_BOOT_FRAMES,
+                self.tape_boot_frames(),
                 DEFAULT_TAPE_AUTOLOAD_WAIT_FRAMES,
             )
             .map_err(|err| format!("tape autoload failed: {err}"))?;
@@ -664,6 +669,15 @@ impl C64 {
         }
 
         Ok(machine)
+    }
+
+    /// How long `--autoload-tape` waits for the machine to start.
+    pub(crate) fn tape_boot_frames(&self) -> u32 {
+        if self.model.is_c128() {
+            C128_TAPE_AUTOLOAD_BOOT_FRAMES
+        } else {
+            DEFAULT_TAPE_AUTOLOAD_BOOT_FRAMES
+        }
     }
 
     /// Insert the `--tape` and `--disk` images into their slots.

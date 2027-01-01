@@ -1,5 +1,5 @@
 //! C64-family MCP tools: `save_disk`, `save_disk9` and `set_port_drive` for
-//! the disk drives, `save_tape` for the C64's datasette, and `set_screen` for
+//! the disk drives, `save_tape` for the datasette, and `set_screen` for
 //! the C128's 40- and 80-column screens. A tool for hardware the running
 //! machine lacks says so rather than doing nothing.
 //!
@@ -13,23 +13,13 @@
 //! Each serialises its result as JSON text, like the shell's generic
 //! `ScriptStepTool`.
 
-use emu198x_runtime_commodore_c64::{
-    AsC64Runtime, C64Runtime, C64RuntimeKind, C64SessionQueryProvider, DriveKind,
-};
+use emu198x_runtime_commodore_c64::{C64RuntimeKind, C64SessionQueryProvider, DriveKind};
 use emu198x_shell::HeadlessSession;
 use emu198x_shell::mcp::{Tool, ToolError, ToolRegistry, ToolResponse};
 use serde_json::{Value, json};
 
 /// The C64-family MCP session type — the context all its tools run against.
 pub type C64Session = HeadlessSession<C64RuntimeKind, C64SessionQueryProvider>;
-
-/// The running C64, or the error a C64-only tool gives on a C128.
-fn c64<'a>(session: &'a C64Session, tool: &str) -> Result<&'a C64Runtime, ToolError> {
-    session
-        .machine()
-        .as_c64()
-        .ok_or_else(|| ToolError::Execution(format!("{tool}: the C128 has no such hardware yet")))
-}
 
 /// The IEC device numbers the C64 serial bus carries.
 const IEC_DEVICES: [u8; 4] = [8, 9, 10, 11];
@@ -224,7 +214,8 @@ impl Tool<C64Session> for SaveTapeTool {
 
     fn call(&self, arguments: Value, session: &mut C64Session) -> Result<ToolResponse, ToolError> {
         let path = required_str(&arguments, "path")?;
-        let bytes = c64(session, "save_tape")?
+        let bytes = session
+            .machine()
             .flush_tape_image()
             .map_err(|message| ToolError::Execution(format!("save_tape: {message}")))?
             .ok_or_else(|| {
@@ -546,14 +537,14 @@ mod tests {
     }
 
     #[test]
-    fn the_c64_only_tools_explain_themselves_on_a_c128() {
+    fn a_c128_has_no_tape_to_save_until_a_blank_one_is_in() {
         let runtime = C64RuntimeKind::blank(C128Model::C128Pal.into());
         let mut session =
             HeadlessSession::new_with_query_provider(runtime, 1, C64SessionQueryProvider);
         let err = SaveTapeTool
             .call(json!({"path": "unused.tap"}), &mut session)
-            .expect_err("no datasette");
-        assert!(format!("{err:?}").contains("C128"), "{err:?}");
+            .expect_err("no tape");
+        assert!(format!("{err:?}").contains("no writable tape"), "{err:?}");
     }
 
     #[test]

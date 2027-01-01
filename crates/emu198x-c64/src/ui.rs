@@ -25,8 +25,11 @@
 //!   Models whose DOS ROM was not loaded show disabled.
 //! - **Cartridges**, and the ROM in a C128's internal socket: plugging one in or
 //!   taking it out restarts the machine, which is when it looks for one.
-//! - **Tape**: F9/F10 transport + F11 turbo come free from the harness, gated on
-//!   the `tape-1` slot; [`tape_playing`](UiSystem::tape_playing) drives turbo.
+//! - **Tape**: the transport and turbo shortcuts come free from the harness,
+//!   gated on the `tape-1` slot; [`tape_playing`](UiSystem::tape_playing) drives
+//!   turbo.
+//! - **The C128's own keys**: [`map_c128_keys`], and F11 for CAPS LOCK, which
+//!   locks as the real one does.
 //!
 //! Compiled only with the `ui` Cargo feature; the shared launcher opens the
 //! window when no automation flag is given, with the runtime `app.rs` built.
@@ -35,7 +38,7 @@ use std::borrow::Cow;
 use std::path::Path;
 use std::time::Duration;
 
-use emu198x_runtime_commodore_c64::{AsC64Runtime, C64RuntimeKind, C64Variant, DriveKind};
+use emu198x_runtime_commodore_c64::{C64RuntimeKind, C64Variant, DriveKind};
 use emu198x_shell::launch::{LaunchError, MachineApp};
 use emu198x_shell::{FirmwareOverrides, MachineCore, MachineError, ResetKind, build_variant};
 use emu198x_ui::launch::UiApp;
@@ -171,6 +174,38 @@ fn map_c64_keys(code: KeyCode) -> Option<&'static [&'static str]> {
     })
 }
 
+/// The keys only a C128 has, which come before [`map_c64_keys`] while one is
+/// running. The right Alt key is ALT, and the left one stays the Commodore key.
+///
+/// The host's Tab key is RUN/STOP, as on the C64, so F9 is TAB. The host's arrow
+/// keys stay on the cursor keys the C64 shares, which work in C64 mode too: the
+/// grey ones are for scripts.
+fn map_c128_keys(code: KeyCode) -> Option<&'static [&'static str]> {
+    Some(match code {
+        KeyCode::Escape => &["escape"],
+        KeyCode::F9 => &["tab"],
+        KeyCode::F10 => &["help"],
+        KeyCode::AltRight => &["alt"],
+        KeyCode::Insert => &["linefeed"],
+        KeyCode::Pause | KeyCode::ScrollLock => &["noscroll"],
+        KeyCode::Numpad0 => &["keypad0"],
+        KeyCode::Numpad1 => &["keypad1"],
+        KeyCode::Numpad2 => &["keypad2"],
+        KeyCode::Numpad3 => &["keypad3"],
+        KeyCode::Numpad4 => &["keypad4"],
+        KeyCode::Numpad5 => &["keypad5"],
+        KeyCode::Numpad6 => &["keypad6"],
+        KeyCode::Numpad7 => &["keypad7"],
+        KeyCode::Numpad8 => &["keypad8"],
+        KeyCode::Numpad9 => &["keypad9"],
+        KeyCode::NumpadAdd => &["keypadplus"],
+        KeyCode::NumpadSubtract => &["keypadminus"],
+        KeyCode::NumpadDecimal => &["keypadperiod"],
+        KeyCode::NumpadEnter => &["keypadenter"],
+        _ => return None,
+    })
+}
+
 /// The arrow keys + Space the keyboard-joystick mode steals from the keyboard
 /// path and routes through the gameport-2 button map. Lifted from the bespoke
 /// `map_c64_joystick_key`.
@@ -256,6 +291,11 @@ impl UiSystem for C64System {
         if self.keyboard_joystick && map_c64_joystick_key(code).is_some() {
             return None;
         }
+        if self.model.is_c128()
+            && let Some(keys) = map_c128_keys(code)
+        {
+            return Some(keys);
+        }
         map_c64_keys(code)
     }
 
@@ -305,6 +345,17 @@ impl UiSystem for C64System {
             }
             return true;
         }
+        // macOS sends no Caps Lock event, so F11 does the same.
+        if matches!(code, KeyCode::CapsLock | KeyCode::F11)
+            && let Some(c128) = runtime.as_c128_mut()
+        {
+            if pressed {
+                let down = !c128.machine().caps_lock();
+                c128.machine_mut().set_caps_lock(down);
+                eprintln!("CAPS LOCK: {}", if down { "down" } else { "up" });
+            }
+            return true;
+        }
         if code == KeyCode::PageUp {
             if pressed {
                 self.keyboard_joystick = !self.keyboard_joystick;
@@ -327,19 +378,16 @@ impl UiSystem for C64System {
     }
 
     fn tape_playing(&self, runtime: &Self::Runtime) -> bool {
-        runtime
-            .as_c64()
-            .is_some_and(|c64| c64.machine().tape_is_playing())
+        runtime.tape_is_playing()
     }
 
     fn tape_export_filter(&self) -> Option<(&'static str, &'static str)> {
-        Some(("C64 tape recording", "tap"))
+        Some(("Commodore tape recording", "tap"))
     }
 
     fn export_tape(&self, runtime: &Self::Runtime) -> Result<Vec<u8>, String> {
         runtime
-            .as_c64()
-            .map_or(Ok(None), |c64| c64.flush_tape_image())?
+            .flush_tape_image()?
             // A TAP file with nothing after its 20-byte header holds no recording.
             .filter(|tap| tap.len() > 20)
             .ok_or_else(|| "There is no tape recording to export. Insert a blank tape, press Play for RECORD and PLAY, and wait for SAVE to finish.".to_owned())
@@ -537,6 +585,7 @@ impl UiApp for C64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use emu198x_runtime_commodore_c64::AsC64Runtime;
     use emu198x_runtime_commodore_c64::{C128Model, Model, UserPortJoysticks};
 
     #[test]
@@ -755,6 +804,64 @@ mod tests {
         ));
         assert!(!system.tape_playing(&runtime));
         assert_eq!(map_c64_keys(KeyCode::End), Some(&["40/80"][..]));
+    }
+
+    #[test]
+    fn a_c128_has_its_own_keys_and_a_caps_lock_that_locks() {
+        let mut system = C64System {
+            model: C128Model::C128Pal.into(),
+            ..blank_system()
+        };
+        let mut c128 = C64RuntimeKind::blank(C128Model::C128Pal.into());
+        for (code, name) in [
+            (KeyCode::Escape, "escape"),
+            (KeyCode::Numpad7, "keypad7"),
+            (KeyCode::NumpadEnter, "keypadenter"),
+            (KeyCode::AltLeft, "commodore"),
+            (KeyCode::AltRight, "alt"),
+            (KeyCode::Tab, "runstop"),
+            (KeyCode::KeyA, "a"),
+        ] {
+            assert_eq!(system.map_keys(code), Some(&[name][..]), "{code:?}");
+        }
+        let locked = |runtime: &C64RuntimeKind| {
+            let c128 = runtime.as_c128().expect("a C128");
+            c128.machine().caps_lock()
+        };
+        for down in [true, false] {
+            assert!(system.handle_key(&mut c128, KeyCode::F11, true));
+            assert!(system.handle_key(&mut c128, KeyCode::F11, false));
+            assert_eq!(locked(&c128), down);
+        }
+
+        let mut system = blank_system();
+        let mut c64 = C64RuntimeKind::blank(Model::C64PalBreadbin.into());
+        assert_eq!(system.map_keys(KeyCode::Escape), None);
+        assert_eq!(system.map_keys(KeyCode::NumpadEnter), Some(&["return"][..]));
+        assert!(!system.handle_key(&mut c64, KeyCode::F11, true));
+    }
+
+    #[test]
+    fn a_blank_tape_goes_in_either_machine_and_exports_once_recorded() {
+        for model in [
+            C64Variant::from(Model::C64PalBreadbin),
+            C128Model::C128Pal.into(),
+        ] {
+            let system = C64System {
+                model,
+                ..blank_system()
+            };
+            let mut runtime = C64RuntimeKind::blank(model);
+            let blank = system.blank_media("tape-1").expect("a blank tape");
+            let mut media = emu198x_shell::MediaSet::new();
+            media.push(
+                emu198x_shell::MediaImage::new("tape-1", emu198x_shell::MediaKind::Tape, &blank)
+                    .writable(true),
+            );
+            runtime.load_media(&media).expect("insert");
+            let reason = system.export_tape(&runtime).expect_err("nothing recorded");
+            assert!(reason.contains("no tape recording"), "{reason}");
+        }
     }
 
     /// Command+Shift+R is still down as the machine resets.
