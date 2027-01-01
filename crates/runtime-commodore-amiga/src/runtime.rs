@@ -341,6 +341,11 @@ impl<M: AmigaMachine> AmigaRuntime<M> {
         self.audio_filter.history()
     }
 
+    /// What an A1000's own filter holds, and `None` on another model.
+    pub(crate) fn a1000_filter_history(&self) -> Option<crate::audio_filter::A1000FilterHistory> {
+        self.audio_filter.a1000_history()
+    }
+
     pub(crate) fn restore_audio_signal(
         &mut self,
         resampler: BandLimitedStereo,

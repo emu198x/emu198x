@@ -103,6 +103,11 @@ use motorola_68000::interrupt_sample::InterruptLevelHistory;
 // Version 86 appends Denise's BPLCON writes still on their way to the shifters.
 // Older saves restore with none in flight.
 const SNAPSHOT_VERSION: u32 = 86;
+// Version 87 appends the history of the A1000's fixed audio filter. Only an
+// A1000 writes it; every other model still writes version 86. Older A1000 saves
+// start the new poles at the filter's last output.
+/// The version that first appended the A1000's audio filter.
+const A1000_FILTER_TAIL: u32 = 87;
 /// The version that first appended the A1200 CPU's last chip-bus cycle.
 const CHIP_BUS_TAIL: u32 = 85;
 /// The version that first appended the clocks the CPU owes.
@@ -285,9 +290,14 @@ fn encode_as<M: AmigaMachine>(
     for unit in 0..MAX_DRIVES {
         (floppy_bytes[unit], floppy_writable[unit]) = runtime.floppy_media(unit);
     }
+    let a1000_filter = runtime.a1000_filter_history();
     let envelope = SnapshotEnvelopeV68::<M> {
         version: if !before_v81 {
-            SNAPSHOT_VERSION
+            if a1000_filter.is_some() {
+                A1000_FILTER_TAIL
+            } else {
+                SNAPSHOT_VERSION
+            }
         } else if joysticks != ExtraJoysticks::default() {
             JOYSTICK_TAIL
         } else if ide.is_some() {
@@ -335,7 +345,7 @@ fn encode_as<M: AmigaMachine>(
             if before_v81 {
                 return Ok(bytes);
             }
-            return postcard::to_extend(
+            let bytes = postcard::to_extend(
                 &(
                     runtime.machine().pot_charge(),
                     runtime.machine().serial_port(),
@@ -344,7 +354,11 @@ fn encode_as<M: AmigaMachine>(
                     M::snapshot_denise_shifter_stages(&envelope.machine),
                 ),
                 bytes,
-            );
+            )?;
+            return match a1000_filter {
+                Some(history) => postcard::to_extend(&history, bytes),
+                None => Ok(bytes),
+            };
         }
         match ide {
             Some(ide) => postcard::to_extend(&ide, bytes),
@@ -400,10 +414,10 @@ pub(crate) fn decode<M: AmigaMachine>(
             reason: reason.to_string(),
         }
     })?;
-    if !(66..=SNAPSHOT_VERSION).contains(&version) {
+    if !(66..=A1000_FILTER_TAIL).contains(&version) {
         return Err(MachineError::InvalidSnapshot {
             reason: format!(
-                "unsupported snapshot version {version}; expected 66 to {SNAPSHOT_VERSION}"
+                "unsupported snapshot version {version}; expected 66 to {A1000_FILTER_TAIL}"
             ),
         });
     }
@@ -422,8 +436,10 @@ pub(crate) fn decode<M: AmigaMachine>(
     let mut cpu_clocks_owed = 0;
     let mut last_cpu_chip_bus_cck = None;
     let mut denise_stages = DeniseShifterStages::default();
+    let mut a1000_filter = None;
     let read = || match version {
-        SNAPSHOT_VERSION
+        A1000_FILTER_TAIL
+        | SNAPSHOT_VERSION
         | CHIP_BUS_TAIL
         | CLOCKS_OWED_TAIL
         | SERIAL_PORT_TAIL
@@ -447,8 +463,8 @@ pub(crate) fn decode<M: AmigaMachine>(
                 (u32, u8),
             )>(bytes)?;
             let trailing = match version {
-                SNAPSHOT_VERSION | CHIP_BUS_TAIL | CLOCKS_OWED_TAIL | SERIAL_PORT_TAIL
-                | POT_CHARGE_TAIL | LEAN_BODY | JOYSTICK_TAIL => {
+                A1000_FILTER_TAIL | SNAPSHOT_VERSION | CHIP_BUS_TAIL | CLOCKS_OWED_TAIL
+                | SERIAL_PORT_TAIL | POT_CHARGE_TAIL | LEAN_BODY | JOYSTICK_TAIL => {
                     let ((state, extra), trailing) =
                         postcard::take_from_bytes::<(Option<GayleIdeState>, ExtraJoysticks)>(rest)?;
                     ide = state;
@@ -468,6 +484,11 @@ pub(crate) fn decode<M: AmigaMachine>(
                     }
                     if version >= SNAPSHOT_VERSION {
                         (denise_stages, trailing) = postcard::take_from_bytes(trailing)?;
+                    }
+                    if version >= A1000_FILTER_TAIL {
+                        let (history, rest) = postcard::take_from_bytes(trailing)?;
+                        a1000_filter = Some(history);
+                        trailing = rest;
                     }
                     trailing
                 }
@@ -743,6 +764,7 @@ pub(crate) fn decode<M: AmigaMachine>(
     let audio_filter = crate::audio_filter::AmigaAudioFilter::from_history(
         envelope.config.model(),
         envelope.audio_filter_history,
+        a1000_filter,
     )
     .ok_or_else(|| MachineError::InvalidSnapshot {
         reason: "invalid audio filter history".into(),
@@ -1876,6 +1898,40 @@ mod tests {
             source.filter_audio_for_test(0.25, -0.125, true),
             "restore must preserve the next audible output"
         );
+    }
+
+    #[test]
+    fn an_a1000_save_carries_its_own_filter() {
+        let new = || {
+            crate::AmigaA1000PalRuntime::blank_with_config(Model::A1000OcsPal.config())
+                .expect("matching fixed owner")
+        };
+        let mut source = new();
+        for _ in 0..64 {
+            let _ = source.filter_audio_for_test(0.75, -0.5, false);
+        }
+        let encoded = encode(&source).expect("save");
+        assert_eq!(encoded[0], A1000_FILTER_TAIL as u8);
+        let mut target = new();
+        decode(&mut target, &encoded).expect("restore");
+        let next = source.filter_audio_for_test(0.25, -0.125, false);
+        assert_eq!(target.filter_audio_for_test(0.25, -0.125, false), next);
+
+        // The same save as version 86 wrote it, without the 64 bytes at its end.
+        // The new poles start at the filter's last output, not at silence.
+        let mut old = encoded[..encoded.len() - 64].to_vec();
+        old[0] = SNAPSHOT_VERSION as u8;
+        decode(&mut target, &old).expect("restore an older save");
+        let settled = target.a1000_filter_history().expect("an A1000")[0][0];
+        assert_eq!(settled, target.audio_filter_history().led_left[2]);
+        assert!(settled > 0.0);
+
+        // No other model has the filter.
+        old[0] = A1000_FILTER_TAIL as u8;
+        assert!(decode(&mut target, &old).is_err(), "cut short");
+        let a500 = crate::AmigaA500Rev5PalRuntime::blank_with_config(Model::A500OcsPal.config())
+            .expect("matching fixed owner");
+        assert_eq!(encode(&a500).expect("save")[0], SNAPSHOT_VERSION as u8);
     }
 
     #[test]

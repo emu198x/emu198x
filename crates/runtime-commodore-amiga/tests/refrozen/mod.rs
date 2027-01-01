@@ -29,6 +29,8 @@
 //!   chip-bus word alone. Approved 2026-12-17; see its README.
 //! - `a1200-slot-gap/`: an A1200's processor uses at most one chip-bus slot in
 //!   two. Approved 2027-01-01; see `decisions/amiga-chip-bus-register-wait.md`.
+//! - `a1000-audio-filter/`: an A1000's sound goes through its own fixed filter.
+//!   Approved 2027-01-01; see its README.
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -96,7 +98,7 @@ struct Layer {
 }
 
 /// Oldest first. A new correction appends its layer.
-const LAYERS: [Layer; 6] = [
+const LAYERS: [Layer; 7] = [
     Layer {
         directory: "long-fields",
         shape: assert_long_field_shape,
@@ -120,6 +122,10 @@ const LAYERS: [Layer; 6] = [
     Layer {
         directory: "a1200-slot-gap",
         shape: assert_guest_progress_shape,
+    },
+    Layer {
+        directory: "a1000-audio-filter",
+        shape: assert_a1000_sound_shape,
     },
 ];
 
@@ -375,6 +381,25 @@ pub fn assert_final_save_shape(suite: &str, key: &str, previous: &[u8], current:
     assert!(
         previous_final != current_final,
         "{suite}/{key}: only the final save differs"
+    );
+}
+
+/// The only differences the A1000's own audio filter may make to a
+/// continuation: the values of its audio samples, and the filter history in the
+/// final save. Every picture, clock and packet header stays, and so does the
+/// number of samples.
+pub fn assert_a1000_sound_shape(suite: &str, key: &str, previous: &[u8], current: &[u8]) {
+    assert!(key.contains("-a1000-"), "{suite}/{key}: an A1000 only");
+    let silent = |output: &[u8]| {
+        let (mut fields, _) = decode(output);
+        for packet in fields.iter_mut().flat_map(|field| &mut field.2) {
+            packet.3.fill(0);
+        }
+        fields
+    };
+    assert!(
+        silent(previous) == silent(current),
+        "{suite}/{key}: only the sound differs"
     );
 }
 
