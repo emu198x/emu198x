@@ -2732,8 +2732,11 @@ impl Cpu68000 {
                 } else {
                     // Memory → register
                     if self.movem_mask == 0 {
-                        // All done — extra read at final address (68000 quirk)
-                        self.micro_ops.push(MicroOp::ReadWord);
+                        // All done. The 68000 and 68010 read one word more, at
+                        // the final address, and drop it.
+                        if self.mc68000_timing() {
+                            self.micro_ops.push(MicroOp::ReadWord);
+                        }
                         if self.movem_an_reg != 0xFF {
                             self.regs.set_a(self.movem_an_reg as usize, self.addr);
                         }

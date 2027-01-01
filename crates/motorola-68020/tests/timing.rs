@@ -367,3 +367,27 @@ fn golden_clock_counts() {
     assert_eq!(asl1.ticks, 8, "ASL.L #1,D0");
     assert_eq!(asl8.ticks, 8, "ASL.L #8,D0");
 }
+
+/// Each word `MOVEM` loads is one read. The 68000 reads one word more and drops
+/// it; the MC68020 User's Manual's timing tables have no such read.
+#[test]
+fn movem_from_memory_reads_only_its_registers() {
+    let seed = |cpu: &mut Cpu68020, mem: &mut Mem| {
+        cpu.regs.a[0] = 0x2000;
+        mem.write_long(0x2000, 0x1234_5678);
+    };
+    // MOVEM.W (A0),D0-D1 and MOVEM.W (A0)+,D0-D1
+    for opcode in [0x4C90, 0x4C98] {
+        let on_020 = run(&[opcode, 0x0003], Knobs::m68020(), seed);
+        assert_eq!(on_020.data_cycles, 2, "{opcode:04X}");
+        let on_000 = run(
+            &[opcode, 0x0003],
+            Knobs {
+                um_ea_calc: false,
+                ..Knobs::m68020()
+            },
+            seed,
+        );
+        assert_eq!(on_000.data_cycles, 3, "{opcode:04X} on a 68000");
+    }
+}
