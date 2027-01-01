@@ -15,11 +15,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use emu198x_runtime_commodore_c64::{
-    AsC64Runtime, C64RuntimeKind, C64SessionQueryProvider, C64Variant,
-    C128_TAPE_AUTOLOAD_BOOT_FRAMES, DEFAULT_DISK_AUTOLOAD_SLOT, DEFAULT_DISK_AUTOLOAD_WAIT_FRAMES,
-    DEFAULT_TAPE_AUTOLOAD_BOOT_FRAMES, DEFAULT_TAPE_AUTOLOAD_SLOT,
-    DEFAULT_TAPE_AUTOLOAD_WAIT_FRAMES, Model, UserPortJoysticks, autoload_basic_disk,
-    autoload_basic_disk_and_run, autoload_basic_tape, file_loader::load_host_file,
+    AsC64Runtime, C64FamilyMachine, C64FamilyRuntime, C64RuntimeKind, C64SessionQueryProvider,
+    C64Variant, C128_TAPE_AUTOLOAD_BOOT_FRAMES, DEFAULT_DISK_AUTOLOAD_SLOT,
+    DEFAULT_DISK_AUTOLOAD_WAIT_FRAMES, DEFAULT_TAPE_AUTOLOAD_BOOT_FRAMES,
+    DEFAULT_TAPE_AUTOLOAD_SLOT, DEFAULT_TAPE_AUTOLOAD_WAIT_FRAMES, Model, UserPortJoysticks,
+    autoload_basic_disk, autoload_basic_disk_and_run, autoload_basic_tape,
+    file_loader::load_host_file,
 };
 use emu198x_shell::launch::{Args, CommonCli, LaunchError, MachineApp};
 use emu198x_shell::mcp::ToolRegistry;
@@ -196,7 +197,8 @@ impl MachineApp for C64 {
                          basiclo-318018-04.bin, basichi-318019-04.bin,
                          chargen-390059-01.bin) there, from a c128/ inside it,
                          or from a commodore-c128/ next to it, and the same
-                         drives' DOS ROMs as a C64. With the C64's own BASIC
+                         drives' DOS ROMs as a C64. Its drive-8 is a 1571, or a
+                         1541 without the 1571's ROM. With the C64's own BASIC
                          and KERNAL it has C64 mode too
     --kernal PATH        override KERNAL ROM path
     --basic PATH         override BASIC ROM path (C64 only)
@@ -227,7 +229,8 @@ impl MachineApp for C64 {
     --turbo-tape         in the window, run without waiting while a tape plays;
                          Cmd/Ctrl+Shift+F turns it off. Headless always does
     --georam KB          attach a GeoRAM RAM expansion (512, 1024, or 2048 KiB)
-    --reu KB             attach a 17xx REU RAM expansion (128, 256, or 512 KiB)
+    --reu KB             attach a 17xx REU RAM expansion (128, 256, or 512 KiB).
+                         C128 BASIC uses it with STASH, FETCH and SWAP
     --supercpu PATH      fit a CMD SuperCPU, booting from the CMD ROM at PATH
     --superram MB        SuperRAM on the SuperCPU (0, 1, 4, 8 or 16) [default: 0]
     --mouse-1351 PORT    plug a 1351 proportional mouse into control port 1 or 2
@@ -256,8 +259,8 @@ impl MachineApp for C64 {
     --trace-vic-colours  trace D020/D021 changes during autoload and the --frames
                          run (headless)
     --trace-drive-rom S E
-                         trace drive-8 ROM activity for the inclusive hex window
-                         S..E during autoload and the --frames run (headless)
+                         trace a 1541's ROM activity on drive-8 for the inclusive
+                         hex window S..E during autoload and the --frames run (headless)
     --trace-limit N      maximum traced events to retain [default: 512] (headless)";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
     Cmd/Ctrl+T           start / stop tape
@@ -492,10 +495,6 @@ impl C64 {
         Ok(())
     }
 
-    /// Boot the chosen model from the resolved firmware (or the snapshot
-    /// named by `--load-snapshot`) and fit the hardware the flags ask for:
-    /// on a C64, RAM expansions, the 1351 mouse, and the user-port network
-    /// devices; on a C128, the 40/80 key.
     fn import_startup_program(
         &self,
         session: &mut HeadlessSession<C64RuntimeKind, C64SessionQueryProvider>,
@@ -512,6 +511,20 @@ impl C64 {
             .map_err(Into::into)
     }
 
+    /// Plug in the RAM expansions the flags ask for, which fit either machine.
+    fn attach_expansion_ram<M: C64FamilyMachine>(&self, runtime: &mut C64FamilyRuntime<M>) {
+        if let Some(kb) = self.georam_kb {
+            runtime.set_georam(Some(kb));
+        }
+        if let Some(kb) = self.reu_kb {
+            runtime.set_reu(Some(kb));
+        }
+    }
+
+    /// Boot the chosen model from the resolved firmware (or the snapshot
+    /// named by `--load-snapshot`) and fit the hardware the flags ask for:
+    /// RAM expansions and the 1351 mouse; on a C64, the user-port devices; on
+    /// a C128, the 40/80 key.
     pub(crate) fn boot_runtime(&self) -> Result<C64RuntimeKind, LaunchError> {
         if self.eighty_column && !self.model.is_c128() {
             return Err(LaunchError::Run(
@@ -601,9 +614,14 @@ impl C64 {
             start_in_c64_mode(&mut machine).map_err(|err| format!("boot failed: {err}"))?;
         }
 
-        let wants_c64_hardware = self.georam_kb.is_some()
-            || self.reu_kb.is_some()
-            || self.supercpu_rom.is_some()
+        // Attach expansions only when requested, so a snapshot that restored its
+        // own expansion RAM is left intact when the flag is absent.
+        match &mut machine {
+            C64RuntimeKind::C64(rt) => self.attach_expansion_ram(rt),
+            C64RuntimeKind::C128(rt) => self.attach_expansion_ram(rt),
+        }
+
+        let wants_c64_hardware = self.supercpu_rom.is_some()
             || self.user_port_joysticks.is_some()
             || self.esp_at_tcp
             || self.ultimate_net;
@@ -613,22 +631,14 @@ impl C64 {
         let Some(c64) = machine.as_c64_mut() else {
             if wants_c64_hardware {
                 return Err(LaunchError::Run(
-                    "--georam, --reu, --supercpu, --user-port-joysticks, \
-                     --esp-at-tcp and --ultimate-net fit C64 hardware the C128 does not model yet"
+                    "--supercpu, --user-port-joysticks, --esp-at-tcp and --ultimate-net \
+                     fit C64 hardware the C128 does not model yet"
                         .to_owned(),
                 ));
             }
             return Ok(machine);
         };
 
-        // Attach expansions only when requested, so a snapshot that restored its
-        // own expansion RAM is left intact when the flag is absent.
-        if let Some(kb) = self.georam_kb {
-            c64.set_georam(Some(kb));
-        }
-        if let Some(kb) = self.reu_kb {
-            c64.set_reu(Some(kb));
-        }
         if self.superram_mb.is_some() && self.supercpu_rom.is_none() {
             return Err(LaunchError::Usage(
                 "--superram needs a SuperCPU fitted with --supercpu".to_owned(),
@@ -1253,10 +1263,22 @@ mod tests {
     }
 
     #[test]
-    fn c64_hardware_flags_are_refused_on_a_c128() {
+    fn a_ram_expansion_plugs_into_either_machine() {
+        let (app, _, _) = parsed(&["--georam", "512", "--reu", "256"]);
+        let mut c64 = C64RuntimeKind::blank(Model::C64PalBreadbin.into());
+        let c64 = c64.as_c64_mut().expect("a C64");
+        app.attach_expansion_ram(c64);
+        assert_eq!((c64.georam_kb(), c64.reu_kb()), (Some(512), Some(256)));
+        let mut c128 = C64RuntimeKind::blank(C128Model::C128Pal.into());
+        let c128 = c128.as_c128_mut().expect("a C128");
+        app.attach_expansion_ram(c128);
+        assert_eq!((c128.georam_kb(), c128.reu_kb()), (Some(512), Some(256)));
+    }
+
+    #[test]
+    fn a_c128_has_its_own_kernal_and_no_basic_option() {
         let mut app = C64 {
             model: C128Model::C128Pal.into(),
-            reu_kb: Some(512),
             ..C64::default()
         };
         assert!(app.firmware_overrides().by_id.is_empty());
