@@ -145,7 +145,7 @@ impl TwoPole {
         let cutoff = (1.0 / (2.0 * PI * rc)).min(sample_rate / 2.0 - 1e-4);
         let q = rc / (c2 * (r1 + r2));
 
-        let a = 1.0 / ((2.0 * PI * cutoff) / sample_rate).tan();
+        let a = 1.0 / (PI * cutoff / sample_rate).tan();
         let b = 1.0 / q;
         let a1 = 1.0 / (1.0 + b * a + a * a);
         Self {
@@ -392,6 +392,24 @@ mod tests {
             "engaging the LED filter must cut more high-frequency energy; \
              on={with_led} off={without_led}"
         );
+    }
+
+    #[test]
+    fn the_led_filter_follows_its_circuit() {
+        // 10 kΩ, 10 kΩ, 6.8 nF and 3.9 nF cut at 3.09 kHz with a Q of 0.66.
+        let (cutoff, q) = (3_090.5_f64, 0.6602_f64);
+        for model in [Model::A500OcsPal, Model::A1200AgaPal] {
+            for freq in [1e3, 2e3, 3e3, 4e3, 6e3] {
+                let mut dark = AmigaAudioFilter::for_model(model);
+                let mut lit = AmigaAudioFilter::for_model(model);
+                let gain = f64::from(steady_state_gain(&mut lit, freq, true))
+                    / f64::from(steady_state_gain(&mut dark, freq, false));
+                let x = freq / cutoff;
+                let circuit = 1.0 / (1.0 - x * x).hypot(x / q);
+                let error = 20.0 * (gain / circuit).log10();
+                assert!(error.abs() < 0.7, "{model:?} at {freq} Hz: {error} dB");
+            }
+        }
     }
 
     #[test]
