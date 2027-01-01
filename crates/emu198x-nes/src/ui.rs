@@ -23,7 +23,7 @@ use emu198x_ui::{
     ButtonInputMap, ButtonTarget, HostControl, KeyCode, PlayerInputMap, UiSystem, VariantInfo,
 };
 
-use crate::app::{BatterySave, DEFAULT_CARTRIDGE_SLOT, Nes, model_for};
+use crate::app::{BatterySave, DEFAULT_CARTRIDGE_SLOT, MatSide, Nes, model_for};
 
 const DEFAULT_SCALE: u32 = 3;
 const INPUT_SLICES_PER_FRAME: u32 = 4;
@@ -98,6 +98,7 @@ pub struct NesSystem {
     next_disk_side: usize,
     input_devices: InputDevices,
     paddle_port: Option<ControllerPort>,
+    power_pad: Option<MatSide>,
 }
 
 impl UiApp for Nes {
@@ -113,6 +114,7 @@ impl UiApp for Nes {
             next_disk_side: 0,
             input_devices: self.input_devices,
             paddle_port: self.paddle_port,
+            power_pad: self.power_pad,
         }
     }
 }
@@ -176,7 +178,7 @@ impl UiSystem for NesSystem {
     }
 
     fn other_players(&self) -> &'static [PlayerInputMap<'static>] {
-        if self.paddle_port.is_some() {
+        if self.paddle_port.is_some() || self.power_pad.is_some() {
             return &[];
         }
         match self.input_devices {
@@ -189,6 +191,11 @@ impl UiSystem for NesSystem {
 
     fn map_key(&self, code: KeyCode) -> Option<HostControl> {
         map_nes_key(code)
+    }
+
+    /// With `--input power-pad`, the keys that stand in for the mat.
+    fn map_keys(&self, code: KeyCode) -> Option<&'static [&'static str]> {
+        map_power_pad_key(self.power_pad?, code)
     }
 
     fn variants(&self) -> Vec<VariantInfo> {
@@ -374,6 +381,28 @@ fn map_nes_key(code: KeyCode) -> Option<HostControl> {
     })
 }
 
+/// The Power Pad button under a key, by the number printed on side B. The keys
+/// are laid out as the mat is, and clear of the controller's.
+fn map_power_pad_key(side: MatSide, code: KeyCode) -> Option<&'static [&'static str]> {
+    const ROWS: [[KeyCode; 4]; 3] = [
+        [KeyCode::KeyR, KeyCode::KeyT, KeyCode::KeyY, KeyCode::KeyU],
+        [KeyCode::KeyF, KeyCode::KeyG, KeyCode::KeyH, KeyCode::KeyJ],
+        [KeyCode::KeyV, KeyCode::KeyB, KeyCode::KeyN, KeyCode::KeyM],
+    ];
+    const BUTTONS: [[&[&str]; 4]; 3] = [
+        [&["1"], &["2"], &["3"], &["4"]],
+        [&["5"], &["6"], &["7"], &["8"]],
+        [&["9"], &["10"], &["11"], &["12"]],
+    ];
+    ROWS.iter().zip(BUTTONS).find_map(|(keys, buttons)| {
+        let from_left = keys.iter().position(|key| *key == code)?;
+        Some(match side {
+            MatSide::A => buttons[3 - from_left],
+            MatSide::B => buttons[from_left],
+        })
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -405,6 +434,34 @@ mod tests {
         app.paddle_port = Some(ControllerPort::Two);
         assert_eq!(app.ui_system().aim_port(), Some(2));
         assert!(app.ui_system().other_players().is_empty());
+    }
+
+    #[test]
+    fn the_keyboard_is_a_power_pad_when_one_is_plugged_in() {
+        use KeyCode::*;
+        let keys = [
+            KeyR, KeyT, KeyY, KeyU, KeyF, KeyG, KeyH, KeyJ, KeyV, KeyB, KeyN, KeyM,
+        ];
+        let mut app = Nes::default();
+        assert!(keys.iter().all(|k| app.ui_system().map_keys(*k).is_none()));
+        for (side, numbers) in [
+            (MatSide::A, [4, 3, 2, 1, 8, 7, 6, 5, 12, 11, 10, 9]),
+            (MatSide::B, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]),
+        ] {
+            app.power_pad = Some(side);
+            let mut runtime = NesRuntime::blank(Model::NesNtsc);
+            let mut system = app.ui_system();
+            assert!(system.other_players().is_empty(), "port 2 is taken");
+            for (key, number) in keys.into_iter().zip(numbers) {
+                let name = number.to_string();
+                assert_eq!(system.map_keys(key), Some(&[name.as_str()][..]));
+                assert_eq!(map_nes_key(key), None, "a controller key");
+                assert!(!system.handle_key(&mut runtime, key, true), "a shortcut");
+            }
+            for key in [KeyX, KeyZ, Enter, ShiftRight, ArrowUp] {
+                assert_eq!(system.map_keys(key), None, "the controller's");
+            }
+        }
     }
 
     #[test]

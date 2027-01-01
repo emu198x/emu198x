@@ -98,6 +98,7 @@ can't load a save from a newer save version.
 | Memotech MTX | 9 | 5 to 8 |
 | SG-1000 | 7 | 6, and 5 for the NTSC models |
 | Sord M5 | 7 | 5 and 6 |
+| NES, Famicom Disk System and Dendy | 8 | 3 to 7 |
 | Commodore PET | 7 | none: saves from v0.78.0 and earlier no longer load |
 | Tatung Einstein | 9 | 7 and 8 |
 
@@ -206,6 +207,11 @@ cargo run --release -p emu198x-c64 -- --rom-dir ~/.emu198x/roms/commodore-c64 --
 
 # NES windowed
 cargo run --release -p emu198x-nes -- game.nes
+
+# NES with a Power Pad in port 2. R T Y U, F G H J and V B N M are its three rows
+# of four. Side B is up; for a game that asks for side A, use power-pad-a.
+# A script presses them as the buttons "1" to "12" on port 2.
+cargo run --release -p emu198x-nes -- --input power-pad game.nes
 
 # NES headless screenshot
 cargo run --release -p emu198x-nes --no-default-features -- --rom game.nes --frames 300 --screenshot nes.png
