@@ -359,6 +359,85 @@ mod tests {
         let _ = fs::remove_dir_all(temp);
     }
 
+    /// Ordinary and extended ADFs, packed with gzip, alone and in a zip.
+    /// `--disk-writable` is on, to show that the files stay as they were.
+    #[test]
+    fn a_disk_packed_with_gzip_opens_and_a_bad_one_says_why() {
+        use crate::mcp::tools::tests::gzip;
+        use std::io::Write as _;
+
+        let ordinary = vec![0u8; ADF_SIZE_DD];
+        let mut extended = b"UAE-1ADF\0\0\0\x01\0\0\0\x01\0\0\0\x04\0\0\0\x1F".to_vec();
+        extended.extend([0xA2, 0x45, 0x55, 0x54]);
+        let packed = gzip(&ordinary);
+        let mut zipped = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        zipped
+            .start_file("disk.adz", zip::write::SimpleFileOptions::default())
+            .expect("a zip entry");
+        zipped.write_all(&packed).expect("its bytes");
+        let zipped = zipped.finish().expect("a zip").into_inner();
+
+        let temp = std::env::temp_dir().join(format!("emu198x-amiga-{}-adz", std::process::id()));
+        fs::create_dir_all(&temp).expect("a temporary folder");
+        let kickstart = temp.join("kick13.rom");
+        fs::write(&kickstart, dummy_kickstart()).expect("a dummy ROM");
+        let run = |name: &str, bytes: &[u8]| {
+            let disk = temp.join(name);
+            fs::write(&disk, bytes).expect("a disk image");
+            let result = run_cli(
+                &Amiga {
+                    model: Model::A500OcsPal,
+                    kickstart: Some(kickstart.clone()),
+                    disk: Some(disk.clone()),
+                    disk_writable: true,
+                    print_queries: vec!["disk.inserted".to_owned()],
+                    ..Amiga::default()
+                },
+                &CommonCli {
+                    frames: 2,
+                    ..CommonCli::default()
+                },
+            );
+            assert_eq!(fs::read(&disk).expect("the image"), bytes, "{name}");
+            result
+        };
+        for (name, bytes) in [
+            ("disk.adz", &packed),
+            ("disk.ADF.GZ", &packed),
+            ("disk.zip", &zipped),
+            ("raw.adz", &gzip(&extended)),
+        ] {
+            let result = run(name, bytes).expect("the disk opens");
+            assert_eq!(result.query_values[0].value, Value::Bool(true), "{name}");
+        }
+
+        let mut wrong_checksum = packed.clone();
+        let checksum = packed.len() - 8;
+        wrong_checksum[checksum] ^= 1;
+        let mut corrupt = packed.clone();
+        corrupt[20..40].fill(0xFF);
+        for (what, bytes, why) in [
+            ("plain", ordinary, "not a gzip file"),
+            ("corrupt", corrupt, "damaged"),
+            (
+                "truncated",
+                packed[..packed.len() / 2].to_vec(),
+                "cut short",
+            ),
+            ("checksum", wrong_checksum, "checksum does not match"),
+            (
+                "oversized",
+                gzip(&vec![0; 32 * 1024 * 1024 + 1]),
+                "more than 32 MiB",
+            ),
+            ("not a disk", gzip(b"a letter"), "ADF"),
+        ] {
+            let error = run("bad.adz", &bytes).expect_err(what).to_string();
+            assert!(error.contains(why), "{what}: {error}");
+        }
+        let _ = fs::remove_dir_all(temp);
+    }
+
     #[test]
     fn run_can_capture_png_and_wav() {
         let temp_dir = std::env::temp_dir();
