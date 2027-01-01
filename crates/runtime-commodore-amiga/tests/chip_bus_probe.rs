@@ -22,7 +22,7 @@
 //!   `/RGAE` for `$C00000-$D7FFFF` and `$DC0000-$DFFFFF` on DBR exactly as
 //!   `/RE` is gated for chip RAM.
 
-use runtime_commodore_amiga::{AmigaLiveAccess, AmigaRuntimeKind, Model};
+use runtime_commodore_amiga::{AmigaA1200PalRuntime, AmigaLiveAccess, AmigaRuntimeKind, Model};
 
 const COPLIST: u32 = 0x0000_1000;
 const RESULT: u32 = 0x0000_0F00;
@@ -79,6 +79,7 @@ const MODES: [Mode; 12] = [
 ];
 
 const DMA_OFF: usize = 0;
+const LOWRES_4: usize = 5;
 const LOWRES_6: usize = 7;
 const HIRES_4: usize = 11;
 
@@ -317,4 +318,145 @@ fn a1200_cached_loop_register_reads_wait_for_dma() {
 #[test]
 fn a1200_ntsc_cached_loop_register_reads_wait_for_dma() {
     a1200_count_drops_with_dma(Model::A1200AgaNtsc);
+}
+
+/// Chip-bus cycles an A1200 program made between two writes of a marker.
+struct BusRun {
+    /// CCKs from one marker to the other.
+    ccks: u64,
+    /// CPU chip-bus cycles in that time.
+    cycles: u64,
+    /// The fewest CCKs from one of them to the next.
+    smallest_gap: u64,
+    /// The same, for pairs with the end of a line between them.
+    smallest_gap_across_lines: u64,
+}
+
+impl BusRun {
+    /// Megabytes a second on a PAL machine, if every cycle moves a long word.
+    fn megabytes_per_second(&self) -> f64 {
+        const PAL_CCK_MHZ: f64 = 3.546_895;
+        4.0 * PAL_CCK_MHZ * self.cycles as f64 / self.ccks as f64
+    }
+}
+
+/// Run `body` 4,000 times from the instruction cache on a fresh A1200, with A0
+/// and A1 pointing at chip RAM and one display mode on, and watch the CPU's
+/// chip-bus cycles.
+fn a1200_bus_run(mode: Mode, body: &[u16]) -> BusRun {
+    const MARKER: u32 = 0x0F00;
+    let mut code = Vec::new();
+    // Drop OVL, then clear INTENA and DMACON.
+    words(&mut code, &[0x13FC, 0x0003, 0x00BF, 0xE201]);
+    words(&mut code, &[0x13FC, 0x0002, 0x00BF, 0xE001]);
+    words(&mut code, &[0x4BF9, 0x00DF, 0xF000]);
+    words(&mut code, &[0x3B7C, 0x7FFF, 0x009A, 0x3B7C, 0x7FFF, 0x0096]);
+    for (index, word) in copper_list(mode).iter().enumerate() {
+        words(&mut code, &[0x33FC, *word]);
+        long(&mut code, COPLIST + 2 * index as u32);
+    }
+    words(&mut code, &[0x2B7C]);
+    long(&mut code, COPLIST);
+    words(&mut code, &[0x0080, 0x3B40, 0x0088]);
+    words(&mut code, &[0x3B7C, mode.dmacon, 0x0096]);
+    // moveq #9,d0; movec d0,cacr: clear and enable the instruction cache.
+    words(&mut code, &[0x7009, 0x4E7B, 0x0002]);
+    // lea $10000,a0; lea $11000,a1
+    words(&mut code, &[0x41F9, 0x0001, 0x0000, 0x43F9, 0x0001, 0x1000]);
+    // move.w #3999,d7; move.w #1,MARKER
+    words(&mut code, &[0x3E3C, 3999, 0x31FC, 1, MARKER as u16]);
+    words(&mut code, body);
+    // dbf d7,body; move.w #2,MARKER; bra.s *
+    words(&mut code, &[0x51CF, (-(2 * body.len() as i16 + 2)) as u16]);
+    words(&mut code, &[0x31FC, 2, MARKER as u16, 0x60FE]);
+
+    let mut rom = vec![0u8; 512 * 1024];
+    rom[0..4].copy_from_slice(&0x0000_8000u32.to_be_bytes());
+    rom[4..8].copy_from_slice(&0x00F8_0008u32.to_be_bytes());
+    rom[8..8 + code.len()].copy_from_slice(&code);
+    let mut runtime = AmigaA1200PalRuntime::new(Model::A1200AgaPal, rom).expect("A1200");
+
+    let mut started = None;
+    let mut run = BusRun {
+        ccks: 0,
+        cycles: 0,
+        smallest_gap: u64::MAX,
+        smallest_gap_across_lines: u64::MAX,
+    };
+    let mut last = None;
+    let mut last_hpos = 0;
+    for _ in 0..4_000_000u32 {
+        let machine = runtime.machine_mut();
+        machine.tick();
+        let now = machine.tick_count() / 2;
+        let cycle = machine.last_cpu_chip_bus_cck();
+        let marker = machine.read_word(MARKER);
+        let hpos = machine.agnus().hpos;
+        if let Some(start) = started {
+            if marker == 2 {
+                run.ccks = now - start;
+                return run;
+            }
+            if let (Some(this), Some(previous)) = (cycle, last)
+                && this != previous
+            {
+                run.cycles += 1;
+                let gap = this - previous;
+                run.smallest_gap = run.smallest_gap.min(gap);
+                if hpos < last_hpos {
+                    run.smallest_gap_across_lines = run.smallest_gap_across_lines.min(gap);
+                }
+            }
+        } else if marker == 1 {
+            started = Some(now);
+        }
+        if cycle != last {
+            last = cycle;
+            last_hpos = hpos;
+        }
+    }
+    panic!("{}: the loop did not finish", mode.name);
+}
+
+/// Eight MOVEM.L D0-D6,(A0): seven long writes with almost nothing between.
+const MOVEM_WRITE: [u16; 16] = [
+    0x48D0, 0x007F, 0x48D0, 0x007F, 0x48D0, 0x007F, 0x48D0, 0x007F, 0x48D0, 0x007F, 0x48D0, 0x007F,
+    0x48D0, 0x007F, 0x48D0, 0x007F,
+];
+/// Eight MOVE.L (A0),(A1): a read, then a write, and so on.
+const COPY: [u16; 8] = [0x2290; 8];
+
+/// Commodore's *1993 International Amiga Developers Conference Notes* (p. 200)
+/// say that with AAA, unlike "past systems", the CPU is "not limited to one out
+/// of every two slots". One long word in two PAL CCKs is 7.09 MB/s.
+const ONE_SLOT_IN_TWO: f64 = 7.09;
+
+fn assert_slots(run: &BusRun, label: &str, megabytes: std::ops::Range<f64>) {
+    let rate = run.megabytes_per_second();
+    eprintln!("{label}: {rate:.2} MB/s, smallest gap {}", run.smallest_gap);
+    assert_eq!(run.smallest_gap, 2, "{label}: CCKs between CPU cycles");
+    assert_eq!(
+        run.smallest_gap_across_lines, 2,
+        "{label}: CCKs between CPU cycles on either side of a line's end"
+    );
+    assert!(megabytes.contains(&rate), "{label}: {rate:.2} MB/s");
+}
+
+#[test]
+fn a1200_cpu_uses_at_most_one_chip_bus_slot_in_two() {
+    let limit = ONE_SLOT_IN_TWO + 0.01;
+    for (name, body) in [("writes", &MOVEM_WRITE[..]), ("copy", &COPY[..])] {
+        // Nothing else but refresh wants the bus, so the CPU gets its full
+        // share. Four lowres planes leave half the slots free, which is enough.
+        for mode in [MODES[DMA_OFF], MODES[LOWRES_4]] {
+            let run = a1200_bus_run(mode, body);
+            assert_slots(&run, &format!("{}, {name}", mode.name), 6.6..limit);
+        }
+        // Here the CPU waits for DMA as well, and takes the next free slot
+        // once its own gap has passed.
+        for (mode, range) in [(MODES[LOWRES_6], 4.5..6.0), (MODES[HIRES_4], 2.5..4.0)] {
+            let run = a1200_bus_run(mode, body);
+            assert_slots(&run, &format!("{}, {name}", mode.name), range);
+        }
+    }
 }

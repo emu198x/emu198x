@@ -44,6 +44,7 @@ use crate::board::{
     TICKS_PER_CCK,
 };
 use crate::c1_sync::{C1_ACCESS_CCK_PHASE, C1BusSync};
+use crate::chip_bus_spacing::ChipBusSpacing;
 use crate::cia::{Cia, CiaDecoder};
 use crate::clock::{CpuClock, CpuDomainPhase};
 use crate::copper::Copper;
@@ -555,6 +556,15 @@ pub trait AmigaDriver {
     /// device, if any, answers it.
     fn cpu_board_uses_chip_bus(&self, _addr24: u32) -> bool {
         false
+    }
+
+    /// The gap this board keeps between the processor's chip-bus cycles.
+    ///
+    /// `None` on a board where only DMA makes the processor wait. Only the
+    /// A1200's stock 68EC020 has one
+    /// (`decisions/amiga-chip-bus-register-wait.md`).
+    fn chip_bus_spacing_mut(&mut self) -> Option<&mut ChipBusSpacing> {
+        None
     }
 
     /// Whether a motherboard CPU cycle at `addr24` runs on the chip bus,
@@ -1105,7 +1115,13 @@ pub trait AmigaDriver {
             let edges_per_tick = (clock.numerator() / clock.denominator()).max(1);
             u64::from(cycle_count - 2).div_ceil(edges_per_tick) / 2 + 1
         };
-        refused_cells >= BLITTER_SLOWDOWN_REFUSED_CCKS
+        // A CCK the processor let pass to keep its own spacing was not refused
+        // by DMA.
+        let cck = self.tick_count() / TICKS_PER_CCK;
+        let open_cells = self
+            .chip_bus_spacing_mut()
+            .map_or(u64::MAX, |spacing| spacing.ccks_open(cck));
+        refused_cells.min(open_cells) >= BLITTER_SLOWDOWN_REFUSED_CCKS
     }
 
     /// Whether DMA holds this CCK's chip-bus cell, so that a processor
@@ -1379,6 +1395,16 @@ pub trait AmigaDriver {
         {
             self.cpu_base_mut().bus_status = BusStatus::Wait;
             return;
+        }
+        if is_chip_bus_access {
+            let cck = self.tick_count() / TICKS_PER_CCK;
+            if let Some(spacing) = self.chip_bus_spacing_mut() {
+                if spacing.blocks(cck) {
+                    self.cpu_base_mut().bus_status = BusStatus::Wait;
+                    return;
+                }
+                spacing.record(cck);
+            }
         }
 
         if let Some((remaining, sized_data)) = sized_phase {

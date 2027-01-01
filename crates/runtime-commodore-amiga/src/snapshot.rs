@@ -98,7 +98,11 @@ use motorola_68000::interrupt_sample::InterruptLevelHistory;
 // restore with the port idle.
 // Version 84 appends the clocks a 68020 still owes its instruction's minimum
 // time. Older saves restore owing none.
-const SNAPSHOT_VERSION: u32 = 84;
+// Version 85 appends the last CCK in which an A1200's CPU used the chip bus.
+// Older saves restore with none, so the CPU may use the next CCK.
+const SNAPSHOT_VERSION: u32 = 85;
+/// The version that first appended the clocks the CPU owes.
+const CLOCKS_OWED_TAIL: u32 = 84;
 /// The version that first appended the serial port.
 const SERIAL_PORT_TAIL: u32 = 83;
 /// The version that first appended the charge on the controller ports' lines.
@@ -332,6 +336,7 @@ fn encode_as<M: AmigaMachine>(
                     runtime.machine().pot_charge(),
                     runtime.machine().serial_port(),
                     runtime.machine().cpu_clocks_owed(),
+                    runtime.machine().last_cpu_chip_bus_cck(),
                 ),
                 bytes,
             );
@@ -410,8 +415,10 @@ pub(crate) fn decode<M: AmigaMachine>(
     let mut pot_charge = PotCharge::default();
     let mut serial_port = SerialPort::default();
     let mut cpu_clocks_owed = 0;
+    let mut last_cpu_chip_bus_cck = None;
     let read = || match version {
         SNAPSHOT_VERSION
+        | CLOCKS_OWED_TAIL
         | SERIAL_PORT_TAIL
         | POT_CHARGE_TAIL
         | LEAN_BODY
@@ -433,8 +440,8 @@ pub(crate) fn decode<M: AmigaMachine>(
                 (u32, u8),
             )>(bytes)?;
             let trailing = match version {
-                SNAPSHOT_VERSION | SERIAL_PORT_TAIL | POT_CHARGE_TAIL | LEAN_BODY
-                | JOYSTICK_TAIL => {
+                SNAPSHOT_VERSION | CLOCKS_OWED_TAIL | SERIAL_PORT_TAIL | POT_CHARGE_TAIL
+                | LEAN_BODY | JOYSTICK_TAIL => {
                     let ((state, extra), trailing) =
                         postcard::take_from_bytes::<(Option<GayleIdeState>, ExtraJoysticks)>(rest)?;
                     ide = state;
@@ -446,8 +453,11 @@ pub(crate) fn decode<M: AmigaMachine>(
                     if version >= SERIAL_PORT_TAIL {
                         (serial_port, trailing) = postcard::take_from_bytes(trailing)?;
                     }
-                    if version >= SNAPSHOT_VERSION {
+                    if version >= CLOCKS_OWED_TAIL {
                         (cpu_clocks_owed, trailing) = postcard::take_from_bytes(trailing)?;
+                    }
+                    if version >= SNAPSHOT_VERSION {
+                        (last_cpu_chip_bus_cck, trailing) = postcard::take_from_bytes(trailing)?;
                     }
                     trailing
                 }
@@ -684,6 +694,9 @@ pub(crate) fn decode<M: AmigaMachine>(
     candidate_machine.restore_pot_charge(pot_charge);
     candidate_machine.restore_serial_port(serial_port);
     candidate_machine.restore_cpu_clocks_owed(cpu_clocks_owed);
+    candidate_machine
+        .restore_last_cpu_chip_bus_cck(last_cpu_chip_bus_cck)
+        .map_err(|reason| MachineError::InvalidSnapshot { reason })?;
     let expected_framebuffer_pixels =
         (M::CHIPSET_FB_WIDTH as usize).saturating_mul(M::CHIPSET_FB_HEIGHT as usize);
     validate_framebuffer_pixels(
@@ -798,7 +811,12 @@ mod tests {
                 (
                     Option::<GayleIdeState>::None,
                     ExtraJoysticks::default(),
-                    (PotCharge::default(), SerialPort::default(), 0_i32),
+                    (
+                        PotCharge::default(),
+                        SerialPort::default(),
+                        0_i32,
+                        Option::<u64>::None,
+                    ),
                 ),
             ))
         })
@@ -912,6 +930,57 @@ mod tests {
     }
 
     #[test]
+    fn an_a1200_restored_between_chip_bus_cycles_keeps_its_gap() {
+        // move.l d0,$1000.w; bra.s back to it: writes reach chip RAM even while
+        // the ROM covers it.
+        let mut rom = vec![0; 512 * 1024];
+        rom[..14].copy_from_slice(&[
+            0, 0, 0x80, 0, 0, 0xF8, 0, 8, 0x21, 0xC0, 0x10, 0, 0x60, 0xFA,
+        ]);
+        let machine =
+            || AmigaA1200PalRuntime::new(crate::Model::A1200AgaPal, rom.clone()).expect("A1200");
+        let mut source = machine();
+        for _ in 0..10_000 {
+            source.machine_mut().tick();
+            if source.machine().last_cpu_chip_bus_cck().is_some() {
+                break;
+            }
+        }
+        assert!(source.machine().last_cpu_chip_bus_cck().is_some());
+        let saved = encode(&source).expect("encode");
+        let mut restored = machine();
+        decode(&mut restored, &saved).expect("restore");
+        for _ in 0..1000 {
+            assert_eq!(
+                restored.machine().last_cpu_chip_bus_cck(),
+                source.machine().last_cpu_chip_bus_cck()
+            );
+            source.machine_mut().tick();
+            restored.machine_mut().tick();
+        }
+
+        // Version 84 ended before this field, and opens the next CCK.
+        let field = postcard::to_allocvec(&source.machine().last_cpu_chip_bus_cck())
+            .expect("encode field")
+            .len();
+        let mut old = encode(&source).expect("encode");
+        old.truncate(old.len() - field);
+        old[0] = CLOCKS_OWED_TAIL as u8;
+        decode(&mut restored, &old).expect("restore version 84");
+        assert_eq!(restored.machine().last_cpu_chip_bus_cck(), None);
+        assert_eq!(
+            restored.machine().cpu_clocks_owed(),
+            source.machine().cpu_clocks_owed()
+        );
+
+        // A cycle later than the clock can't have happened.
+        let mut future = encode(&source).expect("encode");
+        future.truncate(future.len() - field);
+        future.extend(postcard::to_allocvec(&Some(u64::MAX)).expect("encode field"));
+        assert!(decode(&mut restored, &future).is_err());
+    }
+
+    #[test]
     fn a_word_on_the_serial_port_survives_a_saved_state() {
         use crate::AmigaA500PlusPalRuntime;
 
@@ -929,10 +998,11 @@ mod tests {
             source.machine().serial_port()
         );
 
-        // Version 82 is the same save without the port and the CPU's clocks.
+        // Version 82 is the same save without the port and the CPU's state.
         let port = postcard::to_allocvec(&(
             source.machine().serial_port(),
             source.machine().cpu_clocks_owed(),
+            source.machine().last_cpu_chip_bus_cck(),
         ))
         .expect("encode");
         saved.truncate(saved.len() - port.len());
