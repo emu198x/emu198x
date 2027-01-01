@@ -32,6 +32,7 @@ pub mod driver;
 pub mod extra_joysticks;
 pub mod memory;
 pub mod paula_ipl;
+pub mod pcmcia;
 mod ram_config;
 pub mod raw_track;
 pub mod rtc;
@@ -53,4 +54,5 @@ pub use driver::{
 pub use blitter_interrupt::{BLITTER_INTERRUPT_DELAY_CCKS, BlitterInterruptStage};
 pub use extra_joysticks::{ExtraJoysticks, ParallelJoysticks};
 pub use paula_ipl::{PAULA_IPL_DELAY_TICKS, PaulaIplStage};
+pub use pcmcia::{PcmciaSlot, PcmciaSlotState, SlotCard};
 pub use ram_config::RamConfig;

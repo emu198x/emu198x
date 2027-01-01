@@ -16,7 +16,8 @@ use common_commodore_amiga::driver::{AmigaDriver, CpuBoundary};
 pub use common_commodore_amiga::{
     AMIGA_CPU_BOUNDARY_QUEUE_CAPACITY, AmigaInputDiagnosticSnapshot, AmigaMemoryWriteRecord,
     AmigaMemoryWriteSource, AmigaSchedulerDiagnosticSnapshot, AmigaTrackStreamDiagnosticSnapshot,
-    BlitterInterruptStage, ExtraJoysticks, ParallelJoysticks, PaulaIplStage,
+    BlitterInterruptStage, ExtraJoysticks, ParallelJoysticks, PaulaIplStage, PcmciaSlot,
+    PcmciaSlotState, SlotCard,
 };
 use common_commodore_amiga::{ActiveCpu, CpuClock, CpuDomainPhase, cia, copper, memory, rtc};
 
@@ -31,8 +32,8 @@ pub use denise::{Denise, DeniseEcs, FB_HEIGHT, FB_WIDTH};
 pub use emu198x_commodore_amiga_autoconfig::{AutoconfigBoard, AutoconfigState};
 pub use emu198x_commodore_denise_ecs::DeniseEcsBlankingStages;
 pub use emu198x_commodore_gary::{ChipSelect, Gary};
-use emu198x_commodore_gayle::GayleRegisterState;
 pub use emu198x_commodore_gayle::{Gayle, GayleDiagnosticSnapshot};
+use emu198x_commodore_gayle::{GayleRegisterState, PCMCIA_ATTR_START};
 use emu198x_commodore_paula_8364::bits::{
     POTGOR_BTN_PORT0_MIDDLE, POTGOR_BTN_PORT0_RIGHT, POTGOR_BTN_PORT1_MIDDLE,
     POTGOR_BTN_PORT1_RIGHT, POTGOR_DAT_ALL,
@@ -276,8 +277,10 @@ pub struct EcsCore<C: Configuration> {
     /// A600 Gayle gate array. Absent on A500+ board configurations.
     ///
     /// The current component implements IDE task-file and control-register
-    /// decode at `$DA0000-$DBFFFF`; IDE and PCMCIA backends remain absent.
+    /// decode at `$DA0000-$DBFFFF`; an IDE backend remains absent.
     gayle: Option<Gayle>,
+    /// The PCMCIA slot an A600's Gayle decodes. Always empty without a Gayle.
+    pcmcia: PcmciaSlot,
     tick_count: u64,
     /// Sub-CCK phase: 0 at the first tick of a CCK (fetch/reload
     /// events fire here), 1 at the second tick. Flips each tick.
@@ -778,6 +781,7 @@ impl<C: Configuration> EcsCore<C> {
             copper: Copper::new(),
             denise: Denise::new(),
             gayle: has_gayle.then_some(Gayle::new()),
+            pcmcia: PcmciaSlot::default(),
             tick_count: 0,
             cck_phase: 0,
             // Initialise as `true` because at reset the beam is at
@@ -891,6 +895,72 @@ impl<C: Configuration> EcsCore<C> {
     #[must_use]
     pub const fn denise_ecs(&self) -> &emu198x_commodore_denise_ecs::DeniseEcs {
         &self.denise.ocs
+    }
+
+    /// Put a card in an A600's PCMCIA slot, returning any card it replaces.
+    /// Gayle sees it arrive, and can interrupt, on the next tick.
+    ///
+    /// # Errors
+    ///
+    /// Gives the card back when the board has no slot.
+    pub fn insert_pcmcia_card(&mut self, card: SlotCard) -> Result<Option<SlotCard>, SlotCard> {
+        if C::HAS_GAYLE {
+            Ok(self.pcmcia.insert(card))
+        } else {
+            Err(card)
+        }
+    }
+
+    /// Take the card out of the PCMCIA slot.
+    pub fn remove_pcmcia_card(&mut self) -> Option<SlotCard> {
+        self.pcmcia.remove()
+    }
+
+    /// Move a card to a freshly rebuilt board, as if its power had been cycled.
+    pub fn remount_pcmcia_from(&mut self, previous: &mut Self) {
+        if let Some(gayle) = self.gayle.as_mut() {
+            self.pcmcia.power_cycle_from(&mut previous.pcmcia, gayle);
+        }
+    }
+
+    /// Keep the card of the board that a loaded save replaces.
+    pub fn keep_pcmcia_card_from(&mut self, previous: &mut Self) {
+        self.pcmcia.keep_card_from(&mut previous.pcmcia);
+    }
+
+    /// Slot state that the board snapshot's Gayle registers don't hold.
+    #[must_use]
+    pub fn pcmcia_slot_state(&self) -> Option<PcmciaSlotState> {
+        self.pcmcia.state(self.gayle.as_ref()?)
+    }
+
+    /// Restore the slot state after restoring the board registers.
+    ///
+    /// # Errors
+    ///
+    /// Returns the reason when the board has no slot.
+    pub fn restore_pcmcia_slot_state(&mut self, state: PcmciaSlotState) -> Result<(), String> {
+        let gayle = self.gayle.as_mut().ok_or("the board has no PCMCIA slot")?;
+        self.pcmcia.restore_state(gayle, Some(state));
+        Ok(())
+    }
+
+    /// Whether the PCMCIA slot answers a CPU access to `addr`.
+    fn pcmcia_answers(&self, addr: u32) -> bool {
+        self.pcmcia.has_card()
+            && self.gayle.as_ref().is_some_and(|gayle| {
+                let fast_ram = self.autoconfig_fast_ram_read_byte(addr).is_some();
+                self.pcmcia.answers(gayle, addr, fast_ram)
+            })
+    }
+
+    /// The PCMCIA slot's windows at `$600000-$A5FFFF`, when a card has them.
+    fn dispatch_pcmcia(&mut self, tx: &BusTransaction) -> Option<BusResponse> {
+        if !self.pcmcia_answers(tx.addr) {
+            return None;
+        }
+        let gayle = self.gayle.as_mut()?;
+        Some(self.pcmcia.access(gayle, tx))
     }
 
     /// Read-only memory access (for tests inspecting OVL state etc.).
@@ -1551,6 +1621,17 @@ impl<C: Configuration> EcsCore<C> {
             }
             return;
         }
+        if self
+            .dispatch_pcmcia(&BusTransaction {
+                addr: addr24,
+                is_read: false,
+                is_word: true,
+                data: val,
+            })
+            .is_some()
+        {
+            return;
+        }
         // Fast-RAM window for a configured autoconfig board.
         if self.autoconfig_fast_ram_write_word(addr24, val) {
             return;
@@ -1850,6 +1931,17 @@ impl<C: Configuration> EcsCore<C> {
 
     /// Backdoor for tests: write a byte as if the CPU did it.
     pub fn poke_byte(&mut self, addr: u32, val: u8) {
+        if self
+            .dispatch_pcmcia(&BusTransaction {
+                addr: addr & 0xFF_FFFF,
+                is_read: false,
+                is_word: false,
+                data: u16::from(val),
+            })
+            .is_some()
+        {
+            return;
+        }
         if let Some(reg) = cia::decode_cia_a(addr) {
             self.cia_a.write(reg, val);
             self.memory.set_overlay(self.cia_a.ovl());
@@ -2061,6 +2153,11 @@ impl<C: Configuration> EcsCore<C> {
             && let Some(gayle) = self.gayle.as_ref()
         {
             return gayle.read_word(addr24);
+        }
+        if self.pcmcia_answers(addr24)
+            && let Some(gayle) = self.gayle.as_ref()
+        {
+            return self.pcmcia.peek_word(gayle, addr24);
         }
         // Zorro-II autoconfig probe window.
         if (AUTOCONFIG_BASE..AUTOCONFIG_TOP).contains(&addr24) {
@@ -2542,6 +2639,9 @@ impl<C: Configuration> EcsCore<C> {
         self.copper = snap.copper;
         self.denise = snap.denise;
         self.gayle = snap.gayle.map(Gayle::from_register_state);
+        if let Some(gayle) = self.gayle.as_mut() {
+            self.pcmcia.restore_state(gayle, None);
+        }
         self.tick_count = snap.tick_count;
         self.cck_phase = snap.cck_phase;
         self.prev_vertb_level = snap.prev_vertb_level;
@@ -2602,7 +2702,9 @@ impl<C: Configuration> AmigaDriver for EcsCore<C> {
         &mut self.paula
     }
     fn cia_decoder(&self) -> cia::CiaDecoder {
-        if self.gayle.is_some() {
+        if self.pcmcia_answers(PCMCIA_ATTR_START) {
+            cia::CiaDecoder::GayleWithCard
+        } else if self.gayle.is_some() {
             cia::CiaDecoder::Gayle
         } else {
             cia::CiaDecoder::Gary
@@ -2690,6 +2792,9 @@ impl<C: Configuration> AmigaDriver for EcsCore<C> {
         self.paula.write_intena(0x7FFF);
         self.paula.write_intreq(0x7FFF);
         self.paula.write_adkcon(0x7FFF);
+        if let Some(gayle) = self.gayle.as_mut() {
+            self.pcmcia.reset_gayle(gayle);
+        }
         if let Some(board) = self.autoconfig.as_mut() {
             board.reset();
         }
@@ -2984,6 +3089,9 @@ impl<C: Configuration> AmigaDriver for EcsCore<C> {
     }
 
     fn end_paula_ipl_tick(&mut self) {
+        if let Some(gayle) = self.gayle.as_mut() {
+            self.pcmcia.service(gayle, &mut self.paula);
+        }
         let level = self.paula.compute_ipl();
         self.paula_ipl.end_system_tick(level);
     }
@@ -2995,6 +3103,7 @@ impl<C: Configuration> AmigaDriver for EcsCore<C> {
     fn dispatch_bus(&mut self, tx: &BusTransaction) -> BusResponse {
         self.dispatch_cias(tx)
             .or_else(|| self.dispatch_gayle(tx))
+            .or_else(|| self.dispatch_pcmcia(tx))
             .or_else(|| self.dispatch_rtc(tx))
             .or_else(|| self.dispatch_autoconfig(tx))
             .or_else(|| self.dispatch_fast_ram(tx))

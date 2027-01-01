@@ -106,6 +106,12 @@ const SNAPSHOT_VERSION: u32 = 86;
 // Version 87 appends the history of the A1000's fixed audio filter. Only an
 // A1000 writes it; every other model still writes version 86. Older A1000 saves
 // start the new poles at the filter's last output.
+// Version 88 appends what Gayle holds about its PCMCIA slot beyond its registers.
+// Only an A600 or A1200 with a card in the slot, or with card reset asserted,
+// writes it. The card isn't in the save: it stays in the slot, as a floppy
+// drive does.
+/// The version that first appended the PCMCIA slot.
+const PCMCIA_TAIL: u32 = 88;
 /// The version that first appended the A1000's audio filter.
 const A1000_FILTER_TAIL: u32 = 87;
 /// The version that first appended the A1200 CPU's last chip-bus cycle.
@@ -291,9 +297,12 @@ fn encode_as<M: AmigaMachine>(
         (floppy_bytes[unit], floppy_writable[unit]) = runtime.floppy_media(unit);
     }
     let a1000_filter = runtime.a1000_filter_history();
+    let pcmcia = runtime.machine().pcmcia_slot_state();
     let envelope = SnapshotEnvelopeV68::<M> {
         version: if !before_v81 {
-            if a1000_filter.is_some() {
+            if pcmcia.is_some() {
+                PCMCIA_TAIL
+            } else if a1000_filter.is_some() {
                 A1000_FILTER_TAIL
             } else {
                 SNAPSHOT_VERSION
@@ -355,9 +364,11 @@ fn encode_as<M: AmigaMachine>(
                 ),
                 bytes,
             )?;
-            return match a1000_filter {
-                Some(history) => postcard::to_extend(&history, bytes),
-                None => Ok(bytes),
+            // An A1000 has no PCMCIA slot, so a save has at most one of these.
+            return match (a1000_filter, pcmcia) {
+                (Some(history), _) => postcard::to_extend(&history, bytes),
+                (None, Some(slot)) => postcard::to_extend(&slot, bytes),
+                (None, None) => Ok(bytes),
             };
         }
         match ide {
@@ -414,11 +425,9 @@ pub(crate) fn decode<M: AmigaMachine>(
             reason: reason.to_string(),
         }
     })?;
-    if !(66..=A1000_FILTER_TAIL).contains(&version) {
+    if !(66..=PCMCIA_TAIL).contains(&version) {
         return Err(MachineError::InvalidSnapshot {
-            reason: format!(
-                "unsupported snapshot version {version}; expected 66 to {A1000_FILTER_TAIL}"
-            ),
+            reason: format!("unsupported snapshot version {version}; expected 66 to {PCMCIA_TAIL}"),
         });
     }
 
@@ -437,8 +446,10 @@ pub(crate) fn decode<M: AmigaMachine>(
     let mut last_cpu_chip_bus_cck = None;
     let mut denise_stages = DeniseShifterStages::default();
     let mut a1000_filter = None;
+    let mut pcmcia = None;
     let read = || match version {
-        A1000_FILTER_TAIL
+        PCMCIA_TAIL
+        | A1000_FILTER_TAIL
         | SNAPSHOT_VERSION
         | CHIP_BUS_TAIL
         | CLOCKS_OWED_TAIL
@@ -463,8 +474,9 @@ pub(crate) fn decode<M: AmigaMachine>(
                 (u32, u8),
             )>(bytes)?;
             let trailing = match version {
-                A1000_FILTER_TAIL | SNAPSHOT_VERSION | CHIP_BUS_TAIL | CLOCKS_OWED_TAIL
-                | SERIAL_PORT_TAIL | POT_CHARGE_TAIL | LEAN_BODY | JOYSTICK_TAIL => {
+                PCMCIA_TAIL | A1000_FILTER_TAIL | SNAPSHOT_VERSION | CHIP_BUS_TAIL
+                | CLOCKS_OWED_TAIL | SERIAL_PORT_TAIL | POT_CHARGE_TAIL | LEAN_BODY
+                | JOYSTICK_TAIL => {
                     let ((state, extra), trailing) =
                         postcard::take_from_bytes::<(Option<GayleIdeState>, ExtraJoysticks)>(rest)?;
                     ide = state;
@@ -485,9 +497,14 @@ pub(crate) fn decode<M: AmigaMachine>(
                     if version >= SNAPSHOT_VERSION {
                         (denise_stages, trailing) = postcard::take_from_bytes(trailing)?;
                     }
-                    if version >= A1000_FILTER_TAIL {
+                    if version == A1000_FILTER_TAIL {
                         let (history, rest) = postcard::take_from_bytes(trailing)?;
                         a1000_filter = Some(history);
+                        trailing = rest;
+                    }
+                    if version == PCMCIA_TAIL {
+                        let (slot, rest) = postcard::take_from_bytes(trailing)?;
+                        pcmcia = Some(slot);
                         trailing = rest;
                     }
                     trailing
@@ -720,6 +737,11 @@ pub(crate) fn decode<M: AmigaMachine>(
         validate_hdf_profile(envelope.config.model(), &ide)?;
         candidate_machine
             .restore_ide_snapshot(ide)
+            .map_err(|reason| MachineError::InvalidSnapshot { reason })?;
+    }
+    if let Some(slot) = pcmcia {
+        candidate_machine
+            .restore_pcmcia_slot_state(slot)
             .map_err(|reason| MachineError::InvalidSnapshot { reason })?;
     }
     candidate_machine.restore_extra_joysticks(joysticks);

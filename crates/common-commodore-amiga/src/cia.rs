@@ -14,6 +14,7 @@
 //! Everything else (register peek/read/write, timer/TOD snapshots,
 //! port pin drive) lives on `Cia8520` directly.
 
+use emu198x_commodore_gayle::decode_pcmcia_window;
 pub use emu198x_mos_cia_8520::Cia8520 as Cia;
 
 /// Machine-side extension methods on top of `Cia8520`.
@@ -63,6 +64,8 @@ pub enum CiaDecoder {
     /// Gayle (A600, A1200): only the `$xxDxxx` and `$xxExxx` pages of that
     /// region reach the CIAs, as WinUAE's `isgaylenocia` models.
     Gayle,
+    /// Gayle with its PCMCIA slot decoding: the card has `$A00000-$A5FFFF`.
+    GayleWithCard,
 }
 
 /// The CIAs one access selects, and the register.
@@ -88,7 +91,10 @@ pub fn decode_cia_select(addr: u32, decoder: CiaDecoder) -> Option<CiaSelect> {
     if addr >> 21 != 0b101 {
         return None;
     }
-    if decoder == CiaDecoder::Gayle && !matches!(addr & 0xF000, 0xD000 | 0xE000) {
+    if decoder != CiaDecoder::Gary && !matches!(addr & 0xF000, 0xD000 | 0xE000) {
+        return None;
+    }
+    if decoder == CiaDecoder::GayleWithCard && decode_pcmcia_window(addr).is_some() {
         return None;
     }
     Some(CiaSelect {
@@ -164,6 +170,12 @@ mod tests {
         assert_eq!(gayle(0x00A0_D000), select(false, true, 0));
         assert_eq!(gayle(0x00BF_C001), None);
         assert_eq!(gayle(0x00BF_F001), None);
+        // A card takes its own windows, and nothing else.
+        let card = |addr| decode_cia_select(addr, CiaDecoder::GayleWithCard);
+        assert_eq!(card(0x00A0_D000), None);
+        assert_eq!(card(0x00A5_E001), None);
+        assert_eq!(card(0x00A6_D000), select(false, true, 0));
+        assert_eq!(card(0x00BF_E001), select(true, false, 0));
     }
 
     #[test]

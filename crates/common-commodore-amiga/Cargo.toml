@@ -10,6 +10,7 @@ repository.workspace = true
 [dependencies]
 emu198x-mos-cia-8520 = "0.1.0"
 emu198x-commodore-paula-8364 = "0.9.0"
+emu198x-commodore-gayle = "0.1.5"
 emu198x-commodore-denise-ocs = "0.2.4"
 emu198x-commodore-denise-ecs = "0.2.4"
 emu198x-commodore-agnus-ocs = "0.2.6"
