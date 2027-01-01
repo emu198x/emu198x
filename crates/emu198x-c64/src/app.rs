@@ -1,6 +1,6 @@
 //! The Commodore 64 family as a [`MachineApp`]: its flags, firmware
 //! resolution, runtime construction, and MCP tool set. The family is the four
-//! C64 models and the C128 in C128 mode, held as a [`C64RuntimeKind`] so one
+//! C64 models and the C128, held as a [`C64RuntimeKind`] so one
 //! session can start on any of them and `set_machine` can swap between them.
 //!
 //! Script mode is the bespoke runner in `script.rs`, reached through
@@ -26,7 +26,8 @@ use emu198x_shell::mcp::ToolRegistry;
 use emu198x_shell::mcp_tools::register_tools_for;
 use emu198x_shell::{
     BootArtifacts, ControlCommand, FamilyRuntime, FirmwareImage, FirmwareOverrides, FirmwareSet,
-    HeadlessSession, MediaImage, MediaKind, MediaSet, MediaTransportAction, MediaTransportCommand,
+    HeadlessSession, HostIo, MachineCore, MachineError, MediaImage, MediaKind, MediaSet,
+    MediaTransportAction, MediaTransportCommand, NullAudioSink, NullFrameSink, NullTraceSink,
     boot_machine, read_firmware, read_media_asset, read_program_asset,
 };
 use serde_json::{Map, Value};
@@ -72,6 +73,9 @@ pub struct C64 {
     /// Hold the C128's 40/80 key down from power-on and show the VDC's
     /// 80-column screen.
     pub eighty_column: bool,
+    /// Hold the C128's Commodore key down at power-on and at each reset, so
+    /// that its ROMs start C64 mode.
+    pub c64_mode: bool,
     pub rom_dir: Option<PathBuf>,
     pub kernal: Option<PathBuf>,
     pub basic: Option<PathBuf>,
@@ -117,6 +121,7 @@ impl Default for C64 {
         Self {
             model: C64Variant::C64(Model::C64PalBreadbin),
             eighty_column: false,
+            c64_mode: false,
             rom_dir: None,
             kernal: None,
             basic: None,
@@ -182,15 +187,19 @@ impl MachineApp for C64 {
                          basiclo-318018-04.bin, basichi-318019-04.bin,
                          chargen-390059-01.bin) there, from a c128/ inside it,
                          or from a commodore-c128/ next to it, and the same
-                         drives' DOS ROMs as a C64
+                         drives' DOS ROMs as a C64. With the C64's own BASIC
+                         and KERNAL it has C64 mode too
     --kernal PATH        override KERNAL ROM path
     --basic PATH         override BASIC ROM path (C64 only)
     --chargen PATH       override character ROM path
     --model MODEL        pal, ntsc, c64c-pal, c64c-ntsc, c128-pal, or c128-ntsc
                          [default: pal] (c64c models fit the MOS 8580 SID;
-                         breadbins the 6581; c128 is the C128 in C128 mode)
+                         breadbins the 6581)
     --80-column          C128: hold the 40/80 key down from power-on, so BASIC
                          comes up on the VDC, and show the 80-column screen
+    --c64-mode           C128: hold the Commodore key down at power-on and at
+                         each reset, so the machine starts in C64 mode. Needs
+                         the C64's BASIC and KERNAL ROMs; GO64 does too
     --load PATH          import a program after boot: .prg, .bas, .t64, .d64,
                          or .p00 (PC64 container)
     --disk PATH          insert one D64 image into drive-8 at startup
@@ -267,6 +276,7 @@ impl MachineApp for C64 {
                     .ok_or_else(|| LaunchError::Usage(MODEL_USAGE.to_owned()))?;
             }
             "--80-column" => self.eighty_column = true,
+            "--c64-mode" => self.c64_mode = true,
             "--load" => self.load = Some(args.path(flag)?),
             "--disk" => self.disk = Some(args.path(flag)?),
             "--tape" => self.tape = Some(args.path(flag)?),
@@ -486,6 +496,17 @@ impl C64 {
                 "--80-column needs a C128 model (--model c128-pal or c128-ntsc)".to_owned(),
             ));
         }
+        if self.c64_mode && !self.model.is_c128() {
+            return Err(LaunchError::Run(
+                "--c64-mode needs a C128 model (--model c128-pal or c128-ntsc)".to_owned(),
+            ));
+        }
+        if self.c64_mode && self.load_snapshot.is_some() {
+            return Err(LaunchError::Run(
+                "--c64-mode starts the machine, so it can't be used with --load-snapshot"
+                    .to_owned(),
+            ));
+        }
         let firmware_storage = self.load_firmware_bytes()?;
         let mut firmware = FirmwareSet::new();
         for image in &firmware_storage {
@@ -516,6 +537,10 @@ impl C64 {
             // power-on; the window shows the screen BASIC will use.
             machine.set_80_column_key(true);
             machine.set_alternate_screen(true);
+        }
+
+        if self.c64_mode {
+            start_in_c64_mode(&mut machine).map_err(|err| format!("boot failed: {err}"))?;
         }
 
         let wants_c64_hardware = self.georam_kb.is_some()
@@ -683,6 +708,38 @@ impl C64 {
             .into_iter()
             .map(|(id, bytes)| LoadedFirmware { id, bytes })
             .collect())
+    }
+}
+
+/// How long the Commodore key is held if the ROMs never look at it.
+const COMMODORE_KEY_FRAMES: u32 = 50;
+
+/// Hold a C128's Commodore key down from power-on or a reset until its ROMs
+/// have gone to C64 mode, then let go.
+pub(crate) fn start_in_c64_mode(runtime: &mut C64RuntimeKind) -> Result<(), MachineError> {
+    hold_commodore_key(runtime, true);
+    for _ in 0..COMMODORE_KEY_FRAMES {
+        if runtime
+            .as_c128()
+            .is_none_or(|c128| c128.machine().c64_mode().active())
+        {
+            break;
+        }
+        runtime.run_frame(&mut HostIo {
+            input_events: &[],
+            frame_sink: &mut NullFrameSink,
+            audio_sink: &mut NullAudioSink,
+            trace_sink: &mut NullTraceSink,
+        })?;
+    }
+    hold_commodore_key(runtime, false);
+    Ok(())
+}
+
+/// Press or let go of a C128's Commodore key. A C64's is left alone.
+pub(crate) fn hold_commodore_key(runtime: &mut C64RuntimeKind, down: bool) {
+    if let Some(c128) = runtime.as_c128_mut() {
+        c128.machine_mut().keyboard_mut().set_key(7, 5, down);
     }
 }
 
@@ -1102,6 +1159,23 @@ mod tests {
             err.to_string().contains("--80-column needs a C128"),
             "{err}"
         );
+    }
+
+    #[test]
+    fn the_c64_mode_flag_needs_a_c128_at_power_on() {
+        let (c64, _, _) = parsed(&["--c64-mode"]);
+        let (snapshot, _, _) = parsed(&[
+            "--model",
+            "c128-pal",
+            "--c64-mode",
+            "--load-snapshot",
+            "x.state",
+        ]);
+        for (app, expected) in [(c64, "needs a C128"), (snapshot, "--load-snapshot")] {
+            assert!(app.c64_mode);
+            let err = app.boot_runtime().map(|_| ()).expect_err("refused");
+            assert!(err.to_string().contains(expected), "{err}");
+        }
     }
 
     #[test]
