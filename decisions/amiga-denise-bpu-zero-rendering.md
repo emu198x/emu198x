@@ -1,7 +1,7 @@
 # Issue: Denise renders bitplane data when BPLCON0 BPU=0
 
 **Date:** 2026-04-19
-**Status:** Resolved — see [Findings](#findings-2026-04-19)
+**Status:** Resolved — see [Findings](#findings-2026-04-19), amended by [A word already on screen finishes](#a-word-already-on-screen-finishes-2027-01-01)
 
 ## Symptom
 
@@ -101,6 +101,25 @@ pixels), passes on the fixed one.
 The Kickstart-1.3 invariant tests in `kickstart_boot_invariants.rs`
 remain unchanged (the disk-and-hand graphic still renders because the
 Copper toggles BPU non-zero during display, which was never broken).
+
+## A word already on screen finishes (2027-01-01)
+
+The findings above say `BPU=0` blanks the playfield at once. That is right for
+words that arrive after the write, and wrong for the word being shown.
+
+`BPU=0` stops Denise copying new words into its shifters. It does not clear
+them, so a word already there carries on to its end. Its pixels take the new
+resolution at once, but the A500's shifter keeps the old rate for one more
+colour clock. Dirk Hoffmann's photographs of vAmigaTS `Agnus/DDF/DDF/hwstop1`
+show it at the right edge of the last line: an A500 draws a solid dash and two
+low-resolution dots, and an A1200 draws the two dots without the dash.
+
+WinUAE's `LINETYPE_BORDER` is chosen for a whole line, so it does not settle
+what happens when the count changes partway along one.
+
+Denise (OCS) and Lisa now follow the photographs. Super Denise (ECS) still
+blanks at once, because no photograph of one shows this. See
+[#2815](https://github.com/emu198x/emu198x/issues/2815).
 
 ## Related
 

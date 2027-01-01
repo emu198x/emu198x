@@ -54,6 +54,10 @@ fn validate_live_dma_pipeline(agnus: &emu198x_commodore_agnus_ocs::Agnus) -> Res
     Ok(())
 }
 
+/// The scroll Denise's comparators still use and for how many ticks, then the
+/// planes still finishing a word and the ticks left at the hires clock.
+pub type DeniseShifterStages = (Option<(u16, u8)>, (u8, u8));
+
 /// Per-variant machine surface for the Amiga family.
 ///
 /// Implemented by every concrete machine type that wants to plug
@@ -136,6 +140,16 @@ pub trait AmigaMachine {
     fn restore_snapshot_sprite_enable_history(
         state: &mut Self::Snapshot,
         history: Option<[bool; 2]>,
+    );
+
+    /// Denise's BPLCON writes still on their way to the shifters, stored in the
+    /// runtime envelope.
+    fn snapshot_denise_shifter_stages(state: &Self::Snapshot) -> DeniseShifterStages;
+
+    /// Restore them. A save before version 85 had none in flight.
+    fn restore_snapshot_denise_shifter_stages(
+        state: &mut Self::Snapshot,
+        stages: DeniseShifterStages,
     );
 
     /// What the 8372A and Alice bitplane run logic remembers from earlier
@@ -1612,6 +1626,17 @@ impl<C: OcsConfiguration> AmigaMachine for OcsCore<C> {
         state.restore_sprite_enable_history(history);
     }
 
+    fn snapshot_denise_shifter_stages(state: &Self::Snapshot) -> DeniseShifterStages {
+        state.denise_shifter_stages()
+    }
+
+    fn restore_snapshot_denise_shifter_stages(
+        state: &mut Self::Snapshot,
+        stages: DeniseShifterStages,
+    ) {
+        state.restore_denise_shifter_stages(stages);
+    }
+
     fn snapshot_display_gate_delay(state: &Self::Snapshot) -> u8 {
         state.display_gate_delay()
     }
@@ -2030,6 +2055,17 @@ impl<C: EcsConfiguration> AmigaMachine for EcsCore<C> {
         history: Option<[bool; 2]>,
     ) {
         state.restore_sprite_enable_history(history);
+    }
+
+    fn snapshot_denise_shifter_stages(state: &Self::Snapshot) -> DeniseShifterStages {
+        state.denise_shifter_stages()
+    }
+
+    fn restore_snapshot_denise_shifter_stages(
+        state: &mut Self::Snapshot,
+        stages: DeniseShifterStages,
+    ) {
+        state.restore_denise_shifter_stages(stages);
     }
 
     fn snapshot_display_gate_delay(state: &Self::Snapshot) -> u8 {
@@ -2457,6 +2493,17 @@ impl<C: A1200Configuration> AmigaMachine for A1200Core<C> {
         history: Option<[bool; 2]>,
     ) {
         state.restore_sprite_enable_history(history);
+    }
+
+    fn snapshot_denise_shifter_stages(state: &Self::Snapshot) -> DeniseShifterStages {
+        state.denise_shifter_stages()
+    }
+
+    fn restore_snapshot_denise_shifter_stages(
+        state: &mut Self::Snapshot,
+        stages: DeniseShifterStages,
+    ) {
+        state.restore_denise_shifter_stages(stages);
     }
 
     fn snapshot_display_gate_delay(state: &Self::Snapshot) -> u8 {

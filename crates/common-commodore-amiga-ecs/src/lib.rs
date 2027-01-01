@@ -468,6 +468,21 @@ impl AmigaEcsSnapshot {
         self.agnus.restore_sprite_enable_history(history);
     }
 
+    /// Denise's BPLCON writes still on their way to the shifters, for the
+    /// runtime envelope: the scroll in use, and the word being finished.
+    #[must_use]
+    pub fn denise_shifter_stages(&self) -> (Option<(u16, u8)>, (u8, u8)) {
+        let chip = self.denise.ocs.as_inner();
+        (chip.held_scroll(), chip.unfinished_word())
+    }
+
+    /// Restore those stages. An older save had none in flight.
+    pub fn restore_denise_shifter_stages(&mut self, (scroll, word): (Option<(u16, u8)>, (u8, u8))) {
+        let chip = self.denise.ocs.as_inner_mut();
+        chip.set_held_scroll(scroll);
+        chip.set_unfinished_word(word);
+    }
+
     /// What the 8372A and Alice bitplane run logic remembers from earlier
     /// CCKs, packed for the runtime envelope.
     #[must_use]
