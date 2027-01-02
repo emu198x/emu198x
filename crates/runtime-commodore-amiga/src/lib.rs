@@ -5,6 +5,7 @@ mod audio_filter;
 mod cpu_trace;
 mod debug;
 mod drive_sounds;
+mod hard_disk;
 mod input;
 mod known_firmware;
 mod live_access;
@@ -31,6 +32,7 @@ pub use common_commodore_amiga_ocs::{
 pub use common_commodore_amiga_ocs::{AudioControls, PaulaChannel, RamConfig};
 pub use cpu_trace::CpuTraceEntry;
 pub use gvp_a530::{A530Config, A530RamSize};
+pub use hard_disk::MAX_HDF_BYTES;
 pub use input::keys_for_char;
 pub use live_access::{
     AgaLisaSnapshot, AgnusInstalledVariant, AmigaLiveAccess, Bplcon0LogEntry, CopperMoveLogEntry,

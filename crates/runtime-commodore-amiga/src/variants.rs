@@ -32,6 +32,7 @@ use serde_json::{Value, json};
 use common_commodore_amiga::{PcmciaSlotSave, RamCard};
 use emu198x_commodore_gayle::{GayleIdeState, IdeGeometry};
 
+use crate::hard_disk;
 use crate::live_access::AmigaLiveAccess;
 use crate::queries::{aga_snapshot, chip_field, is_chip, resolve_chip_query};
 use crate::{
@@ -237,6 +238,16 @@ pub trait AmigaMachine {
     /// Whether the machine has IDE media outside the saved-state layout.
     fn has_ide_media(&self) -> bool {
         false
+    }
+
+    /// Attach a raw image to the board's IDE connector.
+    fn attach_ide(
+        &mut self,
+        _image: Vec<u8>,
+        _geometry: IdeGeometry,
+        _writable: bool,
+    ) -> Result<(), String> {
+        Err("the board has no IDE connector".into())
     }
 
     /// Capture the mounted drive's media and task file.
@@ -2152,6 +2163,31 @@ impl<C: EcsConfiguration> AmigaMachine for EcsCore<C> {
         crate::runtime::build_amiga_ecs(config, firmware)
     }
 
+    fn has_ide_media(&self) -> bool {
+        EcsCore::<C>::has_ide(self)
+    }
+
+    fn attach_ide(
+        &mut self,
+        image: Vec<u8>,
+        geometry: IdeGeometry,
+        writable: bool,
+    ) -> Result<(), String> {
+        EcsCore::<C>::attach_ide(self, image, geometry, writable)
+    }
+
+    fn ide_snapshot(&self) -> Option<GayleIdeState> {
+        EcsCore::<C>::ide_snapshot(self)
+    }
+
+    fn restore_ide_snapshot(&mut self, state: GayleIdeState) -> Result<(), String> {
+        EcsCore::<C>::restore_ide_snapshot(self, state)
+    }
+
+    fn export_writable_ide(&self) -> Option<&[u8]> {
+        EcsCore::<C>::export_writable_ide(self)
+    }
+
     fn save_pcmcia_slot(&self) -> Option<PcmciaSlotSave> {
         EcsCore::<C>::save_pcmcia_slot(self)
     }
@@ -2166,6 +2202,7 @@ impl<C: EcsConfiguration> AmigaMachine for EcsCore<C> {
 
     fn rebuild(&mut self, firmware: &[u8], config: AmigaConfig) {
         let mut rebuilt = Self::build(firmware, config);
+        rebuilt.remount_ide_from(self);
         rebuilt.remount_pcmcia_from(self);
         *self = rebuilt;
     }
@@ -2603,6 +2640,20 @@ impl<C: A1200Configuration> AmigaMachine for A1200Core<C> {
         self.gayle_diagnostic_snapshot().ide.drive_attached
     }
 
+    fn attach_ide(
+        &mut self,
+        image: Vec<u8>,
+        geometry: IdeGeometry,
+        writable: bool,
+    ) -> Result<(), String> {
+        if writable {
+            self.attach_writable_ide(image, geometry)
+        } else {
+            self.attach_read_only_ide(image, geometry)
+        }
+        .map_err(|err| err.to_string())
+    }
+
     fn ide_snapshot(&self) -> Option<GayleIdeState> {
         A1200Core::<C>::ide_snapshot(self)
     }
@@ -2937,19 +2988,27 @@ pub enum AmigaRuntimeKind {
     AgaNtsc(AmigaA1200NtscRuntime),
 }
 
-pub(crate) const HDF_SLOT: &str = "ide-0";
 const PCMCIA_SLOT: &str = "pcmcia-0";
 
-// Build198x's 2 MiB qualification geometry. Kickstart reads RDB and FFS
-// through the same ATA ports as any guest data.
-pub(crate) const HDF_GEOMETRY: IdeGeometry = IdeGeometry {
-    cylinders: 128,
-    heads: 1,
-    sectors: 32,
-};
+/// Fit a hard disk, or say why this machine couldn't use it.
+fn fit_hdf<M: AmigaMachine>(
+    runtime: &mut AmigaRuntime<M>,
+    image: Vec<u8>,
+    writable: bool,
+) -> Result<(), String> {
+    hard_disk::check_driver(runtime.firmware_rom())?;
+    let geometry = hard_disk::geometry(&image)?;
+    runtime.machine_mut().attach_ide(image, geometry, writable)
+}
 
 impl AmigaRuntimeKind {
-    /// Mount the 2 MiB read-only IDE profile on a PAL A1200.
+    /// Fit a write-protected hard disk holding `image` to an A600 or A1200.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`emu198x_shell::MachineError::InvalidMedia`] for an image that
+    /// the machine's own Kickstart couldn't use, and for a model without the
+    /// IDE connector. The reason says what to do about it.
     pub fn mount_read_only_hdf(
         &mut self,
         image: Vec<u8>,
@@ -2957,7 +3016,12 @@ impl AmigaRuntimeKind {
         self.mount_hdf(image, false)
     }
 
-    /// Mount a PAL A1200 HDF with guest writes enabled in memory.
+    /// Fit a hard disk that the guest can write to, in memory only. A save
+    /// holds the whole disk.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::mount_read_only_hdf`].
     pub fn mount_writable_hdf(
         &mut self,
         image: Vec<u8>,
@@ -2970,21 +3034,16 @@ impl AmigaRuntimeKind {
         image: Vec<u8>,
         writable: bool,
     ) -> Result<(), emu198x_shell::MachineError> {
-        let Self::AgaPal(runtime) = self else {
-            return Err(emu198x_shell::MachineError::InvalidMedia {
-                slot: HDF_SLOT.into(),
-                reason: "HDF requires a PAL A1200".into(),
-            });
-        };
-        let machine = runtime.machine_mut();
-        if writable {
-            machine.attach_writable_ide(image, HDF_GEOMETRY)
-        } else {
-            machine.attach_read_only_ide(image, HDF_GEOMETRY)
+        match self {
+            Self::A600Pal(runtime) => fit_hdf(runtime, image, writable),
+            Self::A600Ntsc(runtime) => fit_hdf(runtime, image, writable),
+            Self::AgaPal(runtime) => fit_hdf(runtime, image, writable),
+            Self::AgaNtsc(runtime) => fit_hdf(runtime, image, writable),
+            _ => Err("only an A600 or A1200 has a connector for this hard disk".into()),
         }
-        .map_err(|_| emu198x_shell::MachineError::InvalidMedia {
-            slot: HDF_SLOT.into(),
-            reason: "expected a 2 MiB raw HDF (128 cylinders, 1 head, 32 sectors)".into(),
+        .map_err(|reason| emu198x_shell::MachineError::InvalidMedia {
+            slot: hard_disk::HDF_SLOT.into(),
+            reason,
         })
     }
 
