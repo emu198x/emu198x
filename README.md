@@ -87,7 +87,9 @@ can't load a save from a newer save version.
 | Spectrum 16K, 48K, 128K and +2 | 27 | 26, from after v0.72.0 |
 | Spectrum +3 | 29 | 20 and 22 to 25 |
 | Pentagon 128 and Scorpion ZS 256 | 28 | 19 and 21 |
-| Atari 7800 | 8 | 7 |
+| Atari 5200 | 21 | 20 |
+| Atari 7800 | 9 | 7 and 8 |
+| Atari 800XL and 130XE | 23 | 22 |
 | Commodore 64 | 28, or 36 with a 1571 attached | 25 to 28 |
 | Commodore 128 | 36, 37 with a RAM expansion, or 35 with neither that nor a 1571 | 28 to 37, and 25, which has no disk drives: the ones plugged in stay |
 | BBC Micro | 14 | 10 to 13 |
