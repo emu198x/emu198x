@@ -165,6 +165,14 @@ impl<B: MegaDriveBoard> MegaDriveCore<B> {
     pub fn adapter(&self) -> Option<&Adapter> {
         self.state.adapter.as_ref()
     }
+    /// The cartridge's serial EEPROM, if any.
+    pub fn cartridge_eeprom(&self) -> Option<&CartridgeEeprom> {
+        self.state.cartridge_eeprom.as_ref()
+    }
+    /// The cartridge's serial EEPROM, if any.
+    pub fn cartridge_eeprom_mut(&mut self) -> Option<&mut CartridgeEeprom> {
+        self.state.cartridge_eeprom.as_mut()
+    }
     /// The cartridge's own RAM, if any.
     pub fn cartridge_ram(&self) -> Option<&CartridgeRam> {
         self.state.cartridge_ram.as_ref()
