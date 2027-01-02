@@ -273,7 +273,8 @@ impl MachineApp for Amiga {
                          boards, fitted in that order, of 8M in all.
                          An a1200 runs it at 16 bits, slower than a CPU-slot card.
     --disk PATH          insert one ADF image into DF0:. It may be packed
-                         with gzip (.adz or .adf.gz) or in a zip.
+                         as a DMS archive (.dms), with gzip (.adz or
+                         .adf.gz) or in a zip.
                          Extended ADFs, which hold raw tracks, open too;
                          they are always write-protected.
     --disk1 PATH         insert an ADF into DF1:, fitting that drive

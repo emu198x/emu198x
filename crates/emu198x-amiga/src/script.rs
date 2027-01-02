@@ -439,6 +439,77 @@ mod tests {
         let _ = fs::remove_dir_all(temp);
     }
 
+    /// A whole disk and the first half of one, alone and in a zip.
+    /// `--disk-writable` is on, to show that the files stay as they were.
+    #[test]
+    fn a_dms_disk_opens_and_a_bad_one_says_why() {
+        use crate::mcp::tools::tests::dms;
+        use std::io::Write as _;
+
+        let ordinary: Vec<u8> = (0..ADF_SIZE_DD).map(|at| (at / 300) as u8).collect();
+        let half = ADF_SIZE_DD / 2;
+        let packed = dms(0, &ordinary);
+        let mut zipped = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        zipped
+            .start_file("disk.dms", zip::write::SimpleFileOptions::default())
+            .expect("a zip entry");
+        zipped.write_all(&packed).expect("its bytes");
+        let zipped = zipped.finish().expect("a zip").into_inner();
+
+        let temp = std::env::temp_dir().join(format!("emu198x-amiga-{}-dms", std::process::id()));
+        fs::create_dir_all(&temp).expect("a temporary folder");
+        let kickstart = temp.join("kick13.rom");
+        fs::write(&kickstart, dummy_kickstart()).expect("a dummy ROM");
+        let run = |name: &str, bytes: &[u8]| {
+            let disk = temp.join(name);
+            fs::write(&disk, bytes).expect("a disk image");
+            let result = run_cli(
+                &Amiga {
+                    model: Model::A500OcsPal,
+                    kickstart: Some(kickstart.clone()),
+                    disk: Some(disk.clone()),
+                    disk_writable: true,
+                    print_queries: vec!["disk.inserted".to_owned()],
+                    ..Amiga::default()
+                },
+                &CommonCli {
+                    frames: 2,
+                    ..CommonCli::default()
+                },
+            );
+            assert!(fs::read(&disk).expect("the image") == bytes, "{name}");
+            result
+        };
+        for (name, bytes) in [
+            ("disk.dms", &packed),
+            ("disk.zip", &zipped),
+            ("first half.dms", &dms(0, &ordinary[..half])),
+        ] {
+            let result = run(name, bytes).expect("the disk opens");
+            assert_eq!(result.query_values[0].value, Value::Bool(true), "{name}");
+        }
+
+        let mut corrupt = packed.clone();
+        corrupt[100] ^= 1;
+        for (what, bytes, why) in [
+            (
+                "second half",
+                dms(40, &ordinary[half..]),
+                "without the start",
+            ),
+            ("corrupt", corrupt, "track 0 is damaged"),
+            (
+                "truncated",
+                packed[..packed.len() / 2].to_vec(),
+                "stops partway",
+            ),
+        ] {
+            let error = run("bad.dms", &bytes).expect_err(what).to_string();
+            assert!(error.contains(why), "{what}: {error}");
+        }
+        let _ = fs::remove_dir_all(temp);
+    }
+
     #[test]
     fn run_can_capture_png_and_wav() {
         let temp_dir = std::env::temp_dir();
