@@ -12,7 +12,9 @@
 use std::time::Duration;
 
 use emu198x_runtime_atari_7800::{Atari7800Runtime, Model};
-use emu198x_shell::{FamilyRuntime, FirmwareOverrides, MachineError, build_replacement};
+use emu198x_shell::{
+    FamilyRuntime, FirmwareOverrides, FirmwareSet, MachineError, build_replacement,
+};
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{
     ButtonInputMap, ButtonTarget, HostControl, KeyCode, PlayerInputMap, UiSystem, VariantInfo,
@@ -50,14 +52,35 @@ const SECOND_PLAYER_MAP: ButtonInputMap = ButtonInputMap::new(&[
 /// Native adapter for the runtime-owned regional catalogue.
 pub struct Atari7800System {
     model: Model,
+    /// The region the window opened in and the BIOS chosen for it, if the
+    /// player asked for one.
+    bios: Option<(Model, FirmwareOverrides)>,
 }
 
 impl UiApp for Atari7800 {
     type System = Atari7800System;
 
     fn ui_system(&self) -> Atari7800System {
-        Atari7800System { model: self.model }
+        Atari7800System {
+            model: self.model,
+            bios: self
+                .wants_bios()
+                .then(|| (self.model, self.firmware.clone())),
+        }
     }
+}
+
+/// Each region has its own BIOS, so a file named for one isn't the other's.
+fn firmware_for(
+    model: Model,
+    (launched, firmware): &(Model, FirmwareOverrides),
+) -> FirmwareOverrides {
+    if model == *launched {
+        return firmware.clone();
+    }
+    let mut other = FirmwareOverrides::none();
+    other.dir.clone_from(&firmware.dir);
+    other
 }
 
 impl UiSystem for Atari7800System {
@@ -117,11 +140,13 @@ impl UiSystem for Atari7800System {
             operation: "unknown atari-7800 variant",
         })?;
         *runtime =
-            build_replacement(runtime, model, &FirmwareOverrides::none()).map_err(|err| {
-                MachineError::Host {
-                    reason: err.to_string(),
-                }
-            })?;
+            match &self.bios {
+                Some(bios) => build_replacement(runtime, model, &firmware_for(model, bios))
+                    .map_err(|err| MachineError::Host {
+                        reason: err.to_string(),
+                    })?,
+                None => runtime.replacement(model, &FirmwareSet::new())?,
+            };
         self.model = model;
         Ok(())
     }
@@ -161,6 +186,7 @@ impl UiSystem for Atari7800System {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use emu198x_shell::launch::MachineApp;
 
     #[test]
     fn selector_switches_live_region_and_preserves_cartridge() {
@@ -196,11 +222,44 @@ mod tests {
         assert_eq!(system.current_variant(), before);
     }
 
+    /// Cartridges and regions change in the window without the choice made at
+    /// launch changing. Each BIOS here is a file the switch has to find again.
+    #[test]
+    fn the_bios_choice_outlives_cartridges_and_regions() {
+        let dir = std::env::temp_dir().join(format!("atari-7800-window-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("ROM directory");
+        for (file, size) in [("7800.u7", 0x1000), ("c300558-001b.u7", 0x4000)] {
+            std::fs::write(dir.join(file), vec![0xEA; size]).expect("BIOS");
+        }
+        for wanted in [false, true] {
+            let mut app = Atari7800::default();
+            if wanted {
+                app.firmware.dir = Some(dir.clone());
+            }
+            let mut system = app.ui_system();
+            let mut runtime = app.build_mcp_runtime().expect("console");
+            for model in [Model::A7800Pal, Model::A7800Ntsc] {
+                runtime
+                    .insert_cartridge(vec![0x5a; 16384])
+                    .expect("cartridge");
+                let installed = |runtime: &Atari7800Runtime| {
+                    let machine = runtime.machine().expect("machine");
+                    assert_eq!(machine.peek(0xF000), if wanted { 0xEA } else { 0x5a });
+                    machine.console_rom().is_some()
+                };
+                assert_eq!(installed(&runtime), wanted);
+                system
+                    .switch_variant(&mut runtime, model.variant_id())
+                    .expect("switch");
+                assert_eq!(installed(&runtime), wanted);
+            }
+        }
+        std::fs::remove_dir_all(dir).expect("clean up");
+    }
+
     #[test]
     fn pad_on_map_key_and_console_switches_on_map_keys() {
-        let sys = Atari7800System {
-            model: Model::A7800Ntsc,
-        };
+        let sys = Atari7800::default().ui_system();
         assert_eq!(sys.map_key(KeyCode::ArrowLeft), Some(HostControl::Left));
         assert_eq!(sys.map_key(KeyCode::KeyZ), Some(HostControl::South));
         assert_eq!(sys.map_key(KeyCode::KeyX), Some(HostControl::East));
