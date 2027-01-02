@@ -17,11 +17,9 @@ use emu198x_shell::MachineCore;
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, MediaEvent, UiSystem};
 
-use crate::app::{Einstein, FRAME_TICKS_PAL};
+use crate::app::{DISK_SLOTS, Einstein, FRAME_TICKS_PAL};
 
 const DEFAULT_SCALE: u32 = 3;
-/// The built-in drive.
-const DISK_SLOT: &str = "floppy-0";
 // Keep <= the machine's run_frame() size, or the harness runs two machine
 // frames per displayed frame (~2x too fast). See docs/status/ui-boot-verification.
 const PAL_FRAME_HZ: f64 = 50.0;
@@ -98,16 +96,16 @@ impl UiSystem for EinsteinSystem {
 
     /// A formatted disk, with no system on it.
     fn blank_media(&self, slot: &str) -> Option<Vec<u8>> {
-        (slot == DISK_SLOT).then(Board::blank_cpc_dsk)?.ok()
+        DISK_SLOTS.contains(&slot).then(Board::blank_cpc_dsk)?.ok()
     }
 
-    /// A reset leaves the disk in, as on a real Einstein.
+    /// A reset leaves the disks in, as on a real Einstein.
     fn keeps_media(&self, _slot: &str, event: MediaEvent) -> bool {
         event == MediaEvent::Reset
     }
 
     fn exports_disk(&self, slot: &str) -> bool {
-        slot == DISK_SLOT
+        DISK_SLOTS.contains(&slot)
     }
 
     fn export_disk(
@@ -196,21 +194,25 @@ mod tests {
         use emu198x_shell::{MediaImage, MediaKind, MediaSet, ResetKind};
 
         let system = EinsteinSystem;
-        assert!(system.exports_disk("floppy-0"));
-        assert!(system.keeps_media("floppy-0", MediaEvent::Reset));
-        assert!(!system.keeps_media("floppy-0", MediaEvent::Eject));
-
-        let rom = vec![0; 8 * 1024];
         let model = emu198x_runtime_tatung_einstein::Model::Einstein;
-        let mut runtime = EinsteinRuntime::new(model, rom).expect("runtime");
-        assert!(system.export_disk(&runtime, "floppy-0").is_err(), "empty");
-        let blank = system.blank_media("floppy-0").expect("a blank disk");
-        let mut media = MediaSet::new();
-        media.push(MediaImage::new("floppy-0", MediaKind::Disk, &blank).writable(true));
-        runtime.load_media(&media).expect("the blank goes in");
-        runtime.reset(ResetKind::Hard);
-        let exported = system.export_disk(&runtime, "floppy-0").expect("exports");
-        assert!(exported == (blank, "dsk"));
+        for slot in DISK_SLOTS {
+            assert!(system.exports_disk(slot));
+            assert!(system.keeps_media(slot, MediaEvent::Reset));
+            assert!(!system.keeps_media(slot, MediaEvent::Eject));
+
+            let rom = vec![0; 8 * 1024];
+            let mut runtime = EinsteinRuntime::new(model, rom).expect("runtime");
+            assert!(system.export_disk(&runtime, slot).is_err(), "empty");
+            let blank = system.blank_media(slot).expect("a blank disk");
+            let mut media = MediaSet::new();
+            media.push(MediaImage::new(slot, MediaKind::Disk, &blank).writable(true));
+            runtime.load_media(&media).expect("the blank goes in");
+            runtime.reset(ResetKind::Hard);
+            let exported = system.export_disk(&runtime, slot).expect("exports");
+            assert!(exported == (blank, "dsk"));
+        }
+        assert!(!system.exports_disk("floppy-4"));
+        assert!(system.blank_media("floppy-4").is_none());
     }
 
     #[test]
