@@ -6,8 +6,11 @@
 //! owning envelope for decode.
 
 use crate::machine::MegaDrive;
+use common_sega_mega_drive::cartridge_eeprom::CartridgeEepromState;
 use common_sega_mega_drive::cartridge_ram::CartridgeRamState;
-use common_sega_mega_drive::{Adapter, CartridgeRam, InputDevices, MegaDriveState};
+use common_sega_mega_drive::{
+    Adapter, CartridgeEeprom, CartridgeRam, InputDevices, MegaDriveState,
+};
 use emu198x_shell::{MachineCore, MachineError, MachineTime};
 use serde::{Deserialize, Serialize};
 
@@ -33,6 +36,10 @@ const ADAPTER_VERSION: u16 = 8;
 /// Version 9 is version 7 followed by the adapter, if any, and the
 /// cartridge's own RAM. It is written only for a cartridge that has RAM.
 const CARTRIDGE_RAM_VERSION: u16 = 9;
+/// Version 10 is version 7 followed by the adapter, if any, and the
+/// cartridge's serial EEPROM. It is written only for a cartridge that has
+/// one. Earlier versions of such a cartridge's state say nothing of it.
+const CARTRIDGE_EEPROM_VERSION: u16 = 10;
 /// Versions 8 and 9 from before the PSG saved its noise clock.
 const ADAPTER_BEFORE_NOISE_CLOCK: u16 = 5;
 const CARTRIDGE_RAM_BEFORE_NOISE_CLOCK: u16 = 6;
@@ -65,8 +72,11 @@ pub(crate) fn encode(runtime: &MegaDriveRuntime) -> Result<Vec<u8>, MachineError
         .machine()
         .map_or(fresh.as_ref(), |machine| machine.adapter());
     let cartridge_ram = runtime.machine().and_then(MegaDrive::cartridge_ram);
+    let cartridge_eeprom = runtime.machine().and_then(MegaDrive::cartridge_eeprom);
     let snapshot = MegaDriveSnapshotRefV1 {
-        version: if cartridge_ram.is_some() {
+        version: if cartridge_eeprom.is_some() {
+            CARTRIDGE_EEPROM_VERSION
+        } else if cartridge_ram.is_some() {
             CARTRIDGE_RAM_VERSION
         } else if adapter.is_some() {
             ADAPTER_VERSION
@@ -78,7 +88,9 @@ pub(crate) fn encode(runtime: &MegaDriveRuntime) -> Result<Vec<u8>, MachineError
         machine: runtime.machine(),
     };
     let mut bytes = postcard::to_allocvec(&snapshot).map_err(encode_failed)?;
-    if let Some(ram) = cartridge_ram {
+    if let Some(eeprom) = cartridge_eeprom {
+        bytes = postcard::to_extend(&(adapter, eeprom.state()), bytes).map_err(encode_failed)?;
+    } else if let Some(ram) = cartridge_ram {
         bytes = postcard::to_extend(&(adapter, ram.state()), bytes).map_err(encode_failed)?;
     } else if let Some(adapter) = adapter {
         bytes = postcard::to_extend(adapter, bytes).map_err(encode_failed)?;
@@ -98,10 +110,10 @@ pub(crate) fn decode(runtime: &mut MegaDriveRuntime, bytes: &[u8]) -> Result<(),
             reason: format!("decode failed: {reason}"),
         }
     })?;
-    if !(BEFORE_PREFETCH_LATCH..=CARTRIDGE_RAM_VERSION).contains(&version) {
+    if !(BEFORE_PREFETCH_LATCH..=CARTRIDGE_EEPROM_VERSION).contains(&version) {
         return Err(MachineError::InvalidSnapshot {
             reason: format!(
-                "unsupported snapshot version {version}; expected {BEFORE_PREFETCH_LATCH} to {CARTRIDGE_RAM_VERSION}"
+                "unsupported snapshot version {version}; expected {BEFORE_PREFETCH_LATCH} to {CARTRIDGE_EEPROM_VERSION}"
             ),
         });
     }
@@ -119,15 +131,19 @@ pub(crate) fn decode(runtime: &mut MegaDriveRuntime, bytes: &[u8]) -> Result<(),
         reason: format!("decode failed: {reason}"),
     })?;
     debug_assert_eq!(snapshot.version, version);
-    let (adapter, ram_state) = match version {
+    let (adapter, ram_state, eeprom_state) = match version {
         ADAPTER_VERSION | ADAPTER_BEFORE_NOISE_CLOCK => {
-            postcard::from_bytes::<Adapter>(rest).map(|a| (Some(a), None))
+            postcard::from_bytes::<Adapter>(rest).map(|a| (Some(a), None, None))
         }
         CARTRIDGE_RAM_VERSION | CARTRIDGE_RAM_BEFORE_NOISE_CLOCK => {
             postcard::from_bytes::<(Option<Adapter>, CartridgeRamState)>(rest)
-                .map(|(adapter, ram)| (adapter, Some(ram)))
+                .map(|(adapter, ram)| (adapter, Some(ram), None))
         }
-        _ => Ok((None, None)),
+        CARTRIDGE_EEPROM_VERSION => {
+            postcard::from_bytes::<(Option<Adapter>, CartridgeEepromState)>(rest)
+                .map(|(adapter, eeprom)| (adapter, None, Some(eeprom)))
+        }
+        _ => Ok((None, None, None)),
     }
     .map_err(|reason| MachineError::InvalidSnapshot {
         reason: format!("decode failed: {reason}"),
@@ -137,7 +153,13 @@ pub(crate) fn decode(runtime: &mut MegaDriveRuntime, bytes: &[u8]) -> Result<(),
         .map_or(InputDevices::Controllers, Adapter::devices);
     if let Some(machine) = &mut snapshot.machine {
         machine.adapter = adapter;
-        machine.cartridge_ram = restored_cartridge_ram(runtime, machine, ram_state)?;
+        machine.cartridge_eeprom = restored_cartridge_eeprom(runtime, machine, eeprom_state)?;
+        machine.cartridge_ram = if machine.cartridge_eeprom.is_some() {
+            // An earlier save may hold RAM that the header wrongly describes.
+            None
+        } else {
+            restored_cartridge_ram(runtime, machine, ram_state)?
+        };
     }
     if snapshot.model_id != runtime.model_id() {
         return Err(MachineError::InvalidSnapshot {
@@ -194,16 +216,48 @@ fn restored_cartridge_ram(
         })
 }
 
+/// The EEPROM for the cartridge in a restored `machine`, as
+/// [`restored_cartridge_ram`] finds its RAM. An older save leaves the chip's
+/// contents as they are, and the chip waiting for a command.
+fn restored_cartridge_eeprom(
+    runtime: &MegaDriveRuntime,
+    machine: &MegaDriveState,
+    saved: Option<CartridgeEepromState>,
+) -> Result<Option<CartridgeEeprom>, MachineError> {
+    let mut eeprom = runtime
+        .machine()
+        .filter(|current| current.rom() == machine.rom())
+        .and_then(MegaDrive::cartridge_eeprom)
+        .cloned()
+        .or_else(|| {
+            (!machine.master_system_mode())
+                .then(|| CartridgeEeprom::identify(machine.rom()))
+                .flatten()
+        });
+    let fits = match (&mut eeprom, saved) {
+        (Some(eeprom), Some(saved)) => eeprom.restore(saved),
+        (Some(eeprom), None) => {
+            eeprom.power_cycle();
+            true
+        }
+        (None, saved) => saved.is_none(),
+    };
+    fits.then_some(eeprom)
+        .ok_or_else(|| MachineError::InvalidSnapshot {
+            reason: "saved EEPROM does not match the cartridge".to_owned(),
+        })
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{CARTRIDGE_RAM_VERSION, decode};
+    use super::{CARTRIDGE_EEPROM_VERSION, decode};
     use crate::{Model, blank};
     use emu198x_shell::{MachineCore, MachineError};
 
     #[test]
     fn decode_rejects_future_version_before_payload_decode() {
         let mut runtime = blank(Model::Genesis);
-        let future_version = CARTRIDGE_RAM_VERSION + 1;
+        let future_version = CARTRIDGE_EEPROM_VERSION + 1;
         let bytes = postcard::to_allocvec(&future_version).expect("future version should encode");
 
         let err = decode(&mut runtime, &bytes).expect_err("future version should reject");
