@@ -13,6 +13,7 @@
 //! don't belong in lifecycle. `variants.rs` carries the trait + the
 //! per-variant impls + the public type aliases (`AmigaA500Rev5PalRuntime`).
 
+use common_commodore_amiga::{ParallelPort, PrinterHandshake};
 use common_commodore_amiga_ecs::{Configuration as EcsConfiguration, EcsCore};
 use emu198x_shell::audio::band_limited::{BandLimitedHistory, BandLimitedStereo, DELAY};
 
@@ -37,6 +38,7 @@ use crate::hard_disk::HDF_SLOT;
 use crate::input::apply_input_event;
 use crate::live_access::AmigaLiveAccess;
 use crate::memory_options::with_a530_ram;
+use crate::printer::PrinterOutput;
 use crate::snapshot;
 use crate::variants::AmigaMachine;
 use crate::variants::PCMCIA_SLOT;
@@ -106,6 +108,9 @@ pub struct AmigaRuntime<M: AmigaMachine> {
     audio_levels: Option<u64>,
     audio_buffer: Vec<f32>,
     drive_sounds: Option<Box<DriveSounds>>,
+    /// The printer in the parallel port. Part of the host's setup, like the
+    /// sounds: a saved state doesn't change it.
+    printer: Option<PrinterOutput>,
     /// Tick rate in Hz (= 2 × cck_hz). Cached at construction so the
     /// audio resampler doesn't query the machine every tick.
     tick_hz: u64,
@@ -398,7 +403,59 @@ impl<M: AmigaMachine> AmigaRuntime<M> {
     /// passed all snapshot validation.
     pub(crate) fn replace_machine(&mut self, mut machine: M) {
         machine.keep_pcmcia_card_from(&mut self.machine);
+        self.write_printed();
         self.machine = machine;
+    }
+
+    /// Plug in a printer, in place of anything else in the parallel port.
+    pub(crate) fn connect_printer(&mut self, output: PrinterOutput) {
+        self.disconnect_printer();
+        self.printer = Some(output);
+        self.plug_printer_in();
+    }
+
+    pub(crate) fn disconnect_printer(&mut self) -> Option<PrinterOutput> {
+        self.write_printed();
+        let output = self.printer.take()?;
+        self.machine.change_parallel_port(ParallelPort::unplug);
+        Some(output)
+    }
+
+    pub(crate) fn printer_error(&self) -> Option<&str> {
+        self.printer.as_ref()?.error()
+    }
+
+    /// Plug the session's printer, if it has one, into a new machine.
+    pub(crate) fn plug_printer_in(&mut self) {
+        if let Some(output) = &self.printer {
+            let offline = output.error().is_some();
+            self.machine.change_parallel_port(|port| {
+                port.connect_printer();
+                port.set_printer_offline(offline);
+            });
+        }
+    }
+
+    /// The same, part-way through a saved state's handshake.
+    pub(crate) fn restore_printer(&mut self, handshake: PrinterHandshake) {
+        self.plug_printer_in();
+        self.machine
+            .change_parallel_port(|port| port.restore_printer_handshake(handshake));
+    }
+
+    /// Write out what the printer has printed. If that fails, it goes off line
+    /// for the machine to see.
+    fn write_printed(&mut self) {
+        let Some(output) = &mut self.printer else {
+            return;
+        };
+        let printed = self
+            .machine
+            .change_parallel_port(ParallelPort::take_printed);
+        if !printed.is_empty() && !output.write(&printed) {
+            self.machine
+                .change_parallel_port(|port| port.set_printer_offline(true));
+        }
     }
 
     pub(crate) fn set_frame_count(&mut self, frame_count: u64) {
@@ -488,6 +545,9 @@ impl<M: AmigaMachine + AmigaLiveAccess> AmigaRuntime<M> {
     }
 
     pub(crate) fn set_parallel_joysticks(&mut self, fitted: bool) {
+        if fitted {
+            self.disconnect_printer();
+        }
         self.machine.set_parallel_joysticks(fitted);
     }
 
@@ -563,6 +623,7 @@ impl<M: AmigaMachine + AmigaLiveAccess> AmigaRuntime<M> {
             self.sample_audio_after_tick();
         }
         self.time = self.time.saturating_add(completed_ticks);
+        self.write_printed();
     }
 }
 
@@ -623,6 +684,7 @@ impl<M: AmigaMachine + AmigaLiveAccess> AmigaRuntime<M> {
             let completed = self.machine.video_field_count() != starting_field;
             self.frame_count = self.frame_count.saturating_add(u64::from(completed));
             self.time = self.time.saturating_add(field_ticks);
+            self.write_printed();
             self.update_rgba_framebuffer();
 
             if !one_frame || completed {
@@ -702,8 +764,10 @@ impl<M: AmigaMachine + AmigaLiveAccess> MachineCore for AmigaRuntime<M> {
             .collect();
         let four_joysticks = self.parallel_joysticks_fitted();
         let ports_empty = self.controller_ports_empty();
+        self.write_printed();
         self.machine.rebuild(&self.firmware_rom, self.config);
         self.machine.set_parallel_joysticks(four_joysticks);
+        self.plug_printer_in();
         self.machine.set_controller_ports_empty(ports_empty);
         for unit in fitted {
             self.machine.fit_floppy_drive(unit);
@@ -981,6 +1045,7 @@ impl<C: OcsConfiguration> AmigaRuntime<OcsCore<C>> {
             audio_led_history: 0,
             audio_levels: None,
             drive_sounds: None,
+            printer: None,
             audio_buffer: Vec::with_capacity(audio_buffer_capacity_for_frame(tick_hz)),
             tick_hz,
             cpu_trace: crate::cpu_trace::CpuTrace::default(),
@@ -1109,6 +1174,7 @@ impl<C: EcsConfiguration> AmigaRuntime<EcsCore<C>> {
             audio_led_history: 0,
             audio_levels: None,
             drive_sounds: None,
+            printer: None,
             audio_buffer: Vec::with_capacity(audio_buffer_capacity_for_frame(tick_hz)),
             tick_hz,
             cpu_trace: crate::cpu_trace::CpuTrace::default(),
@@ -1246,6 +1312,7 @@ impl<C: A1200Configuration> AmigaRuntime<A1200Core<C>> {
             audio_led_history: 0,
             audio_levels: None,
             drive_sounds: None,
+            printer: None,
             audio_buffer: Vec::with_capacity(audio_buffer_capacity_for_frame(tick_hz)),
             tick_hz,
             cpu_trace: crate::cpu_trace::CpuTrace::default(),

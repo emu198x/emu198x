@@ -136,6 +136,7 @@ fn run_cli(cli: &Amiga, common: &CommonCli) -> Result<RunnerReport, LaunchError>
 
     cli.load_hdf(session.machine_mut())?;
     cli.load_pcmcia_card(session.machine_mut())?;
+    cli.load_printer(session.machine_mut())?;
 
     let mut observations = Vec::new();
     if let Some(max_frames) = cli.wait_for_boot {
@@ -173,6 +174,10 @@ fn run_cli(cli: &Amiga, common: &CommonCli) -> Result<RunnerReport, LaunchError>
         session
             .save_audio_capture(path)
             .map_err(|err| format!("failed to write {}: {err}", path.display()))?;
+    }
+
+    if let Some(error) = session.machine().printer_error() {
+        return Err(format!("the printer's output could not be written: {error}").into());
     }
 
     let query_values = cli

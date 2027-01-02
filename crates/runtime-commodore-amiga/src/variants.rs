@@ -29,11 +29,12 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use common_commodore_amiga::{PcmciaSlotSave, RamCard};
+use common_commodore_amiga::{ParallelPort, PcmciaSlotSave, RamCard};
 use emu198x_commodore_gayle::{CompactFlashCard, GayleIdeState, IdeGeometry};
 
 use crate::hard_disk;
 use crate::live_access::AmigaLiveAccess;
+use crate::printer::PrinterOutput;
 use crate::queries::{aga_snapshot, chip_field, is_chip, resolve_chip_query};
 use crate::{
     A500_NTSC_CCK_HZ, A500_PAL_CCK_HZ, Accelerator, AmigaConfig, AmigaRuntime, CpuTraceEntry, Model,
@@ -371,6 +372,12 @@ pub trait AmigaMachine {
 
     /// Fit or remove the four-player adapter in the parallel port.
     fn set_parallel_joysticks(&mut self, fitted: bool);
+
+    /// The parallel port, and whatever is plugged into it.
+    fn parallel_port(&self) -> &ParallelPort;
+
+    /// Change what is plugged into the parallel port, or its state.
+    fn change_parallel_port<R>(&mut self, change: impl FnOnce(&mut ParallelPort) -> R) -> R;
 
     /// The joysticks a saved state keeps in the envelope's tail.
     fn extra_joysticks(&self) -> common_commodore_amiga::ExtraJoysticks;
@@ -1832,6 +1839,14 @@ impl<C: OcsConfiguration> AmigaMachine for OcsCore<C> {
         OcsCore::<C>::set_parallel_joysticks(self, fitted);
     }
 
+    fn parallel_port(&self) -> &ParallelPort {
+        OcsCore::<C>::parallel_port(self)
+    }
+
+    fn change_parallel_port<R>(&mut self, change: impl FnOnce(&mut ParallelPort) -> R) -> R {
+        OcsCore::<C>::change_parallel_port(self, change)
+    }
+
     fn extra_joysticks(&self) -> common_commodore_amiga::ExtraJoysticks {
         OcsCore::<C>::extra_joysticks(self)
     }
@@ -2306,6 +2321,14 @@ impl<C: EcsConfiguration> AmigaMachine for EcsCore<C> {
 
     fn set_parallel_joysticks(&mut self, fitted: bool) {
         EcsCore::<C>::set_parallel_joysticks(self, fitted);
+    }
+
+    fn parallel_port(&self) -> &ParallelPort {
+        EcsCore::<C>::parallel_port(self)
+    }
+
+    fn change_parallel_port<R>(&mut self, change: impl FnOnce(&mut ParallelPort) -> R) -> R {
+        EcsCore::<C>::change_parallel_port(self, change)
     }
 
     fn extra_joysticks(&self) -> common_commodore_amiga::ExtraJoysticks {
@@ -2798,6 +2821,14 @@ impl<C: A1200Configuration> AmigaMachine for A1200Core<C> {
 
     fn set_parallel_joysticks(&mut self, fitted: bool) {
         A1200Core::<C>::set_parallel_joysticks(self, fitted);
+    }
+
+    fn parallel_port(&self) -> &ParallelPort {
+        A1200Core::<C>::parallel_port(self)
+    }
+
+    fn change_parallel_port<R>(&mut self, change: impl FnOnce(&mut ParallelPort) -> R) -> R {
+        A1200Core::<C>::change_parallel_port(self, change)
     }
 
     fn extra_joysticks(&self) -> common_commodore_amiga::ExtraJoysticks {
@@ -3538,6 +3569,69 @@ impl AmigaRuntimeKind {
         }
     }
 
+    /// Plug a printer into the parallel port, in place of anything else there,
+    /// with somewhere for its bytes to go. It stays through a reset and a
+    /// restored state.
+    pub fn connect_printer(&mut self, output: PrinterOutput) {
+        match self {
+            Self::A1000Pal(rt) => rt.connect_printer(output),
+            Self::A1000Ntsc(rt) => rt.connect_printer(output),
+            Self::A500Rev5Pal(rt) => rt.connect_printer(output),
+            Self::A500Rev5Ntsc(rt) => rt.connect_printer(output),
+            Self::A500Rev6APal(rt) => rt.connect_printer(output),
+            Self::A500Rev6ANtsc(rt) => rt.connect_printer(output),
+            Self::A2000CrRev6Pal(rt) => rt.connect_printer(output),
+            Self::A2000CrRev6Ntsc(rt) => rt.connect_printer(output),
+            Self::A500PlusPal(rt) => rt.connect_printer(output),
+            Self::A500PlusNtsc(rt) => rt.connect_printer(output),
+            Self::A600Pal(rt) => rt.connect_printer(output),
+            Self::A600Ntsc(rt) => rt.connect_printer(output),
+            Self::AgaPal(rt) => rt.connect_printer(output),
+            Self::AgaNtsc(rt) => rt.connect_printer(output),
+        }
+    }
+
+    /// Unplug the printer and return its output, to plug into another machine.
+    pub fn disconnect_printer(&mut self) -> Option<PrinterOutput> {
+        match self {
+            Self::A1000Pal(rt) => rt.disconnect_printer(),
+            Self::A1000Ntsc(rt) => rt.disconnect_printer(),
+            Self::A500Rev5Pal(rt) => rt.disconnect_printer(),
+            Self::A500Rev5Ntsc(rt) => rt.disconnect_printer(),
+            Self::A500Rev6APal(rt) => rt.disconnect_printer(),
+            Self::A500Rev6ANtsc(rt) => rt.disconnect_printer(),
+            Self::A2000CrRev6Pal(rt) => rt.disconnect_printer(),
+            Self::A2000CrRev6Ntsc(rt) => rt.disconnect_printer(),
+            Self::A500PlusPal(rt) => rt.disconnect_printer(),
+            Self::A500PlusNtsc(rt) => rt.disconnect_printer(),
+            Self::A600Pal(rt) => rt.disconnect_printer(),
+            Self::A600Ntsc(rt) => rt.disconnect_printer(),
+            Self::AgaPal(rt) => rt.disconnect_printer(),
+            Self::AgaNtsc(rt) => rt.disconnect_printer(),
+        }
+    }
+
+    /// Why the printer went off line, when its output could not be written.
+    #[must_use]
+    pub fn printer_error(&self) -> Option<&str> {
+        match self {
+            Self::A1000Pal(rt) => rt.printer_error(),
+            Self::A1000Ntsc(rt) => rt.printer_error(),
+            Self::A500Rev5Pal(rt) => rt.printer_error(),
+            Self::A500Rev5Ntsc(rt) => rt.printer_error(),
+            Self::A500Rev6APal(rt) => rt.printer_error(),
+            Self::A500Rev6ANtsc(rt) => rt.printer_error(),
+            Self::A2000CrRev6Pal(rt) => rt.printer_error(),
+            Self::A2000CrRev6Ntsc(rt) => rt.printer_error(),
+            Self::A500PlusPal(rt) => rt.printer_error(),
+            Self::A500PlusNtsc(rt) => rt.printer_error(),
+            Self::A600Pal(rt) => rt.printer_error(),
+            Self::A600Ntsc(rt) => rt.printer_error(),
+            Self::AgaPal(rt) => rt.printer_error(),
+            Self::AgaNtsc(rt) => rt.printer_error(),
+        }
+    }
+
     /// Unplug whatever is in both controller ports, or plug it back in. A saved
     /// state restores the ports as they were.
     pub fn set_controller_ports_empty(&mut self, empty: bool) {
@@ -3781,7 +3875,12 @@ impl emu198x_shell::MachineCore for AmigaRuntimeKind {
         let drive_sounds = session.machine().drive_sounds_enabled();
         let four_joysticks = session.machine().parallel_joysticks_fitted();
         let ports_empty = session.machine().controller_ports_empty();
-        let switched = emu198x_shell::swap_variant(session, machine)?;
+        let printer = session.machine_mut().disconnect_printer();
+        let switched = emu198x_shell::swap_variant(session, machine);
+        if let Some(printer) = printer {
+            session.machine_mut().connect_printer(printer);
+        }
+        let switched = switched?;
         session.machine_mut().set_drive_sounds(drive_sounds);
         session.machine_mut().set_parallel_joysticks(four_joysticks);
         session

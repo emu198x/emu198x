@@ -22,7 +22,7 @@ use crate::variants::{AmigaMachine, DeniseShifterStages};
 use common_commodore_amiga::c1_sync::{C1BusSync, EnvelopeCarriesC1Sync};
 use common_commodore_amiga::paula_ipl::PaulaIplStage;
 use common_commodore_amiga::{
-    BlitterInterruptStage, ExtraJoysticks, InvalidRamCardSize, PcmciaSlotSave,
+    BlitterInterruptStage, ExtraJoysticks, InvalidRamCardSize, PcmciaSlotSave, PrinterHandshake,
 };
 use emu198x_commodore_gayle::{CompactFlashCard, GayleIdeState};
 use emu198x_peripheral_commodore_amiga_floppy::MAX_DRIVES;
@@ -117,6 +117,12 @@ const SNAPSHOT_VERSION: u32 = 86;
 // written only with one in the slot.
 /// The version that first appended a CompactFlash card.
 const COMPACT_FLASH_TAIL: u32 = 90;
+// Version 91 appends the A1000's filter, the PCMCIA slot and a CompactFlash
+// card, each if the save has it, then how far a printer in the parallel port has got with a byte. Only
+// a machine with a printer writes it. The printer itself is the session's: a
+// save neither plugs one in nor takes one out.
+/// The version that first appended a printer's handshake.
+const PRINTER_TAIL: u32 = 91;
 /// The version that first appended a RAM card.
 const RAM_CARD_TAIL: u32 = 89;
 /// The version that first appended the PCMCIA slot.
@@ -296,9 +302,12 @@ fn encode_as<M: AmigaMachine>(
     let a1000_filter = runtime.a1000_filter_history();
     let pcmcia = runtime.machine().save_pcmcia_slot();
     let compact_flash = runtime.machine().compact_flash();
+    let printer = runtime.machine().parallel_port().printer_handshake();
     let envelope = SnapshotEnvelopeV68::<M> {
         version: if !before_v81 {
-            if compact_flash.is_some() {
+            if printer.is_some() {
+                PRINTER_TAIL
+            } else if compact_flash.is_some() {
                 COMPACT_FLASH_TAIL
             } else if pcmcia.is_some() {
                 RAM_CARD_TAIL
@@ -364,6 +373,9 @@ fn encode_as<M: AmigaMachine>(
                 ),
                 bytes,
             )?;
+            if let Some(printer) = printer {
+                return postcard::to_extend(&(a1000_filter, pcmcia, compact_flash, printer), bytes);
+            }
             // An A1000 has no PCMCIA slot, so a save has at most one of these.
             return match (a1000_filter, pcmcia) {
                 (Some(history), _) => postcard::to_extend(&history, bytes),
@@ -428,10 +440,10 @@ pub(crate) fn decode<M: AmigaMachine>(
             reason: reason.to_string(),
         }
     })?;
-    if !(66..=COMPACT_FLASH_TAIL).contains(&version) {
+    if !(66..=PRINTER_TAIL).contains(&version) {
         return Err(MachineError::InvalidSnapshot {
             reason: format!(
-                "unsupported snapshot version {version}; expected 66 to {COMPACT_FLASH_TAIL}"
+                "unsupported snapshot version {version}; expected 66 to {PRINTER_TAIL}"
             ),
         });
     }
@@ -453,8 +465,10 @@ pub(crate) fn decode<M: AmigaMachine>(
     let mut a1000_filter = None;
     let mut pcmcia = None;
     let mut compact_flash: Option<CompactFlashCard> = None;
+    let mut printer = PrinterHandshake::default();
     let read = || match version {
-        COMPACT_FLASH_TAIL
+        PRINTER_TAIL
+        | COMPACT_FLASH_TAIL
         | RAM_CARD_TAIL
         | PCMCIA_TAIL
         | A1000_FILTER_TAIL
@@ -482,9 +496,9 @@ pub(crate) fn decode<M: AmigaMachine>(
                 (u32, u8),
             )>(bytes)?;
             let trailing = match version {
-                COMPACT_FLASH_TAIL | RAM_CARD_TAIL | PCMCIA_TAIL | A1000_FILTER_TAIL
-                | SNAPSHOT_VERSION | CHIP_BUS_TAIL | CLOCKS_OWED_TAIL | SERIAL_PORT_TAIL
-                | POT_CHARGE_TAIL | LEAN_BODY | JOYSTICK_TAIL => {
+                PRINTER_TAIL | COMPACT_FLASH_TAIL | RAM_CARD_TAIL | PCMCIA_TAIL
+                | A1000_FILTER_TAIL | SNAPSHOT_VERSION | CHIP_BUS_TAIL | CLOCKS_OWED_TAIL
+                | SERIAL_PORT_TAIL | POT_CHARGE_TAIL | LEAN_BODY | JOYSTICK_TAIL => {
                     let ((state, extra), trailing) =
                         postcard::take_from_bytes::<(Option<GayleIdeState>, ExtraJoysticks)>(rest)?;
                     ide = state;
@@ -520,15 +534,19 @@ pub(crate) fn decode<M: AmigaMachine>(
                         });
                         trailing = rest;
                     }
-                    if version >= RAM_CARD_TAIL {
+                    if matches!(version, RAM_CARD_TAIL | COMPACT_FLASH_TAIL) {
                         let (slot, rest) = postcard::take_from_bytes(trailing)?;
                         pcmcia = Some(slot);
                         trailing = rest;
                     }
-                    if version >= COMPACT_FLASH_TAIL {
+                    if version == COMPACT_FLASH_TAIL {
                         let (card, rest) = postcard::take_from_bytes(trailing)?;
                         compact_flash = Some(card);
                         trailing = rest;
+                    }
+                    if version == PRINTER_TAIL {
+                        ((a1000_filter, pcmcia, compact_flash, printer), trailing) =
+                            postcard::take_from_bytes(trailing)?;
                     }
                     trailing
                 }
@@ -840,6 +858,7 @@ pub(crate) fn decode<M: AmigaMachine>(
     // Every fallible parse and configuration check has completed. Commit the
     // candidate and its infallible runtime metadata as one restore operation.
     runtime.replace_machine(candidate_machine);
+    runtime.restore_printer(printer);
     runtime.set_config(envelope.config);
     runtime.set_time(envelope.time);
     for (unit, bytes) in envelope.floppy_bytes.into_iter().enumerate() {
