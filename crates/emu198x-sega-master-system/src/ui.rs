@@ -6,8 +6,10 @@
 //! harness's console path ([`UiSystem::map_key`] + [`UiSystem::button_map`]) —
 //! plus the single Pause button, which the runtime takes as an
 //! [`InputEvent::Key`] (`pause` on the SMS, `start` on the Game Gear), routed
-//! through [`UiSystem::map_keys`]. Compiled only with the `ui` Cargo feature;
-//! the shared launcher opens the window when no automation flag is given.
+//! through [`UiSystem::map_keys`]. `--input paddles` swaps the pads for a pair
+//! of Paddle Controls, turned by the mouse and the gamepads' sticks. Compiled
+//! only with the `ui` Cargo feature; the shared launcher opens the window when
+//! no automation flag is given.
 
 use emu198x_shell::FamilyRuntime;
 use emu198x_shell::{FirmwareOverrides, MachineCore, MachineError, build_replacement};
@@ -18,10 +20,11 @@ use std::time::Duration;
 use emu198x_runtime_sega_master_system::{Model, SmsRuntime};
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{
-    ButtonInputMap, ButtonTarget, HostControl, KeyCode, PlayerInputMap, UiSystem, VariantInfo,
+    AxisInputMap, AxisTarget, ButtonInputMap, ButtonTarget, HostAxis, HostControl, KeyCode,
+    PlayerInputMap, UiSystem, VariantInfo,
 };
 
-use crate::app::{BatterySave, MasterSystem};
+use crate::app::{BatterySave, Controllers, MasterSystem};
 
 const DEFAULT_SCALE: u32 = 3;
 
@@ -48,10 +51,34 @@ const SECOND_PLAYER_MAP: ButtonInputMap = ButtonInputMap::new(&[
     (HostControl::East, ButtonTarget::new(2, "east")),
 ]);
 
+static OTHER_PADS: [PlayerInputMap<'static>; 1] = [PlayerInputMap::digital(&SECOND_PLAYER_MAP)];
+
+// A paddle's two buttons are wired together, so either of a pad's is its button.
+const PADDLE_1_BUTTONS: ButtonInputMap = ButtonInputMap::new(&[
+    (HostControl::South, ButtonTarget::new(1, "south")),
+    (HostControl::East, ButtonTarget::new(1, "east")),
+]);
+const PADDLE_2_BUTTONS: ButtonInputMap = ButtonInputMap::new(&[
+    (HostControl::South, ButtonTarget::new(2, "south")),
+    (HostControl::East, ButtonTarget::new(2, "east")),
+]);
+
+static NO_AXES: AxisInputMap = AxisInputMap::new(&[]);
+static PADDLE_1_AXIS: AxisInputMap =
+    AxisInputMap::new(&[(HostAxis::LeftStickX, AxisTarget::new(1, "x"))]);
+const PADDLE_2_AXIS: AxisInputMap =
+    AxisInputMap::new(&[(HostAxis::LeftStickX, AxisTarget::new(2, "x"))]);
+
+static OTHER_PADDLES: [PlayerInputMap<'static>; 1] = [PlayerInputMap {
+    buttons: &PADDLE_2_BUTTONS,
+    axes: &PADDLE_2_AXIS,
+}];
+
 /// The Sega Master System as a [`UiSystem`] for the shared harness.
 /// Switching models cold-boots with the in-memory cartridge and its SRAM.
 pub struct SmsSystem {
     model: Model,
+    controllers: Controllers,
     /// Where the cartridge now in saves, if it does.
     battery_save: Option<BatterySave>,
 }
@@ -61,7 +88,8 @@ impl UiApp for MasterSystem {
 
     fn ui_system(&self) -> SmsSystem {
         SmsSystem {
-            model: self.model,
+            model: self.model(),
+            controllers: self.controllers,
             battery_save: self.battery_save(),
         }
     }
@@ -70,7 +98,9 @@ impl UiApp for MasterSystem {
 impl UiSystem for SmsSystem {
     /// The Light Phaser lives in controller port 1, where every light-gun
     /// title expects it. Pointing the mouse aims it; the left button is the
-    /// trigger, mapped through the ordinary button path.
+    /// trigger, mapped through the ordinary button path. A paddle in that port
+    /// takes the same two instead: across the picture turns it, and the trigger
+    /// is its button.
     fn aim_port(&self) -> Option<u8> {
         Some(1)
     }
@@ -141,11 +171,24 @@ impl UiSystem for SmsSystem {
     }
 
     fn button_map(&self) -> &'static ButtonInputMap {
-        &SMS_BUTTON_MAP
+        match self.controllers {
+            Controllers::Joysticks => &SMS_BUTTON_MAP,
+            Controllers::Paddles => &PADDLE_1_BUTTONS,
+        }
+    }
+
+    fn axis_map(&self) -> &'static AxisInputMap {
+        match self.controllers {
+            Controllers::Joysticks => &NO_AXES,
+            Controllers::Paddles => &PADDLE_1_AXIS,
+        }
     }
 
     fn other_players(&self) -> &'static [PlayerInputMap<'static>] {
-        const { &[PlayerInputMap::digital(&SECOND_PLAYER_MAP)] }
+        match self.controllers {
+            Controllers::Joysticks => &OTHER_PADS,
+            Controllers::Paddles => &OTHER_PADDLES,
+        }
     }
 
     fn map_key(&self, code: KeyCode) -> Option<HostControl> {
@@ -208,10 +251,15 @@ impl UiSystem for SmsSystem {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use emu198x_shell::launch::MachineApp;
+    use emu198x_shell::{HostIo, InputEvent, NullAudioSink, NullFrameSink, NullTraceSink};
+    use emu198x_ui::MouseButton;
+
     #[test]
     fn menu_switch_keeps_dirty_sram_and_tracks_live_pacing() {
         let mut system = SmsSystem {
             model: Model::SmsNtsc,
+            controllers: Controllers::Joysticks,
             battery_save: None,
         };
         assert_eq!(
@@ -260,12 +308,89 @@ mod tests {
     fn pad_maps_and_console_button() {
         let sms = SmsSystem {
             model: Model::SmsNtsc,
+            controllers: Controllers::Joysticks,
             battery_save: None,
         };
         assert_eq!(sms.map_key(KeyCode::ArrowLeft), Some(HostControl::Left));
         assert_eq!(sms.map_key(KeyCode::KeyZ), Some(HostControl::South));
         assert_eq!(sms.map_key(KeyCode::KeyX), Some(HostControl::East));
         assert_eq!(sms.map_keys(KeyCode::Enter), Some(&["pause"][..]));
+        assert_eq!(sms.axis_map().target(HostAxis::LeftStickX), None);
+        assert_eq!(
+            sms.button_map().target(HostControl::Left),
+            Some(ButtonTarget::new(1, "left"))
+        );
+        assert_eq!(
+            sms.other_players()[0].buttons.target(HostControl::Left),
+            Some(ButtonTarget::new(2, "left"))
+        );
+    }
+
+    /// What the window sends for the mouse and each gamepad reaches the paddle
+    /// it should, on a console launched with `--input paddles`.
+    #[test]
+    fn the_mouse_and_two_gamepads_turn_the_paddles() {
+        let app = MasterSystem {
+            controllers: Controllers::Paddles,
+            ..MasterSystem::default()
+        };
+        let system = app.ui_system();
+        let mut runtime = app.build_mcp_runtime().expect("console");
+        runtime.insert_cartridge(vec![0; 0x8000]);
+        let mut send = |events: &[InputEvent]| {
+            runtime
+                .run_frame(&mut HostIo {
+                    input_events: events,
+                    frame_sink: &mut NullFrameSink,
+                    audio_sink: &mut NullAudioSink,
+                    trace_sink: &mut NullTraceSink,
+                })
+                .expect("frame");
+            [1, 2].map(|port| {
+                let paddle = runtime.paddle(port).expect("paddle");
+                (paddle.position(), paddle.pressed())
+            })
+        };
+
+        let port = system.aim_port().expect("the mouse turns a paddle");
+        let name = system.map_aim_button(MouseButton::Left).expect("button");
+        let click = |pressed| InputEvent::Button {
+            port,
+            name: name.into(),
+            pressed,
+        };
+        let at = Some((i16::MAX, 0));
+        assert_eq!(
+            send(&[InputEvent::Aim { port, at }, click(true)]),
+            [(0xFF, true), (0x80, false)]
+        );
+        send(&[click(false)]);
+
+        let first = PlayerInputMap {
+            buttons: system.button_map(),
+            axes: system.axis_map(),
+        };
+        let second = &system.other_players()[0];
+        let stick = |player: &PlayerInputMap, value| {
+            player
+                .axes
+                .event(HostAxis::LeftStickX, value)
+                .expect("stick")
+        };
+        let press =
+            |player: &PlayerInputMap, control| player.buttons.event(control, true).expect("button");
+        assert_eq!(
+            send(&[stick(&first, -1.0), stick(second, 1.0)]),
+            [(0, false), (0xFF, false)]
+        );
+        assert_eq!(
+            send(&[stick(&first, 0.0), press(&first, HostControl::South)]),
+            [(0x80, true), (0xFF, false)]
+        );
+        assert_eq!(
+            send(&[press(second, HostControl::East)]),
+            [(0x80, true), (0xFF, true)]
+        );
     }
 }
 
