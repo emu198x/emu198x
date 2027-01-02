@@ -4,6 +4,7 @@ pub mod amiga_model;
 mod audio_filter;
 mod cpu_trace;
 mod debug;
+mod disk_image;
 mod drive_sounds;
 mod hard_disk;
 mod input;
@@ -31,6 +32,7 @@ pub use common_commodore_amiga_ocs::{
 };
 pub use common_commodore_amiga_ocs::{AudioControls, PaulaChannel, RamConfig};
 pub use cpu_trace::CpuTraceEntry;
+pub use disk_image::{FloppyImage, open_floppy};
 pub use gvp_a530::{A530Config, A530RamSize};
 pub use hard_disk::MAX_HDF_BYTES;
 pub use input::keys_for_char;
