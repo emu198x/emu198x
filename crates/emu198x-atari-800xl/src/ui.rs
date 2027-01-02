@@ -4,9 +4,10 @@
 //! wgpu video with `raw`/`lcd`/`crt` filters, framed POKEY audio, and
 //! keyboard + gamepad input. The 800XL is a home computer, so the keyboard
 //! types (letters/digits/symbols via [`UiSystem::map_keys`], feeding the POKEY
-//! scan-code path) and the joystick is reached by a gamepad — or the host arrow
-//! keys — through the console path ([`UiSystem::map_key`] +
-//! [`UiSystem::button_map`]). The three console keys (Start/Select/Option) are
+//! scan-code path) and the joysticks are reached by gamepads — the first also by
+//! the host arrow keys — through the console path ([`UiSystem::map_key`] +
+//! [`UiSystem::button_map`]). `--input paddles` swaps them for two pairs of
+//! paddles, turned by the gamepads' sticks and the mouse. The three console keys (Start/Select/Option) are
 //! momentary named key events on F2/F3/F4. Compiled only with the `ui` Cargo
 //! feature; the shared launcher opens the window when no automation flag is
 //! given.
@@ -17,9 +18,12 @@ use std::time::Duration;
 
 use emu198x_runtime_atari_800xl::{Atari800xlRuntime, Model};
 use emu198x_ui::launch::UiApp;
-use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, UiSystem, VariantInfo};
+use emu198x_ui::{
+    AxisInputMap, AxisTarget, ButtonInputMap, ButtonTarget, HostAxis, HostControl, KeyCode,
+    PlayerInputMap, UiSystem, VariantInfo,
+};
 
-use crate::app::Atari800xl;
+use crate::app::{Atari800xl, Controllers};
 
 const DEFAULT_SCALE: u32 = 3;
 
@@ -34,16 +38,75 @@ const ATARI_800XL_BUTTON_MAP: ButtonInputMap = ButtonInputMap::new(&[
     (HostControl::East, ButtonTarget::new(1, "fire")),
 ]);
 
+const JOYSTICK_2_MAP: ButtonInputMap = ButtonInputMap::new(&[
+    (HostControl::Up, ButtonTarget::new(2, "up")),
+    (HostControl::Down, ButtonTarget::new(2, "down")),
+    (HostControl::Left, ButtonTarget::new(2, "left")),
+    (HostControl::Right, ButtonTarget::new(2, "right")),
+    (HostControl::South, ButtonTarget::new(2, "fire")),
+    (HostControl::East, ButtonTarget::new(2, "fire")),
+]);
+
+static OTHER_JOYSTICKS: [PlayerInputMap<'static>; 1] = [PlayerInputMap::digital(&JOYSTICK_2_MAP)];
+
+// Two paddles share a jack: the first is its "x" and "trigger", the second its
+// "y" and "trigger2".
+const PADDLE_1_BUTTONS: ButtonInputMap = ButtonInputMap::new(&[
+    (HostControl::South, ButtonTarget::new(1, "trigger")),
+    (HostControl::East, ButtonTarget::new(1, "trigger")),
+]);
+const PADDLE_2_BUTTONS: ButtonInputMap = ButtonInputMap::new(&[
+    (HostControl::South, ButtonTarget::new(1, "trigger2")),
+    (HostControl::East, ButtonTarget::new(1, "trigger2")),
+]);
+const PADDLE_3_BUTTONS: ButtonInputMap = ButtonInputMap::new(&[
+    (HostControl::South, ButtonTarget::new(2, "trigger")),
+    (HostControl::East, ButtonTarget::new(2, "trigger")),
+]);
+const PADDLE_4_BUTTONS: ButtonInputMap = ButtonInputMap::new(&[
+    (HostControl::South, ButtonTarget::new(2, "trigger2")),
+    (HostControl::East, ButtonTarget::new(2, "trigger2")),
+]);
+
+static NO_AXES: AxisInputMap = AxisInputMap::new(&[]);
+static PADDLE_1_AXIS: AxisInputMap =
+    AxisInputMap::new(&[(HostAxis::LeftStickX, AxisTarget::new(1, "x"))]);
+const PADDLE_2_AXIS: AxisInputMap =
+    AxisInputMap::new(&[(HostAxis::LeftStickX, AxisTarget::new(1, "y"))]);
+const PADDLE_3_AXIS: AxisInputMap =
+    AxisInputMap::new(&[(HostAxis::LeftStickX, AxisTarget::new(2, "x"))]);
+const PADDLE_4_AXIS: AxisInputMap =
+    AxisInputMap::new(&[(HostAxis::LeftStickX, AxisTarget::new(2, "y"))]);
+
+static OTHER_PADDLES: [PlayerInputMap<'static>; 3] = [
+    PlayerInputMap {
+        buttons: &PADDLE_2_BUTTONS,
+        axes: &PADDLE_2_AXIS,
+    },
+    PlayerInputMap {
+        buttons: &PADDLE_3_BUTTONS,
+        axes: &PADDLE_3_AXIS,
+    },
+    PlayerInputMap {
+        buttons: &PADDLE_4_BUTTONS,
+        axes: &PADDLE_4_AXIS,
+    },
+];
+
 /// Native adapter backed by the runtime's regional catalogue.
 pub struct Atari800xlSystem {
     model: Model,
+    controllers: Controllers,
 }
 
 impl UiApp for Atari800xl {
     type System = Atari800xlSystem;
 
     fn ui_system(&self) -> Atari800xlSystem {
-        Atari800xlSystem { model: self.model }
+        Atari800xlSystem {
+            model: self.model,
+            controllers: self.controllers,
+        }
     }
 }
 
@@ -116,7 +179,29 @@ impl UiSystem for Atari800xlSystem {
     }
 
     fn button_map(&self) -> &'static ButtonInputMap {
-        &ATARI_800XL_BUTTON_MAP
+        match self.controllers {
+            Controllers::Joysticks => &ATARI_800XL_BUTTON_MAP,
+            Controllers::Paddles => &PADDLE_1_BUTTONS,
+        }
+    }
+
+    fn axis_map(&self) -> &'static AxisInputMap {
+        match self.controllers {
+            Controllers::Joysticks => &NO_AXES,
+            Controllers::Paddles => &PADDLE_1_AXIS,
+        }
+    }
+
+    fn other_players(&self) -> &'static [PlayerInputMap<'static>] {
+        match self.controllers {
+            Controllers::Joysticks => &OTHER_JOYSTICKS,
+            Controllers::Paddles => &OTHER_PADDLES,
+        }
+    }
+
+    /// The mouse turns the first paddle, and the left button is its button.
+    fn aim_port(&self) -> Option<u8> {
+        (self.controllers == Controllers::Paddles).then_some(1)
     }
 
     fn map_key(&self, code: KeyCode) -> Option<HostControl> {
@@ -192,11 +277,77 @@ mod tests {
     fn escape_reaches_the_machine_keyboard() {
         assert_eq!(
             Atari800xlSystem {
-                model: Model::A800xlNtsc
+                model: Model::A800xlNtsc,
+                controllers: Controllers::Joysticks,
             }
             .map_keys(KeyCode::Escape),
             Some(&["escape"][..])
         );
+    }
+
+    fn system(controllers: Controllers) -> Atari800xlSystem {
+        Atari800xl {
+            controllers,
+            ..Atari800xl::default()
+        }
+        .ui_system()
+    }
+
+    #[test]
+    fn a_second_gamepad_is_the_second_joystick() {
+        let system = system(Controllers::Joysticks);
+        assert_eq!(system.aim_port(), None);
+        assert_eq!(system.axis_map().target(HostAxis::LeftStickX), None);
+        let maps = [system.button_map(), system.other_players()[0].buttons];
+        assert_eq!(system.other_players().len(), 1);
+        for (port, map) in (1..).zip(maps) {
+            for (control, name) in [
+                (HostControl::Up, "up"),
+                (HostControl::Down, "down"),
+                (HostControl::Left, "left"),
+                (HostControl::Right, "right"),
+                (HostControl::South, "fire"),
+            ] {
+                assert_eq!(map.target(control), Some(ButtonTarget::new(port, name)));
+            }
+        }
+    }
+
+    #[test]
+    fn the_mouse_and_four_gamepads_turn_the_paddles() {
+        let system = system(Controllers::Paddles);
+        assert_eq!(system.aim_port(), Some(1));
+        let first = PlayerInputMap {
+            buttons: system.button_map(),
+            axes: system.axis_map(),
+        };
+        let players: Vec<_> = std::iter::once(&first)
+            .chain(system.other_players())
+            .map(|player| {
+                (
+                    player.axes.target(HostAxis::LeftStickX),
+                    player.buttons.target(HostControl::South),
+                )
+            })
+            .collect();
+        let paddle = |port, axis, button| {
+            (
+                Some(AxisTarget::new(port, axis)),
+                Some(ButtonTarget::new(port, button)),
+            )
+        };
+        assert_eq!(
+            players,
+            [
+                paddle(1, "x", "trigger"),
+                paddle(1, "y", "trigger2"),
+                paddle(2, "x", "trigger"),
+                paddle(2, "y", "trigger2"),
+            ]
+        );
+        // The arrow keys are a joystick's, whose directions share the
+        // paddles' button lines.
+        assert_eq!(first.buttons.target(HostControl::Left), None);
     }
 
     #[test]
