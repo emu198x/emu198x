@@ -4061,9 +4061,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-shell"
-version = "0.45.11"
+version = "0.45.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6499b446fc2419718b34f6ed9bbe80b9beb3833ebea0d5a0670e2a5fac761bb2"
+checksum = "5d72cbdb9f4c3072eb0ee280c3d00239799056c0ab445e4f58180bc462463a8d"
 dependencies = [
  "cpal",
  "debug198x",
@@ -4591,6 +4591,12 @@ checksum = "207ea5d9a4b5a9a0d0dbb3526a8b005e65e7f0a6124bce19cdfab079aec93b50"
 dependencies = [
  "format198x-commodore-amiga-dos",
 ]
+
+[[package]]
+name = "format198x-commodore-amiga-dms"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "43e91f89e3577cab7aabaa52ee53cfd64444d13408ed91874f8bcf52f9cca701"
 
 [[package]]
 name = "format198x-commodore-amiga-dos"
@@ -6495,6 +6501,7 @@ dependencies = [
  "emu198x-peripheral-commodore-amiga-floppy",
  "emu198x-shell",
  "emu198x-test-skip",
+ "format198x-commodore-amiga-dms",
  "gvp-a530",
  "machine-commodore-amiga-a1000-ntsc",
  "machine-commodore-amiga-a1000-pal",
