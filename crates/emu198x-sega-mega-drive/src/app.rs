@@ -9,7 +9,7 @@ use emu198x_shell::{
 };
 use runtime_sega_mega_drive::cartridge::{header_model, normalise};
 use runtime_sega_mega_drive::{
-    InputDevices, MegaDriveRuntime, MegaDriveSessionQueryProvider, Model,
+    InputDevices, MegaDriveRuntime, MegaDriveSessionQueryProvider, Model, TMSS_FIRMWARE_ID,
 };
 use serde_json::{Map, Value};
 
@@ -32,6 +32,19 @@ pub struct MegaDrive {
     pub battery_save: Option<PathBuf>,
     /// `--no-battery-save`: neither load nor write the save file.
     pub no_battery_save: bool,
+    /// `--tmss-rom PATH`: the licence check's boot ROM, in place of the one
+    /// installed.
+    pub tmss_rom: Option<PathBuf>,
+}
+
+/// Where `model` finds its firmware: the boot ROM asked for, if it has one,
+/// else the one installed.
+pub fn firmware(model: Model, tmss_rom: Option<&Path>) -> FirmwareOverrides {
+    let mut firmware = FirmwareOverrides::none();
+    if let Some(path) = tmss_rom.filter(|_| model.tmss()) {
+        firmware.pin(TMSS_FIRMWARE_ID, path);
+    }
+    firmware
 }
 
 /// Where a cartridge's battery RAM or EEPROM is kept.
@@ -139,6 +152,22 @@ impl MegaDrive {
             })
     }
 
+    /// The console asked for, with nothing in the slot.
+    fn console(&self) -> Result<MegaDriveRuntime, LaunchError> {
+        let model = self.model();
+        if self.tmss_rom.is_some() && !model.tmss() {
+            return Err(LaunchError::Run(format!(
+                "--tmss-rom needs --model genesis-tmss or mega-drive-europe-tmss, not {}",
+                model.variant_id()
+            )));
+        }
+        let mut runtime =
+            build_variant::<MegaDriveRuntime>(model, &firmware(model, self.tmss_rom.as_deref()))
+                .map_err(|err| LaunchError::Run(err.to_string()))?;
+        runtime.set_input_devices(self.input_devices);
+        Ok(runtime)
+    }
+
     /// The model to run: the one asked for, else the one the cartridge's
     /// header names, else the Genesis. The header is read from the file
     /// here, so the launcher's frame budget and the runtime agree.
@@ -165,9 +194,16 @@ impl MachineApp for MegaDrive {
                     or a .zip of any of these (required; a bare PATH is accepted too)
     --power-base    run the cartridge as a Master System one, whatever
                     its file name or headers say
-    --model ID      mega-drive-japan | genesis | mega-drive-europe, or a
-                    full profile id (alias: --variant) [default: the
-                    cartridge header's region, else genesis]
+    --model ID      mega-drive-japan | genesis | mega-drive-europe |
+                    genesis-tmss | mega-drive-europe-tmss, or a full
+                    profile id (alias: --variant) [default: the
+                    cartridge header's region, else genesis]. The tmss
+                    models are the consoles of 1991 on, whose licence
+                    check stops games that came before it
+    --tmss-rom PATH the licence check's boot ROM, which shows the licence
+                    message, for a tmss model [default: tmss_usa.bin in
+                    ~/.emu198x/roms/sega-mega-drive; without one the
+                    cartridge starts at once]
     --input DEVICES controllers | team-player (Sega's adapter: four pads
                     in port 2) | team-player-1 (the same in port 1) |
                     4-way-play (Electronic Arts' adapter: four pads)
@@ -193,6 +229,7 @@ impl MachineApp for MegaDrive {
             "--power-base" => self.power_base = true,
             "--battery-save" => self.battery_save = Some(args.path(flag)?),
             "--no-battery-save" => self.no_battery_save = true,
+            "--tmss-rom" => self.tmss_rom = Some(args.path(flag)?),
             "--variant" | "--model" => {
                 let id = args.value(flag)?;
                 self.model = Some(Model::from_variant_id(&id).ok_or_else(|| {
@@ -228,10 +265,7 @@ impl MachineApp for MegaDrive {
             ));
         }
         let cart = read_media(self.cart_path()?, MediaKind::Cartridge, "--cart")?;
-        let mut runtime =
-            build_variant::<MegaDriveRuntime>(self.model(), &FirmwareOverrides::none())
-                .map_err(|err| LaunchError::Run(err.to_string()))?;
-        runtime.set_input_devices(self.input_devices);
+        let mut runtime = self.console()?;
         if self.forces_power_base() {
             runtime.insert_master_system_cartridge(cart);
         } else {
@@ -254,11 +288,7 @@ impl MachineApp for MegaDrive {
         if self.cart.is_some() {
             return self.build_runtime();
         }
-        let mut runtime =
-            build_variant::<MegaDriveRuntime>(self.model(), &FirmwareOverrides::none())
-                .map_err(|err| LaunchError::Run(err.to_string()))?;
-        runtime.set_input_devices(self.input_devices);
-        Ok(runtime)
+        self.console()
     }
 
     fn mcp_startup_media(
@@ -428,5 +458,25 @@ mod tests {
             panic!("expected a run");
         };
         assert!(app.power_base);
+    }
+
+    /// A boot ROM is no use to a console with nowhere to put it.
+    #[test]
+    fn a_boot_rom_needs_a_console_with_the_licence_check() {
+        let run = |model: &str| {
+            let flags = args(&["--model", model, "--tmss-rom", "/nowhere/boot.bin"]);
+            let Ok(Parsed::Run { app, .. }) = parse::<MegaDrive>(&flags) else {
+                panic!("{model} should parse");
+            };
+            assert_eq!(
+                app.tmss_rom.as_deref(),
+                Some(Path::new("/nowhere/boot.bin"))
+            );
+            app.console().err().map(|err| err.to_string())
+        };
+        let refused = run("genesis").expect("no chip");
+        assert!(refused.contains("--tmss-rom needs"), "{refused}");
+        let missing = run("genesis-tmss").expect("no such file");
+        assert!(!missing.contains("--tmss-rom needs"), "{missing}");
     }
 }
