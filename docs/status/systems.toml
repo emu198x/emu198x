@@ -671,6 +671,14 @@ crate = "emu198x-oric-atmos"
 label = "system:oric"
 milestone = "Oric 100%"
 
+[[system]]
+machine_id = "oric-1-16k"
+machine_crate = "emu198x-machine-oric-1-16k"
+machine_repository = "emu198x/oric-atmos"
+crate = "emu198x-oric-atmos"
+label = "system:oric"
+milestone = "Oric 100%"
+
 # The Game Gear shipped from the Master System's crate until #998, which made
 # it the one machine no crate-derived view of the portfolio could see: this was
 # the only crate building `MachineId` from a variable, so a literal scan found

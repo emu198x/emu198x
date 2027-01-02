@@ -55,12 +55,13 @@ impl MachineApp for Oric {
     const MACHINE_OPTIONS: &'static str =
         "    --rom PATH|ID=PATH 16 KiB BASIC + OS ROM for the selected model
     --rom-dir DIR   firmware directory (or set EMU198X_ORIC_ROM_DIR)
-    --model NAME    oric-1 | atmos [default: atmos]
-                    Oric-1: oric1-rom; EMU198X_ORIC1_ROM;
+    --model NAME    oric-1 | oric-1-16k | atmos [default: atmos]
+                    Both Oric-1s: oric1-rom; EMU198X_ORIC1_ROM;
                     oric-1.rom / oric1.rom / basic10.rom
                     Atmos: oric-rom; EMU198X_ORIC_ROM;
                     atmos.rom / oric.rom / basic11b.rom
-                    both models have 64 KiB physical RAM, 48 KiB below ROM
+                    oric-1-16k has 16 KiB of RAM; the others have 64 KiB,
+                    48 KiB of it below the ROM
     --serial        fit a 6551 ACIA serial card at $031C-$031F";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
     Cmd/Ctrl+Shift+R  hard reset
@@ -80,7 +81,7 @@ impl MachineApp for Oric {
             "--model" => {
                 let id = args.value(flag)?;
                 self.model = Model::from_variant_id(&id).ok_or_else(|| {
-                    LaunchError::Usage(format!("--model expects oric-1|atmos, got {id}"))
+                    LaunchError::Usage(format!("--model expects oric-1|oric-1-16k|atmos, got {id}"))
                 })?;
             }
             "--serial" => self.serial_card = true,
@@ -236,7 +237,7 @@ mod tests {
         let err = parse::<Oric>(&args(&["--model", "telestrat"])).expect_err("rejects");
         assert_eq!(
             err,
-            LaunchError::Usage("--model expects oric-1|atmos, got telestrat".to_owned())
+            LaunchError::Usage("--model expects oric-1|oric-1-16k|atmos, got telestrat".to_owned())
         );
     }
 }

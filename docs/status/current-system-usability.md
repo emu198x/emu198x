@@ -3,7 +3,7 @@
 
 # Current system usability
 
-Every Emu198x machine, where it ships from, and where the evidence for each one lives. 119 machines across 36 shipping crates. A crate with a repository beside it is built and released there, not here.
+Every Emu198x machine, where it ships from, and where the evidence for each one lives. 120 machines across 36 shipping crates. A crate with a repository beside it is built and released there, not here.
 
 ## How to read this
 
@@ -87,6 +87,7 @@ Every Emu198x machine, where it ships from, and where the evidence for each one 
 | `nintendo-super-game-boy` | `emu198x-game-boy` | 0 (board tests in [emu198x/nintendo-game-boy](https://github.com/emu198x/nintendo-game-boy)) | 1 | [system:super-game-boy](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+label%3Asystem%3Asuper-game-boy) | [Super Game Boy 100%](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+milestone%3A%22Super+Game+Boy+100%25%22) |
 | `nintendo-super-game-boy-2` | `emu198x-game-boy` | 0 (board tests in [emu198x/nintendo-game-boy](https://github.com/emu198x/nintendo-game-boy)) | 1 | [system:super-game-boy-2](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+label%3Asystem%3Asuper-game-boy-2) | [Super Game Boy 100%](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+milestone%3A%22Super+Game+Boy+100%25%22) |
 | `oric` | `emu198x-oric-atmos` | 0 (board tests in [emu198x/oric-atmos](https://github.com/emu198x/oric-atmos)) | 1 | [system:oric](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+label%3Asystem%3Aoric) | [Oric 100%](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+milestone%3A%22Oric+100%25%22) |
+| `oric-1-16k` | `emu198x-oric-atmos` | 0 (board tests in [emu198x/oric-atmos](https://github.com/emu198x/oric-atmos)) | 1 | [system:oric](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+label%3Asystem%3Aoric) | [Oric 100%](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+milestone%3A%22Oric+100%25%22) |
 | `panasonic-fs-a1` | `emu198x-msx` | 0 (board tests in [emu198x/msx](https://github.com/emu198x/msx)) | 1 | [system:msx2](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+label%3Asystem%3Amsx2) | [MSX2 100%](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+milestone%3A%22MSX2+100%25%22) |
 | `philips-vg-8235-00` | `emu198x-msx` | 0 (board tests in [emu198x/msx](https://github.com/emu198x/msx)) | 1 | [system:msx2](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+label%3Asystem%3Amsx2) | [MSX2 100%](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+milestone%3A%22MSX2+100%25%22) |
 | `sega-game-gear` | `emu198x-sega-game-gear` | 0 (board tests in [emu198x/sega-master-system](https://github.com/emu198x/sega-master-system)) | 1 | [system:game-gear](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+label%3Asystem%3Agame-gear) | [Game Gear 100%](https://github.com/emu198x/emu198x/issues?q=is%3Aissue+is%3Aopen+milestone%3A%22Game+Gear+100%25%22) |
