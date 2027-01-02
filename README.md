@@ -103,7 +103,7 @@ can't load a save from a newer save version.
 | Sord M5 | 7 | 5 and 6 |
 | NES, Famicom Disk System and Dendy | 8 | 3 to 7 |
 | Commodore PET | 7 | none: saves from v0.78.0 and earlier no longer load |
-| Tatung Einstein | 10 | 7 to 9 |
+| Tatung Einstein | 11 | 7 to 10 |
 | Oric-1 and Atmos | 10 | 8 and 9 |
 
 Portable Spectrum snapshots (`.sna`, `.z80` and `.szx`) and Microdrive cartridge
@@ -231,6 +231,17 @@ came with, a second beside it, and two external ones. With your XtalDOS disk in
 drive 0 and a blank in drive 1, `COPY NAME.EXT TO 1:` copies a file and `BACKUP`
 with `B` copies the whole disk. `--disk`, `--disk-1`, `--disk-2` and `--disk-3`
 open a write-protected disk in each drive.
+
+`--printer-output letter.txt` plugs in a printer and keeps every byte the
+Einstein sends it in that new file. In BASIC, use `PRINT#1;"HELLO"`, or
+`PRINT#1:LIST` for a listing. In XtalDOS, use `COPY NAME.ASC TO LST:`.
+
+`--serial-output line.txt` does the same for the RS-232 socket, with `PRINT#2`
+and `COPY NAME.ASC TO SRL:`. Nothing can be sent to the Einstein yet. With the
+socket empty, `PRINT#2` stops and waits, as it does on a real Einstein with no
+cable.
+
+The Einstein TC-01 had no cassette interface, so there is no tape to open.
 
 Representative commands:
 
