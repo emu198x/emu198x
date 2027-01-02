@@ -15,7 +15,7 @@ pub use common_commodore_amiga::{
     AMIGA_CPU_BOUNDARY_QUEUE_CAPACITY, AmigaInputDiagnosticSnapshot, AmigaMemoryWriteRecord,
     AmigaMemoryWriteSource, AmigaSchedulerDiagnosticSnapshot, AmigaTrackStreamDiagnosticSnapshot,
     BlitterInterruptStage, ExtraJoysticks, ParallelJoysticks, PaulaIplStage, PcmciaSlot,
-    PcmciaSlotState, SlotCard,
+    PcmciaSlotSave, PcmciaSlotState, RamCard, SlotCard,
 };
 use common_commodore_amiga::{ActiveCpu, CpuClock, CpuDomainPhase, cia, copper, memory, rtc};
 
@@ -977,6 +977,17 @@ impl<C: Configuration> A1200Core<C> {
         self.pcmcia.insert(card)
     }
 
+    /// Put a RAM card in the PCMCIA slot, where a save will hold it.
+    pub fn insert_ram_card(&mut self, card: RamCard) -> Option<SlotCard> {
+        self.pcmcia.insert_ram(card)
+    }
+
+    /// The RAM card in the PCMCIA slot.
+    #[must_use]
+    pub fn ram_card(&self) -> Option<&RamCard> {
+        self.pcmcia.ram_card()
+    }
+
     /// Take the card out of the PCMCIA slot.
     pub fn remove_pcmcia_card(&mut self) -> Option<SlotCard> {
         self.pcmcia.remove()
@@ -993,15 +1004,16 @@ impl<C: Configuration> A1200Core<C> {
         self.pcmcia.keep_card_from(&mut previous.pcmcia);
     }
 
-    /// Slot state that the board snapshot's Gayle registers don't hold.
+    /// The slot as a save holds it, beyond the board snapshot's Gayle
+    /// registers. `None` when those are enough.
     #[must_use]
-    pub fn pcmcia_slot_state(&self) -> Option<PcmciaSlotState> {
-        self.pcmcia.state(&self.gayle)
+    pub fn save_pcmcia_slot(&self) -> Option<PcmciaSlotSave> {
+        self.pcmcia.save(&self.gayle)
     }
 
     /// Restore the slot state after restoring the board registers.
-    pub fn restore_pcmcia_slot_state(&mut self, state: PcmciaSlotState) {
-        self.pcmcia.restore_state(&mut self.gayle, Some(state));
+    pub fn restore_pcmcia_slot(&mut self, save: PcmciaSlotSave) {
+        self.pcmcia.restore(&mut self.gayle, Some(save));
     }
 
     /// Whether the PCMCIA slot answers a CPU access to `addr`.
@@ -2372,15 +2384,18 @@ impl<C: Configuration> A1200Core<C> {
         Some(BusResponse::WriteAck)
     }
 
+    /// Gayle's registers, and its identification port at `$DE1000`. Every real
+    /// Gayle identifies itself. Here one does only with a drive, or a card in
+    /// the slot, so that a machine with neither still boots as it always has.
     fn selects_gayle(&self, addr: u32) -> bool {
         (0x00DA_0000..0x00DC_0000).contains(&addr)
-            || (addr == AGA_GAYLE_ID_PORT && self.gayle.has_ide())
+            || (addr == AGA_GAYLE_ID_PORT && (self.gayle.has_ide() || self.pcmcia.has_card()))
     }
 
     /// Gayle gate array window at `$DA0000-$DBFFFF`. IDE task-file
     /// registers at `$DA0000-$DA3FFF` and the four Gayle control registers
-    /// at `$DA8000-$DABFFF`. A mounted drive also enables the
-    /// identification probe used by Kickstart at `$DE1000`.
+    /// at `$DA8000-$DABFFF`. A drive or a card also enables
+    /// the identification probe used by Kickstart at `$DE1000`.
     fn dispatch_gayle(&mut self, tx: &BusTransaction) -> Option<BusResponse> {
         if !self.selects_gayle(tx.addr) {
             return None;
@@ -2781,7 +2796,7 @@ impl<C: Configuration> A1200Core<C> {
         self.copper = snap.copper;
         self.denise = snap.denise;
         self.gayle = Gayle::from_register_state(snap.gayle);
-        self.pcmcia.restore_state(&mut self.gayle, None);
+        self.pcmcia.restore(&mut self.gayle, None);
         self.tick_count = snap.tick_count;
         self.cck_phase = snap.cck_phase;
         self.prev_vertb_level = snap.prev_vertb_level;

@@ -21,7 +21,9 @@ use crate::variants::{AmigaMachine, DeniseShifterStages, HDF_GEOMETRY};
 use crate::{AmigaConfig, Model};
 use common_commodore_amiga::c1_sync::{C1BusSync, EnvelopeCarriesC1Sync};
 use common_commodore_amiga::paula_ipl::PaulaIplStage;
-use common_commodore_amiga::{BlitterInterruptStage, ExtraJoysticks};
+use common_commodore_amiga::{
+    BlitterInterruptStage, ExtraJoysticks, InvalidRamCardSize, PcmciaSlotSave,
+};
 use emu198x_commodore_gayle::GayleIdeState;
 use emu198x_peripheral_commodore_amiga_floppy::MAX_DRIVES;
 use motorola_68000::bus::BusStatus;
@@ -108,8 +110,11 @@ const SNAPSHOT_VERSION: u32 = 86;
 // start the new poles at the filter's last output.
 // Version 88 appends what Gayle holds about its PCMCIA slot beyond its registers.
 // Only an A600 or A1200 with a card in the slot, or with card reset asserted,
-// writes it. The card isn't in the save: it stays in the slot, as a floppy
-// drive does.
+// wrote it. The card wasn't in the save: it stayed in the slot.
+// Version 89 adds the place software has reached in Gayle's identification, and
+// a RAM card with its contents. It replaces version 88.
+/// The version that first appended a RAM card.
+const RAM_CARD_TAIL: u32 = 89;
 /// The version that first appended the PCMCIA slot.
 const PCMCIA_TAIL: u32 = 88;
 /// The version that first appended the A1000's audio filter.
@@ -297,11 +302,11 @@ fn encode_as<M: AmigaMachine>(
         (floppy_bytes[unit], floppy_writable[unit]) = runtime.floppy_media(unit);
     }
     let a1000_filter = runtime.a1000_filter_history();
-    let pcmcia = runtime.machine().pcmcia_slot_state();
+    let pcmcia = runtime.machine().save_pcmcia_slot();
     let envelope = SnapshotEnvelopeV68::<M> {
         version: if !before_v81 {
             if pcmcia.is_some() {
-                PCMCIA_TAIL
+                RAM_CARD_TAIL
             } else if a1000_filter.is_some() {
                 A1000_FILTER_TAIL
             } else {
@@ -425,9 +430,11 @@ pub(crate) fn decode<M: AmigaMachine>(
             reason: reason.to_string(),
         }
     })?;
-    if !(66..=PCMCIA_TAIL).contains(&version) {
+    if !(66..=RAM_CARD_TAIL).contains(&version) {
         return Err(MachineError::InvalidSnapshot {
-            reason: format!("unsupported snapshot version {version}; expected 66 to {PCMCIA_TAIL}"),
+            reason: format!(
+                "unsupported snapshot version {version}; expected 66 to {RAM_CARD_TAIL}"
+            ),
         });
     }
 
@@ -448,7 +455,8 @@ pub(crate) fn decode<M: AmigaMachine>(
     let mut a1000_filter = None;
     let mut pcmcia = None;
     let read = || match version {
-        PCMCIA_TAIL
+        RAM_CARD_TAIL
+        | PCMCIA_TAIL
         | A1000_FILTER_TAIL
         | SNAPSHOT_VERSION
         | CHIP_BUS_TAIL
@@ -474,9 +482,9 @@ pub(crate) fn decode<M: AmigaMachine>(
                 (u32, u8),
             )>(bytes)?;
             let trailing = match version {
-                PCMCIA_TAIL | A1000_FILTER_TAIL | SNAPSHOT_VERSION | CHIP_BUS_TAIL
-                | CLOCKS_OWED_TAIL | SERIAL_PORT_TAIL | POT_CHARGE_TAIL | LEAN_BODY
-                | JOYSTICK_TAIL => {
+                RAM_CARD_TAIL | PCMCIA_TAIL | A1000_FILTER_TAIL | SNAPSHOT_VERSION
+                | CHIP_BUS_TAIL | CLOCKS_OWED_TAIL | SERIAL_PORT_TAIL | POT_CHARGE_TAIL
+                | LEAN_BODY | JOYSTICK_TAIL => {
                     let ((state, extra), trailing) =
                         postcard::take_from_bytes::<(Option<GayleIdeState>, ExtraJoysticks)>(rest)?;
                     ide = state;
@@ -503,6 +511,16 @@ pub(crate) fn decode<M: AmigaMachine>(
                         trailing = rest;
                     }
                     if version == PCMCIA_TAIL {
+                        let (slot, rest) = postcard::take_from_bytes(trailing)?;
+                        pcmcia = Some(PcmciaSlotSave {
+                            state: slot,
+                            // Software always starts reading from the top.
+                            id_register: 0,
+                            ram_card: None,
+                        });
+                        trailing = rest;
+                    }
+                    if version == RAM_CARD_TAIL {
                         let (slot, rest) = postcard::take_from_bytes(trailing)?;
                         pcmcia = Some(slot);
                         trailing = rest;
@@ -740,8 +758,13 @@ pub(crate) fn decode<M: AmigaMachine>(
             .map_err(|reason| MachineError::InvalidSnapshot { reason })?;
     }
     if let Some(slot) = pcmcia {
+        if slot.ram_card.as_ref().is_some_and(|card| !card.is_valid()) {
+            return Err(MachineError::InvalidSnapshot {
+                reason: InvalidRamCardSize.to_string(),
+            });
+        }
         candidate_machine
-            .restore_pcmcia_slot_state(slot)
+            .restore_pcmcia_slot(slot)
             .map_err(|reason| MachineError::InvalidSnapshot { reason })?;
     }
     candidate_machine.restore_extra_joysticks(joysticks);
