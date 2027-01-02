@@ -54,6 +54,13 @@ change that "gains" them breaks them:
   `spralign` and `diwclip1`. The A500+ pairs its colour registers in
   super-hires and hides sprites 4 to 7. The reference images show neither.
 
+Eight A1200 scripts got further from vAmiga when the A1200's processor was
+slowed: `invisible5f`, `11`, `13` and `15` in `Agnus/Blitter/cputim`, and the
+68020 `DIVS`, `DIVU`, `MULS` and `MULU` in `CPU/Prefetch`. They moved in v0.77.3,
+with the manual's instruction times, and again in v0.83.0, with the limit on
+chip memory. They have no A1200 photographs, so which picture is right isn't
+known. The owner approved storing these results on 2 January 2027.
+
 `Memory/Ram/uninit` fails because of the stand-in model. Its photos show an
 A500, whose empty Fast RAM space reads as the program's own prefetch. An A2000
 is a different machine there, so the stand-in still reads $FFFF. Both scripts
