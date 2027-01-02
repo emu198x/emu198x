@@ -100,8 +100,9 @@ impl PcmciaCard for RamCard {
             battery_voltage_detect_1: true,
             battery_voltage_detect_2: true,
             writable: self.writable,
-            // Pin 16 is READY on a memory card. Gayle shows its level.
-            irq_pending: true,
+            // Pin 16 is READY on a memory card. Gayle's Card Status bit for it
+            // reads 1 when the pin is low, which means busy.
+            irq_pending: false,
             common_memory_size_bytes: Some(self.bytes.len() as u64),
             attribute_memory_size_bytes: Some(self.description().len() as u64 * 2),
             io_space_size_bytes: None,
