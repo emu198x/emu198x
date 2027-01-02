@@ -16,6 +16,7 @@
 
 mod app;
 mod mcp;
+mod printer;
 mod script;
 
 #[cfg(feature = "ui")]

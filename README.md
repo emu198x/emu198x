@@ -288,7 +288,17 @@ was saved.
 Add `--printer-output letter.prn` to plug a printer into an Amiga's parallel
 port. Every byte the Amiga sends goes into that new file, unchanged. `PAR:`
 gives you exactly what the program sent, and `PRT:` adds the codes of the
-printer chosen in Preferences. Emu198x doesn't turn them into a page yet.
+printer chosen in Preferences.
+
+Add `--printer-pages page.png` to see the printed pages instead, or as well. It
+plugs in an Epson FX-80 with a colour ribbon. Choose `EpsonX` in the Amiga's
+Preferences, or `Epson` on Workbench 1.2; on 1.3 and later the driver is on the
+Extras or Storage disk. Text and graphics dumps both print. Each page is saved
+as it comes out, as `page.png`, `page-2.png` and so on, and the last one when
+you close the window or the script ends. No file is ever replaced, and blank
+pages are left out. The letters are drawn for Emu198x, not copied from Epson's
+ROM, so their shapes differ from a real FX-80's. See
+[what the printer does](crates/epson-fx-80/README.md).
 
 On an A600 or A1200, add `--hdf disk.hdf` to fit an IDE hard disk of up to
 4 GiB. See [Amiga IDE hard disks](docs/amiga-hdf.md) for the images and

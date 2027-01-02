@@ -8,8 +8,6 @@
 //! with the Amiga debugging tools registered on top. Model selection and
 //! Kickstart resolution live in `model.rs`, which the MCP tools share.
 
-use std::fs::File;
-use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use emu198x_shell::launch::{Args, CommonCli, LaunchError, MachineApp};
@@ -22,11 +20,12 @@ use emu198x_shell::{
 use motorola_68000::CpuModel;
 use runtime_commodore_amiga::{
     AmigaConfig, AmigaRuntimeKind, AmigaSessionQueryProvider, MAX_COMPACT_FLASH_BYTES,
-    MAX_HDF_BYTES, Model, PrinterOutput,
+    MAX_HDF_BYTES, Model,
 };
 use serde_json::{Map, Value};
 
 use crate::mcp::tools::register_amiga_tools;
+use crate::printer::{self, Pages};
 
 pub(crate) const DEFAULT_FLOPPY_SLOT: &str = "floppy-0";
 
@@ -74,6 +73,8 @@ pub struct Amiga {
     pub parallel_joysticks: bool,
     /// A printer in the parallel port, and the file for what it prints.
     pub printer_output: Option<PathBuf>,
+    /// A printer in the parallel port, and the picture of its first page.
+    pub printer_pages: Option<PathBuf>,
     /// Nothing plugged into the two controller ports.
     pub empty_ports: bool,
     pub wait_for_boot: Option<u32>,
@@ -103,6 +104,7 @@ impl Default for Amiga {
             drive_sounds: false,
             parallel_joysticks: false,
             printer_output: None,
+            printer_pages: None,
             empty_ports: false,
             wait_for_boot: None,
             print_queries: Vec::new(),
@@ -164,7 +166,8 @@ impl Amiga {
         runtime.load_media(&media).map_err(|err| err.to_string())?;
         self.load_hdf(runtime)?;
         self.load_pcmcia_card(runtime)?;
-        self.load_printer(runtime)
+        self.load_printer(runtime)?;
+        Ok(())
     }
 
     pub(crate) fn load_hdf(&self, runtime: &mut AmigaRuntimeKind) -> Result<(), LaunchError> {
@@ -240,24 +243,23 @@ impl Amiga {
             .map_err(|err| err.to_string().into())
     }
 
-    /// Plug in the printer `--printer-output` asks for. Its file must be new, so
-    /// that a mistyped name can't cost someone a file.
-    pub(crate) fn load_printer(&self, runtime: &mut AmigaRuntimeKind) -> Result<(), LaunchError> {
-        let Some(path) = &self.printer_output else {
-            return Ok(());
-        };
-        if self.parallel_joysticks {
-            return Err(LaunchError::Usage(
-                "--printer-output and --parallel-joysticks both need the parallel port".into(),
-            ));
+    /// Plug in a printer, if `--printer-output` or `--printer-pages` asks for
+    /// one, and return its pages.
+    pub(crate) fn load_printer(
+        &self,
+        runtime: &mut AmigaRuntimeKind,
+    ) -> Result<Option<Pages>, LaunchError> {
+        let (bytes, pages) = (
+            self.printer_output.as_deref(),
+            self.printer_pages.as_deref(),
+        );
+        if self.parallel_joysticks && (bytes.is_some() || pages.is_some()) {
+            let flag = if bytes.is_some() { "output" } else { "pages" };
+            return Err(LaunchError::Usage(format!(
+                "--printer-{flag} and --parallel-joysticks both need the parallel port"
+            )));
         }
-        let file = File::create_new(path)
-            .map_err(|err| format!("failed to create {} to print to: {err}", path.display()))?;
-        runtime.connect_printer(PrinterOutput::new(PrinterFile {
-            file,
-            path: path.clone(),
-        }));
-        Ok(())
+        printer::connect(runtime, bytes, pages)
     }
 
     /// Every disk named on the command line, with the slot it goes in.
@@ -271,28 +273,6 @@ impl Amiga {
                     .map_err(|err| format!("failed to read disk {}: {err}", path.display()).into())
             })
             .collect()
-    }
-}
-
-/// The file a printer writes to. It says so when a write fails, because in the
-/// window the machine only sees its printer go off line.
-struct PrinterFile {
-    file: File,
-    path: PathBuf,
-}
-
-impl Write for PrinterFile {
-    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        self.file.write(bytes).inspect_err(|error| {
-            eprintln!(
-                "printer: off line, as {} could not be written: {error}",
-                self.path.display()
-            );
-        })
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        self.file.flush()
     }
 }
 
@@ -394,6 +374,13 @@ impl MachineApp for Amiga {
                          it to FILE, which must not exist yet. The bytes are
                          as sent, with the codes of the printer chosen in the
                          Amiga's Preferences. Not with --parallel-joysticks.
+    --printer-pages FILE.png
+                         plug in an Epson FX-80 with a colour ribbon, and save
+                         each page it prints as a picture: FILE.png, FILE-2.png
+                         and so on, never replacing a file. Choose EpsonX in the
+                         Amiga's Preferences, or Epson on Workbench 1.2. Works
+                         with --printer-output too, but not with
+                         --parallel-joysticks.
     --empty-ports        plug nothing into the two controller ports, so their
                          button lines float
     --wait-for-boot N    run up to N frames until boot.detected is true (headless)
@@ -465,6 +452,7 @@ impl MachineApp for Amiga {
             "--drive-sounds" => self.drive_sounds = true,
             "--parallel-joysticks" => self.parallel_joysticks = true,
             "--printer-output" => self.printer_output = Some(args.path(flag)?),
+            "--printer-pages" => self.printer_pages = Some(args.path(flag)?),
             "--empty-ports" => self.empty_ports = true,
             "--drives" => {
                 let count: usize = args.parse(flag, "a drive count from 1 to 4")?;
@@ -615,16 +603,19 @@ mod tests {
         assert!(runtime.disconnect_printer().is_some());
 
         std::fs::write(&path, "a letter").expect("write the file");
-        let error = app.load_printer(&mut runtime).expect_err("it exists");
+        let error = app.load_printer(&mut runtime).err().expect("it exists");
         assert!(error.to_string().contains(name), "{error}");
         let kept = std::fs::read(&path).expect("read the file");
         std::fs::remove_file(&path).expect("remove the file");
         assert_eq!(kept, b"a letter");
 
-        let (app, _, _) = parsed(&["--printer-output", name, "--parallel-joysticks"]);
-        app.load_printer(&mut runtime).expect_err("one port");
-        assert!(!path.exists(), "refused before the file is made");
-        assert!(runtime.disconnect_printer().is_none());
+        for flag in ["--printer-output", "--printer-pages"] {
+            let (app, _, _) = parsed(&[flag, name, "--parallel-joysticks"]);
+            let error = app.load_printer(&mut runtime).err().expect("one port");
+            assert!(error.to_string().contains(flag), "{error}");
+            assert!(!path.exists(), "refused before the file is made");
+            assert!(runtime.disconnect_printer().is_none());
+        }
     }
 
     #[test]

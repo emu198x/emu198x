@@ -4,6 +4,8 @@
 mod app;
 #[path = "../src/mcp/mod.rs"]
 mod mcp;
+#[path = "../src/printer.rs"]
+mod printer;
 #[path = "../src/script.rs"]
 mod script;
 #[path = "../src/ui.rs"]
