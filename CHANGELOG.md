@@ -4,6 +4,19 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.93.0] - 2027-01-02
+
+
+### Added
+
+- Save what a Tatung Einstein prints or sends down its serial line
+
+
+### Fixed
+
+- Type the right characters on the Oric, MTX and Atari 800XL
+- *(amiga)* Show a PCMCIA memory card as ready instead of busy
+
 ## [0.92.0] - 2027-01-02
 
 
