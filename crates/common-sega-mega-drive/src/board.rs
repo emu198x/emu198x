@@ -165,6 +165,10 @@ impl<B: MegaDriveBoard> MegaDriveCore<B> {
     pub fn adapter(&self) -> Option<&Adapter> {
         self.state.adapter.as_ref()
     }
+    /// Who has the 68000's bus, for a host that saves the machine.
+    pub fn bus_timing(&self) -> &BusTiming {
+        &self.state.bus
+    }
     /// The cartridge's serial EEPROM, if any.
     pub fn cartridge_eeprom(&self) -> Option<&CartridgeEeprom> {
         self.state.cartridge_eeprom.as_ref()

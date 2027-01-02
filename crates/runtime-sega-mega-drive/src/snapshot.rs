@@ -9,7 +9,7 @@ use crate::machine::MegaDrive;
 use common_sega_mega_drive::cartridge_eeprom::CartridgeEepromState;
 use common_sega_mega_drive::cartridge_ram::CartridgeRamState;
 use common_sega_mega_drive::{
-    Adapter, CartridgeEeprom, CartridgeRam, InputDevices, MegaDriveState,
+    Adapter, BusTiming, CartridgeEeprom, CartridgeRam, InputDevices, MegaDriveState,
 };
 use emu198x_shell::{MachineCore, MachineError, MachineTime};
 use serde::{Deserialize, Serialize};
@@ -29,16 +29,19 @@ use crate::runtime::MegaDriveRuntime;
 /// bit that version 4 left clear. An older release may not be able to read it.
 /// The layout is the same, and an older save loads with the clock low.
 /// Versions 8 and 9 are versions 5 and 6 with the same change.
-const SNAPSHOT_VERSION: u16 = 7;
+///
+/// Version 11 is version 7 followed by [`Extras`], whatever is plugged in. It
+/// adds who has the 68000's bus (#2034); an older save restores with the
+/// 68000 holding it, and a whole refresh interval to go.
+const SNAPSHOT_VERSION: u16 = 11;
 /// Version 8 is version 7 followed by the adapter in the controller ports.
-/// It is written only while one is plugged in.
 const ADAPTER_VERSION: u16 = 8;
 /// Version 9 is version 7 followed by the adapter, if any, and the
-/// cartridge's own RAM. It is written only for a cartridge that has RAM.
+/// cartridge's own RAM.
 const CARTRIDGE_RAM_VERSION: u16 = 9;
 /// Version 10 is version 7 followed by the adapter, if any, and the
-/// cartridge's serial EEPROM. It is written only for a cartridge that has
-/// one. Earlier versions of such a cartridge's state say nothing of it.
+/// cartridge's serial EEPROM. Earlier versions of such a cartridge's state
+/// say nothing of it.
 const CARTRIDGE_EEPROM_VERSION: u16 = 10;
 /// Versions 8 and 9 from before the PSG saved its noise clock.
 const ADAPTER_BEFORE_NOISE_CLOCK: u16 = 5;
@@ -57,6 +60,27 @@ struct MegaDriveSnapshotRefV1<'a> {
     machine: Option<&'a MegaDrive>,
 }
 
+/// What a version-11 save holds after the machine. It is generic so that the
+/// encoder can borrow each part.
+#[derive(Serialize, Deserialize)]
+struct Extras<B, A, R, E> {
+    bus: B,
+    adapter: Option<A>,
+    cartridge_ram: Option<R>,
+    cartridge_eeprom: Option<E>,
+}
+impl<B: Default, A, R, E> Default for Extras<B, A, R, E> {
+    fn default() -> Self {
+        Self {
+            bus: B::default(),
+            adapter: None,
+            cartridge_ram: None,
+            cartridge_eeprom: None,
+        }
+    }
+}
+type SavedExtras = Extras<BusTiming, Adapter, CartridgeRamState, CartridgeEepromState>;
+
 /// Owning envelope used during decode.
 #[derive(Deserialize)]
 struct MegaDriveSnapshotV1 {
@@ -74,28 +98,21 @@ pub(crate) fn encode(runtime: &MegaDriveRuntime) -> Result<Vec<u8>, MachineError
     let cartridge_ram = runtime.machine().and_then(MegaDrive::cartridge_ram);
     let cartridge_eeprom = runtime.machine().and_then(MegaDrive::cartridge_eeprom);
     let snapshot = MegaDriveSnapshotRefV1 {
-        version: if cartridge_eeprom.is_some() {
-            CARTRIDGE_EEPROM_VERSION
-        } else if cartridge_ram.is_some() {
-            CARTRIDGE_RAM_VERSION
-        } else if adapter.is_some() {
-            ADAPTER_VERSION
-        } else {
-            SNAPSHOT_VERSION
-        },
+        version: SNAPSHOT_VERSION,
         time: runtime.time().get(),
         model_id: runtime.model_id(),
         machine: runtime.machine(),
     };
-    let mut bytes = postcard::to_allocvec(&snapshot).map_err(encode_failed)?;
-    if let Some(eeprom) = cartridge_eeprom {
-        bytes = postcard::to_extend(&(adapter, eeprom.state()), bytes).map_err(encode_failed)?;
-    } else if let Some(ram) = cartridge_ram {
-        bytes = postcard::to_extend(&(adapter, ram.state()), bytes).map_err(encode_failed)?;
-    } else if let Some(adapter) = adapter {
-        bytes = postcard::to_extend(adapter, bytes).map_err(encode_failed)?;
-    }
-    Ok(bytes)
+    let bytes = postcard::to_allocvec(&snapshot).map_err(encode_failed)?;
+    let extras = Extras {
+        bus: runtime
+            .machine()
+            .map_or_else(BusTiming::default, |m| m.bus_timing().clone()),
+        adapter,
+        cartridge_ram: cartridge_ram.map(CartridgeRam::state),
+        cartridge_eeprom: cartridge_eeprom.map(CartridgeEeprom::state),
+    };
+    postcard::to_extend(&extras, bytes).map_err(encode_failed)
 }
 
 fn encode_failed(reason: postcard::Error) -> MachineError {
@@ -110,10 +127,10 @@ pub(crate) fn decode(runtime: &mut MegaDriveRuntime, bytes: &[u8]) -> Result<(),
             reason: format!("decode failed: {reason}"),
         }
     })?;
-    if !(BEFORE_PREFETCH_LATCH..=CARTRIDGE_EEPROM_VERSION).contains(&version) {
+    if !(BEFORE_PREFETCH_LATCH..=SNAPSHOT_VERSION).contains(&version) {
         return Err(MachineError::InvalidSnapshot {
             reason: format!(
-                "unsupported snapshot version {version}; expected {BEFORE_PREFETCH_LATCH} to {CARTRIDGE_EEPROM_VERSION}"
+                "unsupported snapshot version {version}; expected {BEFORE_PREFETCH_LATCH} to {SNAPSHOT_VERSION}"
             ),
         });
     }
@@ -131,27 +148,45 @@ pub(crate) fn decode(runtime: &mut MegaDriveRuntime, bytes: &[u8]) -> Result<(),
         reason: format!("decode failed: {reason}"),
     })?;
     debug_assert_eq!(snapshot.version, version);
-    let (adapter, ram_state, eeprom_state) = match version {
+    let extras = match version {
         ADAPTER_VERSION | ADAPTER_BEFORE_NOISE_CLOCK => {
-            postcard::from_bytes::<Adapter>(rest).map(|a| (Some(a), None, None))
+            postcard::from_bytes(rest).map(|adapter| SavedExtras {
+                adapter: Some(adapter),
+                ..SavedExtras::default()
+            })
         }
         CARTRIDGE_RAM_VERSION | CARTRIDGE_RAM_BEFORE_NOISE_CLOCK => {
-            postcard::from_bytes::<(Option<Adapter>, CartridgeRamState)>(rest)
-                .map(|(adapter, ram)| (adapter, Some(ram), None))
+            postcard::from_bytes(rest).map(|(adapter, ram)| SavedExtras {
+                adapter,
+                cartridge_ram: Some(ram),
+                ..SavedExtras::default()
+            })
         }
         CARTRIDGE_EEPROM_VERSION => {
-            postcard::from_bytes::<(Option<Adapter>, CartridgeEepromState)>(rest)
-                .map(|(adapter, eeprom)| (adapter, None, Some(eeprom)))
+            postcard::from_bytes(rest).map(|(adapter, eeprom)| SavedExtras {
+                adapter,
+                cartridge_eeprom: Some(eeprom),
+                ..SavedExtras::default()
+            })
         }
-        _ => Ok((None, None, None)),
+        SNAPSHOT_VERSION => postcard::from_bytes(rest),
+        // The rest hold nothing but the machine.
+        _ => Ok(SavedExtras::default()),
     }
     .map_err(|reason| MachineError::InvalidSnapshot {
         reason: format!("decode failed: {reason}"),
     })?;
+    let Extras {
+        bus,
+        adapter,
+        cartridge_ram: ram_state,
+        cartridge_eeprom: eeprom_state,
+    } = extras;
     let devices = adapter
         .as_ref()
         .map_or(InputDevices::Controllers, Adapter::devices);
     if let Some(machine) = &mut snapshot.machine {
+        machine.bus = bus;
         machine.adapter = adapter;
         machine.cartridge_eeprom = restored_cartridge_eeprom(runtime, machine, eeprom_state)?;
         machine.cartridge_ram = if machine.cartridge_eeprom.is_some() {
@@ -250,14 +285,14 @@ fn restored_cartridge_eeprom(
 
 #[cfg(test)]
 mod tests {
-    use super::{CARTRIDGE_EEPROM_VERSION, decode};
+    use super::{SNAPSHOT_VERSION, decode};
     use crate::{Model, blank};
     use emu198x_shell::{MachineCore, MachineError};
 
     #[test]
     fn decode_rejects_future_version_before_payload_decode() {
         let mut runtime = blank(Model::Genesis);
-        let future_version = CARTRIDGE_EEPROM_VERSION + 1;
+        let future_version = SNAPSHOT_VERSION + 1;
         let bytes = postcard::to_allocvec(&future_version).expect("future version should encode");
 
         let err = decode(&mut runtime, &bytes).expect_err("future version should reject");
