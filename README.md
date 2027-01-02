@@ -102,6 +102,7 @@ can't load a save from a newer save version.
 | SG-1000 | 8 | 6 and 7, and 5 for the NTSC models |
 | Sord M5 | 7 | 5 and 6 |
 | NES, Famicom Disk System and Dendy | 8 | 3 to 7 |
+| VIC-20 | 11 | 10 |
 | Commodore PET | 7 | none: saves from v0.78.0 and earlier no longer load |
 | Tatung Einstein | 11 | 7 to 10 |
 | Oric-1 and Atmos | 10 | 8 and 9 |
