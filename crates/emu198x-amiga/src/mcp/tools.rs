@@ -18,13 +18,12 @@
 
 use std::path::{Path, PathBuf};
 
-use emu198x_peripheral_commodore_amiga_floppy::Adf;
 use emu198x_shell::HeadlessSession;
 use emu198x_shell::SessionQueryProvider;
 use emu198x_shell::mcp::{InlineTool, ToolError, ToolRegistry};
 use emu198x_shell::{MediaKind, gunzip, gunzipped_name, read_media_asset};
 use motorola_68000::disasm::disassemble;
-use runtime_commodore_amiga::{AmigaLiveAccess, AmigaRuntimeKind};
+use runtime_commodore_amiga::{AmigaLiveAccess, AmigaRuntimeKind, open_floppy};
 use serde_json::{Value, json};
 
 use super::lvo;
@@ -1878,8 +1877,9 @@ fn tool_insert_media(args: Value, s: &mut impl AmigaCtx) -> Result<Value, ToolEr
     let (bytes, source_label) = load_media_bytes(&path_buf, entry_hint)?;
     match kind {
         "adf" => {
-            let adf = Adf::from_bytes(bytes)
-                .map_err(|err| ToolError::Execution(format!("parse ADF: {err}")))?;
+            let adf = open_floppy(bytes)
+                .map_err(|err| ToolError::Execution(format!("parse ADF: {err}")))?
+                .adf;
             // An extended ADF is always write-protected.
             let writable = writable && !adf.is_extended();
             s.live_mut()
@@ -1902,16 +1902,23 @@ fn tool_insert_media(args: Value, s: &mut impl AmigaCtx) -> Result<Value, ToolEr
 
 /// Derive the sidecar save path for a source image: `Game.adf` →
 /// `Game.save.adf`. Preserves the original extension, except that a disk
-/// packed with gzip (`Game.adz`, `Game.adf.gz`) or held in a zip is saved as a
-/// plain ADF. Falls back to `.adf` / a `disk` stem for pathological inputs.
+/// packed with gzip (`Game.adz`, `Game.adf.gz`), as a DMS archive or in a zip is
+/// saved as a plain ADF. Falls back to `.adf` / a `disk` stem for pathological inputs.
 fn sidecar_path(source: &str) -> PathBuf {
     let p = PathBuf::from(gunzipped_name(source).as_deref().unwrap_or(source));
     let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("disk");
     let ext = match p.extension().and_then(|s| s.to_str()) {
-        Some(ext) if !is_zip(source) => ext,
+        Some(ext) if !is_zip(source) && !is_dms_name(ext) => ext,
         _ => "adf",
     };
     p.with_file_name(format!("{stem}.save.{ext}"))
+}
+
+/// Whether a name ends as a DMS archive's does. Also true of a bare `dms`.
+fn is_dms_name(name: &str) -> bool {
+    name.rsplit('.')
+        .next()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("dms"))
 }
 
 /// Whether `path` names a zip archive.
@@ -1937,7 +1944,7 @@ fn tool_save_disk(args: Value, s: &mut impl AmigaCtx) -> Result<Value, ToolError
         .get("overwrite")
         .and_then(Value::as_bool)
         .unwrap_or(false);
-    if overwrite && (is_zip(path) || gunzipped_name(path).is_some()) {
+    if overwrite && (is_zip(path) || is_dms_name(path) || gunzipped_name(path).is_some()) {
         return Err(ToolError::InvalidArguments(format!(
             "save_disk: {path} is a packed file, and the disk is saved as a plain ADF; \
              leave out `overwrite` to save it beside the source"
@@ -1968,7 +1975,7 @@ fn tool_save_disk(args: Value, s: &mut impl AmigaCtx) -> Result<Value, ToolError
 /// `.adf` member (auto-detected when there's exactly one) or the
 /// member whose filename matches `entry_hint`. Otherwise reads the
 /// file verbatim. A disk packed with gzip (`.adz`, `.adf.gz`) is unpacked,
-/// alone or from a zip that holds no plain `.adf`.
+/// alone or from a zip that holds no plain `.adf`. A DMS archive is left packed.
 ///
 /// Returns the bytes plus a human-readable label of where they came
 /// from, so the response surfaces which archive entry was used.
@@ -1993,7 +2000,7 @@ fn load_media_bytes(
     // Decide which entry to extract.
     let mut chosen_index: Option<usize> = None;
     let mut adf_entries: Vec<(usize, String)> = Vec::new();
-    let mut gzipped_entries: Vec<(usize, String)> = Vec::new();
+    let mut packed_entries: Vec<(usize, String)> = Vec::new();
     for i in 0..archive.len() {
         let entry = archive
             .by_index(i)
@@ -2013,12 +2020,14 @@ fn load_media_bytes(
         }
         if name.to_lowercase().ends_with(".adf") {
             adf_entries.push((i, name));
-        } else if gunzipped_name(&name).is_some_and(|name| name.to_lowercase().ends_with(".adf")) {
-            gzipped_entries.push((i, name));
+        } else if is_dms_name(&name)
+            || gunzipped_name(&name).is_some_and(|name| name.to_lowercase().ends_with(".adf"))
+        {
+            packed_entries.push((i, name));
         }
     }
     if adf_entries.is_empty() {
-        adf_entries = gzipped_entries;
+        adf_entries = packed_entries;
     }
     let chosen_index = match chosen_index {
         Some(i) => i,
@@ -2443,7 +2452,7 @@ pub fn register_amiga_tools<C: AmigaCtx + 'static>(registry: &mut ToolRegistry<C
         "type": "object",
         "required": ["path"],
         "properties": {
-            "path": {"type": "string", "description": "Filesystem path to media image: an .adf, or one packed with gzip (.adz, .adf.gz). .zip is supported — single .adf is auto-detected; pass `entry` to pick one when multiple exist."},
+            "path": {"type": "string", "description": "Filesystem path to media image: an .adf, a DMS archive (.dms), or an .adf packed with gzip (.adz, .adf.gz). .zip is supported — single .adf is auto-detected; pass `entry` to pick one when multiple exist."},
             "entry": {"type": "string", "description": "Optional zip entry filename when `path` is a .zip with more than one .adf inside."},
             "kind": {"type": "string", "enum": ["adf"], "default": "adf",
                      "description": "Media kind. Only `adf` is wired today; `hdf`/`ipf` reserved."},
@@ -2457,9 +2466,9 @@ pub fn register_amiga_tools<C: AmigaCtx + 'static>(registry: &mut ToolRegistry<C
         "type": "object",
         "required": ["path"],
         "properties": {
-            "path": {"type": "string", "description": "Source image path. By default the save lands beside it as <stem>.save.<ext> (e.g. Game.adf or Game.adz → Game.save.adf), leaving the source untouched."},
+            "path": {"type": "string", "description": "Source image path. By default the save lands beside it as <stem>.save.<ext> (e.g. Game.adf, Game.adz or Game.dms → Game.save.adf), leaving the source untouched."},
             "overwrite": {"type": "boolean", "default": false,
-                          "description": "Write `path` in place instead of a sidecar. Only for a writable work disk; refused for a zip or gzip file."}
+                          "description": "Write `path` in place instead of a sidecar. Only for a writable work disk; refused for a zip, gzip or DMS file."}
         }
     });
     // run_until_pc / run_until_any_pc / run_until_mem_change / step are served
@@ -2888,6 +2897,43 @@ pub(crate) mod tests {
         gzip
     }
 
+    /// A DMS archive of a disk's tracks from `first` on, stored without packing.
+    pub(crate) fn dms(first: u16, tracks: &[u8]) -> Vec<u8> {
+        let sealed = |mut header: Vec<u8>, from: usize| {
+            let crc = crc16(&header[from..]);
+            header.extend(crc.to_be_bytes());
+            header
+        };
+        let tracks: Vec<_> = (first..).zip(tracks.chunks(11 * 1024)).collect();
+        let last = tracks.last().expect("a track").0;
+        let mut header = b"DMS!".to_vec();
+        header.resize(54, 0);
+        header[16..18].copy_from_slice(&first.to_be_bytes());
+        header[18..20].copy_from_slice(&last.to_be_bytes());
+        let mut archive = sealed(header, 4);
+        for (number, data) in tracks {
+            let length = u16::try_from(data.len()).expect("a track's length");
+            let sum = data
+                .iter()
+                .fold(0u16, |sum, &byte| sum.wrapping_add(byte.into()));
+            let mut header = b"TR".to_vec();
+            for word in [number, 0, length, length, length, 0, sum, crc16(data)] {
+                header.extend(word.to_be_bytes());
+            }
+            archive.extend(sealed(header, 0));
+            archive.extend(data);
+        }
+        archive
+    }
+
+    fn crc16(data: &[u8]) -> u16 {
+        data.iter().fold(0, |crc, &byte| {
+            (0..8).fold(crc ^ u16::from(byte), |crc, _| {
+                crc >> 1 ^ if crc & 1 == 1 { 0xA001 } else { 0 }
+            })
+        })
+    }
+
     #[test]
     fn sidecar_path_keeps_extension_and_directory() {
         assert_eq!(sidecar_path("Game.adf"), PathBuf::from("Game.save.adf"));
@@ -2899,7 +2945,12 @@ pub(crate) mod tests {
         assert_eq!(sidecar_path("noext"), PathBuf::from("noext.save.adf"));
         assert_eq!(sidecar_path("a.ipf"), PathBuf::from("a.save.ipf"));
         // What is saved is an ADF, whatever the source was packed in.
-        for source in ["disks/Game.adz", "disks/Game.adf.gz", "disks/Game.ZIP"] {
+        for source in [
+            "disks/Game.adz",
+            "disks/Game.adf.gz",
+            "disks/Game.DMS",
+            "disks/Game.ZIP",
+        ] {
             assert_eq!(sidecar_path(source), PathBuf::from("disks/Game.save.adf"));
         }
     }
@@ -2989,6 +3040,47 @@ pub(crate) mod tests {
         let error = tool_insert_media(json!({"path": source}), &mut session)
             .expect_err("a cut-short file is refused");
         assert!(format!("{error:?}").contains("cut short"), "{error:?}");
+        let _ = std::fs::remove_dir_all(folder);
+    }
+
+    #[test]
+    fn insert_media_opens_a_dms_disk_alone_and_in_a_zip_and_never_saves_over_it() {
+        use std::io::Write as _;
+
+        let folder = std::env::temp_dir().join(format!("emu198x-mcp-dms-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("a temporary folder");
+        let image: Vec<u8> = (0..80 * 2 * 11 * 512).map(|at| (at / 300) as u8).collect();
+        let packed = dms(0, &image);
+        let mut zipped = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        for (name, bytes) in [("file_id.diz", &b"notes"[..]), ("Game.DMS", &packed)] {
+            zipped
+                .start_file(name, zip::write::SimpleFileOptions::default())
+                .expect("a zip entry");
+            zipped.write_all(bytes).expect("its bytes");
+        }
+        let zipped = zipped.finish().expect("a zip").into_inner();
+
+        let mut session = boot();
+        for (name, bytes) in [("Game.dms", &packed), ("Game.zip", &zipped)] {
+            let path = folder.join(name);
+            std::fs::write(&path, bytes).expect("a disk file");
+            tool_insert_media(json!({"path": path, "writable": true}), &mut session)
+                .expect("the disk opens");
+            assert!(
+                session.live().save_floppy0_image().as_ref() == Some(&image),
+                "{name}"
+            );
+            tool_save_disk(json!({"path": path, "overwrite": true}), &mut session)
+                .expect_err("an ADF must not replace a packed file");
+            assert!(
+                &std::fs::read(&path).expect("the source") == bytes,
+                "{name}"
+            );
+        }
+        let source = folder.join("Game.dms");
+        tool_save_disk(json!({"path": source}), &mut session).expect("a save beside it");
+        let saved = std::fs::read(folder.join("Game.save.adf")).expect("a file");
+        assert!(saved == image);
         let _ = std::fs::remove_dir_all(folder);
     }
 
