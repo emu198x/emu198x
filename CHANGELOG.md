@@ -4,6 +4,22 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.94.0] - 2027-01-02
+
+
+### Added
+
+- *(amiga)* Save printed pages as pictures with --printer-pages
+- *(nes)* Save in StarTropics whatever its file says, and time Acclaim's cartridges properly
+
+
+### Fixed
+
+- *(game-boy)* Keep a Game Boy Color's timers and picture in step when a game changes speed
+- *(amiga)* Keep the blitter's last word in a saved state
+- *(amiga)* Draw lines of any blit width as the hardware does
+- *(vic-20)* Put colour bands, split screens and moved displays where a real VIC-20 does
+
 ## [0.93.0] - 2027-01-02
 
 
