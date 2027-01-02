@@ -57,7 +57,7 @@ select; “None” means the catalogue has alternatives but no menu to choose th
 | [memotech-mtx](../../crates/emu198x-memotech-mtx/src/app.rs) | 2 | `--model` | 2/2 | MTX500/512 marketed models |
 | [msx](../../crates/emu198x-msx/src/app.rs) | 9 | `--model` | 9/9 | Six named MSX1 and three named MSX2 boards; generic region presets retired |
 | [nes](../../crates/emu198x-nes/src/app.rs) | 3 | `--model` / `--region` | 3/3 | NTSC/PAL/Dendy |
-| [oric-atmos](../../crates/emu198x-oric-atmos/src/app.rs) | 2 | `--model` | 2/2 | Oric-1/Atmos |
+| [oric-atmos](../../crates/emu198x-oric-atmos/src/app.rs) | 3 | `--model` | 3/3 | Oric-1, 16K Oric-1 and Atmos |
 | [sega-game-gear](../../crates/emu198x-sega-game-gear/src/app.rs) | 1 | `--model` / `--variant` (one choice) | — | Game Gear |
 | [sega-master-system](../../crates/emu198x-sega-master-system/src/app.rs) | 5 | `--model` / `--variant` | 5/5 | Hardware revisions/market/region |
 | [sega-sg-1000](../../crates/emu198x-sega-sg-1000/src/app.rs) | 2 | `--model` / `--region` | 2/2 | Region |

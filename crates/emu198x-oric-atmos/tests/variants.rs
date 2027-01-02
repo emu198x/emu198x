@@ -83,6 +83,22 @@ fn launch_and_script_select_every_existing_preset() {
 }
 
 #[test]
+fn the_16k_model_has_16k_of_ram() {
+    let fixture = Fixture::new();
+    for (model, copy) in [("oric-1", 0x00), ("oric-1-16k", 0xa5)] {
+        let report = output(
+            fixture
+                .script(json!([
+                    {"action":"poke_byte", "addr":0x1000, "value":0xa5},
+                    {"action":"memory_read", "addr":0x5000, "len":1}
+                ]))
+                .args(["--model", model]),
+        );
+        assert_eq!(report["observations"][1]["bytes"], json!([copy]), "{model}");
+    }
+}
+
+#[test]
 fn firmware_options_and_errors_use_the_shared_resolver() {
     let fixture = Fixture::new();
     std::fs::copy(fixture.0.join("monitor.rom"), fixture.0.join("oric.rom"))
@@ -248,6 +264,7 @@ fn model_specific_rom_names_win_over_the_legacy_fallback() {
     for (model, marker) in [
         ("oric-1", 0x11),
         ("oric1", 0x11),
+        ("oric-1-16k", 0x11),
         ("atmos", 0x22),
         ("oric-atmos", 0x22),
     ] {
@@ -330,6 +347,7 @@ fn explicit_firmware_ids_do_not_change_identity_when_the_model_changes() {
     let path = fixture.0.join("monitor.rom").display().to_string();
     for (model, id, wrong) in [
         ("oric-1", "oric1-rom", "oric-rom"),
+        ("oric-1-16k", "oric1-rom", "oric-rom"),
         ("atmos", "oric-rom", "oric1-rom"),
     ] {
         for mode in ["--headless", "--mcp"] {
