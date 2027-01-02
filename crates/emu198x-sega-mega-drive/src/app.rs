@@ -34,7 +34,7 @@ pub struct MegaDrive {
     pub no_battery_save: bool,
 }
 
-/// Where a cartridge's battery RAM is kept.
+/// Where a cartridge's battery RAM or EEPROM is kept.
 #[derive(Debug, Default)]
 pub struct BatterySave {
     path: PathBuf,
@@ -172,7 +172,8 @@ impl MachineApp for MegaDrive {
                     in port 2) | team-player-1 (the same in port 1) |
                     4-way-play (Electronic Arts' adapter: four pads)
                     [default: controllers]
-    --battery-save PATH  load/write the cartridge's battery RAM here
+    --battery-save PATH  load/write the cartridge's saved games here,
+                    from its battery RAM or EEPROM
                     [default: <cart>.sav]
     --no-battery-save  neither load nor write it";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
