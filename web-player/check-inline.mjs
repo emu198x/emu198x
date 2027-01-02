@@ -59,6 +59,10 @@ for(const name of ['Game.adz','Game.adf.gz']) {
  const load=amigaWorker.calls.findLast(call=>call.command==='load');assert.equal(load.args[0],'adf',name);assert.deepEqual(load.args[1],disk,name);
  amigaWorker.calls.length=0;
 }
+// A DMS archive goes as it is, for the machine to unpack.
+file(amiga.$('media'),'Game.DMS',disk);await amiga.$('media').onchange();
+assert.equal(amigaWorker.calls.findLast(call=>call.command==='load').args[0],'dms');
+amigaWorker.calls.length=0;
 for(const [name,why] of [['Game.adz',/damaged or cut short/],['Game.d64.gz',/Choose one of these formats/]]) {
  file(amiga.$('media'),name);await amiga.$('media').onchange();
  assert.match(amiga.$('status').textContent,why);assert(!amigaWorker.calls.some(call=>call.command==='load'),name);
