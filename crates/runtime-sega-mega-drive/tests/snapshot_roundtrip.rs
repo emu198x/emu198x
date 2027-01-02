@@ -256,3 +256,158 @@ fn a_snapshot_without_cartridge_ram_leaves_the_battery_ram_alone() {
     poke_save(&mut fresh, 0x12);
     assert_eq!(save_byte(&fresh), 0x12);
 }
+
+/// The test cartridge as one with a serial number whose board has an EEPROM.
+fn eeprom_cartridge(serial: &[u8; 8]) -> Vec<u8> {
+    let mut rom = common::cartridge();
+    rom[0x183..0x18B].copy_from_slice(serial);
+    rom
+}
+
+/// Wonder Boy in Monster World's, with an X24C01.
+const X24C01_GAME: &[u8; 8] = b"G-4060  ";
+/// Bill Walsh College Football's, whose header describes RAM it lacks.
+const WRONG_HEADER_GAME: &[u8; 8] = b"T-50606 ";
+
+fn fill_eeprom(runtime: &mut MegaDriveRuntime, value: u8) {
+    let machine = runtime.machine_mut().expect("machine");
+    let eeprom = machine.cartridge_eeprom_mut().expect("EEPROM");
+    let mut bytes = eeprom.bytes().to_vec();
+    bytes.fill(value);
+    let mut state = postcard::to_allocvec(eeprom.state()).expect("encode");
+    // The state starts with the contents, after their two-byte length.
+    state[2..2 + bytes.len()].copy_from_slice(&bytes);
+    assert!(eeprom.restore(postcard::from_bytes(&state).expect("decode")));
+}
+
+fn eeprom(runtime: &MegaDriveRuntime) -> &[u8] {
+    let machine = runtime.machine().expect("machine");
+    machine.cartridge_eeprom().expect("EEPROM").bytes()
+}
+
+#[test]
+fn a_serial_eeprom_survives_both_resets_and_a_model_switch() {
+    let mut runtime = with_cartridge(MODEL, eeprom_cartridge(X24C01_GAME));
+    assert!(runtime.has_battery_backed_ram());
+    assert_eq!(runtime.cartridge_save_image(), None, "nothing saved yet");
+    fill_eeprom(&mut runtime, 0x5A);
+    for kind in [ResetKind::Soft, ResetKind::Hard] {
+        runtime.reset(kind);
+        assert_eq!(eeprom(&runtime), [0x5A; 0x80], "{kind:?}");
+    }
+    let switched = emu198x_shell::build_replacement(
+        &runtime,
+        Model::MegaDriveEurope,
+        &emu198x_shell::FirmwareOverrides::none(),
+    )
+    .expect("switch");
+    let image = switched.cartridge_save_image().expect("still to be saved");
+    assert_eq!(image, [0x5A; 0x80]);
+
+    let mut next_day = with_cartridge(MODEL, eeprom_cartridge(X24C01_GAME));
+    next_day.restore_cartridge_save_image(image).expect("load");
+    assert_eq!(eeprom(&next_day), image);
+    assert_eq!(next_day.cartridge_save_image(), None, "nothing new to save");
+    assert!(next_day.restore_cartridge_save_image(&image[1..]).is_err());
+    assert!(next_day.restore_cartridge_save_image(&[0; 0x2000]).is_err());
+    assert_eq!(eeprom(&next_day), image, "a refused file changes nothing");
+}
+
+#[test]
+fn a_snapshot_carries_a_serial_eeprom_with_and_without_an_adapter() {
+    for devices in [InputDevices::Controllers, InputDevices::TeamPlayer] {
+        let mut runtime = with_cartridge(MODEL, eeprom_cartridge(X24C01_GAME));
+        runtime.set_input_devices(devices);
+        fill_eeprom(&mut runtime, 0x5A);
+        // Leave the chip between a start and its first byte.
+        let machine = runtime.machine_mut().expect("machine");
+        let idle = machine.cartridge_eeprom().expect("EEPROM").state().clone();
+        let mut state = postcard::to_allocvec(&idle).expect("encode");
+        let phase = 2 + 0x80 + 3;
+        state[phase] = 1;
+        let started = postcard::from_bytes(&state).expect("decode");
+        let chip = machine.cartridge_eeprom_mut().expect("EEPROM");
+        assert!(chip.restore(started));
+        assert_ne!(*chip.state(), idle);
+        run_to(&mut runtime, WARMUP);
+        let snap = runtime.snapshot().expect("snapshot");
+        assert_eq!(snap[0], 10, "older releases must refuse it");
+
+        let mut restored = blank(MODEL);
+        restored.restore(&snap).expect("restore");
+        assert_eq!(eeprom(&restored), [0x5A; 0x80]);
+        assert_eq!(restored.input_devices(), devices);
+        assert_eq!(restored.snapshot().expect("again"), snap);
+
+        fill_eeprom(&mut restored, 0x77);
+        restored.restore(&snap).expect("rewind");
+        assert_eq!(eeprom(&restored), [0x5A; 0x80]);
+        assert!(
+            restored.cartridge_save_image().is_some(),
+            "the save file no longer matches"
+        );
+    }
+}
+
+/// A save state from before serial EEPROMs were modelled must not wipe the
+/// player's saved games.
+#[test]
+fn a_snapshot_without_a_serial_eeprom_leaves_it_alone() {
+    let mut runtime = with_cartridge(MODEL, eeprom_cartridge(X24C01_GAME));
+    let eeprom_len = {
+        let machine = runtime.machine().expect("machine");
+        let state = machine.cartridge_eeprom().expect("EEPROM").state();
+        postcard::to_allocvec(state).expect("encode").len()
+    };
+    // Version 10 for two pads ends with the absent adapter's byte and the
+    // EEPROM. Version 7 is what earlier releases wrote for this cartridge.
+    let mut old = runtime.snapshot().expect("snapshot");
+    old.truncate(old.len() - (1 + eeprom_len));
+    old[0] = 7;
+
+    fill_eeprom(&mut runtime, 0x5A);
+    runtime.restore(&old).expect("older snapshot");
+    assert_eq!(eeprom(&runtime), [0x5A; 0x80]);
+    assert!(runtime.cartridge_save_image().is_some());
+
+    let mut fresh = blank(MODEL);
+    fresh.restore(&old).expect("older snapshot");
+    assert_eq!(eeprom(&fresh), [0xFF; 0x80]);
+}
+
+/// Earlier releases believed Bill Walsh College Football's header, so their
+/// files and save states for it hold 8 KB of RAM it does not have.
+#[test]
+fn a_game_once_given_ram_in_error_still_loads_its_older_files() {
+    let mut rom = battery_cartridge();
+    let ram = with_cartridge(MODEL, rom.clone())
+        .snapshot()
+        .expect("snapshot");
+    assert_eq!(ram[0], 9);
+    rom[0x183..0x18B].copy_from_slice(WRONG_HEADER_GAME);
+    // The same save state, of a cartridge with this serial number.
+    let plain = battery_cartridge();
+    let at = ram
+        .windows(0x200)
+        .position(|bytes| bytes == &plain[..0x200])
+        .expect("the cartridge in the save state");
+    let mut old = ram;
+    old[at..at + 0x200].copy_from_slice(&rom[..0x200]);
+
+    let mut runtime = with_cartridge(MODEL, rom);
+    fill_eeprom(&mut runtime, 0x5A);
+    runtime.restore(&old).expect("older snapshot");
+    assert_eq!(eeprom(&runtime), [0x5A; 0x80]);
+    assert!(
+        runtime
+            .machine()
+            .expect("machine")
+            .cartridge_ram()
+            .is_none()
+    );
+    runtime
+        .restore_cartridge_save_image(&[0; 0x2000])
+        .expect("older save file");
+    assert_eq!(eeprom(&runtime), [0x5A; 0x80]);
+    assert!(runtime.restore_cartridge_save_image(&[0; 0x1000]).is_err());
+}

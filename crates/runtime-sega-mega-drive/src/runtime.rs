@@ -6,7 +6,7 @@
 //! clocks.
 
 use crate::machine::MegaDrive;
-use common_sega_mega_drive::{AUDIO_SAMPLE_RATE, CartridgeRam, FRAME_STRIDE};
+use common_sega_mega_drive::{AUDIO_SAMPLE_RATE, CartridgeEeprom, CartridgeRam, FRAME_STRIDE};
 use emu198x_shell::{
     AudioPacket, CapabilitySet, ControlCommand, FramePacket, HostIo, MachineCore, MachineError,
     MachineProfile, MachineTime, MediaKind, MediaSet, PixelFormat, ResetKind, RunResult,
@@ -26,6 +26,19 @@ pub const MEGA_DRIVE: &str = "mega-drive";
 /// The cartridge type that names a Master System cartridge, run through
 /// the Power Base Converter.
 pub const MASTER_SYSTEM: &str = "master-system";
+
+/// What a cartridge keeps without power.
+struct SavedGames {
+    ram: Option<CartridgeRam>,
+    eeprom: Option<CartridgeEeprom>,
+}
+
+fn invalid_save(reason: String) -> MachineError {
+    MachineError::InvalidMedia {
+        slot: "cartridge-1".to_owned(),
+        reason,
+    }
+}
 
 pub struct MegaDriveRuntime {
     model: Model,
@@ -155,10 +168,11 @@ impl MegaDriveRuntime {
         self.update_rgba_framebuffer();
     }
 
-    /// Whether the cartridge has RAM that keeps its data without power.
+    /// Whether the cartridge keeps saved games without power, in battery RAM
+    /// or an EEPROM.
     #[must_use]
     pub fn has_battery_backed_ram(&self) -> bool {
-        self.battery_ram().is_some()
+        self.battery_ram().is_some() || self.eeprom().is_some()
     }
 
     fn battery_ram(&self) -> Option<&CartridgeRam> {
@@ -168,45 +182,79 @@ impl MegaDriveRuntime {
             .filter(|ram| ram.battery())
     }
 
-    /// The battery RAM's contents, for a `.sav` file, if they have changed
-    /// since they were loaded.
+    fn eeprom(&self) -> Option<&CartridgeEeprom> {
+        self.machine.as_ref().and_then(MegaDrive::cartridge_eeprom)
+    }
+
+    /// The battery RAM's or EEPROM's contents, for a `.sav` file, if they
+    /// have changed since they were loaded.
     #[must_use]
     pub fn cartridge_save_image(&self) -> Option<&[u8]> {
+        if let Some(eeprom) = self.eeprom() {
+            return eeprom.dirty().then(|| eeprom.bytes());
+        }
         self.battery_ram()
             .filter(|ram| ram.dirty())
             .map(CartridgeRam::bytes)
     }
 
-    /// Fill the battery RAM from a `.sav` file.
+    /// Fill the battery RAM or EEPROM from a `.sav` file.
     pub fn restore_cartridge_save_image(&mut self, bytes: &[u8]) -> Result<(), MachineError> {
-        let invalid = |reason: String| MachineError::InvalidMedia {
-            slot: "cartridge-1".to_owned(),
-            reason,
+        let wrong_size = |size: usize| {
+            invalid_save(format!(
+                "save RAM length {} does not match {size}",
+                bytes.len()
+            ))
         };
-        let ram = self
-            .machine
-            .as_mut()
-            .and_then(MegaDrive::cartridge_ram_mut)
-            .filter(|ram| ram.battery())
-            .ok_or_else(|| invalid("the cartridge has no battery-backed RAM".to_owned()))?;
-        if !ram.load(bytes) {
-            return Err(invalid(format!(
-                "save RAM length {} does not match {}",
-                bytes.len(),
-                ram.bytes().len()
-            )));
+        let none = || invalid_save("the cartridge has no battery-backed RAM".to_owned());
+        let machine = self.machine.as_mut().ok_or_else(none)?;
+        // Before the EEPROM was modelled, a game whose header wrongly
+        // describes RAM had a file of that size, with no saved game in it.
+        let before_eeprom = CartridgeRam::from_header(machine.rom())
+            .is_some_and(|ram| ram.bytes().len() == bytes.len());
+        if let Some(eeprom) = machine.cartridge_eeprom_mut() {
+            return if eeprom.load(bytes) || before_eeprom {
+                Ok(())
+            } else {
+                Err(wrong_size(eeprom.bytes().len()))
+            };
         }
-        Ok(())
+        let ram = machine
+            .cartridge_ram_mut()
+            .filter(|ram| ram.battery())
+            .ok_or_else(none)?;
+        if ram.load(bytes) {
+            Ok(())
+        } else {
+            Err(wrong_size(ram.bytes().len()))
+        }
     }
 
-    /// Put the battery RAM that the same cartridge had before its console
-    /// was switched off or changed back into it.
-    fn keep_battery_ram(&mut self, kept: Option<CartridgeRam>) {
-        if let Some(mut kept) = kept
-            && let Some(ram) = self.machine.as_mut().and_then(MegaDrive::cartridge_ram_mut)
+    /// The saved games in the cartridge, to put back after its console is
+    /// switched off or changed.
+    fn saved_games(&self) -> SavedGames {
+        SavedGames {
+            ram: self.battery_ram().cloned(),
+            eeprom: self.eeprom().cloned(),
+        }
+    }
+
+    /// Put `kept` back into the same cartridge.
+    fn keep_saved_games(&mut self, kept: SavedGames) {
+        let Some(machine) = self.machine.as_mut() else {
+            return;
+        };
+        if let Some(mut kept) = kept.ram
+            && let Some(ram) = machine.cartridge_ram_mut()
         {
             kept.reset();
             *ram = kept;
+        }
+        if let Some(mut kept) = kept.eeprom
+            && let Some(eeprom) = machine.cartridge_eeprom_mut()
+        {
+            kept.power_cycle();
+            *eeprom = kept;
         }
     }
 
@@ -304,7 +352,7 @@ impl emu198x_shell::FamilyRuntime for MegaDriveRuntime {
             } else {
                 replacement.insert_mega_drive_cartridge(cart.clone());
             }
-            replacement.keep_battery_ram(self.battery_ram().cloned());
+            replacement.keep_saved_games(self.saved_games());
         }
         Ok(replacement)
     }
@@ -387,16 +435,16 @@ impl MachineCore for MegaDriveRuntime {
 
     /// A soft reset is the reset button: the 68000 restarts and the Z80 is
     /// held, but the VDP and RAM keep what they had. Any other powers the
-    /// console off and on, and only battery-backed cartridge RAM survives.
+    /// console off and on, and only the cartridge's saved games survive.
     fn reset(&mut self, kind: ResetKind) {
         if kind == ResetKind::Soft {
             if let Some(machine) = self.machine.as_mut() {
                 machine.reset();
             }
         } else {
-            let kept = self.battery_ram().cloned();
+            let kept = self.saved_games();
             self.rebuild_machine();
-            self.keep_battery_ram(kept);
+            self.keep_saved_games(kept);
             self.time = MachineTime::default();
         }
     }
