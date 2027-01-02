@@ -4,9 +4,14 @@
 use std::path::PathBuf;
 
 use emu198x_runtime_mattel_aquarius::{AquariusRuntime, AquariusSessionQueryProvider, Model};
+use emu198x_shell::export::write_new_file;
 use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
-use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant, build_variant_or_blank};
+use emu198x_shell::{
+    FirmwareOverrides, HeadlessSession, MediaKind, build_variant, build_variant_or_blank,
+};
 use serde_json::{Map, Value};
+
+use crate::autoload::autoload_tape;
 
 #[cfg(test)]
 pub const FRAME_TICKS: u64 = Model::Aquarius.frame_ticks();
@@ -18,6 +23,40 @@ pub struct Aquarius {
     pub firmware: FirmwareOverrides,
     pub cart: Option<PathBuf>,
     pub expansion_kb: usize,
+    /// `--tape PATH`: a `.caq` image put in the recorder, stopped.
+    pub tape: Option<PathBuf>,
+    /// `--autoload-tape`: type `CLOAD` and start the `--tape`.
+    pub autoload_tape: bool,
+    /// `--save-tape PATH`: record on a blank tape and write it after the run.
+    pub save_tape: Option<PathBuf>,
+}
+
+impl Aquarius {
+    fn install_tape(&self, mut runtime: AquariusRuntime) -> Result<AquariusRuntime, LaunchError> {
+        let usage = |message: &str| Err(LaunchError::Usage(message.to_owned()));
+        if self.tape.is_some() && self.save_tape.is_some() {
+            return usage("--save-tape records on a blank tape, so it can't be used with --tape");
+        }
+        if self.autoload_tape && self.tape.is_none() {
+            return usage("--autoload-tape requires --tape PATH");
+        }
+        // A cartridge goes in with the power off, so BASIC would be lost.
+        if self.autoload_tape && self.cart.is_some() {
+            return usage("--autoload-tape starts BASIC, so it can't be used with --cart");
+        }
+        if self.save_tape.is_some() {
+            runtime.insert_blank_tape();
+        }
+        if let Some(path) = &self.tape {
+            runtime
+                .insert_tape(&read_media(path, MediaKind::Tape, "--tape")?)
+                .map_err(|err| LaunchError::Run(format!("--tape: {}: {err}", path.display())))?;
+        }
+        if self.autoload_tape {
+            return autoload_tape(runtime);
+        }
+        Ok(runtime)
+    }
 }
 
 impl MachineApp for Aquarius {
@@ -26,6 +65,7 @@ impl MachineApp for Aquarius {
 
     const BIN_NAME: &'static str = "emu198x-mattel-aquarius";
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
+    const SCRIPT_FLAGS: &'static [&'static str] = &["--save-tape"];
     const MACHINE_OPTIONS: &'static str =
         "    --model ID      mattel-aquarius (default) or mattel-aquarius-pal
     --bios PATH     Aquarius BASIC ROM (8 KB); default
@@ -39,10 +79,19 @@ impl MachineApp for Aquarius {
     --cart PATH     cartridge ROM (mapped at $E000-$FFFF, up to 8 KB),
                     or a .zip of one
     --expansion-kb N
-                    RAM expansion in KiB (0..=32) [default: 0]";
+                    RAM expansion in KiB (0..=32) [default: 0]
+    --tape PATH     put a .caq image in the cassette recorder, stopped; type
+                    CLOAD, press RETURN at the prompt, then start the tape
+    --autoload-tape
+                    do all that for the --tape, then type RUN after Ok
+    --save-tape PATH
+                    put a blank tape in, with RECORD pressed, and write what
+                    the Aquarius saved to a new .caq (headless)";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
     Cmd/Ctrl+Shift+R  hard reset
     Cmd/Ctrl+P      pause / resume
+    Cmd/Ctrl+T      stop / start the tape
+    Cmd/Ctrl+Shift+E  export the tape recording to a new file
     A-Z 0-9 etc.    the Aquarius keyboard
     Shift / Ctrl    the two Aquarius shift keys
     Arrow keys      hand controller disc (player 1)
@@ -78,9 +127,28 @@ impl MachineApp for Aquarius {
             "--rom-dir" => self.firmware.dir = Some(args.path(flag)?),
             "--cart" => self.cart = Some(args.path(flag)?),
             "--expansion-kb" => self.expansion_kb = args.parse(flag, "a non-negative integer")?,
+            "--tape" => self.tape = Some(args.path(flag)?),
+            "--autoload-tape" => self.autoload_tape = true,
+            "--save-tape" => self.save_tape = Some(args.path(flag)?),
             _ => return Ok(false),
         }
         Ok(true)
+    }
+
+    fn requests_capture(&self) -> bool {
+        self.save_tape.is_some()
+    }
+
+    fn after_run(
+        &self,
+        session: &mut HeadlessSession<AquariusRuntime, AquariusSessionQueryProvider>,
+    ) -> Result<(), LaunchError> {
+        let Some(path) = &self.save_tape else {
+            return Ok(());
+        };
+        let failed = |reason: String| LaunchError::Run(format!("--save-tape: {reason}"));
+        let tape = session.machine().recorded_tape().map_err(failed)?;
+        write_new_file(path, &tape).map_err(|err| failed(format!("{}: {err}", path.display())))
     }
 
     fn frame_ticks(&self) -> u64 {
@@ -95,7 +163,7 @@ impl MachineApp for Aquarius {
         let mut runtime = build_variant::<AquariusRuntime>(self.model, &self.firmware)
             .map_err(|err| LaunchError::Run(err.to_string()))?;
         runtime.set_expansion_kb(self.expansion_kb);
-        Ok(runtime)
+        self.install_tape(runtime)
     }
 
     fn build_mcp_runtime(&self) -> Result<AquariusRuntime, LaunchError> {
@@ -103,7 +171,7 @@ impl MachineApp for Aquarius {
             build_variant_or_blank(self.model, &self.firmware, AquariusRuntime::blank)
                 .map_err(|err| LaunchError::Run(err.to_string()))?;
         runtime.set_expansion_kb(self.expansion_kb);
-        Ok(runtime)
+        self.install_tape(runtime)
     }
 
     fn startup_media(&self) -> Result<Vec<(String, MediaKind, Vec<u8>)>, LaunchError> {
@@ -237,6 +305,25 @@ mod tests {
         assert_eq!(common.scale, Some(4));
         assert_eq!(common.video.as_deref(), Some("crt"));
         assert_eq!(mode, Mode::Ui);
+    }
+
+    fn refused(list: &[&str]) -> String {
+        let Parsed::Run { app, .. } = parse::<Aquarius>(&args(list)).expect("parses") else {
+            panic!("expected a run");
+        };
+        match app.install_tape(AquariusRuntime::blank(Model::Aquarius)) {
+            Err(LaunchError::Usage(message)) => message,
+            _ => panic!("{list:?} should be refused"),
+        }
+    }
+
+    #[test]
+    fn tape_flags_that_cannot_work_together_are_refused() {
+        assert!(refused(&["--tape", "a.caq", "--save-tape", "b.caq"]).contains("blank tape"));
+        assert!(refused(&["--autoload-tape"]).contains("requires --tape"));
+        assert!(
+            refused(&["--autoload-tape", "--tape", "a.caq", "--cart", "b.rom"]).contains("--cart")
+        );
     }
 
     #[test]

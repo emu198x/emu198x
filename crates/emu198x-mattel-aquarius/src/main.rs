@@ -7,6 +7,7 @@
 //! `ui` feature (winit + wgpu) for the headless screenshot / script pipeline.
 
 mod app;
+mod autoload;
 
 #[cfg(feature = "ui")]
 mod ui;
