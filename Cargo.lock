@@ -2816,9 +2816,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-tatung-einstein"
-version = "0.49.4"
+version = "0.49.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a4e7879b98ae2873af91cf1b8569ccfc6ed54a21cc4d91eaf26d8a98a6ea647d"
+checksum = "4e4ebceed632ff29c7448c8dde1f5e3e32eaaa0c5d11ce71ff2b6b2435b4c794"
 dependencies = [
  "emu198x-gi-ay-3-8910",
  "emu198x-ti-tms9918",
@@ -3953,9 +3953,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-tatung-einstein"
-version = "0.49.4"
+version = "0.49.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "828683e00af0d5a64aec66498b04f2f27bf9ac95f9cdc9a8f2243c9b330727e8"
+checksum = "083e9cb72f714403892f45c05cc66d680bbc6eda5ec4b5a1e0d7d90594dbee27"
 dependencies = [
  "emu198x-machine-tatung-einstein",
  "emu198x-shell",
