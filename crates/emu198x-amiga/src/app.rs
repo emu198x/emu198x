@@ -18,7 +18,9 @@ use emu198x_shell::{
     build_variant_with, read_firmware, read_media_asset,
 };
 use motorola_68000::CpuModel;
-use runtime_commodore_amiga::{AmigaConfig, AmigaRuntimeKind, AmigaSessionQueryProvider, Model};
+use runtime_commodore_amiga::{
+    AmigaConfig, AmigaRuntimeKind, AmigaSessionQueryProvider, MAX_HDF_BYTES, Model,
+};
 use serde_json::{Map, Value};
 
 use crate::mcp::tools::register_amiga_tools;
@@ -162,7 +164,17 @@ impl Amiga {
                 Ok(())
             };
         };
-        let bytes = std::fs::read(path)
+        // Ask the size first: reading the file takes that much memory.
+        let bytes = std::fs::metadata(path)
+            .and_then(|file| {
+                if file.len() > MAX_HDF_BYTES {
+                    Err(std::io::Error::other(
+                        "it is larger than 4 GiB, the most the Amiga's ROM can address",
+                    ))
+                } else {
+                    std::fs::read(path)
+                }
+            })
             .map_err(|err| format!("failed to read HDF {}: {err}", path.display()))?;
         if self.hdf_writable {
             runtime.mount_writable_hdf(bytes)
@@ -270,8 +282,14 @@ impl MachineApp for Amiga {
     --disk-writable      let the machine write to its disks, in memory: some
                          games will not start from a write-protected disk.
                          The files are never changed [default: protected]
-    --hdf PATH           attach a 2 MiB raw HDF on the PAL A1200
-    --hdf-writable       allow guest IDE writes in memory (requires --hdf)
+    --hdf PATH           fit an IDE hard disk to an A600 or A1200: a raw image
+                         of a whole drive, up to 4 GiB, with a Rigid Disk
+                         Block. An A600 needs Kickstart 2.05 revision 37.300
+                         or 37.350, or 3.1: its first ROM, 37.299, has no
+                         hard disk driver.
+    --hdf-writable       let the machine write to the hard disk, in memory: the
+                         file is never changed. A saved state holds the whole
+                         disk, so it is as large as the image.
     --memory-card PATH   plug a battery-backed RAM card into the PCMCIA slot of
                          an A600 or A1200. The file holds its contents and sets
                          its size: 64K to 4M, in powers of two. Kickstart 3.1
@@ -461,6 +479,25 @@ mod tests {
             Parsed::Run { app, common, mode } => (app, common, mode),
             Parsed::Help => panic!("expected a run"),
         }
+    }
+
+    #[test]
+    fn a_hard_disk_over_4_gib_is_refused_before_it_is_read() {
+        let path = std::env::temp_dir().join(format!("emu198x-hdf-{}", std::process::id()));
+        let file = std::fs::File::create(&path).expect("create the disk");
+        // Sparse, so it takes no room.
+        file.set_len(MAX_HDF_BYTES + 512).expect("size the disk");
+        let (app, _, _) = parsed(&[
+            "--model",
+            "a600",
+            "--hdf",
+            path.to_str().expect("a plain path"),
+        ]);
+        let mut runtime = AmigaRuntimeKind::blank(app.model);
+        let refused = app.load_hdf(&mut runtime);
+        std::fs::remove_file(&path).expect("remove the disk");
+        let error = refused.expect_err("too large").to_string();
+        assert!(error.contains("larger than 4 GiB"), "{error}");
     }
 
     #[test]
