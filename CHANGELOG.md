@@ -4,6 +4,28 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.90.0] - 2027-01-02
+
+
+### Added
+
+- *(einstein)* Save a disk to a new file
+- *(mega-drive)* Give games that save to a serial EEPROM their chip
+- *(mega-drive)* Keep a cartridge EEPROM through resets and save states
+- *(mega-drive)* Save EEPROM games to the cartridge's .sav file
+- Play Atari 2600 and C64 games with paddles
+- *(atari-7800)* Start the console from its own BIOS with --use-bios
+- *(sega-master-system)* Play the Japanese paddle games with a paddle
+- *(amiga)* Give the A600 board its hard disk connector
+- *(amiga)* Fit hard disks of ordinary sizes to the A600 and A1200
+- *(amiga)* Say which hard disks and Kickstarts --hdf takes
+- *(einstein)* Use all four disk drives on the Tatung Einstein
+
+
+### Fixed
+
+- *(atari-2600)* Start Astroblast, Air Raiders and the 128-in-1
+
 ## [0.89.0] - 2027-01-02
 
 
