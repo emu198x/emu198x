@@ -10,7 +10,7 @@ const formats={
  'acorn-atom':{Tape:'.uef',Program:'.atm'},'acorn-bbc-micro':{Tape:'.uef',Disk:'.ssd,.dsd'},'acorn-electron':{Tape:'.uef',Disk:'.adf,.adl'},
  'amstrad-cpc':{Tape:'.cdt,.tzx'},'atari-2600':{Cartridge:'.a26,.bin'},'atari-5200':{Cartridge:'.a52,.bin'},'atari-7800':{Cartridge:'.a78,.bin'},
  'atari-800xl':{Cartridge:'.car,.rom,.bin',Program:'.xex',Disk:'.atr'},'coleco-colecovision':{Cartridge:'.col,.rom,.bin'},
- 'commodore-amiga':{Disk:'.adf,.adz,.gz'},'commodore-c64':{Tape:'.tap',Disk:'.d64,.g64,.d71,.d81',Cartridge:'.crt'},
+ 'commodore-amiga':{Disk:'.adf,.adz,.gz,.dms'},'commodore-c64':{Tape:'.tap',Disk:'.d64,.g64,.d71,.d81',Cartridge:'.crt'},
  'commodore-pet':{Program:'.prg'},'commodore-vic-20':{Tape:'.tap',Disk:'.d64',Program:'.prg',Cartridge:'.prg,.rom,.bin'},
  dragon:{Tape:'.cas',Cartridge:'.pak,.rom',Disk:'.vdk',Snapshot:'.sna',Program:'.bin'},'jupiter-ace':{Snapshot:'.ace'},
  msx:{Cartridge:'.rom,.bin',Tape:'.cas'},msx2:{Cartridge:'.rom,.bin',Tape:'.cas',Disk:'.dsk'},

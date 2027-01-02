@@ -246,7 +246,7 @@ impl Commodore {
         true
     }
 
-    /// Mounts a C64 D64/G64/TAP or an Amiga ADF. C64 PRG imports use the existing
+    /// Mounts a C64 D64/G64/TAP or an Amiga ADF or DMS. C64 PRG imports use the existing
     /// direct RAM loader, after boot; type RUN or SYS afterwards as appropriate.
     /// # Errors
     /// Rejects unsupported formats, malformed media and absent drive firmware.
@@ -260,7 +260,7 @@ impl Commodore {
             (Machine::C64(m), "tap") => m
                 .load_media_bytes("tape-1", MediaKind::Tape, bytes)
                 .map_err(|e| e.to_string()),
-            (Machine::Amiga(m), "adf") => m
+            (Machine::Amiga(m), "adf" | "dms") => m
                 .load_media_copy("floppy-0", MediaKind::Disk, bytes)
                 .map_err(|e| e.to_string()),
             _ => Err(format!(
@@ -389,6 +389,28 @@ mod tests {
         assert_eq!(machine.guest_pointer(), None);
         assert!(!machine.pointer_target(10.0, 10.0));
         machine.pointer_leave();
+    }
+
+    #[test]
+    fn the_amiga_takes_a_dms_disk_and_says_when_it_is_cut_short() {
+        // The header of an archive of cylinder 0, then that cylinder stored as
+        // it is: all zeros, so its sum and CRC are zero too.
+        let mut archive = b"DMS!".to_vec();
+        archive.resize(56, 0);
+        archive.extend(b"TR\0\0\0\0\x2C\0\x2C\0\x2C\0\0\0\0\0\0\0");
+        let crc = archive[56..].iter().fold(0u16, |crc, &byte| {
+            (0..8).fold(crc ^ u16::from(byte), |crc, _| {
+                crc >> 1 ^ if crc & 1 == 1 { 0xA001 } else { 0 }
+            })
+        });
+        archive.extend(crc.to_be_bytes());
+        archive.resize(archive.len() + 0x2C00, 0);
+        let mut machine = Commodore::amiga(&vec![0; 256 * 1024]).expect("valid firmware size");
+        machine.load("dms", &archive).expect("the disk opens");
+        let error = machine
+            .load("dms", &archive[..5000])
+            .expect_err("cut short");
+        assert!(error.contains("DMS archive"), "{error}");
     }
 
     #[test]
