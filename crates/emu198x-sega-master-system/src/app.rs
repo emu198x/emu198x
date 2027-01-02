@@ -12,24 +12,48 @@ use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
 use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant};
 use serde_json::{Map, Value};
 
+/// What is plugged into the two controller ports.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Controllers {
+    /// A control pad in each.
+    #[default]
+    Joysticks,
+    /// A Paddle Control in each, the first turned by the mouse.
+    Paddles,
+}
+
 /// The machine configuration the flags build up.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Default, PartialEq, Eq)]
 pub struct MasterSystem {
     /// `--cart PATH`, or the one positional argument.
     pub cart: Option<PathBuf>,
-    pub model: Model,
-}
-
-impl Default for MasterSystem {
-    fn default() -> Self {
-        Self {
-            cart: None,
-            model: Model::SmsNtsc,
-        }
-    }
+    /// `--variant`, if it was given: see [`MasterSystem::model`].
+    pub chosen_model: Option<Model>,
+    /// `--input`: what the window's mouse and gamepads stand in for.
+    pub controllers: Controllers,
 }
 
 impl MasterSystem {
+    /// The console to run. Paddle games want a Japanese one, the only kind the
+    /// paddle was sold for, so paddles bring one unless `--variant` says
+    /// otherwise.
+    pub fn model(&self) -> Model {
+        self.chosen_model.unwrap_or(match self.controllers {
+            Controllers::Joysticks => Model::SmsNtsc,
+            Controllers::Paddles => Model::SmsJapanNtsc,
+        })
+    }
+
+    /// The console with its controllers plugged in and no cartridge.
+    fn console(&self) -> Result<SmsRuntime, LaunchError> {
+        let mut runtime = build_variant::<SmsRuntime>(self.model(), &FirmwareOverrides::none())
+            .map_err(|err| LaunchError::Run(err.to_string()))?;
+        for port in [1, 2] {
+            runtime.set_paddle_fitted(port, self.controllers == Controllers::Paddles);
+        }
+        Ok(runtime)
+    }
+
     /// The save file of the cartridge it launches with.
     pub fn battery_save(&self) -> Option<BatterySave> {
         let cart = self.cart.as_deref()?;
@@ -58,26 +82,47 @@ impl MachineApp for MasterSystem {
                     PATH is accepted too)
     --model ID      canonical model id or full profile id (alias: --variant)
     --variant KIND  sms-ntsc | sms-japan-ntsc | sms-pal | sms1-ntsc | sms1-pal [default: sms-ntsc]
-                    sms1 selects the early 315-5124 VDP";
+                    sms1 selects the early 315-5124 VDP
+    --input NAME    joysticks | paddles, what is in the two controller
+                    ports [default: joysticks]. Paddle games need a
+                    Japanese console, so paddles make sms-japan-ntsc the
+                    default variant";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
     Cmd/Ctrl+Shift+R  emulator hard reset
     Cmd/Ctrl+P      pause / resume
     Arrow keys      d-pad (player 1)
     Gamepads        one per player, in the order first used
     Z / X           buttons 1 and 2
-    Enter           Pause";
+    Enter           Pause
+    Paddles (with --input paddles)
+      Mouse         paddle 1: left and right across the picture turn it,
+                    the left button is its button
+      Gamepads      paddles 1 and 2 in order: left stick, and the south or
+                    east button
+      Z / X         paddle 1's button";
 
     fn parse_flag(&mut self, flag: &str, args: &mut Args) -> Result<bool, LaunchError> {
         match flag {
             "--cart" => self.cart = Some(args.path(flag)?),
             "--variant" | "--model" => {
                 let id = args.value(flag)?;
-                self.model = Model::from_variant_id(&id).ok_or_else(|| {
+                self.chosen_model = Some(Model::from_variant_id(&id).ok_or_else(|| {
                     LaunchError::Usage(format!(
                         "{flag} expects {}, got {id}",
                         Model::VARIANT_IDS.join("|")
                     ))
-                })?;
+                })?);
+            }
+            "--input" => {
+                self.controllers = match args.value(flag)?.as_str() {
+                    "joysticks" => Controllers::Joysticks,
+                    "paddles" => Controllers::Paddles,
+                    other => {
+                        return Err(LaunchError::Usage(format!(
+                            "--input expects joysticks|paddles, got {other}"
+                        )));
+                    }
+                };
             }
             _ if flag.starts_with('-') => return Ok(false),
             _ if self.cart.is_none() => self.cart = Some(PathBuf::from(flag)),
@@ -91,7 +136,7 @@ impl MachineApp for MasterSystem {
     }
 
     fn frame_ticks(&self) -> u64 {
-        self.model.frame_ticks()
+        self.model().frame_ticks()
     }
 
     fn query_provider(&self) -> SmsSessionQueryProvider {
@@ -103,8 +148,7 @@ impl MachineApp for MasterSystem {
     fn build_runtime(&self) -> Result<SmsRuntime, LaunchError> {
         let cart_path = self.cart_path()?;
         let cart = read_media(cart_path, MediaKind::Cartridge, "--cart")?;
-        let mut runtime = build_variant::<SmsRuntime>(self.model, &FirmwareOverrides::none())
-            .map_err(|err| LaunchError::Run(err.to_string()))?;
+        let mut runtime = self.console()?;
         runtime.insert_cartridge(cart);
         BatterySave::beside(cart_path, &runtime).load(&mut runtime)?;
         Ok(runtime)
@@ -116,8 +160,7 @@ impl MachineApp for MasterSystem {
         if self.cart.is_some() {
             return self.build_runtime();
         }
-        build_variant::<SmsRuntime>(self.model, &FirmwareOverrides::none())
-            .map_err(|err| LaunchError::Run(err.to_string()))
+        self.console()
     }
 
     fn mcp_startup_media(
@@ -228,7 +271,7 @@ mod tests {
             panic!("expected a run");
         };
         assert!(app.cart.is_none());
-        assert_eq!(app.model, Model::SmsNtsc);
+        assert_eq!(app.model(), Model::SmsNtsc);
         assert_eq!(common.frames, 0);
     }
 
@@ -247,7 +290,7 @@ mod tests {
             panic!("expected a run");
         };
         assert_eq!(app.cart.as_deref(), Some(Path::new("/tmp/cart")));
-        assert_eq!(app.model, Model::SmsPal);
+        assert_eq!(app.model(), Model::SmsPal);
         assert_eq!(common.frames, 60);
         assert_eq!(mode, Mode::Script);
     }
@@ -269,7 +312,7 @@ mod tests {
             panic!("expected a run");
         };
         assert_eq!(app.cart, Some(PathBuf::from("sonic.sms")));
-        assert_eq!(app.model, Model::SmsPal);
+        assert_eq!(app.model(), Model::SmsPal);
         assert_eq!(common.scale, Some(4));
         assert_eq!(common.video.as_deref(), Some("crt"));
         assert_eq!(mode, Mode::Ui);
@@ -282,7 +325,54 @@ mod tests {
             panic!("expected a run");
         };
         assert_eq!(app.cart, Some(PathBuf::from("sonic.sms")));
-        assert_eq!(app.model, Model::SmsNtsc);
+        assert_eq!(app.model(), Model::SmsNtsc);
+    }
+
+    #[test]
+    fn input_chooses_what_is_plugged_in() {
+        for (list, controllers, model) in [
+            (&[][..], Controllers::Joysticks, Model::SmsNtsc),
+            (
+                &["--input", "joysticks"],
+                Controllers::Joysticks,
+                Model::SmsNtsc,
+            ),
+            (
+                &["--input", "paddles"],
+                Controllers::Paddles,
+                Model::SmsJapanNtsc,
+            ),
+            (
+                &["--variant", "sms-ntsc", "--input", "paddles"],
+                Controllers::Paddles,
+                Model::SmsNtsc,
+            ),
+            (
+                &["--input", "paddles", "--variant", "sms-pal"],
+                Controllers::Paddles,
+                Model::SmsPal,
+            ),
+        ] {
+            let Parsed::Run { app, mode, .. } = parse::<MasterSystem>(&args(list)).expect("parses")
+            else {
+                panic!("expected a run");
+            };
+            assert_eq!(app.controllers, controllers);
+            assert_eq!(app.model(), model);
+            assert_eq!(mode, Mode::Ui);
+            let runtime = app.build_mcp_runtime().expect("console");
+            assert_eq!(runtime.model(), model);
+            for port in [1, 2] {
+                assert_eq!(
+                    runtime.paddle(port).is_some(),
+                    controllers == Controllers::Paddles
+                );
+            }
+        }
+        assert_eq!(
+            parse::<MasterSystem>(&args(&["--input", "trackball"])).expect_err("rejects"),
+            LaunchError::Usage("--input expects joysticks|paddles, got trackball".to_owned())
+        );
     }
 
     #[test]
