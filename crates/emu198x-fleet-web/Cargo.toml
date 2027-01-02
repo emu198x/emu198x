@@ -69,7 +69,7 @@ emu198x-runtime-acorn-atom = { version = "0.54.2", optional = true }
 emu198x-runtime-acorn-bbc-micro = { version = "0.54.3", optional = true }
 emu198x-runtime-acorn-electron = { version = "0.54.2", optional = true }
 emu198x-runtime-amstrad-cpc = { version = "0.50.1", optional = true }
-emu198x-runtime-atari-2600 = { version = "0.54.3", optional = true }
+emu198x-runtime-atari-2600 = { version = "0.54.4", optional = true }
 emu198x-runtime-atari-5200 = { version = "0.54.5", optional = true }
 emu198x-runtime-atari-7800 = { version = "0.48.5", optional = true }
 emu198x-runtime-atari-800xl = { version = "0.54.4", optional = true }

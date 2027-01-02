@@ -70,6 +70,16 @@ pub(crate) struct LoadedProgram {
     pub(crate) bytes: Vec<u8>,
 }
 
+/// What is plugged into the two controller ports.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Controllers {
+    /// A joystick in each.
+    #[default]
+    Joysticks,
+    /// A pair of paddles in each, the first turned by the mouse.
+    Paddles,
+}
+
 /// The machine configuration the flags build up.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct C64 {
@@ -108,6 +118,8 @@ pub struct C64 {
     /// SuperRAM for the SuperCPU, in megabytes.
     pub superram_mb: Option<usize>,
     pub mouse_1351_port: Option<u8>,
+    /// `--input`: what the window's mouse and gamepads stand in for.
+    pub controllers: Controllers,
     /// The adapter for joysticks 3 and 4 in the user port.
     pub user_port_joysticks: Option<UserPortJoysticks>,
     pub esp_at_tcp: bool,
@@ -150,6 +162,7 @@ impl Default for C64 {
             supercpu_rom: None,
             superram_mb: None,
             mouse_1351_port: None,
+            controllers: Controllers::default(),
             user_port_joysticks: None,
             esp_at_tcp: false,
             esp_at_baud: None,
@@ -234,6 +247,8 @@ impl MachineApp for C64 {
     --supercpu PATH      fit a CMD SuperCPU, booting from the CMD ROM at PATH
     --superram MB        SuperRAM on the SuperCPU (0, 1, 4, 8 or 16) [default: 0]
     --mouse-1351 PORT    plug a 1351 proportional mouse into control port 1 or 2
+    --input NAME         joysticks or paddles, what is in the two control ports
+                         of a C64 or C128 [default: joysticks]
     --user-port-joysticks ADAPTER
                          plug an adapter for joysticks 3 and 4 into the user
                          port: protovision, hitmen (Digital Excess/Hitmen),
@@ -276,6 +291,12 @@ impl MachineApp for C64 {
     Tab                  Run/Stop
     F12                  RESTORE
     Gamepads             the first used is gameport 2, the second gameport 1
+    Paddles (with --input paddles)
+      Mouse              paddle 1: left and right across the picture turn it,
+                         the left button is its button
+      Gamepads           paddles 1 to 4 in order: left stick, and any face
+                         button. 1 and 2 are in control port 1, 3 and 4 in
+                         port 2
     Page Down            C128: show the 40- or the 80-column screen
     Escape, number pad   C128: the same keys
     F9 / F10 / F11       C128: TAB, HELP, and CAPS LOCK on or off
@@ -315,6 +336,17 @@ impl MachineApp for C64 {
             "--supercpu" => self.supercpu_rom = Some(args.path(flag)?),
             "--superram" => self.superram_mb = Some(parse_superram_size(&args.value(flag)?)?),
             "--mouse-1351" => self.mouse_1351_port = Some(parse_mouse_port(&args.value(flag)?)?),
+            "--input" => {
+                self.controllers = match args.value(flag)?.as_str() {
+                    "joysticks" => Controllers::Joysticks,
+                    "paddles" => Controllers::Paddles,
+                    other => {
+                        return Err(LaunchError::Usage(format!(
+                            "--input expects joysticks|paddles, got {other}"
+                        )));
+                    }
+                };
+            }
             "--user-port-joysticks" => {
                 self.user_port_joysticks = Some(parse_user_port_joysticks(&args.value(flag)?)?);
             }
@@ -495,6 +527,26 @@ impl C64 {
         Ok(())
     }
 
+    /// Controllers that can't all be used at once. Paddles fill both control
+    /// ports, and take the host's mouse and its first four gamepads.
+    fn check_controller_flags(&self) -> Result<(), LaunchError> {
+        if self.controllers != Controllers::Paddles {
+            return Ok(());
+        }
+        if self.mouse_1351_port.is_some() {
+            return Err(LaunchError::Usage(
+                "--input paddles and --mouse-1351 both need the mouse and a control port"
+                    .to_owned(),
+            ));
+        }
+        if self.user_port_joysticks.is_some() {
+            return Err(LaunchError::Usage(
+                "--input paddles leaves no gamepads for --user-port-joysticks".to_owned(),
+            ));
+        }
+        Ok(())
+    }
+
     fn import_startup_program(
         &self,
         session: &mut HeadlessSession<C64RuntimeKind, C64SessionQueryProvider>,
@@ -526,6 +578,7 @@ impl C64 {
     /// RAM expansions and the 1351 mouse; on a C64, the user-port devices; on
     /// a C128, the 40/80 key.
     pub(crate) fn boot_runtime(&self) -> Result<C64RuntimeKind, LaunchError> {
+        self.check_controller_flags()?;
         if self.eighty_column && !self.model.is_c128() {
             return Err(LaunchError::Run(
                 "--80-column needs a C128 model (--model c128-pal or c128-ntsc)".to_owned(),
@@ -1290,6 +1343,45 @@ mod tests {
             .map(|_| ())
             .expect_err("no --basic");
         assert!(err.to_string().contains("--basic"), "{err}");
+    }
+
+    #[test]
+    fn input_chooses_what_is_plugged_in() {
+        for (list, expected) in [
+            (&[][..], Controllers::Joysticks),
+            (&["--input", "paddles"], Controllers::Paddles),
+            (&["--input", "joysticks"], Controllers::Joysticks),
+        ] {
+            let (app, _, mode) = parsed(list);
+            assert_eq!(app.controllers, expected);
+            assert_eq!(mode, Mode::Ui);
+        }
+        assert_eq!(
+            parse::<C64>(&args(&["--input", "trackball"])).expect_err("rejects"),
+            LaunchError::Usage("--input expects joysticks|paddles, got trackball".to_owned())
+        );
+    }
+
+    #[test]
+    fn paddles_refuse_what_they_leave_no_room_for() {
+        for (other, expected) in [
+            (["--mouse-1351", "2"], "--mouse-1351"),
+            (["--user-port-joysticks", "hitmen"], "--user-port-joysticks"),
+        ] {
+            for model in ["pal", "c128-pal"] {
+                let list = ["--model", model, "--input", "paddles", other[0], other[1]];
+                let (app, _, _) = parsed(&list);
+                let err = app.boot_runtime().map(|_| ()).expect_err("refused");
+                assert!(
+                    matches!(&err, LaunchError::Usage(text)
+                        if text.contains("--input paddles") && text.contains(expected)),
+                    "{err}"
+                );
+                // The same controllers go with joysticks.
+                let (app, _, _) = parsed(&list[4..]);
+                assert_eq!(app.check_controller_flags(), Ok(()));
+            }
+        }
     }
 
     #[test]
