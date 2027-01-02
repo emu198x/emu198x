@@ -24,13 +24,14 @@ use common_commodore_amiga_ocs::{
     AudioControls, AutoconfigBoard, Configuration as OcsConfiguration, FB_HEIGHT, FB_WIDTH,
     OcsBoard, OcsCore, PaulaChannel, RamConfig,
 };
-use emu198x_peripheral_commodore_amiga_floppy::{Adf, MAX_DRIVES};
+use emu198x_peripheral_commodore_amiga_floppy::MAX_DRIVES;
 use emu198x_shell::{
     AudioPacket, CapabilitySet, ControlCommand, FirmwareSet, FramePacket, HostIo, MachineCore,
     MachineError, MachineProfile, MachineTime, MediaKind, MediaSet, ResetKind, RunResult,
     StopReason,
 };
 
+use crate::disk_image::{FloppyImage, open_floppy};
 use crate::drive_sounds::DriveSounds;
 use crate::hard_disk::HDF_SLOT;
 use crate::input::apply_input_event;
@@ -866,10 +867,10 @@ fn floppy_unit(slot: &str) -> Result<usize, MachineError> {
         })
 }
 
-/// Generic floppy-bytes insertion. Decodes the ADF, asks the variant
+/// Generic floppy-bytes insertion. Decodes the ADF or DMS, asks the variant
 /// (via `AmigaMachine::insert_floppy`) to mount it with the right
 /// disk-change-pending bookkeeping and host write permission, fitting the
-/// drive if its position is empty, and caches the bytes for reset and
+/// drive if its position is empty, and caches the ADF bytes for reset and
 /// snapshot replay.
 impl<M: AmigaMachine> AmigaRuntime<M> {
     fn insert_floppy_bytes(
@@ -887,13 +888,14 @@ impl<M: AmigaMachine> AmigaRuntime<M> {
                     .to_owned(),
             });
         }
-        let adf = Adf::from_bytes(bytes.to_vec()).map_err(|reason| MachineError::InvalidMedia {
-            slot: slot.to_owned(),
-            reason: reason.to_string(),
-        })?;
+        let FloppyImage { adf, bytes } =
+            open_floppy(bytes.to_vec()).map_err(|reason| MachineError::InvalidMedia {
+                slot: slot.to_owned(),
+                reason,
+            })?;
         self.machine
             .insert_floppy(unit, adf, change_pending, writable);
-        self.set_floppy_media(unit, Some(bytes.to_vec()), writable);
+        self.set_floppy_media(unit, Some(bytes), writable);
         Ok(())
     }
 }
