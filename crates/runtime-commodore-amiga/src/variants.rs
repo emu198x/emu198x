@@ -30,7 +30,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use common_commodore_amiga::{PcmciaSlotSave, RamCard};
-use emu198x_commodore_gayle::{GayleIdeState, IdeGeometry};
+use emu198x_commodore_gayle::{CompactFlashCard, GayleIdeState, IdeGeometry};
 
 use crate::hard_disk;
 use crate::live_access::AmigaLiveAccess;
@@ -274,6 +274,16 @@ pub trait AmigaMachine {
     /// Restore the PCMCIA slot on a fresh board candidate.
     fn restore_pcmcia_slot(&mut self, _save: PcmciaSlotSave) -> Result<(), String> {
         Err("the board has no PCMCIA slot".into())
+    }
+
+    /// The CompactFlash card in the PCMCIA slot.
+    fn compact_flash(&self) -> Option<&CompactFlashCard> {
+        None
+    }
+
+    /// Put a CompactFlash card in the PCMCIA slot, in place of any card there.
+    fn insert_compact_flash(&mut self, _card: CompactFlashCard) -> Result<(), String> {
+        Err("only an A600 or A1200 has a PCMCIA slot".into())
     }
 
     /// Keep the PCMCIA card of the board that a loaded save replaces.
@@ -2196,6 +2206,16 @@ impl<C: EcsConfiguration> AmigaMachine for EcsCore<C> {
         EcsCore::<C>::restore_pcmcia_slot(self, save)
     }
 
+    fn compact_flash(&self) -> Option<&CompactFlashCard> {
+        EcsCore::<C>::compact_flash(self)
+    }
+
+    fn insert_compact_flash(&mut self, card: CompactFlashCard) -> Result<(), String> {
+        EcsCore::<C>::insert_compact_flash(self, card)
+            .map(drop)
+            .map_err(|_| "only an A600 or A1200 has a PCMCIA slot".into())
+    }
+
     fn keep_pcmcia_card_from(&mut self, previous: &mut Self) {
         EcsCore::<C>::keep_pcmcia_card_from(self, previous);
     }
@@ -2676,6 +2696,15 @@ impl<C: A1200Configuration> AmigaMachine for A1200Core<C> {
         Ok(())
     }
 
+    fn compact_flash(&self) -> Option<&CompactFlashCard> {
+        A1200Core::<C>::compact_flash(self)
+    }
+
+    fn insert_compact_flash(&mut self, card: CompactFlashCard) -> Result<(), String> {
+        A1200Core::<C>::insert_compact_flash(self, card);
+        Ok(())
+    }
+
     fn keep_pcmcia_card_from(&mut self, previous: &mut Self) {
         A1200Core::<C>::keep_pcmcia_card_from(self, previous);
     }
@@ -2988,7 +3017,7 @@ pub enum AmigaRuntimeKind {
     AgaNtsc(AmigaA1200NtscRuntime),
 }
 
-const PCMCIA_SLOT: &str = "pcmcia-0";
+pub(crate) const PCMCIA_SLOT: &str = "pcmcia-0";
 
 /// Fit a hard disk, or say why this machine couldn't use it.
 fn fit_hdf<M: AmigaMachine>(
@@ -3079,6 +3108,43 @@ impl AmigaRuntimeKind {
             _ => Err(card),
         }
         .map_err(|_| invalid("only an A600 or A1200 has a PCMCIA slot".into()))
+    }
+
+    /// Put a CompactFlash card holding `image`, a raw copy of its sectors, in the
+    /// PCMCIA slot of an A600 or A1200. The guest can write to it if `writable`,
+    /// in memory only; a save holds the whole card.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`emu198x_shell::MachineError::InvalidMedia`] for an image that
+    /// is empty, over 4 GiB or not a whole number of 512-byte sectors, and for a
+    /// model without the slot.
+    pub fn insert_compact_flash(
+        &mut self,
+        image: Vec<u8>,
+        writable: bool,
+    ) -> Result<(), emu198x_shell::MachineError> {
+        let insert = |card| match self {
+            Self::A600Pal(runtime) => {
+                AmigaMachine::insert_compact_flash(runtime.machine_mut(), card)
+            }
+            Self::A600Ntsc(runtime) => {
+                AmigaMachine::insert_compact_flash(runtime.machine_mut(), card)
+            }
+            Self::AgaPal(runtime) => {
+                AmigaMachine::insert_compact_flash(runtime.machine_mut(), card)
+            }
+            Self::AgaNtsc(runtime) => {
+                AmigaMachine::insert_compact_flash(runtime.machine_mut(), card)
+            }
+            _ => Err("only an A600 or A1200 has a PCMCIA slot".into()),
+        };
+        hard_disk::compact_flash(image, writable)
+            .and_then(insert)
+            .map_err(|reason| emu198x_shell::MachineError::InvalidMedia {
+                slot: PCMCIA_SLOT.into(),
+                reason,
+            })
     }
 
     /// This runtime's save in the version-68 layout; see

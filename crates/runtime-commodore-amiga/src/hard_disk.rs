@@ -10,13 +10,17 @@
 //! They take the three counts from IDENTIFY DEVICE and keep the cylinder in 16
 //! bits. A program reads and writes by a 32-bit byte offset.
 
-use emu198x_commodore_gayle::IdeGeometry;
+use emu198x_commodore_gayle::{CompactFlashCard, IdeGeometry};
 
 pub(crate) const HDF_SLOT: &str = "ide-0";
 
 /// The largest hard disk image: what `scsi.device` and the ROM's filing system
 /// can reach with a 32-bit byte offset.
 pub const MAX_HDF_BYTES: u64 = 1 << 32;
+
+/// The largest CompactFlash card. The original commands for an Amiga disk give a
+/// byte offset in 32 bits, and I have tried nothing larger.
+pub const MAX_COMPACT_FLASH_BYTES: u64 = 1 << 32;
 
 const SECTOR: usize = 512;
 /// `RDB_LOCATION_LIMIT`: a driver looks no further for the Rigid Disk Block.
@@ -35,6 +39,18 @@ const PB_NEXT: usize = 4;
 const DE_SURFACES: usize = 32 + 3;
 const DE_BLOCKS_PER_TRACK: usize = 32 + 5;
 const DE_HIGH_CYLINDER: usize = 32 + 10;
+
+/// A CompactFlash card holding `image`. Any layout is accepted: the card's driver
+/// and its filing system come from a disk, and the ROM never looks at it.
+pub(crate) fn compact_flash(image: Vec<u8>, writable: bool) -> Result<CompactFlashCard, String> {
+    if image.len() as u64 > MAX_COMPACT_FLASH_BYTES {
+        return Err("a CompactFlash image can be at most 4 GiB".into());
+    }
+    CompactFlashCard::new(image, writable).map_err(|_| {
+        "a CompactFlash image must be a raw copy of the whole card: one or more 512-byte sectors"
+            .into()
+    })
+}
 
 /// Refuse a Commodore ROM that would never look for the drive.
 pub(crate) fn check_driver(rom: &[u8]) -> Result<(), String> {

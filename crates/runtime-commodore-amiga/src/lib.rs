@@ -34,7 +34,7 @@ pub use common_commodore_amiga_ocs::{AudioControls, PaulaChannel, RamConfig};
 pub use cpu_trace::CpuTraceEntry;
 pub use disk_image::{FloppyImage, open_floppy};
 pub use gvp_a530::{A530Config, A530RamSize};
-pub use hard_disk::MAX_HDF_BYTES;
+pub use hard_disk::{MAX_COMPACT_FLASH_BYTES, MAX_HDF_BYTES};
 pub use input::keys_for_char;
 pub use live_access::{
     AgaLisaSnapshot, AgnusInstalledVariant, AmigaLiveAccess, Bplcon0LogEntry, CopperMoveLogEntry,

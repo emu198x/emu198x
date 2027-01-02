@@ -23,8 +23,8 @@
 //! `$600100`. I know of no measurement on a real board.
 
 use emu198x_commodore_gayle::{
-    GAYLE_CS_DIS, Gayle, PCMCIA_COMMON_END, PCMCIA_OPEN_BUS, PCMCIA_RESET_START, PcmciaCard,
-    PcmciaCardStatus, PcmciaSpace, PcmciaWindow, decode_pcmcia_window,
+    CompactFlashCard, GAYLE_CS_DIS, Gayle, PCMCIA_COMMON_END, PCMCIA_OPEN_BUS, PCMCIA_RESET_START,
+    PcmciaCard, PcmciaCardStatus, PcmciaSpace, PcmciaWindow, decode_pcmcia_window,
 };
 use emu198x_commodore_paula_8364::{IntSource, Paula8364};
 
@@ -40,6 +40,8 @@ pub type SlotCard = Box<dyn PcmciaCard + Send>;
 enum Inserted {
     /// A RAM card, which a save can hold.
     Ram(RamCard),
+    /// A CompactFlash card, which a save can hold.
+    Flash(Box<CompactFlashCard>),
     /// Any other card, which stays outside the save.
     Other(SlotCard),
 }
@@ -48,6 +50,7 @@ impl Inserted {
     fn card(&self) -> &dyn PcmciaCard {
         match self {
             Self::Ram(card) => card,
+            Self::Flash(card) => &**card,
             Self::Other(card) => &**card,
         }
     }
@@ -55,6 +58,7 @@ impl Inserted {
     fn card_mut(&mut self) -> &mut dyn PcmciaCard {
         match self {
             Self::Ram(card) => card,
+            Self::Flash(card) => &mut **card,
             Self::Other(card) => &mut **card,
         }
     }
@@ -62,6 +66,7 @@ impl Inserted {
     fn into_card(self) -> SlotCard {
         match self {
             Self::Ram(card) => Box::new(card),
+            Self::Flash(card) => card,
             Self::Other(card) => card,
         }
     }
@@ -85,7 +90,9 @@ pub struct PcmciaSlotState {
     seen: Option<PcmciaCardStatus>,
 }
 
-/// Everything a save needs about a slot with a card in it.
+/// What a save needs about a slot with a card in it. A CompactFlash card goes
+/// beside it, through [`PcmciaSlot::compact_flash`] and back through
+/// [`PcmciaSlot::insert_compact_flash`].
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PcmciaSlotSave {
     /// The slot's lines.
@@ -142,13 +149,30 @@ impl PcmciaSlot {
         }
     }
 
+    /// Put a CompactFlash card in the slot, returning any card it replaces. A
+    /// save then holds the card and its contents.
+    pub fn insert_compact_flash(&mut self, card: CompactFlashCard) -> Option<SlotCard> {
+        self.card
+            .replace(Inserted::Flash(Box::new(card)))
+            .map(Inserted::into_card)
+    }
+
+    /// The CompactFlash card in the slot, if that is what is there.
+    #[must_use]
+    pub fn compact_flash(&self) -> Option<&CompactFlashCard> {
+        match &self.card {
+            Some(Inserted::Flash(card)) => Some(card),
+            _ => None,
+        }
+    }
+
     /// Take the card out. Gayle sees the change at the next [`Self::service`].
     pub fn remove(&mut self) -> Option<SlotCard> {
         self.card.take().map(Inserted::into_card)
     }
 
-    /// Run once per system tick: show Gayle the card's lines, then drive its
-    /// interrupt outputs into Paula.
+    /// Run once per system tick: show Gayle the card's lines, let the card
+    /// get on with its work, then drive Gayle's interrupt outputs into Paula.
     ///
     /// Gayle's `_INT2` and `_INT6` pins share the board lines that CIA-A and
     /// CIA-B pull, which are Paula's `PORTS` and `EXTER` inputs (Commodore,
@@ -157,7 +181,7 @@ impl PcmciaSlot {
     /// `INTREQ` is cleared.
     pub fn service(&mut self, gayle: &mut Gayle, paula: &mut Paula8364) {
         if self.card.is_some() || self.seen.is_some() {
-            self.show_lines(gayle);
+            self.service_card(gayle);
         }
         if gayle.irq_register() != 0 {
             if gayle.int2_pending() {
@@ -166,6 +190,17 @@ impl PcmciaSlot {
             if gayle.int6_pending() {
                 paula.raise(IntSource::Exter);
             }
+        }
+    }
+
+    /// Kept out of [`Self::service`], which most machines run with an empty slot.
+    #[inline(never)]
+    fn service_card(&mut self, gayle: &mut Gayle) {
+        // Gayle sees what the CPU did to the lines first, however soon the card
+        // changes them again.
+        self.show_lines(gayle);
+        if let Some(card) = &mut self.card {
+            card.card_mut().service();
         }
     }
 

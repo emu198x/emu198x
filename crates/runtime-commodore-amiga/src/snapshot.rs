@@ -24,7 +24,7 @@ use common_commodore_amiga::paula_ipl::PaulaIplStage;
 use common_commodore_amiga::{
     BlitterInterruptStage, ExtraJoysticks, InvalidRamCardSize, PcmciaSlotSave,
 };
-use emu198x_commodore_gayle::GayleIdeState;
+use emu198x_commodore_gayle::{CompactFlashCard, GayleIdeState};
 use emu198x_peripheral_commodore_amiga_floppy::MAX_DRIVES;
 use motorola_68000::bus::BusStatus;
 use motorola_68000::interrupt_sample::InterruptLevelHistory;
@@ -113,6 +113,10 @@ const SNAPSHOT_VERSION: u32 = 86;
 // wrote it. The card wasn't in the save: it stayed in the slot.
 // Version 89 adds the place software has reached in Gayle's identification, and
 // a RAM card with its contents. It replaces version 88.
+// Version 90 appends a CompactFlash card with its contents to version 89. It is
+// written only with one in the slot.
+/// The version that first appended a CompactFlash card.
+const COMPACT_FLASH_TAIL: u32 = 90;
 /// The version that first appended a RAM card.
 const RAM_CARD_TAIL: u32 = 89;
 /// The version that first appended the PCMCIA slot.
@@ -291,9 +295,12 @@ fn encode_as<M: AmigaMachine>(
     }
     let a1000_filter = runtime.a1000_filter_history();
     let pcmcia = runtime.machine().save_pcmcia_slot();
+    let compact_flash = runtime.machine().compact_flash();
     let envelope = SnapshotEnvelopeV68::<M> {
         version: if !before_v81 {
-            if pcmcia.is_some() {
+            if compact_flash.is_some() {
+                COMPACT_FLASH_TAIL
+            } else if pcmcia.is_some() {
                 RAM_CARD_TAIL
             } else if a1000_filter.is_some() {
                 A1000_FILTER_TAIL
@@ -360,7 +367,10 @@ fn encode_as<M: AmigaMachine>(
             // An A1000 has no PCMCIA slot, so a save has at most one of these.
             return match (a1000_filter, pcmcia) {
                 (Some(history), _) => postcard::to_extend(&history, bytes),
-                (None, Some(slot)) => postcard::to_extend(&slot, bytes),
+                (None, Some(slot)) => match compact_flash {
+                    Some(card) => postcard::to_extend(&(slot, card), bytes),
+                    None => postcard::to_extend(&slot, bytes),
+                },
                 (None, None) => Ok(bytes),
             };
         }
@@ -418,10 +428,10 @@ pub(crate) fn decode<M: AmigaMachine>(
             reason: reason.to_string(),
         }
     })?;
-    if !(66..=RAM_CARD_TAIL).contains(&version) {
+    if !(66..=COMPACT_FLASH_TAIL).contains(&version) {
         return Err(MachineError::InvalidSnapshot {
             reason: format!(
-                "unsupported snapshot version {version}; expected 66 to {RAM_CARD_TAIL}"
+                "unsupported snapshot version {version}; expected 66 to {COMPACT_FLASH_TAIL}"
             ),
         });
     }
@@ -442,8 +452,10 @@ pub(crate) fn decode<M: AmigaMachine>(
     let mut denise_stages = DeniseShifterStages::default();
     let mut a1000_filter = None;
     let mut pcmcia = None;
+    let mut compact_flash: Option<CompactFlashCard> = None;
     let read = || match version {
-        RAM_CARD_TAIL
+        COMPACT_FLASH_TAIL
+        | RAM_CARD_TAIL
         | PCMCIA_TAIL
         | A1000_FILTER_TAIL
         | SNAPSHOT_VERSION
@@ -470,9 +482,9 @@ pub(crate) fn decode<M: AmigaMachine>(
                 (u32, u8),
             )>(bytes)?;
             let trailing = match version {
-                RAM_CARD_TAIL | PCMCIA_TAIL | A1000_FILTER_TAIL | SNAPSHOT_VERSION
-                | CHIP_BUS_TAIL | CLOCKS_OWED_TAIL | SERIAL_PORT_TAIL | POT_CHARGE_TAIL
-                | LEAN_BODY | JOYSTICK_TAIL => {
+                COMPACT_FLASH_TAIL | RAM_CARD_TAIL | PCMCIA_TAIL | A1000_FILTER_TAIL
+                | SNAPSHOT_VERSION | CHIP_BUS_TAIL | CLOCKS_OWED_TAIL | SERIAL_PORT_TAIL
+                | POT_CHARGE_TAIL | LEAN_BODY | JOYSTICK_TAIL => {
                     let ((state, extra), trailing) =
                         postcard::take_from_bytes::<(Option<GayleIdeState>, ExtraJoysticks)>(rest)?;
                     ide = state;
@@ -508,9 +520,14 @@ pub(crate) fn decode<M: AmigaMachine>(
                         });
                         trailing = rest;
                     }
-                    if version == RAM_CARD_TAIL {
+                    if version >= RAM_CARD_TAIL {
                         let (slot, rest) = postcard::take_from_bytes(trailing)?;
                         pcmcia = Some(slot);
+                        trailing = rest;
+                    }
+                    if version >= COMPACT_FLASH_TAIL {
+                        let (card, rest) = postcard::take_from_bytes(trailing)?;
+                        compact_flash = Some(card);
                         trailing = rest;
                     }
                     trailing
@@ -752,6 +769,16 @@ pub(crate) fn decode<M: AmigaMachine>(
         }
         candidate_machine
             .restore_pcmcia_slot(slot)
+            .map_err(|reason| MachineError::InvalidSnapshot { reason })?;
+    }
+    if let Some(card) = compact_flash {
+        if !card.is_valid() {
+            return Err(MachineError::InvalidSnapshot {
+                reason: "the CompactFlash card in the save is not one that can exist".into(),
+            });
+        }
+        candidate_machine
+            .insert_compact_flash(card)
             .map_err(|reason| MachineError::InvalidSnapshot { reason })?;
     }
     candidate_machine.restore_extra_joysticks(joysticks);

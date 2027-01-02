@@ -7,7 +7,9 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use common_commodore_amiga::RamCard;
-use emu198x_commodore_gayle::{GayleDiagnosticSnapshot, PcmciaCard, PcmciaCardStatus, PcmciaSpace};
+use emu198x_commodore_gayle::{
+    CompactFlashCard, GayleDiagnosticSnapshot, PcmciaCard, PcmciaCardStatus, PcmciaSpace,
+};
 use emu198x_shell::{MachineCore, ResetKind};
 use runtime_commodore_amiga::{AmigaA600PalRuntime, AmigaA1200PalRuntime, AmigaConfig, Model};
 
@@ -193,6 +195,8 @@ trait SlotMachine: MachineCore + Sized {
     fn insert(&mut self, card: &ScriptedCard);
     fn insert_ram(&mut self, card: RamCard);
     fn ram_card(&self) -> Option<&RamCard>;
+    fn insert_flash(&mut self, card: CompactFlashCard);
+    fn flash(&self) -> Option<&CompactFlashCard>;
     fn remove(&mut self);
     fn step(&mut self, ticks: u32);
     fn poke_word(&mut self, addr: u32, value: u16);
@@ -230,6 +234,13 @@ macro_rules! slot_machine {
             }
             fn ram_card(&self) -> Option<&RamCard> {
                 self.machine().ram_card()
+            }
+            fn insert_flash(&mut self, card: CompactFlashCard) {
+                let _ = self.machine_mut().insert_compact_flash(card);
+                assert!(self.flash().is_some());
+            }
+            fn flash(&self) -> Option<&CompactFlashCard> {
+                self.machine().compact_flash()
             }
             fn remove(&mut self) {
                 assert!(self.machine_mut().remove_pcmcia_card().is_some());
@@ -310,6 +321,13 @@ on_both_boards! {
     a_version_88_save_still_loads
     a_save_with_an_impossible_card_is_refused
     a_cold_reset_keeps_what_a_ram_card_holds
+    the_guest_configures_a_compact_flash_card_and_reads_a_sector
+    a_finished_compact_flash_command_interrupts
+    card_reset_undoes_the_compact_flash_configuration
+    the_guest_writes_a_compact_flash_card_unless_it_is_protected
+    a_save_holds_a_compact_flash_card_in_the_middle_of_a_read
+    a_save_with_an_impossible_compact_flash_card_is_refused
+    a_cold_reset_keeps_what_a_compact_flash_card_holds
 }
 
 // ---------- the windows ----------
@@ -858,6 +876,218 @@ fn a_cold_reset_keeps_what_a_ram_card_holds<M: SlotMachine>() {
     machine.reset(ResetKind::Hard);
     machine.step(2_000);
     assert_eq!(machine.peek_word(0x0060_0010), 0x1234);
+}
+
+// ---------- the CompactFlash card ----------
+
+const CF_OPTION: u32 = 0x00A0_0200;
+const CF: u32 = 0x00A2_0000;
+const CF_DATA: u32 = CF + 8;
+
+/// Eight sectors, no two alike.
+fn flash_card(writable: bool) -> CompactFlashCard {
+    let bytes = (0..4096_u32).map(|at| ((at * 31) >> 3) as u8).collect();
+    CompactFlashCard::new(bytes, writable).expect("eight sectors")
+}
+
+impl Guest {
+    /// Leave reset, and put the registers at the start of I/O space with an
+    /// interrupt that stays until it is served.
+    fn configure_flash(self) -> Self {
+        self.write_byte(CF_OPTION, 0x41)
+    }
+    /// Start a command on one sector.
+    fn flash_command(self, command: u8, sector: u8) -> Self {
+        self.write_word(CF + 2, 0x0100 | u16::from(sector))
+            .write_word(CF + 4, 0)
+            .write_word(CF + 6, 0xE000 | u16::from(command))
+    }
+    /// Read `words` words of data to `to`.
+    fn read_flash(self, words: u16, to: u32) -> Self {
+        self.op(&[0x41F9], &[to]) // LEA to,A0
+            .op(&[0x43F9], &[CF_DATA]) // LEA CF_DATA,A1
+            .op(&[0x303C, words - 1], &[]) // MOVE.W #words-1,D0
+            .op(&[0x30D1, 0x51C8, 0xFFFC], &[]) // MOVE.W (A1),(A0)+; DBRA
+    }
+}
+
+fn guest_bytes<M: SlotMachine>(machine: &M, from: u32, length: u32) -> Vec<u8> {
+    (from..from + length)
+        .step_by(2)
+        .flat_map(|at| machine.peek_word(at).to_be_bytes())
+        .collect()
+}
+
+fn the_guest_configures_a_compact_flash_card_and_reads_a_sector<M: SlotMachine>() {
+    let mut machine = M::boot(
+        Guest::new()
+            .copy_byte(0x00A0_0000, RESULTS) // CISTPL_DEVICE
+            .copy_byte(CF + 14, RESULTS + 1) // Nothing there yet.
+            .configure_flash()
+            .flash_command(0x20, 5)
+            .copy_byte(CF + 7, RESULTS + 2)
+            .read_flash(256, RESULTS + 0x100)
+            .copy_byte(CF + 7, RESULTS + 3)
+            .build(),
+    );
+    machine.insert_flash(flash_card(false));
+    machine.step(60_000);
+    assert_eq!(machine.peek_word(RESULTS), 0x01FF);
+    assert_eq!(machine.peek_word(RESULTS + 2), 0x5850);
+    assert!(
+        guest_bytes(&machine, RESULTS + 0x100, 512) == flash_card(false).image()[5 * 512..6 * 512]
+    );
+}
+
+fn a_finished_compact_flash_command_interrupts<M: SlotMachine>() {
+    for (enable, expected) in [(BSY, (1, 0)), (BSY | BSY_LEVEL_6, (0, 1)), (0, (0, 0))] {
+        let mut guest = Guest::new()
+            .write_byte(INTERRUPT_REQUEST, 0)
+            .write_byte(INTERRUPT_ENABLE, enable)
+            .configure_flash();
+        // Gayle latches both edges, so leave the interrupt unserved.
+        guest = guest
+            .write_byte(INTERRUPT_REQUEST, 0)
+            .flash_command(0x20, 0);
+        let mut machine = M::boot(guest.with_handlers(0));
+        machine.insert_flash(flash_card(false));
+        machine.step(20_000);
+        assert_eq!(machine.counts(), expected);
+        let lines = machine.gayle().registers.card_status;
+        assert_ne!(lines & BSY, 0, "the line stays until Status is read");
+    }
+}
+
+fn card_reset_undoes_the_compact_flash_configuration<M: SlotMachine>() {
+    let mut machine = M::boot(
+        Guest::new()
+            .configure_flash()
+            .copy_byte(CF + 14, RESULTS)
+            .write_byte(0x00A4_0000, 0)
+            .copy_byte(0x00A4_0000, RESULTS + 8)
+            .copy_byte(CF_OPTION, RESULTS + 1)
+            .copy_byte(CF + 14, RESULTS + 2)
+            .copy_byte(0x0060_000E, RESULTS + 3)
+            .build(),
+    );
+    machine.insert_flash(flash_card(false));
+    machine.step(5_000);
+    assert_eq!(machine.peek_word(RESULTS), 0x5000);
+    assert_eq!(machine.peek_word(RESULTS + 2), 0xFF50);
+}
+
+fn the_guest_writes_a_compact_flash_card_unless_it_is_protected<M: SlotMachine>() {
+    for writable in [true, false] {
+        let mut machine = M::boot(
+            Guest::new()
+                .configure_flash()
+                .flash_command(0x30, 2)
+                .op(&[0x43F9], &[CF_DATA]) // LEA CF_DATA,A1
+                .op(&[0x303C, 255], &[]) // MOVE.W #255,D0
+                .op(&[0x3280, 0x51C8, 0xFFFC], &[]) // MOVE.W D0,(A1); DBRA
+                .copy_byte(CF + 7, RESULTS)
+                .copy_byte(CF + 13, RESULTS + 1)
+                .build(),
+        );
+        machine.insert_flash(flash_card(writable));
+        machine.step(60_000);
+        let mut expected = flash_card(writable).image().to_vec();
+        if writable {
+            for (at, word) in (0..=255_u16).rev().enumerate() {
+                expected[1024 + at * 2..][..2].copy_from_slice(&word.to_be_bytes());
+            }
+        }
+        assert!(machine.flash().expect("still there").image() == expected);
+        let result = if writable { 0x5000 } else { 0x5104 };
+        assert_eq!(machine.peek_word(RESULTS), result);
+        let exported = machine.export_media("pcmcia-0", "hdf").ok();
+        assert!(exported == writable.then_some(expected));
+    }
+}
+
+fn a_save_holds_a_compact_flash_card_in_the_middle_of_a_read<M: SlotMachine>() {
+    let guest = || {
+        Guest::new()
+            .configure_flash()
+            .flash_command(0x20, 1)
+            .read_flash(3, RESULTS)
+            .build()
+    };
+    let mut source = M::boot(guest());
+    source.insert_flash(flash_card(true));
+    source.step(5_000);
+    let saved = source.snapshot().expect("save");
+    assert_eq!(saved[0], 90);
+
+    let mut empty = M::boot(guest());
+    let mut other = M::boot(guest());
+    other.insert_ram(ram_card(true));
+    for restored in [&mut empty, &mut other] {
+        restored.restore(&saved).expect("load");
+        assert!(restored.snapshot().expect("save again") == saved);
+        let image = flash_card(true).image().to_vec();
+        assert_eq!(restored.peek_word(CF_DATA).to_be_bytes(), image[518..520]);
+        restored.step(1_000);
+        source.step(1_000);
+        assert!(restored.snapshot().expect("save") == source.snapshot().expect("save"));
+        source.restore(&saved).expect("load");
+    }
+}
+
+fn a_save_with_an_impossible_compact_flash_card_is_refused<M: SlotMachine>() {
+    let rom = Guest::new().build();
+    let mut source = M::boot(rom.clone());
+    source.insert_flash(flash_card(true));
+    let saved = source.snapshot().expect("save");
+    // The image begins with its length, 4096, as 80 20. Take a byte out of it.
+    let image = flash_card(true).image().to_vec();
+    let at = saved
+        .windows(image.len())
+        .position(|window| window == image)
+        .expect("the save holds the card");
+    assert_eq!(saved[at - 2..at], [0x80, 0x20]);
+    let mut short = saved.clone();
+    short.splice(at - 2..=at, [0xFF, 0x1F]);
+    let mut machine = M::boot(rom);
+    let before = machine.snapshot().expect("save");
+    let error = machine.restore(&short).expect_err("refused").to_string();
+    assert!(error.contains("CompactFlash"), "{error}");
+    assert!(machine.snapshot().expect("save") == before);
+}
+
+fn a_cold_reset_keeps_what_a_compact_flash_card_holds<M: SlotMachine>() {
+    let rom = Guest::new().build();
+    let mut machine = M::boot(rom);
+    machine.insert_flash(flash_card(true));
+    machine.step(2_000);
+    machine.poke_byte(CF_OPTION, 1);
+    machine.step(10);
+    assert_eq!(machine.peek_word(CF_OPTION), 0x01FF);
+    machine.reset(ResetKind::Hard);
+    machine.step(2_000);
+    assert!(machine.flash().expect("still there").image() == flash_card(true).image());
+    assert_eq!(machine.peek_word(CF_OPTION), 0x00FF);
+}
+
+#[test]
+fn only_an_a600_or_a1200_takes_a_compact_flash_card() {
+    use runtime_commodore_amiga::AmigaRuntimeKind;
+    let insert =
+        |model, size| AmigaRuntimeKind::blank(model).insert_compact_flash(vec![0; size], false);
+    for model in [
+        Model::A600EcsPal,
+        Model::A600EcsNtsc,
+        Model::A1200AgaPal,
+        Model::A1200AgaNtsc,
+    ] {
+        insert(model, 1024).expect("two sectors");
+        for size in [0, 511, 1025] {
+            let error = insert(model, size).expect_err("no such card").to_string();
+            assert!(error.contains("512-byte sectors"), "{error}");
+        }
+    }
+    let error = insert(Model::A500OcsPal, 512).expect_err("no slot");
+    assert!(error.to_string().contains("PCMCIA slot"), "{error}");
 }
 
 #[test]
