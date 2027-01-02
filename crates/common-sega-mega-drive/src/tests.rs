@@ -2,25 +2,25 @@
 
 use super::*;
 
-const RAM: u32 = 0xFF_0000;
+pub(crate) const RAM: u32 = 0xFF_0000;
 
 /// A 68000 program builder.
 #[derive(Default)]
-struct Asm(Vec<u16>);
+pub(crate) struct Asm(pub(crate) Vec<u16>);
 
 impl Asm {
-    fn long(&mut self, value: u32) -> &mut Self {
+    pub(crate) fn long(&mut self, value: u32) -> &mut Self {
         self.0.push((value >> 16) as u16);
         self.0.push(value as u16);
         self
     }
     /// MOVE.W #imm,(abs).L
-    fn move_w(&mut self, imm: u16, to: u32) -> &mut Self {
+    pub(crate) fn move_w(&mut self, imm: u16, to: u32) -> &mut Self {
         self.0.extend([0x33FC, imm]);
         self.long(to)
     }
     /// MOVE.L #imm,(abs).L
-    fn move_l(&mut self, imm: u32, to: u32) -> &mut Self {
+    pub(crate) fn move_l(&mut self, imm: u32, to: u32) -> &mut Self {
         self.0.push(0x23FC);
         self.long(imm).long(to)
     }
@@ -42,7 +42,7 @@ impl Asm {
         self
     }
     /// ADDQ.W #1,(abs).L
-    fn inc_w(&mut self, at: u32) -> &mut Self {
+    pub(crate) fn inc_w(&mut self, at: u32) -> &mut Self {
         self.0.push(0x5279);
         self.long(at)
     }
@@ -56,7 +56,7 @@ impl Asm {
         self
     }
     /// BRA.S *
-    fn halt(&mut self) -> &mut Self {
+    pub(crate) fn halt(&mut self) -> &mut Self {
         self.0.push(0x60FE);
         self
     }
@@ -64,7 +64,7 @@ impl Asm {
 
 /// A cartridge: reset vectors, the program at $200, an optional V-int
 /// handler at $300, and `data` at $400.
-fn cart(program: &Asm, vint: Option<&Asm>, data: &[u16]) -> Vec<u8> {
+pub(crate) fn cart(program: &Asm, vint: Option<&Asm>, data: &[u16]) -> Vec<u8> {
     let mut rom = vec![0u8; 0x800];
     let put_long =
         |rom: &mut Vec<u8>, at: usize, v: u32| rom[at..at + 4].copy_from_slice(&v.to_be_bytes());
@@ -92,7 +92,7 @@ fn frames(md: &mut MegaDriveState, n: usize) {
     }
 }
 
-fn ram_word(md: &MegaDriveState, at: u32) -> u16 {
+pub(crate) fn ram_word(md: &MegaDriveState, at: u32) -> u16 {
     let a = (at & 0xFFFF) as usize;
     u16::from(md.ram()[a]) << 8 | u16::from(md.ram()[a + 1])
 }
@@ -284,11 +284,11 @@ fn the_68000_runs_at_a_seventh_of_the_master_clock_less_refresh() {
     md.run_frame();
     let per_frame = u32::from(ram_word(&md, RAM).wrapping_sub(start));
     // 262 lines x 3420 master clocks / 7 = 128,005 clocks: 4,267 passes
-    // with no refresh. Refresh takes two of every 128 clocks from the
-    // ROM and RAM accesses; four of this loop's five accesses are ROM or
-    // RAM.
+    // with no refresh. The cartridge's refresh takes two of every 128, and
+    // the work RAM's three of about every 130, from this loop's accesses to
+    // each.
     assert!(
-        (4130..=4267).contains(&per_frame),
+        (4095..=4130).contains(&per_frame),
         "{per_frame} passes a frame"
     );
 }
@@ -430,7 +430,7 @@ fn a_frame_matches_running_every_clock() {
 
 /// Run eight frames of one machine as [`MegaDriveState::run_frame`] does and
 /// of the other a clock at a time, comparing everything after each.
-fn frames_match(quick: &mut MegaDriveState, every: &mut MegaDriveState) {
+pub(crate) fn frames_match(quick: &mut MegaDriveState, every: &mut MegaDriveState) {
     for frame in 0..8 {
         quick.run_frame();
         let start = every.vdp.frames();
@@ -443,6 +443,7 @@ fn frames_match(quick: &mut MegaDriveState, every: &mut MegaDriveState) {
             "states differ after frame {frame}"
         );
         assert_eq!(quick.vdp.framebuffer(), every.vdp.framebuffer());
+        assert_eq!(quick.bus, every.bus, "after frame {frame}");
         assert_eq!(quick.take_audio(), every.take_audio());
     }
 }

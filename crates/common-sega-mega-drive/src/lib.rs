@@ -37,8 +37,13 @@
 //! - the VDP's FIFO is full or a read is not ready;
 //! - the VDP holds the bus for a DMA (the 68000 runs on until it next needs
 //!   the bus, then waits, which is what a bus grant does);
-//! - DRAM refresh takes its two clocks of every 128 from a ROM or RAM
-//!   access.
+//! - a refresh of the cartridge or the work RAM is in the way, or it is
+//!   using the Z80's side of the bus, which is slower.
+//!
+//! A Z80 access to its VDP ports or its window takes the 68000's bus. The
+//! Z80's /WAIT holds it until the 68000 has let go, and the 68000 starts no
+//! bus cycle until the Z80 has finished. [`bus`] has the figures, and says
+//! where they come from.
 //!
 //! The Z80's BUSREQ follows the Zilog datasheet: sampled at the rising edge
 //! of a machine cycle's last T-state, it stops the Z80 at the next machine
@@ -67,11 +72,10 @@
 //!
 //! # Not yet modelled
 //!
-//! TMSS, the extra wait a Z80 access to the 68000 window costs both CPUs,
-//! and the 68000's own access to the Z80 bus while the Z80 runs, are
-//! follow-up work under emu198x/emu198x#2034.
+//! TMSS is follow-up work under emu198x/emu198x#2034.
 
 pub mod adapter;
+pub mod bus;
 pub mod cartridge_eeprom;
 pub mod cartridge_ram;
 pub mod io;
@@ -91,6 +95,8 @@ use serde::{Deserialize, Serialize};
 
 use adapter::Player;
 pub use adapter::{Adapter, InputDevices};
+pub use bus::BusTiming;
+use bus::Step;
 pub use cartridge_eeprom::CartridgeEeprom;
 pub use cartridge_ram::CartridgeRam;
 pub use io::{Buttons, Device};
@@ -130,9 +136,6 @@ pub const MCLKS_PER_Z80: u8 = 15;
 const Z80_SECOND_HALF: u8 = 8;
 /// The Z80's /INT pulse at V-int: about 171.5 Z80 clocks, measured.
 const Z80_INT_PULSE_MCLKS: u64 = 2573;
-/// 68000 clocks between DRAM refreshes, and the clocks each takes.
-const REFRESH_INTERVAL: u32 = 128;
-const REFRESH_WAIT: u8 = 2;
 
 /// Where the console was sold: it sets the version register and the video
 /// timing.
@@ -180,6 +183,10 @@ pub struct MegaDriveState {
     /// Left out of the serialisation as the adapter is.
     #[serde(skip)]
     pub cartridge_eeprom: Option<CartridgeEeprom>,
+    /// The Z80's claim on the 68000's bus, and the work RAM's refresh. Left
+    /// out of the serialisation as the adapter is.
+    #[serde(skip)]
+    pub bus: BusTiming,
 
     rom: Vec<u8>,
     ram: Vec<u8>,
@@ -208,6 +215,8 @@ pub struct MegaDriveState {
     #[serde(skip)]
     ym_behind: u32,
 
+    /// 68000 clocks since a cartridge refresh became due, whether it still
+    /// is, and how many more clocks the 68000's bus cycle waits.
     refresh_clocks: u32,
     refresh_due: bool,
     refresh_wait: u8,
@@ -256,6 +265,7 @@ impl MegaDriveState {
                 None
             },
             cartridge_eeprom,
+            bus: BusTiming::default(),
             rom,
             ram: vec![0; 0x10000],
             z80_ram: vec![0; 0x2000],
@@ -330,6 +340,7 @@ impl MegaDriveState {
         self.z80_busreq = false;
         self.z80_released = false;
         self.z80 = Z80::new();
+        self.bus.abandon();
         self.current_ym().reset();
     }
 
@@ -365,6 +376,9 @@ impl MegaDriveState {
         }
         self.current_vdp().tick();
         if let Some(address) = self.vdp.dma_read() {
+            // The VDP claims the bus 48 master clocks or more before it wants
+            // a word, by when the Z80 has let go.
+            debug_assert!(!self.bus.z80_owns());
             let word = self.read_dma_source(address);
             self.vdp.dma_word(word);
         }
@@ -567,13 +581,85 @@ impl MegaDriveState {
 
     fn tick_68000(&mut self) {
         self.refresh_clocks += 1;
-        if self.refresh_clocks >= REFRESH_INTERVAL {
-            self.refresh_clocks -= REFRESH_INTERVAL;
+        if self.refresh_clocks >= bus::CARTRIDGE_REFRESH_INTERVAL {
+            self.refresh_clocks = 0;
             self.refresh_due = true;
+        } else if self.refresh_due && bus::cartridge_refresh_over(self.refresh_clocks) {
+            self.refresh_due = false;
+        }
+        let vdp_owns = self.vdp.bus_request();
+        if !vdp_owns {
+            self.bus.tick_ram_refresh();
+        }
+
+        let cycle_count = match self.cpu.state {
+            State::BusCycle { cycle_count, .. } => cycle_count,
+            _ => 0,
+        };
+        if !self.bus.quiet() {
+            let (held, step) = self.bus.tick(cycle_count, vdp_owns, self.mclk);
+            self.serve_z80_access(step);
+            if held && cycle_count == 1 {
+                // The core has chosen its next cycle, but the bus is not its
+                // own to start it on: this clock passes the 68000 by.
+                return;
+            }
+        }
+        if cycle_count == 1
+            && let State::BusCycle { addr, fc, .. } = self.cpu.state
+        {
+            self.refresh_wait = if fc == FunctionCode::InterruptAck {
+                self.refresh_due = false;
+                0
+            } else {
+                self.access_wait(addr & 0x00FF_FFFF)
+            };
         }
         self.cpu.ipl = self.vdp.interrupt_level();
         self.service_68000_bus();
         self.cpu.tick();
+    }
+
+    /// The 68000 clocks an access to `address` waits beyond the least it can
+    /// take, apart from any the VDP asks for. Its strobe falls on this clock.
+    fn access_wait(&mut self, address: u32) -> u8 {
+        let refresh = bus::cartridge_wait(address, self.refresh_clocks, &mut self.refresh_due);
+        match address {
+            0xA0_0000..=0xA0_FFFF => 1,
+            0xE0_0000..=0xFF_FFFF => self.bus.ram_wait(),
+            _ => refresh,
+        }
+    }
+
+    /// Carry on a Z80 access to the 68000's bus.
+    fn serve_z80_access(&mut self, step: Step) {
+        let address = self.z80.addr;
+        match step {
+            Step::Nothing => {}
+            Step::Strobe if address < 0x8000 => {
+                // The VDP answers a clock sooner than memory does.
+                let wait = self.access_wait(0xC0_0000);
+                debug_assert_eq!(wait, 0);
+                self.transfer_for_z80();
+            }
+            Step::Strobe => {
+                let target = (self.z80_bank << 15) | u32::from(address & 0x7FFF);
+                let wait = self.access_wait(target);
+                self.bus.delay_transfer(wait);
+            }
+            Step::Transfer => self.transfer_for_z80(),
+        }
+    }
+
+    /// Make the Z80's transfer, unless the VDP's FIFO has no room for it.
+    fn transfer_for_z80(&mut self) {
+        let address = self.z80.addr;
+        if self.z80.rd {
+            self.z80.data_in = self.read_z80_space(address);
+        } else if !self.write_z80_space(address, self.z80.data) {
+            return;
+        }
+        self.bus.transferred(self.mclk);
     }
 
     /// Answer the 68000's bus cycle, or hold it.
@@ -595,6 +681,11 @@ impl MegaDriveState {
             self.cpu.bus_status = BusStatus::Wait;
             return;
         }
+        if self.refresh_wait > 0 {
+            self.refresh_wait -= 1;
+            self.cpu.bus_status = BusStatus::Wait;
+            return;
+        }
         if fc == FunctionCode::InterruptAck {
             // The VDP's interrupts are autovectored.
             let level = interrupt_acknowledge_level(addr);
@@ -607,16 +698,6 @@ impl MegaDriveState {
             return;
         }
         let address = addr & 0x00FF_FFFF;
-        let rom_or_ram = !(0x40_0000..0xE0_0000).contains(&address);
-        if rom_or_ram && (self.refresh_due || self.refresh_wait > 0) {
-            if self.refresh_due {
-                self.refresh_due = false;
-                self.refresh_wait = REFRESH_WAIT;
-            }
-            self.refresh_wait -= 1;
-            self.cpu.bus_status = BusStatus::Wait;
-            return;
-        }
         let result = if is_read {
             self.read_68000(address, is_word).map(BusStatus::Ready)
         } else {
@@ -723,6 +804,7 @@ impl MegaDriveState {
                 if address & 1 == 0 || is_word {
                     let reset = value & 0x0100 == 0;
                     if reset && !self.z80_reset {
+                        self.bus.abandon();
                         self.current_ym().reset();
                     }
                     if !reset && self.z80_reset {
@@ -866,10 +948,23 @@ impl MegaDriveState {
             self.z80_busreq_sampled = self.z80_busreq;
         }
         self.z80.irq = self.mclk < self.z80_int_until;
+        self.z80.wait = self.bus.z80_wait(self.mclk);
+        let mreq = self.z80.mreq;
         self.z80.tick();
+        if mreq != self.z80.mreq {
+            if mreq {
+                self.bus.end(self.mclk);
+            } else if BusTiming::in_window(self.z80.addr) && !self.z80.rfsh {
+                self.bus.ask();
+            }
+        }
         match self.z80.bus_request() {
+            // The bus answers these once the 68000 has let go of it.
+            Some(BusOp::MemRead | BusOp::MemWrite) if self.bus.z80_waiting() => {}
             Some(BusOp::MemRead) => self.z80.data_in = self.read_z80_space(self.z80.addr),
-            Some(BusOp::MemWrite) => self.write_z80_space(self.z80.addr, self.z80.data),
+            Some(BusOp::MemWrite) => {
+                self.write_z80_space(self.z80.addr, self.z80.data);
+            }
             // The Z80's I/O space is not connected.
             Some(BusOp::IoRead | BusOp::IntAck) => self.z80.data_in = 0xFF,
             Some(BusOp::IoWrite) | None => {}
@@ -959,7 +1054,9 @@ impl MegaDriveState {
         }
     }
 
-    fn write_z80_space(&mut self, address: u16, value: u8) {
+    /// A write in the Z80's space. Returns false if the VDP's FIFO is full,
+    /// and the write has to wait.
+    fn write_z80_space(&mut self, address: u16, value: u8) -> bool {
         match address {
             0x0000..=0x3FFF => self.z80_ram[usize::from(address) & 0x1FFF] = value,
             0x4000..=0x5FFF => self.current_ym().write((address & 3) as u8, value),
@@ -968,9 +1065,10 @@ impl MegaDriveState {
             }
             0x7F00..=0x7FFF => match address & 0x1F {
                 0x00..=0x03 => {
-                    let _ = self
+                    return self
                         .current_vdp()
-                        .write_data(u16::from(value) << 8 | u16::from(value));
+                        .write_data(u16::from(value) << 8 | u16::from(value))
+                        .is_some();
                 }
                 0x04..=0x07 => self
                     .current_vdp()
@@ -991,6 +1089,7 @@ impl MegaDriveState {
             }
             _ => {}
         }
+        true
     }
 
     // ---- Inspection and input. ----
@@ -1111,6 +1210,8 @@ impl MegaDriveState {
     }
 }
 
+#[cfg(test)]
+mod bus_tests;
 #[cfg(test)]
 mod power_base_tests;
 #[cfg(test)]
