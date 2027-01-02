@@ -93,7 +93,7 @@ can't load a save from a newer save version.
 | Commodore 64 | 28, or 36 with a 1571 attached | 25 to 28 |
 | Commodore 128 | 36, 37 with a RAM expansion, or 35 with neither that nor a 1571 | 28 to 37, and 25, which has no disk drives: the ones plugged in stay |
 | BBC Micro | 14 | 10 to 13 |
-| Amiga | 86, or 87 on an A1000 and 89 with a PCMCIA card in the slot | 66 to 88 |
+| Amiga | 86, or 87 on an A1000, 89 with a PCMCIA card in the slot and 90 with a CompactFlash card | 66 to 88 |
 | ColecoVision | 7 | 5 and 6 |
 | Master System and Game Gear | 12, or 13 with paddles plugged in | 10 to 12 |
 | Mega Drive | 7, or 8 with an adapter plugged in, 9 with cartridge RAM and 10 with a cartridge EEPROM | 2 to 6 |
@@ -273,6 +273,10 @@ On an A600 or A1200, add `--hdf disk.hdf` to fit an IDE hard disk of up to
 4 GiB. See [Amiga IDE hard disks](docs/amiga-hdf.md) for the images and
 Kickstarts that work, writable export, save states, and the Workbench boot
 recipe.
+
+`--compact-flash card.img` plugs a CompactFlash card into the PCMCIA slot of
+either machine. The Amiga needs a driver for it, loaded from disk. See
+[Amiga CompactFlash cards](docs/amiga-compact-flash.md).
 
 ## ROMs and software
 

@@ -8,7 +8,7 @@
 //! with the Amiga debugging tools registered on top. Model selection and
 //! Kickstart resolution live in `model.rs`, which the MCP tools share.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use emu198x_shell::launch::{Args, CommonCli, LaunchError, MachineApp};
 use emu198x_shell::mcp::ToolRegistry;
@@ -19,7 +19,8 @@ use emu198x_shell::{
 };
 use motorola_68000::CpuModel;
 use runtime_commodore_amiga::{
-    AmigaConfig, AmigaRuntimeKind, AmigaSessionQueryProvider, MAX_HDF_BYTES, Model,
+    AmigaConfig, AmigaRuntimeKind, AmigaSessionQueryProvider, MAX_COMPACT_FLASH_BYTES,
+    MAX_HDF_BYTES, Model,
 };
 use serde_json::{Map, Value};
 
@@ -58,6 +59,10 @@ pub struct Amiga {
     /// The contents of a RAM card for the PCMCIA slot (`--memory-card`).
     pub memory_card: Option<PathBuf>,
     pub memory_card_writable: bool,
+    /// The contents of a CompactFlash card for the PCMCIA slot
+    /// (`--compact-flash`).
+    pub compact_flash: Option<PathBuf>,
+    pub compact_flash_writable: bool,
     /// Disks for DF1 to DF3 (`--disk1` to `--disk3`); each fits its drive.
     pub external_disks: [Option<PathBuf>; 3],
     /// Drives to fit, DF0 included, whether or not they hold a disk.
@@ -87,6 +92,8 @@ impl Default for Amiga {
             hdf_writable: false,
             memory_card: None,
             memory_card_writable: false,
+            compact_flash: None,
+            compact_flash_writable: false,
             external_disks: [None, None, None],
             drives: None,
             drive_sounds: false,
@@ -151,7 +158,7 @@ impl Amiga {
         }
         runtime.load_media(&media).map_err(|err| err.to_string())?;
         self.load_hdf(runtime)?;
-        self.load_memory_card(runtime)
+        self.load_pcmcia_card(runtime)
     }
 
     pub(crate) fn load_hdf(&self, runtime: &mut AmigaRuntimeKind) -> Result<(), LaunchError> {
@@ -164,18 +171,12 @@ impl Amiga {
                 Ok(())
             };
         };
-        // Ask the size first: reading the file takes that much memory.
-        let bytes = std::fs::metadata(path)
-            .and_then(|file| {
-                if file.len() > MAX_HDF_BYTES {
-                    Err(std::io::Error::other(
-                        "it is larger than 4 GiB, the most the Amiga's ROM can address",
-                    ))
-                } else {
-                    std::fs::read(path)
-                }
-            })
-            .map_err(|err| format!("failed to read HDF {}: {err}", path.display()))?;
+        let bytes = read_up_to(
+            path,
+            MAX_HDF_BYTES,
+            "it is larger than 4 GiB, the most the Amiga's ROM can address",
+        )
+        .map_err(|err| format!("failed to read HDF {}: {err}", path.display()))?;
         if self.hdf_writable {
             runtime.mount_writable_hdf(bytes)
         } else {
@@ -184,10 +185,39 @@ impl Amiga {
         .map_err(|err| err.to_string().into())
     }
 
-    pub(crate) fn load_memory_card(
+    /// Put the card the flags name, of either kind, in the PCMCIA slot.
+    pub(crate) fn load_pcmcia_card(
         &self,
         runtime: &mut AmigaRuntimeKind,
     ) -> Result<(), LaunchError> {
+        if self.memory_card.is_some() && self.compact_flash.is_some() {
+            return Err(LaunchError::Usage(
+                "--memory-card and --compact-flash both need the PCMCIA slot, which takes one card"
+                    .into(),
+            ));
+        }
+        self.load_memory_card(runtime)?;
+        self.load_compact_flash(runtime)
+    }
+
+    fn load_compact_flash(&self, runtime: &mut AmigaRuntimeKind) -> Result<(), LaunchError> {
+        let Some(path) = &self.compact_flash else {
+            return if self.compact_flash_writable {
+                Err(LaunchError::Usage(
+                    "--compact-flash-writable requires --compact-flash PATH".into(),
+                ))
+            } else {
+                Ok(())
+            };
+        };
+        let bytes = read_up_to(path, MAX_COMPACT_FLASH_BYTES, "it is larger than 4 GiB")
+            .map_err(|err| format!("failed to read CompactFlash {}: {err}", path.display()))?;
+        runtime
+            .insert_compact_flash(bytes, self.compact_flash_writable)
+            .map_err(|err| err.to_string().into())
+    }
+
+    fn load_memory_card(&self, runtime: &mut AmigaRuntimeKind) -> Result<(), LaunchError> {
         let Some(path) = &self.memory_card else {
             return if self.memory_card_writable {
                 Err(LaunchError::Usage(
@@ -298,6 +328,14 @@ impl MachineApp for Amiga {
                          turn the card's write protection off. The machine
                          writes to it in memory; the file is never changed, and
                          a saved state keeps what was written.
+    --compact-flash PATH plug a CompactFlash card into the PCMCIA slot of an A600
+                         or A1200: a raw image of a whole card, up to 4 GiB. No
+                         Kickstart has a driver for one, so the Amiga must load
+                         compactflash.device or another from disk.
+    --compact-flash-writable
+                         let the machine write to the card, in memory: the file
+                         is never changed. A saved state holds the whole card,
+                         so it is as large as the image.
     --drives N           fit N drives, DF0 included, even if empty (1-4)
     --drive-sounds       mix mechanical floppy sounds into playback and captures
     --parallel-joysticks fit the four-player adapter: joysticks 3 and 4 in the
@@ -365,6 +403,8 @@ impl MachineApp for Amiga {
             "--hdf-writable" => self.hdf_writable = true,
             "--memory-card" => self.memory_card = Some(args.path(flag)?),
             "--memory-card-writable" => self.memory_card_writable = true,
+            "--compact-flash" => self.compact_flash = Some(args.path(flag)?),
+            "--compact-flash-writable" => self.compact_flash_writable = true,
             "--disk1" => self.external_disks[0] = Some(args.path(flag)?),
             "--disk2" => self.external_disks[1] = Some(args.path(flag)?),
             "--disk3" => self.external_disks[2] = Some(args.path(flag)?),
@@ -465,6 +505,15 @@ impl MachineApp for Amiga {
     }
 }
 
+/// Read a whole file, unless it is over `most` bytes. Reading it takes that much
+/// memory, so the size is asked first.
+fn read_up_to(path: &Path, most: u64, too_large: &'static str) -> std::io::Result<Vec<u8>> {
+    if std::fs::metadata(path)?.len() > most {
+        return Err(std::io::Error::other(too_large));
+    }
+    std::fs::read(path)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -514,7 +563,7 @@ mod tests {
             "--memory-card-writable",
         ]);
         let mut runtime = AmigaRuntimeKind::blank(app.model);
-        app.load_memory_card(&mut runtime).expect("plug it in");
+        app.load_pcmcia_card(&mut runtime).expect("plug it in");
         let AmigaRuntimeKind::A600Pal(runtime) = &mut runtime else {
             panic!("an A600");
         };
@@ -523,12 +572,62 @@ mod tests {
         assert!(std::fs::read(&path).expect("read it back") == contents);
 
         let (app, _, _) = parsed(&["--memory-card", name]);
-        let a500 = app.load_memory_card(&mut AmigaRuntimeKind::blank(app.model));
+        let a500 = app.load_pcmcia_card(&mut AmigaRuntimeKind::blank(app.model));
         assert!(a500.is_err(), "an A500 has no slot");
         let (app, _, _) = parsed(&["--model", "a600", "--memory-card-writable"]);
-        let no_card = app.load_memory_card(&mut AmigaRuntimeKind::blank(app.model));
+        let no_card = app.load_pcmcia_card(&mut AmigaRuntimeKind::blank(app.model));
         assert!(matches!(no_card, Err(LaunchError::Usage(_))));
         std::fs::remove_file(&path).expect("tidy up");
+    }
+
+    #[test]
+    fn a_compact_flash_card_plugs_in_and_its_file_stays_as_it_was() {
+        let path = std::env::temp_dir().join(format!("emu198x-flash-{}", std::process::id()));
+        let contents = vec![0x5A; 1024];
+        std::fs::write(&path, &contents).expect("write the card");
+        let name = path.to_str().expect("a plain path");
+        let a600 = |flags: &[&str]| {
+            let (app, _, _) = parsed(&[&["--model", "a600"], flags].concat());
+            let mut runtime = AmigaRuntimeKind::blank(app.model);
+            let result = app.load_pcmcia_card(&mut runtime);
+            (runtime, result)
+        };
+        for (flags, writable) in [
+            (&["--compact-flash", name][..], false),
+            (&["--compact-flash", name, "--compact-flash-writable"], true),
+        ] {
+            let (runtime, result) = a600(flags);
+            result.expect("plug it in");
+            let AmigaRuntimeKind::A600Pal(runtime) = &runtime else {
+                panic!("an A600");
+            };
+            let card = runtime.machine().compact_flash().expect("in the slot");
+            assert!(card.image() == contents);
+            assert_eq!(card.is_writable(), writable);
+        }
+        for flags in [
+            &["--compact-flash-writable"][..],
+            &["--compact-flash", name, "--memory-card", name],
+        ] {
+            let (_, result) = a600(flags);
+            assert!(matches!(result, Err(LaunchError::Usage(_))), "{flags:?}");
+        }
+        let (app, _, _) = parsed(&["--compact-flash", name]);
+        let a500 = app.load_pcmcia_card(&mut AmigaRuntimeKind::blank(app.model));
+        let error = a500.expect_err("no slot").to_string();
+        assert!(error.contains("PCMCIA slot"), "{error}");
+
+        // Sparse, so it takes no room.
+        let file = std::fs::File::create(&path).expect("empty the card");
+        let (_, empty) = a600(&["--compact-flash", name]);
+        file.set_len(MAX_COMPACT_FLASH_BYTES + 512)
+            .expect("size the card");
+        let (_, large) = a600(&["--compact-flash", name]);
+        std::fs::remove_file(&path).expect("tidy up");
+        let error = empty.expect_err("no sectors").to_string();
+        assert!(error.contains("512-byte sectors"), "{error}");
+        let error = large.expect_err("too large").to_string();
+        assert!(error.contains("larger than 4 GiB"), "{error}");
     }
 
     #[test]

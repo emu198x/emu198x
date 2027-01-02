@@ -38,6 +38,7 @@ use crate::live_access::AmigaLiveAccess;
 use crate::memory_options::with_a530_ram;
 use crate::snapshot;
 use crate::variants::AmigaMachine;
+use crate::variants::PCMCIA_SLOT;
 use crate::{
     Accelerator, AmigaConfig, ChipsetKind, CpuConfig, ECS_AGA_CHIP_RAM_BYTES,
     FAT_AGNUS_CHIP_RAM_BYTES, FATTER_AGNUS_CHIP_RAM_BYTES, KIB, Model, OCS_AGNUS_CHIP_RAM_BYTES,
@@ -758,8 +759,21 @@ impl<M: AmigaMachine + AmigaLiveAccess> MachineCore for AmigaRuntime<M> {
         }
         if format != "hdf" {
             return Err(MachineError::UnsupportedOperation {
-                operation: "export_media: a floppy exports as adf, and an A600 or A1200's hard disk as hdf",
+                operation: "export_media: a floppy exports as adf, and an A600 or A1200's hard disk or CompactFlash card as hdf",
             });
+        }
+        if slot == PCMCIA_SLOT {
+            return self
+                .machine
+                .compact_flash()
+                .and_then(|card| card.export())
+                .map(<[u8]>::to_vec)
+                .ok_or_else(|| MachineError::InvalidMedia {
+                    slot: slot.into(),
+                    reason:
+                        "there is no writable CompactFlash card, or a write to it is in progress"
+                            .into(),
+                });
         }
         if slot != HDF_SLOT {
             return Err(MachineError::UnknownMediaSlot { slot: slot.into() });

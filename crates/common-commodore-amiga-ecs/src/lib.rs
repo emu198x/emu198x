@@ -32,7 +32,9 @@ pub use denise::{Denise, DeniseEcs, FB_HEIGHT, FB_WIDTH};
 pub use emu198x_commodore_amiga_autoconfig::{AutoconfigBoard, AutoconfigState};
 pub use emu198x_commodore_denise_ecs::DeniseEcsBlankingStages;
 pub use emu198x_commodore_gary::{ChipSelect, Gary};
-use emu198x_commodore_gayle::{AGA_GAYLE_ID_PORT, GayleRegisterState, PCMCIA_ATTR_START};
+use emu198x_commodore_gayle::{
+    AGA_GAYLE_ID_PORT, CompactFlashCard, GayleRegisterState, PCMCIA_ATTR_START,
+};
 pub use emu198x_commodore_gayle::{Gayle, GayleDiagnosticSnapshot, GayleIdeState, IdeGeometry};
 use emu198x_commodore_paula_8364::bits::{
     POTGOR_BTN_PORT0_MIDDLE, POTGOR_BTN_PORT0_RIGHT, POTGOR_BTN_PORT1_MIDDLE,
@@ -991,6 +993,29 @@ impl<C: Configuration> EcsCore<C> {
     #[must_use]
     pub fn ram_card(&self) -> Option<&RamCard> {
         self.pcmcia.ram_card()
+    }
+
+    /// Put a CompactFlash card in an A600's PCMCIA slot, where a save will hold
+    /// it.
+    ///
+    /// # Errors
+    ///
+    /// Gives the card back when the board has no slot.
+    pub fn insert_compact_flash(
+        &mut self,
+        card: CompactFlashCard,
+    ) -> Result<Option<SlotCard>, Box<CompactFlashCard>> {
+        if C::HAS_GAYLE {
+            Ok(self.pcmcia.insert_compact_flash(card))
+        } else {
+            Err(Box::new(card))
+        }
+    }
+
+    /// The CompactFlash card in the PCMCIA slot.
+    #[must_use]
+    pub fn compact_flash(&self) -> Option<&CompactFlashCard> {
+        self.pcmcia.compact_flash()
     }
 
     /// Take the card out of the PCMCIA slot.

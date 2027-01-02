@@ -29,7 +29,9 @@ pub use copper::Copper;
 pub use denise::{Denise, FB_HEIGHT, FB_WIDTH};
 pub use emu198x_commodore_amiga_autoconfig::{AutoconfigBoard, AutoconfigState};
 pub use emu198x_commodore_gary::{ChipSelect, Gary};
-use emu198x_commodore_gayle::{AGA_GAYLE_ID_PORT, GayleRegisterState, PCMCIA_ATTR_START};
+use emu198x_commodore_gayle::{
+    AGA_GAYLE_ID_PORT, CompactFlashCard, GayleRegisterState, PCMCIA_ATTR_START,
+};
 pub use emu198x_commodore_gayle::{
     Gayle, GayleDiagnosticSnapshot, GayleIdeState, IdeGeometry, InvalidIdeImage,
 };
@@ -986,6 +988,17 @@ impl<C: Configuration> A1200Core<C> {
     #[must_use]
     pub fn ram_card(&self) -> Option<&RamCard> {
         self.pcmcia.ram_card()
+    }
+
+    /// Put a CompactFlash card in the PCMCIA slot, where a save will hold it.
+    pub fn insert_compact_flash(&mut self, card: CompactFlashCard) -> Option<SlotCard> {
+        self.pcmcia.insert_compact_flash(card)
+    }
+
+    /// The CompactFlash card in the PCMCIA slot.
+    #[must_use]
+    pub fn compact_flash(&self) -> Option<&CompactFlashCard> {
+        self.pcmcia.compact_flash()
     }
 
     /// Take the card out of the PCMCIA slot.
