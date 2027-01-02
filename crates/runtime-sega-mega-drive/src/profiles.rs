@@ -5,8 +5,8 @@ use common_sega_mega_drive::{
     MCLKS_PER_LINE, NTSC_LINES, NTSC_MASTER_HZ, PAL_LINES, PAL_MASTER_HZ,
 };
 use emu198x_shell::{
-    CapabilitySet, ClockDesc, ClockRate, Family, MachineId, MachineProfile, MediaKind, MediaSlot,
-    ProfileId, Region, WritebackPolicy, known_capability,
+    CapabilitySet, ClockDesc, ClockRate, Family, FirmwareRequirement, FirmwareSource, MachineId,
+    MachineProfile, MediaKind, MediaSlot, ProfileId, Region, WritebackPolicy, known_capability,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -17,11 +17,51 @@ pub enum Model {
     Genesis,
     /// The European Mega Drive: overseas, PAL.
     MegaDriveEurope,
+    /// The Genesis from 1991 on, with the TMSS licence check.
+    GenesisTmss,
+    /// The European Mega Drive from 1991 on, with the TMSS licence check.
+    MegaDriveEuropeTmss,
 }
 
+/// The TMSS boot ROM, which shows the licence message.
+pub const TMSS_FIRMWARE_ID: &str = "sega-mega-drive-tmss";
+
 impl Model {
-    pub const ALL: [Self; 3] = [Self::MegaDriveJapan, Self::Genesis, Self::MegaDriveEurope];
-    pub const VARIANT_IDS: [&'static str; 3] = ["mega-drive-japan", "genesis", "mega-drive-europe"];
+    pub const ALL: [Self; 5] = [
+        Self::MegaDriveJapan,
+        Self::Genesis,
+        Self::MegaDriveEurope,
+        Self::GenesisTmss,
+        Self::MegaDriveEuropeTmss,
+    ];
+    pub const VARIANT_IDS: [&'static str; 5] = [
+        "mega-drive-japan",
+        "genesis",
+        "mega-drive-europe",
+        "genesis-tmss",
+        "mega-drive-europe-tmss",
+    ];
+
+    /// Whether the console has the TMSS licence check, which stops a game
+    /// that does not write "SEGA" to `$A14000`.
+    #[must_use]
+    pub const fn tmss(self) -> bool {
+        matches!(self, Self::GenesisTmss | Self::MegaDriveEuropeTmss)
+    }
+
+    /// The firmware the console can use: the licence check's boot ROM, on a
+    /// console that has one. It starts the cartridge itself without it.
+    #[must_use]
+    pub fn firmware_sources(self) -> Vec<FirmwareSource> {
+        if self.tmss() {
+            vec![FirmwareSource::optional(
+                TMSS_FIRMWARE_ID,
+                &["tmss_usa.bin", "tmss.bin"],
+            )]
+        } else {
+            Vec::new()
+        }
+    }
 
     #[must_use]
     pub const fn variant_id(self) -> &'static str {
@@ -29,6 +69,8 @@ impl Model {
             Self::MegaDriveJapan => "mega-drive-japan",
             Self::Genesis => "genesis",
             Self::MegaDriveEurope => "mega-drive-europe",
+            Self::GenesisTmss => "genesis-tmss",
+            Self::MegaDriveEuropeTmss => "mega-drive-europe-tmss",
         }
     }
 
@@ -43,8 +85,8 @@ impl Model {
     #[must_use]
     pub const fn frame_ticks(self) -> u64 {
         match self {
-            Self::MegaDriveEurope => PAL_LINES * MCLKS_PER_LINE,
-            Self::MegaDriveJapan | Self::Genesis => NTSC_LINES * MCLKS_PER_LINE,
+            Self::MegaDriveEurope | Self::MegaDriveEuropeTmss => PAL_LINES * MCLKS_PER_LINE,
+            Self::MegaDriveJapan | Self::Genesis | Self::GenesisTmss => NTSC_LINES * MCLKS_PER_LINE,
         }
     }
 
@@ -54,6 +96,8 @@ impl Model {
             Self::MegaDriveJapan => "sega-mega-drive-japan",
             Self::Genesis => "sega-genesis",
             Self::MegaDriveEurope => "sega-mega-drive-europe",
+            Self::GenesisTmss => "sega-genesis-tmss",
+            Self::MegaDriveEuropeTmss => "sega-mega-drive-europe-tmss",
         }
     }
 
@@ -68,14 +112,16 @@ impl Model {
             Self::MegaDriveJapan => "Sega Mega Drive (Japan, NTSC)",
             Self::Genesis => "Sega Genesis (NTSC)",
             Self::MegaDriveEurope => "Sega Mega Drive (PAL)",
+            Self::GenesisTmss => "Sega Genesis with licence check (NTSC)",
+            Self::MegaDriveEuropeTmss => "Sega Mega Drive with licence check (PAL)",
         }
     }
 
     #[must_use]
     pub const fn region(self) -> Region {
         match self {
-            Self::MegaDriveEurope => Region::Pal,
-            Self::MegaDriveJapan | Self::Genesis => Region::Ntsc,
+            Self::MegaDriveEurope | Self::MegaDriveEuropeTmss => Region::Pal,
+            Self::MegaDriveJapan | Self::Genesis | Self::GenesisTmss => Region::Ntsc,
         }
     }
 
@@ -84,8 +130,10 @@ impl Model {
     pub const fn machine_region(self) -> common_sega_mega_drive::Region {
         match self {
             Self::MegaDriveJapan => common_sega_mega_drive::Region::Japan,
-            Self::Genesis => common_sega_mega_drive::Region::Americas,
-            Self::MegaDriveEurope => common_sega_mega_drive::Region::Europe,
+            Self::Genesis | Self::GenesisTmss => common_sega_mega_drive::Region::Americas,
+            Self::MegaDriveEurope | Self::MegaDriveEuropeTmss => {
+                common_sega_mega_drive::Region::Europe
+            }
         }
     }
 
@@ -93,8 +141,8 @@ impl Model {
     #[must_use]
     pub const fn master_hz(self) -> u64 {
         match self {
-            Self::MegaDriveEurope => PAL_MASTER_HZ,
-            Self::MegaDriveJapan | Self::Genesis => NTSC_MASTER_HZ,
+            Self::MegaDriveEurope | Self::MegaDriveEuropeTmss => PAL_MASTER_HZ,
+            Self::MegaDriveJapan | Self::Genesis | Self::GenesisTmss => NTSC_MASTER_HZ,
         }
     }
 
@@ -104,6 +152,7 @@ impl Model {
             Self::MegaDriveJapan => 1988,
             Self::Genesis => 1989,
             Self::MegaDriveEurope => 1990,
+            Self::GenesisTmss | Self::MegaDriveEuropeTmss => 1991,
         }
     }
 
@@ -121,6 +170,12 @@ impl Model {
             }
             Self::MegaDriveEurope => {
                 "European Sega Mega Drive — 68000 + Z80 + 315-5313 VDP + YM2612 + SN76489, 64 KB RAM, overseas PAL."
+            }
+            Self::GenesisTmss => {
+                "Sega Genesis of 1991 or later — as the Genesis, with TMSS: games that do not write SEGA to $A14000 stop."
+            }
+            Self::MegaDriveEuropeTmss => {
+                "European Sega Mega Drive of 1991 or later — as the European Mega Drive, with TMSS: games that do not write SEGA to $A14000 stop."
             }
         }
     }
@@ -154,7 +209,15 @@ pub fn profile_for(model: Model) -> MachineProfile {
         release_year: model.release_year(),
         summary: model.summary().into(),
         clock: ClockDesc::new("master-cycle", ClockRate::from_hz(model.master_hz())),
-        firmware: vec![],
+        firmware: if model.tmss() {
+            vec![FirmwareRequirement::new(
+                TMSS_FIRMWARE_ID,
+                "TMSS boot ROM (2 KB)",
+                true,
+            )]
+        } else {
+            vec![]
+        },
         media_slots: vec![MediaSlot::new(
             "cartridge-1",
             "Cartridge Slot",
@@ -195,9 +258,9 @@ mod tests {
     }
 
     #[test]
-    fn only_the_european_model_is_pal() {
+    fn only_the_european_models_are_pal() {
         for model in Model::ALL {
-            let pal = model == Model::MegaDriveEurope;
+            let pal = matches!(model, Model::MegaDriveEurope | Model::MegaDriveEuropeTmss);
             assert_eq!(profile_for(model).region == Region::Pal, pal);
             assert_eq!(model.machine_region().pal(), pal);
         }

@@ -778,8 +778,22 @@ label = "system:mega-drive"
 milestone = "Mega Drive 100%"
 
 [[system]]
+machine_id = "sega-genesis-tmss"
+machine_crate = "machine-sega-genesis-tmss"
+crate = "emu198x-sega-mega-drive"
+label = "system:mega-drive"
+milestone = "Mega Drive 100%"
+
+[[system]]
 machine_id = "sega-mega-drive-europe"
 machine_crate = "machine-sega-mega-drive-europe"
+crate = "emu198x-sega-mega-drive"
+label = "system:mega-drive"
+milestone = "Mega Drive 100%"
+
+[[system]]
+machine_id = "sega-mega-drive-europe-tmss"
+machine_crate = "machine-sega-mega-drive-europe-tmss"
 crate = "emu198x-sega-mega-drive"
 label = "system:mega-drive"
 milestone = "Mega Drive 100%"

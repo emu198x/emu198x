@@ -11,6 +11,8 @@ repository.workspace = true
 emu198x-shell = { workspace = true }
 common-sega-mega-drive = { path = "../common-sega-mega-drive", version = "0.93.0" }
 machine-sega-mega-drive-japan = {path="../machine-sega-mega-drive-japan",version="0.93.0"}
+machine-sega-genesis-tmss = {path="../machine-sega-genesis-tmss",version="0.93.0"}
+machine-sega-mega-drive-europe-tmss = {path="../machine-sega-mega-drive-europe-tmss",version="0.93.0"}
 machine-sega-genesis = {path="../machine-sega-genesis",version="0.93.0"}
 machine-sega-mega-drive-europe = {path="../machine-sega-mega-drive-europe",version="0.93.0"}
 motorola-68000 = { path = "../motorola-68000", version = "0.93.0" }

@@ -5464,7 +5464,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "machine-sega-genesis-tmss"
+version = "0.93.0"
+dependencies = [
+ "common-sega-mega-drive",
+ "postcard",
+]
+
+[[package]]
 name = "machine-sega-mega-drive-europe"
+version = "0.93.0"
+dependencies = [
+ "common-sega-mega-drive",
+ "postcard",
+]
+
+[[package]]
+name = "machine-sega-mega-drive-europe-tmss"
 version = "0.93.0"
 dependencies = [
  "common-sega-mega-drive",
@@ -6566,7 +6582,9 @@ dependencies = [
  "common-sega-mega-drive",
  "emu198x-shell",
  "machine-sega-genesis",
+ "machine-sega-genesis-tmss",
  "machine-sega-mega-drive-europe",
+ "machine-sega-mega-drive-europe-tmss",
  "machine-sega-mega-drive-japan",
  "motorola-68000",
  "postcard",

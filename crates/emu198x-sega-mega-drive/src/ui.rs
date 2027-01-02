@@ -18,9 +18,9 @@
 //! [`InputEvent::Key`]: emu198x_shell::InputEvent::Key
 
 use emu198x_shell::FamilyRuntime;
-use emu198x_shell::{FirmwareOverrides, MachineError, build_replacement};
+use emu198x_shell::{MachineError, build_replacement};
 use std::borrow::Cow;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use emu198x_ui::launch::UiApp;
@@ -29,7 +29,7 @@ use emu198x_ui::{
 };
 use runtime_sega_mega_drive::{InputDevices, MegaDriveRuntime, Model};
 
-use crate::app::{BatterySave, MegaDrive};
+use crate::app::{BatterySave, MegaDrive, firmware};
 
 const DEFAULT_SCALE: u32 = 3;
 
@@ -75,6 +75,8 @@ pub struct MegaDriveSystem {
     battery_save: Option<BatterySave>,
     /// `--no-battery-save`: later cartridges don't save either.
     no_battery_save: bool,
+    /// `--tmss-rom`, for the models that have the licence check.
+    tmss_rom: Option<PathBuf>,
 }
 
 impl MegaDriveSystem {
@@ -101,6 +103,7 @@ impl UiApp for MegaDrive {
             mode_held: false,
             battery_save: self.battery_save(),
             no_battery_save: self.no_battery_save,
+            tmss_rom: self.tmss_rom.clone(),
         }
     }
 }
@@ -159,11 +162,9 @@ impl UiSystem for MegaDriveSystem {
         let model = Model::from_variant_id(id).ok_or(MachineError::UnsupportedOperation {
             operation: "unknown sega-mega-drive variant",
         })?;
-        *runtime =
-            build_replacement(runtime, model, &FirmwareOverrides::none()).map_err(|err| {
-                MachineError::Host {
-                    reason: err.to_string(),
-                }
+        *runtime = build_replacement(runtime, model, &firmware(model, self.tmss_rom.as_deref()))
+            .map_err(|err| MachineError::Host {
+                reason: err.to_string(),
             })?;
         self.model = model;
         self.power_up(runtime);
@@ -303,6 +304,7 @@ mod tests {
             mode_held: false,
             battery_save: None,
             no_battery_save: false,
+            tmss_rom: None,
         };
         assert_eq!(
             system
@@ -386,6 +388,7 @@ mod tests {
             mode_held: false,
             battery_save: None,
             no_battery_save: false,
+            tmss_rom: None,
         };
         assert_eq!(system.map_key(KeyCode::ArrowLeft), Some(HostControl::Left));
         assert_eq!(system.map_key(KeyCode::KeyZ), Some(HostControl::West));
@@ -418,6 +421,7 @@ mod tests {
             mode_held: false,
             battery_save: None,
             no_battery_save: false,
+            tmss_rom: None,
         };
         let mut runtime = MegaDriveRuntime::new(Model::Genesis, cart());
         assert_eq!(first_pad(&mut runtime), Device::SixButton);

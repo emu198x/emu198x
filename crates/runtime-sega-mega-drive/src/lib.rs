@@ -14,8 +14,9 @@ mod snapshot;
 
 pub use common_sega_mega_drive::{Buttons, Device, InputDevices, Region};
 pub use machine::MegaDrive;
+mod known_firmware;
 mod machine;
-pub use profiles::{Model, blank, profile_for, profiles, with_cartridge};
+pub use profiles::{Model, TMSS_FIRMWARE_ID, blank, profile_for, profiles, with_cartridge};
 pub use queries::MegaDriveSessionQueryProvider;
 pub use runtime::{MASTER_SYSTEM, MEGA_DRIVE, MegaDriveRuntime};
 
