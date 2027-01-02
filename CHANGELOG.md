@@ -4,6 +4,20 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.91.0] - 2027-01-02
+
+
+### Added
+
+- *(atari-2600)* Put the mouse on any paddle, and leave joysticks without one
+- *(spectrum)* Add --ulaplus for programs with 64 colours of their own
+
+
+### Fixed
+
+- *(oric)* Show inverse colours and mid-line changes as the ULA does
+- *(einstein)* Read each disk sector once
+
 ## [0.90.0] - 2027-01-02
 
 
