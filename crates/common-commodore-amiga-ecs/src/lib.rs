@@ -33,7 +33,7 @@ pub use emu198x_commodore_amiga_autoconfig::{AutoconfigBoard, AutoconfigState};
 pub use emu198x_commodore_denise_ecs::DeniseEcsBlankingStages;
 pub use emu198x_commodore_gary::{ChipSelect, Gary};
 use emu198x_commodore_gayle::{AGA_GAYLE_ID_PORT, GayleRegisterState, PCMCIA_ATTR_START};
-pub use emu198x_commodore_gayle::{Gayle, GayleDiagnosticSnapshot};
+pub use emu198x_commodore_gayle::{Gayle, GayleDiagnosticSnapshot, GayleIdeState, IdeGeometry};
 use emu198x_commodore_paula_8364::bits::{
     POTGOR_BTN_PORT0_MIDDLE, POTGOR_BTN_PORT0_RIGHT, POTGOR_BTN_PORT1_MIDDLE,
     POTGOR_BTN_PORT1_RIGHT, POTGOR_DAT_ALL,
@@ -895,6 +895,69 @@ impl<C: Configuration> EcsCore<C> {
     #[must_use]
     pub const fn denise_ecs(&self) -> &emu198x_commodore_denise_ecs::DeniseEcs {
         &self.denise.ocs
+    }
+
+    /// Attach a raw image to device 0 of an A600's internal IDE bus. Guest
+    /// writes, if `writable`, stay in memory.
+    ///
+    /// # Errors
+    ///
+    /// Returns the reason when the board has no IDE bus, or `geometry` doesn't
+    /// describe `bytes`.
+    pub fn attach_ide(
+        &mut self,
+        bytes: Vec<u8>,
+        geometry: IdeGeometry,
+        writable: bool,
+    ) -> Result<(), String> {
+        let gayle = self.gayle.as_mut().ok_or("the board has no IDE bus")?;
+        if writable {
+            gayle.attach_writable_ide(bytes, geometry)
+        } else {
+            gayle.attach_read_only_ide(bytes, geometry)
+        }
+        .map_err(|err| err.to_string())
+    }
+
+    /// Whether an IDE drive is attached.
+    #[must_use]
+    pub fn has_ide(&self) -> bool {
+        self.gayle.as_ref().is_some_and(Gayle::has_ide)
+    }
+
+    /// Export committed bytes from a writable image with no write in flight.
+    #[must_use]
+    pub fn export_writable_ide(&self) -> Option<&[u8]> {
+        self.gayle.as_ref()?.export_writable_ide()
+    }
+
+    /// Capture the IDE transport and media independently of the board snapshot.
+    #[must_use]
+    pub fn ide_snapshot(&self) -> Option<GayleIdeState> {
+        self.gayle.as_ref()?.ide_state()
+    }
+
+    /// Restore the IDE transport and media after restoring the board registers.
+    ///
+    /// # Errors
+    ///
+    /// Returns the reason when the board has no IDE bus or the state is invalid.
+    pub fn restore_ide_snapshot(&mut self, state: GayleIdeState) -> Result<(), String> {
+        self.gayle
+            .as_mut()
+            .ok_or("the board has no IDE bus")?
+            .restore_ide_state(Some(state))
+            .map_err(|_| "invalid Gayle IDE state".into())
+    }
+
+    /// Move a mounted drive to a freshly rebuilt board, resetting its task file.
+    pub fn remount_ide_from(&mut self, previous: &mut Self) {
+        if previous.has_ide()
+            && let (Some(gayle), Some(old)) = (self.gayle.as_mut(), previous.gayle.as_mut())
+        {
+            std::mem::swap(gayle, old);
+            gayle.reset();
+        }
     }
 
     /// Put a card in an A600's PCMCIA slot, returning any card it replaces.
@@ -2172,7 +2235,7 @@ impl<C: Configuration> EcsCore<C> {
         if self.selects_gayle(addr24)
             && let Some(gayle) = self.gayle.as_ref()
         {
-            return gayle.read_word(addr24);
+            return gayle.peek_bus_word(addr24);
         }
         if self.pcmcia_answers(addr24)
             && let Some(gayle) = self.gayle.as_ref()
@@ -2324,18 +2387,17 @@ impl<C: Configuration> EcsCore<C> {
     }
 
     /// Gayle's registers, and its identification port at `$DE1000`. Every real
-    /// Gayle identifies itself. Here one does only with a card in the slot, so
-    /// that a machine without one still boots as it always has.
+    /// Gayle identifies itself. Here one does only with a drive, or a card in
+    /// the slot, so that a machine with neither still boots as it always has.
     fn selects_gayle(&self, addr: u32) -> bool {
         (0x00DA_0000..0x00DC_0000).contains(&addr)
-            || (addr == AGA_GAYLE_ID_PORT && self.pcmcia.has_card())
+            || (addr == AGA_GAYLE_ID_PORT && (self.has_ide() || self.pcmcia.has_card()))
     }
 
     /// A600 Gayle gate-array window at `$DA0000-$DBFFFF`.
     ///
-    /// IDE task-file registers at `$DA0000-$DA3FFF` currently expose the
-    /// no-drive values used by the A1200 integration, and the four Gayle
-    /// control registers occupy `$DA8000-$DABFFF`. A500+ configurations
+    /// IDE task-file registers at `$DA0000-$DA3FFF` and the four Gayle control
+    /// registers at `$DA8000-$DABFFF`, as on the A1200. A500+ configurations
     /// return `None` without claiming the address.
     fn dispatch_gayle(&mut self, tx: &BusTransaction) -> Option<BusResponse> {
         if !self.selects_gayle(tx.addr) {
@@ -3120,6 +3182,10 @@ impl<C: Configuration> AmigaDriver for EcsCore<C> {
 
     fn end_paula_ipl_tick(&mut self) {
         if let Some(gayle) = self.gayle.as_mut() {
+            if gayle.has_ide() {
+                // The task file completes on a board clock event.
+                gayle.service_ide();
+            }
             self.pcmcia.service(gayle, &mut self.paula);
         }
         let level = self.paula.compute_ipl();
@@ -3472,6 +3538,47 @@ mod bus_plan_dispatch_tests {
                 .card_status,
             0xA5,
         );
+    }
+
+    #[test]
+    fn an_a600_drive_answers_interrupts_and_survives_a_rebuild() {
+        const READ_SECTOR: u8 = 0x20;
+        let sector = IdeGeometry {
+            cylinders: 1,
+            heads: 1,
+            sectors: 1,
+        };
+        let mut amiga = a600();
+        let read = |amiga: &mut EcsCore<LegacyA600Pal>, addr, is_word| {
+            amiga.dispatch_gayle(&BusTransaction {
+                addr,
+                is_read: true,
+                is_word,
+                data: 0,
+            })
+        };
+        // Gayle identifies itself only once there is a drive.
+        assert!(read(&mut amiga, AGA_GAYLE_ID_PORT, false).is_none());
+        amiga
+            .attach_ide(vec![0x5A; 512], sector, false)
+            .expect("an A600 has an IDE bus");
+        assert!(read(&mut amiga, AGA_GAYLE_ID_PORT, false).is_some());
+
+        amiga.poke_byte(0x00DA_A000, 0x80);
+        amiga.poke_byte(0x00DA_001C, READ_SECTOR);
+        amiga.end_paula_ipl_tick();
+        assert_eq!(amiga.intreq() & 0x0008, 0x0008);
+        assert_eq!(amiga.read_word(0x00DA_0000), 0x5A5A);
+        assert!(matches!(
+            read(&mut amiga, 0x00DA_0000, true),
+            Some(BusResponse::Word(0x5A5A))
+        ));
+
+        let mut rebuilt = a600();
+        rebuilt.remount_ide_from(&mut amiga);
+        assert!(rebuilt.has_ide());
+        assert!(!amiga.has_ide());
+        assert!(machine().attach_ide(vec![0; 512], sector, false).is_err());
     }
 
     #[test]
