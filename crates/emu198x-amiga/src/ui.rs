@@ -277,11 +277,14 @@ impl UiSystem for AmigaSystem {
         // a hardware model change.
         let drive_sounds = runtime.drive_sounds_enabled();
         let ports_empty = runtime.controller_ports_empty();
-        *runtime = build_variant::<AmigaRuntimeKind>(model, &FirmwareOverrides::none()).map_err(
-            |err| MachineError::Host {
+        let replacement = build_variant::<AmigaRuntimeKind>(model, &FirmwareOverrides::none())
+            .map_err(|err| MachineError::Host {
                 reason: format!("switching to {}: {err}", model.display_name()),
-            },
-        )?;
+            })?;
+        let printer = std::mem::replace(runtime, replacement).disconnect_printer();
+        if let Some(printer) = printer {
+            runtime.connect_printer(printer);
+        }
         runtime.set_drive_sounds(drive_sounds);
         runtime.set_parallel_joysticks(self.four_joysticks);
         runtime.set_controller_ports_empty(ports_empty);

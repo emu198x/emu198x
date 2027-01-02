@@ -8,6 +8,8 @@
 //! with the Amiga debugging tools registered on top. Model selection and
 //! Kickstart resolution live in `model.rs`, which the MCP tools share.
 
+use std::fs::File;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use emu198x_shell::launch::{Args, CommonCli, LaunchError, MachineApp};
@@ -20,7 +22,7 @@ use emu198x_shell::{
 use motorola_68000::CpuModel;
 use runtime_commodore_amiga::{
     AmigaConfig, AmigaRuntimeKind, AmigaSessionQueryProvider, MAX_COMPACT_FLASH_BYTES,
-    MAX_HDF_BYTES, Model,
+    MAX_HDF_BYTES, Model, PrinterOutput,
 };
 use serde_json::{Map, Value};
 
@@ -70,6 +72,8 @@ pub struct Amiga {
     pub drive_sounds: bool,
     /// The four-player joystick adapter in the parallel port.
     pub parallel_joysticks: bool,
+    /// A printer in the parallel port, and the file for what it prints.
+    pub printer_output: Option<PathBuf>,
     /// Nothing plugged into the two controller ports.
     pub empty_ports: bool,
     pub wait_for_boot: Option<u32>,
@@ -98,6 +102,7 @@ impl Default for Amiga {
             drives: None,
             drive_sounds: false,
             parallel_joysticks: false,
+            printer_output: None,
             empty_ports: false,
             wait_for_boot: None,
             print_queries: Vec::new(),
@@ -158,7 +163,8 @@ impl Amiga {
         }
         runtime.load_media(&media).map_err(|err| err.to_string())?;
         self.load_hdf(runtime)?;
-        self.load_pcmcia_card(runtime)
+        self.load_pcmcia_card(runtime)?;
+        self.load_printer(runtime)
     }
 
     pub(crate) fn load_hdf(&self, runtime: &mut AmigaRuntimeKind) -> Result<(), LaunchError> {
@@ -234,6 +240,26 @@ impl Amiga {
             .map_err(|err| err.to_string().into())
     }
 
+    /// Plug in the printer `--printer-output` asks for. Its file must be new, so
+    /// that a mistyped name can't cost someone a file.
+    pub(crate) fn load_printer(&self, runtime: &mut AmigaRuntimeKind) -> Result<(), LaunchError> {
+        let Some(path) = &self.printer_output else {
+            return Ok(());
+        };
+        if self.parallel_joysticks {
+            return Err(LaunchError::Usage(
+                "--printer-output and --parallel-joysticks both need the parallel port".into(),
+            ));
+        }
+        let file = File::create_new(path)
+            .map_err(|err| format!("failed to create {} to print to: {err}", path.display()))?;
+        runtime.connect_printer(PrinterOutput::new(PrinterFile {
+            file,
+            path: path.clone(),
+        }));
+        Ok(())
+    }
+
     /// Every disk named on the command line, with the slot it goes in.
     pub(crate) fn read_disks(&self) -> Result<Vec<(&'static str, Vec<u8>)>, LaunchError> {
         std::iter::once((DEFAULT_FLOPPY_SLOT, &self.disk))
@@ -245,6 +271,28 @@ impl Amiga {
                     .map_err(|err| format!("failed to read disk {}: {err}", path.display()).into())
             })
             .collect()
+    }
+}
+
+/// The file a printer writes to. It says so when a write fails, because in the
+/// window the machine only sees its printer go off line.
+struct PrinterFile {
+    file: File,
+    path: PathBuf,
+}
+
+impl Write for PrinterFile {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.file.write(bytes).inspect_err(|error| {
+            eprintln!(
+                "printer: off line, as {} could not be written: {error}",
+                self.path.display()
+            );
+        })
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.file.flush()
     }
 }
 
@@ -341,6 +389,11 @@ impl MachineApp for Amiga {
     --drive-sounds       mix mechanical floppy sounds into playback and captures
     --parallel-joysticks fit the four-player adapter: joysticks 3 and 4 in the
                          parallel port, for games that support it
+    --printer-output FILE
+                         plug in a printer and save every byte the Amiga sends
+                         it to FILE, which must not exist yet. The bytes are
+                         as sent, with the codes of the printer chosen in the
+                         Amiga's Preferences. Not with --parallel-joysticks.
     --empty-ports        plug nothing into the two controller ports, so their
                          button lines float
     --wait-for-boot N    run up to N frames until boot.detected is true (headless)
@@ -411,6 +464,7 @@ impl MachineApp for Amiga {
             "--disk3" => self.external_disks[2] = Some(args.path(flag)?),
             "--drive-sounds" => self.drive_sounds = true,
             "--parallel-joysticks" => self.parallel_joysticks = true,
+            "--printer-output" => self.printer_output = Some(args.path(flag)?),
             "--empty-ports" => self.empty_ports = true,
             "--drives" => {
                 let count: usize = args.parse(flag, "a drive count from 1 to 4")?;
@@ -548,6 +602,29 @@ mod tests {
         std::fs::remove_file(&path).expect("remove the disk");
         let error = refused.expect_err("too large").to_string();
         assert!(error.contains("larger than 4 GiB"), "{error}");
+    }
+
+    #[test]
+    fn a_printer_needs_a_new_file_and_the_port_to_itself() {
+        let path = std::env::temp_dir().join(format!("emu198x-printer-{}", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let name = path.to_str().expect("a plain path");
+        let (app, _, _) = parsed(&["--printer-output", name]);
+        let mut runtime = AmigaRuntimeKind::blank(app.model);
+        app.load_printer(&mut runtime).expect("a new file");
+        assert!(runtime.disconnect_printer().is_some());
+
+        std::fs::write(&path, "a letter").expect("write the file");
+        let error = app.load_printer(&mut runtime).expect_err("it exists");
+        assert!(error.to_string().contains(name), "{error}");
+        let kept = std::fs::read(&path).expect("read the file");
+        std::fs::remove_file(&path).expect("remove the file");
+        assert_eq!(kept, b"a letter");
+
+        let (app, _, _) = parsed(&["--printer-output", name, "--parallel-joysticks"]);
+        app.load_printer(&mut runtime).expect_err("one port");
+        assert!(!path.exists(), "refused before the file is made");
+        assert!(runtime.disconnect_printer().is_none());
     }
 
     #[test]

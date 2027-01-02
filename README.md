@@ -94,7 +94,7 @@ can't load a save from a newer save version.
 | Commodore 64 | 28, or 36 with a 1571 attached | 25 to 28 |
 | Commodore 128 | 36, 37 with a RAM expansion, or 35 with neither that nor a 1571 | 28 to 37, and 25, which has no disk drives: the ones plugged in stay |
 | BBC Micro | 14 | 10 to 13 |
-| Amiga | 86, or 87 on an A1000, 89 with a PCMCIA card in the slot and 90 with a CompactFlash card | 66 to 88 |
+| Amiga | 86, or 87 on an A1000, 89 with a PCMCIA card in the slot, 90 with a CompactFlash card and 91 with a printer plugged in | 66 to 88 |
 | ColecoVision | 7 | 5 and 6 |
 | Master System and Game Gear | 12, or 13 with paddles plugged in | 10 to 12 |
 | Mega Drive | 7, or 8 with an adapter plugged in, 9 with cartridge RAM and 10 with a cartridge EEPROM | 2 to 6 |
@@ -273,6 +273,11 @@ Amiga disks are write-protected, and some games will not start that way. Add
 `--disk-writable` to let the machine write to them. Your files never change:
 export the disk with the `export_media` script action or MCP tool to keep what
 was saved.
+
+Add `--printer-output letter.prn` to plug a printer into an Amiga's parallel
+port. Every byte the Amiga sends goes into that new file, unchanged. `PAR:`
+gives you exactly what the program sent, and `PRT:` adds the codes of the
+printer chosen in Preferences. Emu198x doesn't turn them into a page yet.
 
 On an A600 or A1200, add `--hdf disk.hdf` to fit an IDE hard disk of up to
 4 GiB. See [Amiga IDE hard disks](docs/amiga-hdf.md) for the images and
