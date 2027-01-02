@@ -16,9 +16,9 @@ use common_commodore_amiga_ocs::{PotCharge, SerialPort};
 use emu198x_shell::{MachineError, MachineTime};
 use serde::{Deserialize, Serialize};
 
+use crate::AmigaConfig;
 use crate::runtime::AmigaRuntime;
-use crate::variants::{AmigaMachine, DeniseShifterStages, HDF_GEOMETRY};
-use crate::{AmigaConfig, Model};
+use crate::variants::{AmigaMachine, DeniseShifterStages};
 use common_commodore_amiga::c1_sync::{C1BusSync, EnvelopeCarriesC1Sync};
 use common_commodore_amiga::paula_ipl::PaulaIplStage;
 use common_commodore_amiga::{
@@ -264,15 +264,6 @@ struct SnapshotEnvelopeV68<M: AmigaMachine> {
     audio_filter_history: crate::audio_filter::AudioFilterHistory,
 }
 
-fn validate_hdf_profile(model: Model, ide: &GayleIdeState) -> Result<(), MachineError> {
-    if model != Model::A1200AgaPal || ide.geometry() != HDF_GEOMETRY {
-        return Err(MachineError::InvalidSnapshot {
-            reason: "HDF state requires the 2 MiB PAL A1200 IDE profile".into(),
-        });
-    }
-    Ok(())
-}
-
 /// Encode a runtime as postcard bytes. Caller-side error type is
 /// [`MachineError::InvalidSnapshot`] with the postcard reason.
 pub(crate) fn encode<M: AmigaMachine>(runtime: &AmigaRuntime<M>) -> Result<Vec<u8>, MachineError> {
@@ -293,9 +284,6 @@ fn encode_as<M: AmigaMachine>(
 ) -> Result<Vec<u8>, MachineError> {
     let ide = runtime.machine().ide_snapshot();
     let joysticks = runtime.machine().extra_joysticks();
-    if let Some(ide) = &ide {
-        validate_hdf_profile(runtime.model(), ide)?;
-    }
     let mut floppy_bytes: [Option<Vec<u8>>; MAX_DRIVES] = Default::default();
     let mut floppy_writable = [false; MAX_DRIVES];
     for unit in 0..MAX_DRIVES {
@@ -752,7 +740,6 @@ pub(crate) fn decode<M: AmigaMachine>(
             reason: format!("machine state does not match Amiga configuration: {reason}"),
         })?;
     if let Some(ide) = ide {
-        validate_hdf_profile(envelope.config.model(), &ide)?;
         candidate_machine
             .restore_ide_snapshot(ide)
             .map_err(|reason| MachineError::InvalidSnapshot { reason })?;

@@ -32,6 +32,7 @@ use emu198x_shell::{
 };
 
 use crate::drive_sounds::DriveSounds;
+use crate::hard_disk::HDF_SLOT;
 use crate::input::apply_input_event;
 use crate::live_access::AmigaLiveAccess;
 use crate::memory_options::with_a530_ram;
@@ -755,12 +756,12 @@ impl<M: AmigaMachine + AmigaLiveAccess> MachineCore for AmigaRuntime<M> {
                     reason: "there is no disk in the drive".into(),
                 });
         }
-        if self.model() != Model::A1200AgaPal || format != "hdf" {
+        if format != "hdf" {
             return Err(MachineError::UnsupportedOperation {
-                operation: "export_media: a floppy exports as adf, and the PAL A1200's hard disk as hdf",
+                operation: "export_media: a floppy exports as adf, and an A600 or A1200's hard disk as hdf",
             });
         }
-        if slot != crate::variants::HDF_SLOT {
+        if slot != HDF_SLOT {
             return Err(MachineError::UnknownMediaSlot { slot: slot.into() });
         }
         self.machine
@@ -768,7 +769,7 @@ impl<M: AmigaMachine + AmigaLiveAccess> MachineCore for AmigaRuntime<M> {
             .map(<[u8]>::to_vec)
             .ok_or_else(|| MachineError::InvalidMedia {
                 slot: slot.into(),
-                reason: "HDF export requires a writable image with no ATA write in flight".into(),
+                reason: "there is no writable hard disk, or a write to it is in progress".into(),
             })
     }
 
