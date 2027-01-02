@@ -94,7 +94,7 @@ can't load a save from a newer save version.
 | Commodore 64 | 28, or 36 with a 1571 attached | 25 to 28 |
 | Commodore 128 | 36, 37 with a RAM expansion, or 35 with neither that nor a 1571 | 28 to 37, and 25, which has no disk drives: the ones plugged in stay |
 | BBC Micro | 14 | 10 to 13 |
-| Amiga | 86, or 87 on an A1000, 89 with a PCMCIA card in the slot, 90 with a CompactFlash card and 91 with a printer plugged in | 66 to 88 |
+| Amiga | 92 | 66 to 91 |
 | ColecoVision | 7 | 5 and 6 |
 | Master System and Game Gear | 12, or 13 with paddles plugged in | 10 to 12 |
 | Mega Drive | 7, or 8 with an adapter plugged in, 9 with cartridge RAM and 10 with a cartridge EEPROM | 2 to 6 |

@@ -153,16 +153,15 @@ fn a_save_holds_a_printer_beside_what_else_a_model_appends() {
             .insert_compact_flash(vec![0xA5; 64 * 512], true)
             .expect("a CompactFlash card");
     };
-    // What each model appends, and its save version without a printer.
-    let cases: [(Model, Fit, u8); 6] = [
-        (Model::A1000OcsPal, |_| {}, 87),
-        (Model::A600EcsPal, |_| {}, 86),
-        (Model::A600EcsPal, memory_card, 89),
-        (Model::A600EcsPal, compact_flash, 90),
-        (Model::A1200AgaPal, memory_card, 89),
-        (Model::A1200AgaPal, compact_flash, 90),
+    let cases: [(Model, Fit); 6] = [
+        (Model::A1000OcsPal, |_| {}),
+        (Model::A600EcsPal, |_| {}),
+        (Model::A600EcsPal, memory_card),
+        (Model::A600EcsPal, compact_flash),
+        (Model::A1200AgaPal, memory_card),
+        (Model::A1200AgaPal, compact_flash),
     ];
-    for (model, fit, plain) in cases {
+    for (model, fit) in cases {
         let with_printer = || {
             let mut runtime = AmigaRuntimeKind::blank(model);
             runtime.connect_printer(PrinterOutput::new(Paper::default()));
@@ -171,16 +170,16 @@ fn a_save_holds_a_printer_beside_what_else_a_model_appends() {
         let mut source = with_printer();
         fit(&mut source);
         let saved = source.snapshot().expect("save");
-        assert_eq!(saved[0], 91, "{model:?}");
+        assert_eq!(saved[0], 92, "{model:?}");
         // The card comes from the save: the new machine has an empty slot.
         let mut restored = with_printer();
         restored.restore(&saved).expect("restore");
         assert_eq!(restored.snapshot().expect("save"), saved, "{model:?}");
 
-        // Without a printer the save is the one each model had before.
+        // Without a printer the save leaves its state out.
         source.disconnect_printer().expect("a printer");
         let saved = source.snapshot().expect("save");
-        assert_eq!(saved[0], plain, "{model:?}");
+        assert_eq!(saved[0], 92, "{model:?}");
         restored.restore(&saved).expect("restore");
         restored.disconnect_printer().expect("a printer");
         assert_eq!(restored.snapshot().expect("save"), saved, "{model:?}");

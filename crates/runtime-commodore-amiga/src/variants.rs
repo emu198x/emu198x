@@ -134,6 +134,11 @@ pub trait AmigaMachine {
         latch: Option<(u16, u16)>,
     );
 
+    /// The last word the blitter made for D, stored in the runtime envelope.
+    fn snapshot_blitter_d_hold(state: &Self::Snapshot) -> u16;
+
+    fn restore_snapshot_blitter_d_hold(state: &mut Self::Snapshot, word: u16);
+
     /// Whether sprite DMA was enabled as each of the last two CCKs ended,
     /// stored in the runtime envelope.
     fn snapshot_sprite_enable_history(state: &Self::Snapshot) -> [bool; 2];
@@ -1662,6 +1667,14 @@ impl<C: OcsConfiguration> AmigaMachine for OcsCore<C> {
         state.restore_blitter_b_shift_latch(latch);
     }
 
+    fn snapshot_blitter_d_hold(state: &Self::Snapshot) -> u16 {
+        state.blitter_d_hold()
+    }
+
+    fn restore_snapshot_blitter_d_hold(state: &mut Self::Snapshot, word: u16) {
+        state.restore_blitter_d_hold(word);
+    }
+
     fn snapshot_sprite_enable_history(state: &Self::Snapshot) -> [bool; 2] {
         state.sprite_enable_history()
     }
@@ -2099,6 +2112,14 @@ impl<C: EcsConfiguration> AmigaMachine for EcsCore<C> {
         latch: Option<(u16, u16)>,
     ) {
         state.restore_blitter_b_shift_latch(latch);
+    }
+
+    fn snapshot_blitter_d_hold(state: &Self::Snapshot) -> u16 {
+        state.blitter_d_hold()
+    }
+
+    fn restore_snapshot_blitter_d_hold(state: &mut Self::Snapshot, word: u16) {
+        state.restore_blitter_d_hold(word);
     }
 
     fn snapshot_sprite_enable_history(state: &Self::Snapshot) -> [bool; 2] {
@@ -2599,6 +2620,14 @@ impl<C: A1200Configuration> AmigaMachine for A1200Core<C> {
         latch: Option<(u16, u16)>,
     ) {
         state.restore_blitter_b_shift_latch(latch);
+    }
+
+    fn snapshot_blitter_d_hold(state: &Self::Snapshot) -> u16 {
+        state.blitter_d_hold()
+    }
+
+    fn restore_snapshot_blitter_d_hold(state: &mut Self::Snapshot, word: u16) {
+        state.restore_blitter_d_hold(word);
     }
 
     fn snapshot_sprite_enable_history(state: &Self::Snapshot) -> [bool; 2] {

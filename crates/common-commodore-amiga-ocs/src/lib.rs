@@ -601,6 +601,17 @@ impl<C: Configuration> OcsSnapshot<C> {
         self.agnus.restore_blitter_b_shift_latch(latch);
     }
 
+    /// The last word the blitter made for D.
+    #[must_use]
+    pub fn blitter_d_hold(&self) -> u16 {
+        self.agnus.blitter_d_hold()
+    }
+
+    /// Replace the last word the blitter made for D.
+    pub fn restore_blitter_d_hold(&mut self, word: u16) {
+        self.agnus.restore_blitter_d_hold(word);
+    }
+
     /// Whether sprite DMA was enabled as each of the last two CCKs ended.
     #[must_use]
     pub fn sprite_enable_history(&self) -> [bool; 2] {
