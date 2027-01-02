@@ -1481,9 +1481,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-nintendo-nes"
-version = "0.55.2"
+version = "0.55.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6637779dc774fb3f9539a2de21a0ef414a3e8ab0b0ad0d33c0e298bf2eaddc27"
+checksum = "771eb857c149f16a60addb68e26326c0e34e76bd9f59115bf38625beb4a09199"
 dependencies = [
  "emu198x-mos-6502",
  "emu198x-nintendo-nes-cartridge",
@@ -2340,27 +2340,27 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-nintendo-nes-dendy"
-version = "0.1.2"
+version = "0.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0fa872cc95aea5fe361fde65055604310b8db7a4e8fb041a392a8f1953b478f4"
+checksum = "dbd1490d4984517622b43ab963bf2673f4ba0cf324306241811fa61e41c9e550"
 dependencies = [
  "emu198x-common-nintendo-nes",
 ]
 
 [[package]]
 name = "emu198x-machine-nintendo-nes-ntsc"
-version = "0.55.2"
+version = "0.55.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1a5118b3de4d4a040f05d9ee85b591be76f721705ac807b0308e3455fc034997"
+checksum = "83a32758f719ba99f7f86fa816e5aad8f7606292abbcdeb9a2c347fb9e8f148b"
 dependencies = [
  "emu198x-common-nintendo-nes",
 ]
 
 [[package]]
 name = "emu198x-machine-nintendo-nes-pal"
-version = "0.55.2"
+version = "0.55.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1d739bea129d3ad5a87c186c1b3d976c374a2b9f0cab767f843d944138aa5b4f"
+checksum = "33cdc8ae1ee942eacd97ee20a30976b9d42f4a6146df7c08fde87112fa2462af"
 dependencies = [
  "emu198x-common-nintendo-nes",
 ]
@@ -3201,9 +3201,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-nintendo-nes-cartridge"
-version = "0.54.2"
+version = "0.54.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "75370d219b8a1ceff06b0df96739c0f7f47a80f0486f486c20cbdf5830510050"
+checksum = "d223cc612b51132f4f679180325c107e11c98a83be0e50636536c64f4e515aee"
 dependencies = [
  "emu198x-gi-ay-3-8910",
  "emu198x-ricoh-ppu-2c02",
@@ -3724,9 +3724,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-nintendo-nes"
-version = "0.57.2"
+version = "0.57.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "85d7b7419bb9a06d2a84f7ecc8caa692c19c123e4e08bc8db80a6fec57d5bc66"
+checksum = "74984e2849f7d15efdab852db846f8e2e91a291acf68f779c531f953dc56bf16"
 dependencies = [
  "emu198x-common-nintendo-nes",
  "emu198x-machine-nintendo-nes-dendy",
