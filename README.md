@@ -88,7 +88,7 @@ can't load a save from a newer save version.
 | Spectrum +3 | 29 | 20 and 22 to 25 |
 | Pentagon 128 and Scorpion ZS 256 | 28 | 19 and 21 |
 | Atari 5200 | 21 | 20 |
-| Atari 7800 | 10 | 7 to 9 |
+| Atari 7800 | 11 | 7 to 10 |
 | Atari 800XL and 130XE | 23 | 22 |
 | Commodore 64 | 28, or 36 with a 1571 attached | 25 to 28 |
 | Commodore 128 | 36, 37 with a RAM expansion, or 35 with neither that nor a 1571 | 28 to 37, and 25, which has no disk drives: the ones plugged in stay |
@@ -250,6 +250,10 @@ cargo run --release -p emu198x-nes -- --input power-pad game.nes
 
 # NES headless screenshot
 cargo run --release -p emu198x-nes --no-default-features -- --rom game.nes --frames 300 --screenshot nes.png
+
+# Atari 7800 with a light gun in port 1. The mouse aims it, and the left button
+# is its trigger. Use paddles instead for two pairs of those.
+cargo run --release -p emu198x-atari-7800 -- --input light-gun game.a78
 
 # Amiga A1200 + Kickstart 3.1 + Workbench 3.1
 cargo run --release -p emu198x-amiga -- --model a1200 --kickstart kick31a1200.rom --disk workbench31.adf

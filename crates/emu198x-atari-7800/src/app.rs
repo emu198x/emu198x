@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use emu198x_runtime_atari_7800::{
-    Atari7800Runtime, Atari7800SessionQueryProvider, BIOS_FIRMWARE_ID, Model,
+    Atari7800Runtime, Atari7800SessionQueryProvider, BIOS_FIRMWARE_ID, Model, PortDevice,
 };
 use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
 use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant};
@@ -16,6 +16,59 @@ const BIOS_VARIABLES: [&str; 3] = [
     "EMU198X_A7800_ROM_DIR",
 ];
 
+/// What is plugged into the controller ports.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Controllers {
+    /// A joystick in each.
+    #[default]
+    Joysticks,
+    /// A pair of paddles in each, one of them turned by the mouse.
+    Paddles,
+    /// An XG-1 light gun in the left port, aimed by the mouse, and a joystick
+    /// in the right.
+    LightGun,
+}
+
+impl Controllers {
+    /// What is in the left port and the right.
+    fn devices(self) -> [PortDevice; 2] {
+        match self {
+            Self::Joysticks => [PortDevice::Controller; 2],
+            Self::Paddles => [PortDevice::Paddles; 2],
+            Self::LightGun => [PortDevice::LightGun, PortDevice::Controller],
+        }
+    }
+}
+
+/// One of the four paddles, in the order of the lines they charge: the first
+/// two are in the left port.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Paddle {
+    #[default]
+    One,
+    Two,
+    Three,
+    Four,
+}
+
+impl Paddle {
+    #[cfg(test)]
+    pub const ALL: [Self; 4] = [Self::One, Self::Two, Self::Three, Self::Four];
+
+    /// The controller port it is in, 1 (left) or 2.
+    pub fn port(self) -> u8 {
+        match self {
+            Self::One | Self::Two => 1,
+            Self::Three | Self::Four => 2,
+        }
+    }
+
+    /// Whether it is the second of its pair.
+    pub fn is_second(self) -> bool {
+        matches!(self, Self::Two | Self::Four)
+    }
+}
+
 /// The machine configuration the flags build up.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Atari7800 {
@@ -26,9 +79,18 @@ pub struct Atari7800 {
     pub firmware: FirmwareOverrides,
     /// `--use-bios`: start through the installed BIOS.
     pub use_bios: bool,
+    /// `--input`: what the window's mouse and gamepads stand in for.
+    pub controllers: Controllers,
+    /// `--paddle`, if it was given: see [`Atari7800::first_paddle`].
+    pub chosen_paddle: Option<Paddle>,
 }
 
 impl Atari7800 {
+    /// The paddle that the mouse and the first gamepad turn.
+    pub fn first_paddle(&self) -> Paddle {
+        self.chosen_paddle.unwrap_or_default()
+    }
+
     /// Whether the player asked for a BIOS. Without that an installed one is
     /// left alone: the NTSC BIOS refuses unsigned cartridges, and the screen
     /// is then black.
@@ -62,7 +124,12 @@ impl MachineApp for Atari7800 {
     --rom-dir DIR   start through the BIOS in DIR (or set
                     EMU198X_A7800_ROM_DIR)
     --model ID      atari-7800-ntsc | atari-7800-pal
-    --region MODE   ntsc | pal [default: ntsc]";
+    --region MODE   ntsc | pal [default: ntsc]
+    --input NAME    joysticks | paddles | light-gun, what is in the two
+                    controller ports [default: joysticks]. The light gun is
+                    in the left port with a joystick in the right
+    --paddle N      with --input paddles: 1 to 4, the paddle that the mouse
+                    and the first gamepad turn [default: 1]";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
     Cmd/Ctrl+Shift+R  emulator hard reset
     Cmd/Ctrl+P      pause / resume
@@ -71,7 +138,20 @@ impl MachineApp for Atari7800 {
     Z / X           fire buttons 1 and 2
     Enter           console Select
     Backspace       console Reset
-    Delete          console Pause";
+    Delete          console Pause
+    Light gun (with --input light-gun)
+      Mouse         aims it, and the left button is its trigger
+      Z / X         its trigger
+      Gamepads      the first one's south or east button is its trigger, and
+                    the second is player 2's joystick
+    Paddles (with --input paddles)
+      Mouse         paddle 1, or the one --paddle names: left and right
+                    across the picture turn it, the left button is its
+                    button
+      Gamepads      the same paddle first, then the rest in order: left
+                    stick, and the south or east button. 1 and 2 are in the
+                    left port, 3 and 4 in the right
+      Z / X         the button of the mouse's paddle";
 
     fn firmware_help() -> String {
         emu198x_shell::firmware_help::<Self::Runtime>()
@@ -102,6 +182,31 @@ impl MachineApp for Atari7800 {
                         )));
                     }
                 };
+            }
+            "--input" => {
+                self.controllers = match args.value(flag)?.as_str() {
+                    "joysticks" => Controllers::Joysticks,
+                    "paddles" => Controllers::Paddles,
+                    "light-gun" => Controllers::LightGun,
+                    other => {
+                        return Err(LaunchError::Usage(format!(
+                            "--input expects joysticks|paddles|light-gun, got {other}"
+                        )));
+                    }
+                };
+            }
+            "--paddle" => {
+                self.chosen_paddle = Some(match args.value(flag)?.as_str() {
+                    "1" => Paddle::One,
+                    "2" => Paddle::Two,
+                    "3" => Paddle::Three,
+                    "4" => Paddle::Four,
+                    other => {
+                        return Err(LaunchError::Usage(format!(
+                            "--paddle expects 1 to 4, got {other}"
+                        )));
+                    }
+                });
             }
             _ if flag.starts_with('-') => return Ok(false),
             _ if self.cart.is_none() => self.cart = Some(PathBuf::from(flag)),
@@ -136,6 +241,11 @@ impl MachineApp for Atari7800 {
     }
 
     fn build_mcp_runtime(&self) -> Result<Atari7800Runtime, LaunchError> {
+        if self.chosen_paddle.is_some() && self.controllers != Controllers::Paddles {
+            return Err(LaunchError::Usage(
+                "--paddle needs --input paddles".to_owned(),
+            ));
+        }
         let mut runtime = if self.wants_bios() {
             build_variant::<Atari7800Runtime>(self.model, &self.firmware)
                 .map_err(|err| LaunchError::Run(err.to_string()))?
@@ -149,6 +259,11 @@ impl MachineApp for Atari7800 {
                 self.model.display_name()
             )));
         }
+        for (port, device) in [1, 2].into_iter().zip(self.controllers.devices()) {
+            runtime.set_port_device(port, device);
+        }
+        let paddle = self.first_paddle();
+        runtime.set_aim_paddle(paddle.port(), paddle.is_second());
         if let Some(path) = &self.cart {
             runtime
                 .insert_cartridge(read_media(path, MediaKind::Cartridge, "--cart")?)
@@ -254,6 +369,69 @@ mod tests {
             err,
             LaunchError::Usage("--region expects ntsc|pal, got secam".to_owned())
         );
+    }
+
+    fn app(list: &[&str]) -> Atari7800 {
+        let Parsed::Run { app, .. } = parse::<Atari7800>(&args(list)).expect("parses") else {
+            panic!("expected a run");
+        };
+        app
+    }
+
+    #[test]
+    fn input_chooses_what_is_in_the_ports() {
+        let (joystick, gun, paddles) = (
+            PortDevice::Controller,
+            PortDevice::LightGun,
+            PortDevice::Paddles,
+        );
+        for (flags, devices) in [
+            (&[][..], [joystick, joystick]),
+            (&["--input", "joysticks"], [joystick, joystick]),
+            (&["--input", "paddles"], [paddles, paddles]),
+            (&["--input", "light-gun"], [gun, joystick]),
+        ] {
+            let mut runtime = app(flags).build_mcp_runtime().expect("runtime");
+            runtime.insert_cartridge(vec![0x5A; 0x4000]).expect("cart");
+            let machine = runtime.machine().expect("machine");
+            assert_eq!(
+                [1, 2].map(|port| machine.port_device(port)),
+                devices.map(Some)
+            );
+        }
+        assert_eq!(
+            parse::<Atari7800>(&args(&["--input", "trackball"])).expect_err("rejects"),
+            LaunchError::Usage(
+                "--input expects joysticks|paddles|light-gun, got trackball".to_owned()
+            )
+        );
+    }
+
+    #[test]
+    fn paddle_chooses_which_one_player_one_turns() {
+        assert_eq!(app(&[]).first_paddle(), Paddle::One);
+        for (number, paddle) in ["1", "2", "3", "4"].into_iter().zip(Paddle::ALL) {
+            let app = app(&["--input", "paddles", "--paddle", number]);
+            assert_eq!(app.first_paddle(), paddle);
+            assert!(app.build_mcp_runtime().is_ok());
+        }
+        for bad in ["0", "5", "two"] {
+            assert_eq!(
+                parse::<Atari7800>(&args(&["--paddle", bad])).expect_err("rejects"),
+                LaunchError::Usage(format!("--paddle expects 1 to 4, got {bad}"))
+            );
+        }
+        for list in [
+            &["--paddle", "2"][..],
+            &["--input", "light-gun", "--paddle", "2"],
+        ] {
+            assert_eq!(
+                app(list).build_mcp_runtime().err(),
+                Some(LaunchError::Usage(
+                    "--paddle needs --input paddles".to_owned()
+                ))
+            );
+        }
     }
 
     #[test]
