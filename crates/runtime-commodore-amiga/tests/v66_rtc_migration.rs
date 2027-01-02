@@ -7,8 +7,7 @@ fn already_valid_v66_payloads_restore_for_every_existing_profile() {
     for model in Model::VARIANTS {
         let source = AmigaRuntimeKind::blank(model);
         let current = source.snapshot().expect("v72 state");
-        let a1000 = matches!(model, Model::A1000OcsPal | Model::A1000OcsNtsc);
-        assert_eq!(current[0], if a1000 { 87 } else { 86 });
+        assert_eq!(current[0], 92);
         let mut old = source.snapshot_in_v68_layout().expect("v68 layout");
         old[0] = 66;
         let mut restored = AmigaRuntimeKind::blank(model);

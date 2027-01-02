@@ -104,7 +104,8 @@ use motorola_68000::interrupt_sample::InterruptLevelHistory;
 // Older saves restore with none, so the CPU may use the next CCK.
 // Version 86 appends Denise's BPLCON writes still on their way to the shifters.
 // Older saves restore with none in flight.
-const SNAPSHOT_VERSION: u32 = 86;
+/// The version that first appended Denise's shifter stages.
+const DENISE_STAGES_TAIL: u32 = 86;
 // Version 87 appends the history of the A1000's fixed audio filter. Only an
 // A1000 writes it; every other model still writes version 86. Older A1000 saves
 // start the new poles at the filter's last output.
@@ -121,6 +122,10 @@ const COMPACT_FLASH_TAIL: u32 = 90;
 // card, each if the save has it, then how far a printer in the parallel port has got with a byte. Only
 // a machine with a printer writes it. The printer itself is the session's: a
 // save neither plugs one in nor takes one out.
+// Version 92 always appends those four, each marked as there or not, then the
+// last word the blitter made for D. A line one word wide writes that word first.
+// Every machine writes version 92. Older saves restore with it at zero.
+const SNAPSHOT_VERSION: u32 = 92;
 /// The version that first appended a printer's handshake.
 const PRINTER_TAIL: u32 = 91;
 /// The version that first appended a RAM card.
@@ -277,7 +282,7 @@ struct SnapshotEnvelopeV68<M: AmigaMachine> {
 /// Encode a runtime as postcard bytes. Caller-side error type is
 /// [`MachineError::InvalidSnapshot`] with the postcard reason.
 pub(crate) fn encode<M: AmigaMachine>(runtime: &AmigaRuntime<M>) -> Result<Vec<u8>, MachineError> {
-    encode_as(runtime, false)
+    encode_as(runtime, Layout::Current)
 }
 
 /// Encode a runtime as Emu198x did before version 81: as version 78, 79 or 80,
@@ -285,13 +290,29 @@ pub(crate) fn encode<M: AmigaMachine>(runtime: &AmigaRuntime<M>) -> Result<Vec<u
 pub(crate) fn encode_in_v78_layout<M: AmigaMachine>(
     runtime: &AmigaRuntime<M>,
 ) -> Result<Vec<u8>, MachineError> {
-    encode_as(runtime, true)
+    encode_as(runtime, Layout::BeforeV81)
+}
+
+/// Encode a runtime as Emu198x did before version 92: as version 86 to 91, by
+/// what it has fitted. Only tests use it, to restore such a save.
+#[cfg(test)]
+fn encode_before_v92<M: AmigaMachine>(runtime: &AmigaRuntime<M>) -> Result<Vec<u8>, MachineError> {
+    encode_as(runtime, Layout::BeforeV92)
+}
+
+/// Which versions of the save format to write.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Layout {
+    BeforeV81,
+    BeforeV92,
+    Current,
 }
 
 fn encode_as<M: AmigaMachine>(
     runtime: &AmigaRuntime<M>,
-    before_v81: bool,
+    layout: Layout,
 ) -> Result<Vec<u8>, MachineError> {
+    let before_v81 = layout == Layout::BeforeV81;
     let ide = runtime.machine().ide_snapshot();
     let joysticks = runtime.machine().extra_joysticks();
     let mut floppy_bytes: [Option<Vec<u8>>; MAX_DRIVES] = Default::default();
@@ -304,7 +325,9 @@ fn encode_as<M: AmigaMachine>(
     let compact_flash = runtime.machine().compact_flash();
     let printer = runtime.machine().parallel_port().printer_handshake();
     let envelope = SnapshotEnvelopeV68::<M> {
-        version: if !before_v81 {
+        version: if layout == Layout::Current {
+            SNAPSHOT_VERSION
+        } else if layout == Layout::BeforeV92 {
             if printer.is_some() {
                 PRINTER_TAIL
             } else if compact_flash.is_some() {
@@ -314,7 +337,7 @@ fn encode_as<M: AmigaMachine>(
             } else if a1000_filter.is_some() {
                 A1000_FILTER_TAIL
             } else {
-                SNAPSHOT_VERSION
+                DENISE_STAGES_TAIL
             }
         } else if joysticks != ExtraJoysticks::default() {
             JOYSTICK_TAIL
@@ -373,6 +396,11 @@ fn encode_as<M: AmigaMachine>(
                 ),
                 bytes,
             )?;
+            if layout == Layout::Current {
+                let d_hold = M::snapshot_blitter_d_hold(&envelope.machine);
+                let extras = (a1000_filter, pcmcia, compact_flash, printer, d_hold);
+                return postcard::to_extend(&extras, bytes);
+            }
             if let Some(printer) = printer {
                 return postcard::to_extend(&(a1000_filter, pcmcia, compact_flash, printer), bytes);
             }
@@ -440,10 +468,10 @@ pub(crate) fn decode<M: AmigaMachine>(
             reason: reason.to_string(),
         }
     })?;
-    if !(66..=PRINTER_TAIL).contains(&version) {
+    if !(66..=SNAPSHOT_VERSION).contains(&version) {
         return Err(MachineError::InvalidSnapshot {
             reason: format!(
-                "unsupported snapshot version {version}; expected 66 to {PRINTER_TAIL}"
+                "unsupported snapshot version {version}; expected 66 to {SNAPSHOT_VERSION}"
             ),
         });
     }
@@ -466,13 +494,15 @@ pub(crate) fn decode<M: AmigaMachine>(
     let mut pcmcia = None;
     let mut compact_flash: Option<CompactFlashCard> = None;
     let mut printer = PrinterHandshake::default();
+    let mut blitter_d_hold = 0;
     let read = || match version {
-        PRINTER_TAIL
+        SNAPSHOT_VERSION
+        | PRINTER_TAIL
         | COMPACT_FLASH_TAIL
         | RAM_CARD_TAIL
         | PCMCIA_TAIL
         | A1000_FILTER_TAIL
-        | SNAPSHOT_VERSION
+        | DENISE_STAGES_TAIL
         | CHIP_BUS_TAIL
         | CLOCKS_OWED_TAIL
         | SERIAL_PORT_TAIL
@@ -496,9 +526,10 @@ pub(crate) fn decode<M: AmigaMachine>(
                 (u32, u8),
             )>(bytes)?;
             let trailing = match version {
-                PRINTER_TAIL | COMPACT_FLASH_TAIL | RAM_CARD_TAIL | PCMCIA_TAIL
-                | A1000_FILTER_TAIL | SNAPSHOT_VERSION | CHIP_BUS_TAIL | CLOCKS_OWED_TAIL
-                | SERIAL_PORT_TAIL | POT_CHARGE_TAIL | LEAN_BODY | JOYSTICK_TAIL => {
+                SNAPSHOT_VERSION | PRINTER_TAIL | COMPACT_FLASH_TAIL | RAM_CARD_TAIL
+                | PCMCIA_TAIL | A1000_FILTER_TAIL | DENISE_STAGES_TAIL | CHIP_BUS_TAIL
+                | CLOCKS_OWED_TAIL | SERIAL_PORT_TAIL | POT_CHARGE_TAIL | LEAN_BODY
+                | JOYSTICK_TAIL => {
                     let ((state, extra), trailing) =
                         postcard::take_from_bytes::<(Option<GayleIdeState>, ExtraJoysticks)>(rest)?;
                     ide = state;
@@ -516,7 +547,7 @@ pub(crate) fn decode<M: AmigaMachine>(
                     if version >= CHIP_BUS_TAIL {
                         (last_cpu_chip_bus_cck, trailing) = postcard::take_from_bytes(trailing)?;
                     }
-                    if version >= SNAPSHOT_VERSION {
+                    if version >= DENISE_STAGES_TAIL {
                         (denise_stages, trailing) = postcard::take_from_bytes(trailing)?;
                     }
                     if version == A1000_FILTER_TAIL {
@@ -547,6 +578,14 @@ pub(crate) fn decode<M: AmigaMachine>(
                     if version == PRINTER_TAIL {
                         ((a1000_filter, pcmcia, compact_flash, printer), trailing) =
                             postcard::take_from_bytes(trailing)?;
+                    }
+                    if version == SNAPSHOT_VERSION {
+                        let fitted: Option<PrinterHandshake>;
+                        (
+                            (a1000_filter, pcmcia, compact_flash, fitted, blitter_d_hold),
+                            trailing,
+                        ) = postcard::take_from_bytes(trailing)?;
+                        printer = fitted.unwrap_or_default();
                     }
                     trailing
                 }
@@ -758,6 +797,7 @@ pub(crate) fn decode<M: AmigaMachine>(
     M::restore_snapshot_copper_pending_jump(&mut envelope.machine, copper_pending_jump)
         .map_err(|reason| MachineError::InvalidSnapshot { reason })?;
     M::restore_snapshot_blitter_b_shift_latch(&mut envelope.machine, b_shift.latch());
+    M::restore_snapshot_blitter_d_hold(&mut envelope.machine, blitter_d_hold);
     M::restore_snapshot_sprite_enable_history(&mut envelope.machine, sprite_enable);
     M::restore_snapshot_display_gate_delay(&mut envelope.machine, display_gate_delay)
         .map_err(|reason| MachineError::InvalidSnapshot { reason })?;
@@ -929,6 +969,13 @@ mod tests {
                         Option::<u64>::None,
                         DeniseShifterStages::default(),
                     ),
+                    (
+                        Option::<crate::audio_filter::A1000FilterHistory>::None,
+                        Option::<PcmciaSlotSave>::None,
+                        Option::<CompactFlashCard>::None,
+                        Option::<PrinterHandshake>::None,
+                        0_u16,
+                    ),
                 ),
             ))
         })
@@ -1086,7 +1133,7 @@ mod tests {
             .expect("encode field")
             .len()
             + stages.len();
-        let mut old = encode(&source).expect("encode");
+        let mut old = encode_before_v92(&source).expect("encode");
         old.truncate(old.len() - field);
         old[0] = CLOCKS_OWED_TAIL as u8;
         decode(&mut restored, &old).expect("restore version 84");
@@ -1097,7 +1144,7 @@ mod tests {
         );
 
         // A cycle later than the clock can't have happened.
-        let mut future = encode(&source).expect("encode");
+        let mut future = encode_before_v92(&source).expect("encode");
         future.truncate(future.len() - field);
         future.extend(postcard::to_allocvec(&Some(u64::MAX)).expect("encode field"));
         future.extend(stages);
@@ -1116,7 +1163,7 @@ mod tests {
             .machine_mut()
             .restore_snapshot_state(state)
             .expect("install");
-        let mut saved = encode(&source).expect("encode");
+        let saved = encode(&source).expect("encode");
         let mut restored = AmigaA500Rev6APalRuntime::blank();
         let now = |runtime: &AmigaA500Rev6APalRuntime| {
             runtime.machine().snapshot_state().denise_shifter_stages()
@@ -1124,12 +1171,59 @@ mod tests {
         decode(&mut restored, &saved).expect("restore");
         assert_eq!(now(&restored), stages);
 
-        // Version 85 is the same save without them.
+        // Version 85 is version 86 without them.
+        let mut saved = encode_before_v92(&source).expect("encode");
         let tail = postcard::to_allocvec(&stages).expect("encode");
         saved.truncate(saved.len() - tail.len());
         saved[0] = CHIP_BUS_TAIL as u8;
         decode(&mut restored, &saved).expect("restore a version 85 save");
         assert_eq!(now(&restored), DeniseShifterStages::default());
+    }
+
+    #[test]
+    fn the_blitters_last_word_survives_a_saved_state() {
+        fn check<M: AmigaMachine>(
+            mut source: AmigaRuntime<M>,
+            mut restored: AmigaRuntime<M>,
+            old: u8,
+        ) {
+            let mut state = source.machine().snapshot_state();
+            M::restore_snapshot_blitter_d_hold(&mut state, 0x1234);
+            source
+                .machine_mut()
+                .restore_snapshot_state(state)
+                .expect("install");
+            let held = |runtime: &AmigaRuntime<M>| {
+                M::snapshot_blitter_d_hold(&runtime.machine().snapshot_state())
+            };
+            let saved = encode(&source).expect("encode");
+            assert_eq!(saved[0], SNAPSHOT_VERSION as u8);
+            decode(&mut restored, &saved).expect("restore");
+            assert_eq!(held(&restored), 0x1234);
+            assert_eq!(encode(&restored).expect("encode again"), saved);
+
+            // A save from before this field takes zero, and keeps the rest.
+            let saved = encode_before_v92(&source).expect("encode");
+            assert_eq!(saved[0], old);
+            decode(&mut restored, &saved).expect("restore an older save");
+            assert_eq!(held(&restored), 0);
+            assert_eq!(encode_before_v92(&restored).expect("encode"), saved);
+        }
+        check(
+            crate::AmigaA500Rev5PalRuntime::blank(),
+            crate::AmigaA500Rev5PalRuntime::blank(),
+            86,
+        );
+        check(
+            crate::AmigaA1000PalRuntime::blank(),
+            crate::AmigaA1000PalRuntime::blank(),
+            87,
+        );
+        check(
+            AmigaA1200PalRuntime::blank(),
+            AmigaA1200PalRuntime::blank(),
+            86,
+        );
     }
 
     #[test]
@@ -1141,7 +1235,7 @@ mod tests {
         paula.write_serper(371);
         paula.write_serdat(0x0141);
         paula.tick_serial_cck();
-        let mut saved = encode(&source).expect("encode");
+        let saved = encode(&source).expect("encode");
         let mut restored = AmigaA500PlusPalRuntime::blank();
         decode(&mut restored, &saved).expect("restore");
         assert_ne!(restored.machine().serial_port(), SerialPort::default());
@@ -1150,8 +1244,9 @@ mod tests {
             source.machine().serial_port()
         );
 
-        // Version 82 is the same save without the port, the CPU's state and
+        // Version 82 is version 86 without the port, the CPU's state and
         // Denise's stages.
+        let mut saved = encode_before_v92(&source).expect("encode");
         let port = postcard::to_allocvec(&(
             source.machine().serial_port(),
             source.machine().cpu_clocks_owed(),
@@ -1997,16 +2092,21 @@ mod tests {
             let _ = source.filter_audio_for_test(0.75, -0.5, false);
         }
         let encoded = encode(&source).expect("save");
-        assert_eq!(encoded[0], A1000_FILTER_TAIL as u8);
         let mut target = new();
         decode(&mut target, &encoded).expect("restore");
         let next = source.filter_audio_for_test(0.25, -0.125, false);
         assert_eq!(target.filter_audio_for_test(0.25, -0.125, false), next);
 
+        // Version 87 had the filter at its end, and no other model has one.
+        let mut encoded = encode_before_v92(&source).expect("save");
+        assert_eq!(encoded[0], A1000_FILTER_TAIL as u8);
+        decode(&mut target, &encoded).expect("restore a version 87 save");
+        assert_eq!(target.a1000_filter_history(), source.a1000_filter_history());
         // The same save as version 86 wrote it, without the 64 bytes at its end.
         // The new poles start at the filter's last output, not at silence.
-        let mut old = encoded[..encoded.len() - 64].to_vec();
-        old[0] = SNAPSHOT_VERSION as u8;
+        encoded.truncate(encoded.len() - 64);
+        let mut old = encoded;
+        old[0] = DENISE_STAGES_TAIL as u8;
         decode(&mut target, &old).expect("restore an older save");
         let settled = target.a1000_filter_history().expect("an A1000")[0][0];
         assert_eq!(settled, target.audio_filter_history().led_left[2]);
@@ -2017,7 +2117,7 @@ mod tests {
         assert!(decode(&mut target, &old).is_err(), "cut short");
         let a500 = crate::AmigaA500Rev5PalRuntime::blank_with_config(Model::A500OcsPal.config())
             .expect("matching fixed owner");
-        assert_eq!(encode(&a500).expect("save")[0], SNAPSHOT_VERSION as u8);
+        assert_eq!(a500.a1000_filter_history(), None);
     }
 
     #[test]

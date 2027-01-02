@@ -195,6 +195,8 @@ trait SlotMachine: MachineCore + Sized {
     fn insert(&mut self, card: &ScriptedCard);
     fn insert_ram(&mut self, card: RamCard);
     fn ram_card(&self) -> Option<&RamCard>;
+    /// What a save holds about the slot, as bytes.
+    fn saved_slot(&self) -> Vec<u8>;
     fn insert_flash(&mut self, card: CompactFlashCard);
     fn flash(&self) -> Option<&CompactFlashCard>;
     fn remove(&mut self);
@@ -234,6 +236,10 @@ macro_rules! slot_machine {
             }
             fn ram_card(&self) -> Option<&RamCard> {
                 self.machine().ram_card()
+            }
+            fn saved_slot(&self) -> Vec<u8> {
+                let slot = self.machine().save_pcmcia_slot().expect("a card");
+                postcard::to_allocvec(&slot).expect("encode")
             }
             fn insert_flash(&mut self, card: CompactFlashCard) {
                 let _ = self.machine_mut().insert_compact_flash(card);
@@ -676,7 +682,7 @@ fn a_save_keeps_an_outstanding_card_interrupt<M: SlotMachine>() {
         .write_word(INTENA, 0x7FFF)
         .with_handlers(!BSY & 0xFC);
     let mut source = M::boot(rom.clone());
-    assert_eq!(source.snapshot().expect("save")[0], 86, "an empty slot");
+    assert_eq!(source.snapshot().expect("save")[0], 92);
     let card = ScriptedCard::inserted();
     card.set_irq(true);
     source.insert(&card);
@@ -688,7 +694,7 @@ fn a_save_keeps_an_outstanding_card_interrupt<M: SlotMachine>() {
     assert_eq!(source.change_bits(), BSY);
     assert_eq!(source.counts(), (0, 0));
     let saved = source.snapshot().expect("save");
-    assert_eq!(saved[0], 89);
+    assert_eq!(saved[0], 92);
 
     let mut restored = M::boot(rom);
     restored.insert(&card);
@@ -805,7 +811,7 @@ fn a_save_holds_a_ram_card_and_its_contents<M: SlotMachine>() {
     source.insert_ram(ram_card(true));
     source.step(3_000);
     let saved = source.snapshot().expect("save");
-    assert_eq!(saved[0], 89);
+    assert_eq!(saved[0], 92);
 
     let mut empty = M::boot(rom.clone());
     let mut other = M::boot(rom);
@@ -843,8 +849,8 @@ fn a_save_from_when_a_ram_card_looked_busy_raises_no_interrupt<M: SlotMachine>()
     let saved = source.snapshot().expect("save");
     // The save ends with the slot's reset line, the card's five lines and
     // three sizes, the identification, then the card: its length, its bytes
-    // and its switch.
-    let end = saved.len() - 1 - 64 * 1024 - 4;
+    // and its switch. Three zeros follow.
+    let end = saved.len() - 3 - 1 - 64 * 1024 - 4;
     let slot = end - 15;
     let sizes = [1, 0x80, 0x80, 0x04, 1, 12, 0];
     assert_eq!(saved[slot..slot + 7], [0, 1, 1, 1, 1, 1, 0]);
@@ -884,7 +890,13 @@ fn a_version_88_save_still_loads<M: SlotMachine>() {
     source.insert(&card);
     source.step(2_000);
     let saved = source.snapshot().expect("save");
-    let mut old = saved[..saved.len() - 2].to_vec();
+    // Version 92 marks that there is no A1000 filter and that there is a slot,
+    // then marks no CompactFlash card and no printer, and ends with the
+    // blitter's last word, still zero.
+    let slot = source.saved_slot();
+    let end = [&[0, 1][..], &slot, &[0, 0, 0]].concat();
+    let mut old = saved.strip_suffix(&end[..]).expect("the end").to_vec();
+    old.extend(&slot[..slot.len() - 2]);
     old[0] = 88;
 
     let mut restored = M::boot(rom);
@@ -900,10 +912,10 @@ fn a_save_with_an_impossible_card_is_refused<M: SlotMachine>() {
     let mut source = M::boot(rom.clone());
     source.insert_ram(ram_card(true));
     let saved = source.snapshot().expect("save");
-    // The card ends the save: its length, its bytes and its switch. Take one
-    // byte out, and correct the length. 65,535 is FF FF 03 in place of
-    // 80 80 04.
-    let length = saved.len() - 1 - 64 * 1024 - 3;
+    // The save ends with the card's length, its bytes and its switch, then
+    // three zeros. Take one byte out, and correct the length. 65,535 is
+    // FF FF 03 in place of 80 80 04.
+    let length = saved.len() - 3 - 1 - 64 * 1024 - 3;
     assert_eq!(saved[length..length + 3], [0x80, 0x80, 0x04]);
     let mut short = saved.clone();
     short.splice(length..length + 4, [0xFF, 0xFF, 0x03]);
@@ -1061,7 +1073,7 @@ fn a_save_holds_a_compact_flash_card_in_the_middle_of_a_read<M: SlotMachine>() {
     source.insert_flash(flash_card(true));
     source.step(5_000);
     let saved = source.snapshot().expect("save");
-    assert_eq!(saved[0], 90);
+    assert_eq!(saved[0], 92);
 
     let mut empty = M::boot(guest());
     let mut other = M::boot(guest());
