@@ -103,6 +103,7 @@ can't load a save from a newer save version.
 | NES, Famicom Disk System and Dendy | 8 | 3 to 7 |
 | Commodore PET | 7 | none: saves from v0.78.0 and earlier no longer load |
 | Tatung Einstein | 10 | 7 to 9 |
+| Oric-1 and Atmos | 10 | 8 and 9 |
 
 Portable Spectrum snapshots (`.sna`, `.z80` and `.szx`) and Microdrive cartridge
 files aren't affected.
