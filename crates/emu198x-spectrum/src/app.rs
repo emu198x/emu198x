@@ -87,6 +87,13 @@ pub enum AppError {
     #[error("Spectrum ROM unavailable: {path}")]
     MissingRom { path: String },
 
+    /// The machine hosts no ULAplus.
+    #[error("--ulaplus: {reason}")]
+    Ulaplus {
+        /// Why the machine refused it.
+        reason: String,
+    },
+
     /// The machine refused the ROM cartridge.
     #[error("--cartridge {}: {reason}", path.display())]
     Cartridge {
@@ -190,6 +197,9 @@ pub struct Spectrum {
     /// `--sd-card PATH`: an SD card image for the DivMMC. Needs
     /// `--divmmc`.
     pub sd_card: Option<PathBuf>,
+    /// `--ulaplus`: fit a ULAplus, on the machines that host one (16K, 48K,
+    /// +, 128K, +2).
+    pub ulaplus: bool,
 }
 
 impl Spectrum {
@@ -268,6 +278,17 @@ pub(crate) fn insert_rom_cartridge(
         })
 }
 
+/// Fits a ULAplus, for `--ulaplus`.
+///
+/// # Errors
+///
+/// When the machine hosts none.
+pub(crate) fn attach_ulaplus(runtime: &mut SpectrumRuntimeKind) -> Result<(), AppError> {
+    runtime
+        .attach_ulaplus()
+        .map_err(|reason| AppError::Ulaplus { reason })
+}
+
 impl MachineApp for Spectrum {
     type Runtime = SpectrumRuntimeKind;
     type Query = SpectrumSessionQueryProvider;
@@ -332,7 +353,10 @@ impl MachineApp for Spectrum {
                     --multiface or --divmmc
     --divmmc PATH   plug in a DivMMC with this 8 KB EEPROM image (esxDOS)
     --sd-card PATH  a raw SD card image, a whole number of 512 KB, for the
-                    DivMMC; needs --divmmc";
+                    DivMMC; needs --divmmc
+    --ulaplus       fit a ULAplus, which gives programs written for it 64
+                    colours of their choice, on classic PCB/RAM profiles
+                    and the 128K/+2. Works headless and with --mcp too";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
     Cmd/Ctrl+T         start / stop tape
     Cmd/Ctrl+Shift+F   toggle fast-load (turbo)
@@ -373,6 +397,7 @@ impl MachineApp for Spectrum {
             "--cartridge" => self.cartridge = Some(args.path(flag)?),
             "--divmmc" => self.divmmc = Some(args.path(flag)?),
             "--sd-card" => self.sd_card = Some(args.path(flag)?),
+            "--ulaplus" => self.ulaplus = true,
             // A zip can hold either, and has always been a tape here.
             positional
                 if !positional.starts_with('-')
@@ -459,6 +484,10 @@ impl MachineApp for Spectrum {
             runtime
                 .attach_interface1(&rom)
                 .map_err(|e| format!("--interface1 {}: {e}", path.display()))?;
+        }
+
+        if self.ulaplus {
+            attach_ulaplus(&mut runtime).map_err(|e| e.to_string())?;
         }
 
         // A cartridge restarts the machine, so the snapshot goes in after it.
@@ -585,6 +614,7 @@ impl MachineApp for Spectrum {
             cartridge: self.cartridge.clone(),
             play_tape: self.play_tape,
             autoload_tape: self.autoload_tape,
+            ulaplus: self.ulaplus,
             rom: self.rom.clone(),
         })?;
 
@@ -610,7 +640,7 @@ impl MachineApp for Spectrum {
                 "--snapshot is not for MCP mode; call its load_snapshot tool".to_owned(),
             ));
         }
-        crate::mcp::run(self.boot()?.0, &self.rom).map_err(LaunchError::from)
+        crate::mcp::run(self.boot()?.0, &self.rom, self.ulaplus).map_err(LaunchError::from)
     }
 
     fn register_mcp_tools(
@@ -625,7 +655,7 @@ impl MachineApp for Spectrum {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use emu198x_runtime_sinclair_zx_spectrum::SpectrumIssue3Ram48kRuntime;
+    use emu198x_runtime_sinclair_zx_spectrum::{SpectrumIssue3Ram48kRuntime, SpectrumPlus3Runtime};
     use emu198x_shell::launch::{Mode, Outcome, Parsed, parse, run_headless, usage};
 
     fn args(list: &[&str]) -> Vec<String> {
@@ -802,6 +832,21 @@ mod tests {
             app.build_runtime().is_err(),
             "a Microdrive needs the Interface 1"
         );
+    }
+
+    #[test]
+    fn a_ulaplus_is_fitted_only_when_asked_for() {
+        assert!(!parsed(&["game.tap"]).0.ulaplus);
+        assert!(parsed(&["--ulaplus", "game.tap"]).0.ulaplus);
+        assert!(usage::<Spectrum>().contains("--ulaplus"));
+
+        let mut runtime =
+            SpectrumRuntimeKind::Issue3Ram48k(Box::new(SpectrumIssue3Ram48kRuntime::blank()));
+        attach_ulaplus(&mut runtime).expect("the 48K hosts one");
+        let mut runtime =
+            SpectrumRuntimeKind::SpectrumPlus3(Box::new(SpectrumPlus3Runtime::blank()));
+        let refused = attach_ulaplus(&mut runtime).expect_err("the +3 does not");
+        assert!(refused.to_string().starts_with("--ulaplus: "));
     }
 
     #[test]

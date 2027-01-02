@@ -23,7 +23,7 @@ use emu198x_shell::{
     mcp_tools::register_tools_for_profiles,
 };
 
-use crate::app::{AppError, firmware_overrides};
+use crate::app::{AppError, attach_ulaplus, firmware_overrides};
 use crate::script::runner::boot_variant;
 
 /// Register the full MCP surface. Same uniform layering as the Amiga:
@@ -51,14 +51,20 @@ pub(crate) fn register_full_surface(
 /// and runs the stdio loop until stdin closes. Clients can switch the
 /// active variant at any time via the `set_machine` tool.
 ///
+/// `ulaplus` fits a ULAplus to that first machine. `set_machine` starts a
+/// new one, which has none.
+///
 /// # Errors
 ///
-/// Returns an error if the selected ROM bundle cannot be loaded or the
-/// stdio loop hits an I/O failure.
-pub fn run(model: Model, rom_specs: &[String]) -> Result<(), AppError> {
+/// Returns an error if the selected ROM bundle cannot be loaded, the
+/// variant hosts no ULAplus and one was asked for, or the stdio loop hits an I/O failure.
+pub fn run(model: Model, rom_specs: &[String], ulaplus: bool) -> Result<(), AppError> {
     let rom_overrides =
         firmware_overrides(rom_specs, model).map_err(|path| AppError::MissingRom { path })?;
-    let kind = boot_variant(model, &rom_overrides)?;
+    let mut kind = boot_variant(model, &rom_overrides)?;
+    if ulaplus {
+        attach_ulaplus(&mut kind)?;
+    }
     let frame_halfcycles = u64::from(kind.frame_halfcycles());
     let mut session = HeadlessSession::new_with_query_provider(
         kind,
