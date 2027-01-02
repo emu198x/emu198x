@@ -1,11 +1,10 @@
 //! The Tatung Einstein as a [`MachineApp`]: its flags, runtime, and report fields.
 
-#[cfg(test)]
 use std::path::PathBuf;
 
 use emu198x_runtime_tatung_einstein::{EinsteinRuntime, EinsteinSessionQueryProvider, Model};
-use emu198x_shell::launch::{Args, LaunchError, MachineApp};
-use emu198x_shell::{FirmwareOverrides, build_variant, build_variant_or_blank};
+use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
+use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant, build_variant_or_blank};
 use serde_json::{Map, Value};
 
 // The frame-granular runtime always finishes the current frame, so a budget
@@ -20,10 +19,17 @@ use serde_json::{Map, Value};
 // (n > 159,492, roughly 53 minutes of emulated time).
 pub const FRAME_TICKS_PAL: u64 = Model::Einstein.frame_ticks();
 
+/// The drives: the one the machine came with, room for a second beside it, and
+/// two on the external connector.
+pub const DISK_SLOTS: [&str; 4] = ["floppy-0", "floppy-1", "floppy-2", "floppy-3"];
+
 /// The machine configuration the flags build up.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Einstein {
     pub firmware: FirmwareOverrides,
+    /// `--disk PATH` and `--disk-1 PATH` to `--disk-3 PATH`: a disk for each
+    /// drive, with the numbers XtalDOS gives them.
+    pub disks: [Option<PathBuf>; 4],
 }
 
 impl MachineApp for Einstein {
@@ -36,7 +42,10 @@ impl MachineApp for Einstein {
                     ~/.emu198x/roms/tatung-einstein/mos.rom
                     (or set EMU198X_EINSTEIN_MOS)
     --rom PATH|ID=PATH pin the MOS image (firmware ID: tatung-einstein-mos)
-    --rom-dir DIR   firmware directory (or set EMU198X_EINSTEIN_ROM_DIR)";
+    --rom-dir DIR   firmware directory (or set EMU198X_EINSTEIN_ROM_DIR)
+    --disk PATH     .dsk floppy, or a .zip of one, for drive 0
+    --disk-1 PATH   the same for drive 1, and --disk-2 and --disk-3 for the
+                    external drives 2 and 3. These disks are write-protected";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
     Cmd/Ctrl+Shift+R  hard reset
     Cmd/Ctrl+P      pause / resume
@@ -64,6 +73,10 @@ impl MachineApp for Einstein {
                 emu198x_runtime_tatung_einstein::ROM_FIRMWARE_ID,
                 args.path(flag)?,
             ),
+            "--disk" => self.disks[0] = Some(args.path(flag)?),
+            "--disk-1" => self.disks[1] = Some(args.path(flag)?),
+            "--disk-2" => self.disks[2] = Some(args.path(flag)?),
+            "--disk-3" => self.disks[3] = Some(args.path(flag)?),
             _ => return Ok(false),
         }
         Ok(true)
@@ -87,11 +100,22 @@ impl MachineApp for Einstein {
             .map_err(|err| LaunchError::Run(err.to_string()))
     }
 
+    fn startup_media(&self) -> Result<Vec<(String, MediaKind, Vec<u8>)>, LaunchError> {
+        let mut media = Vec::new();
+        for (slot, path) in DISK_SLOTS.into_iter().zip(&self.disks) {
+            if let Some(path) = path {
+                let bytes = read_media(path, MediaKind::Disk, "--disk")?;
+                media.push((slot.to_owned(), MediaKind::Disk, bytes));
+            }
+        }
+        Ok(media)
+    }
+
     fn mcp_startup_media(
         &self,
         _slots: &[emu198x_shell::MediaSlot],
         _raw_args: &[String],
-    ) -> Result<Vec<(String, emu198x_shell::MediaKind, Vec<u8>)>, LaunchError> {
+    ) -> Result<Vec<(String, MediaKind, Vec<u8>)>, LaunchError> {
         self.startup_media()
     }
 
@@ -160,6 +184,7 @@ mod tests {
             panic!("expected a run");
         };
         assert_eq!(app.firmware, FirmwareOverrides::none());
+        assert_eq!(app.disks, [const { None }; 4]);
     }
 
     #[test]

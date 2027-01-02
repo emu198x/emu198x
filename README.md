@@ -102,7 +102,7 @@ can't load a save from a newer save version.
 | Sord M5 | 7 | 5 and 6 |
 | NES, Famicom Disk System and Dendy | 8 | 3 to 7 |
 | Commodore PET | 7 | none: saves from v0.78.0 and earlier no longer load |
-| Tatung Einstein | 9 | 7 and 8 |
+| Tatung Einstein | 10 | 7 to 9 |
 
 Portable Spectrum snapshots (`.sna`, `.z80` and `.szx`) and Microdrive cartridge
 files aren't affected.
@@ -209,6 +209,12 @@ A blank disk has no system on it, so the machine can't start from it, or go back
 to XtalDOS from a program while it is in the drive. To make one that starts,
 run `BACKUP` from your XtalDOS disk and press `F` to format. Insert the blank
 after you choose the drive.
+
+There are four drives, numbered 0 to 3 as XtalDOS has them: the one the machine
+came with, a second beside it, and two external ones. With your XtalDOS disk in
+drive 0 and a blank in drive 1, `COPY NAME.EXT TO 1:` copies a file and `BACKUP`
+with `B` copies the whole disk. `--disk`, `--disk-1`, `--disk-2` and `--disk-3`
+open a write-protected disk in each drive.
 
 Representative commands:
 

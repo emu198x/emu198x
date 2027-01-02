@@ -1,4 +1,5 @@
-//! Saving a disk the machine has written to, through a script and MCP.
+//! Loading disks into the four drives, and saving one the machine has written
+//! to, through a script and MCP.
 
 use std::fs;
 use std::io::Write as _;
@@ -68,7 +69,54 @@ fn load(path: &Path) -> Value {
 }
 
 fn export(path: &Path) -> Value {
-    json!({"action":"export_media","slot":"floppy-0","format":"dsk","path":path})
+    export_from("floppy-0", path)
+}
+
+fn export_from(slot: &str, path: &Path) -> Value {
+    json!({"action":"export_media","slot":slot,"format":"dsk","path":path})
+}
+
+/// The flags put a disk in each drive, from a file or a zip of one. They go in
+/// write-protected, so the MOS that writes to drive 0 doesn't change it.
+#[test]
+fn the_flags_put_a_disk_in_each_drive() {
+    let fixture = Fixture::new("flags");
+    // Each disk has another byte in its first sector.
+    let disks = [1, 2, 3, 4].map(|byte| {
+        let mut disk = fixture.source.clone();
+        disk[0x200] = byte;
+        disk
+    });
+    for (drive, disk) in disks.iter().enumerate() {
+        fs::write(fixture.path(&format!("{drive}.dsk")), disk).expect("a disk");
+    }
+    let mut zip = zip::ZipWriter::new(fs::File::create(fixture.path("1.zip")).expect("a zip"));
+    zip.start_file("one.dsk", zip::write::SimpleFileOptions::default())
+        .expect("a member");
+    zip.write_all(&disks[1]).expect("its bytes");
+    zip.finish().expect("the zip ends");
+
+    let slots = ["floppy-0", "floppy-1", "floppy-2", "floppy-3"];
+    let mut steps = vec![json!({"action":"run_frames","frames":150})];
+    steps.extend(slots.map(|slot| export_from(slot, &fixture.path(&format!("{slot}-out.dsk")))));
+    let script = fixture.path("script.json");
+    fs::write(&script, json!(steps).to_string()).expect("script");
+    let mut command = fixture.command();
+    for (flag, name) in [
+        ("--disk", "0.dsk"),
+        ("--disk-1", "1.zip"),
+        ("--disk-2", "2.dsk"),
+        ("--disk-3", "3.dsk"),
+    ] {
+        command.arg(flag).arg(fixture.path(name));
+    }
+    let output = command.arg("--script").arg(script).output().expect("runs");
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{error}");
+    for (slot, disk) in slots.into_iter().zip(&disks) {
+        let export = fs::read(fixture.path(&format!("{slot}-out.dsk"))).expect("an export");
+        assert!(export == *disk, "{slot}");
+    }
 }
 
 #[test]
