@@ -325,6 +325,21 @@ impl Model {
                     "kick.rom",
                 ],
             )
+        } else if matches!(self, Self::A600EcsPal | Self::A600EcsNtsc) {
+            // The A600 shipped with 2.05. The A500+'s 2.04 knows nothing of
+            // its card slot, so every later version comes first.
+            (
+                "commodore-amiga-kickstart-rom",
+                &[
+                    "kick205.rom",
+                    "kick31a600.rom",
+                    "kick31.rom",
+                    "kick21.rom",
+                    "kick204.rom",
+                    "kickstart.rom",
+                    "kick.rom",
+                ],
+            )
         } else if self.is_ecs() {
             (
                 "commodore-amiga-kickstart-rom",

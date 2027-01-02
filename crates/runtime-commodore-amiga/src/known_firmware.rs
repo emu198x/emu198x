@@ -106,6 +106,9 @@ const ECS: &[KnownFirmware] = &[
     ),
 ];
 
+/// The same for an A600, which shipped with 2.05: 2.04 comes after 3.1.
+const A600: &[KnownFirmware] = &[ECS[1], ECS[2], ECS[3], ECS[4], ECS[0], ECS[5], ECS[6]];
+
 /// 3.1 (40.68), then 3.0 (39.106).
 const AGA: &[KnownFirmware] = &[
     KnownFirmware::new(
@@ -191,6 +194,8 @@ pub(crate) const fn known_firmware(model: Model) -> &'static [KnownFirmware] {
         &[]
     } else if model.is_aga() {
         AGA
+    } else if matches!(model, Model::A600EcsPal | Model::A600EcsNtsc) {
+        A600
     } else if model.is_ecs() {
         ECS
     } else {
@@ -201,6 +206,28 @@ pub(crate) const fn known_firmware(model: Model) -> &'static [KnownFirmware] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The A500+'s 2.04 has no support for the A600's card slot.
+    #[test]
+    fn an_a600_takes_its_own_2_05_before_the_a500_plus_2_04() {
+        for (model, expected_file, expected_chip) in [
+            (Model::A600EcsPal, "kick205.rom", "391304-02.u6"),
+            (Model::A600EcsNtsc, "kick205.rom", "391304-02.u6"),
+            (Model::A500PlusEcsPal, "kick204.rom", "390979-01.u6"),
+        ] {
+            assert_eq!(model.firmware_sources()[0].candidates[0], expected_file);
+            assert_eq!(known_firmware(model)[0].parts[0].chip, expected_chip);
+        }
+        let names = |model| {
+            let mut names: Vec<_> = known_firmware(model)
+                .iter()
+                .map(|entry| entry.parts[0].chip)
+                .collect();
+            names.sort_unstable();
+            names
+        };
+        assert_eq!(names(Model::A600EcsPal), names(Model::A500PlusEcsPal));
+    }
 
     #[test]
     fn every_dump_is_for_an_image_its_model_takes() {
