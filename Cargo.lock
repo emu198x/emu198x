@@ -2388,9 +2388,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-oric-atmos"
-version = "0.49.1"
+version = "0.49.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d6a880004f861eb1300e27e0f702d01da4b0e15d5ce299285dbf9678f65c1215"
+checksum = "148362b5c2e248528c804c27dd4dedee8795a6fc0fc9c9d028b46df9d94785b1"
 dependencies = [
  "emu198x-gi-ay-3-8912",
  "emu198x-mos-6502",
@@ -3737,9 +3737,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-oric-atmos"
-version = "0.49.1"
+version = "0.49.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "edf8cb8f576d9b59a4a792f6f45c3fe505157fb3ac9423b27c9b934fb4ee3c63"
+checksum = "57c013d2dfc50f53bd6b47edf564f69a8285090db213106f602c2a2e920611b3"
 dependencies = [
  "emu198x-machine-oric-atmos",
  "emu198x-shell",
