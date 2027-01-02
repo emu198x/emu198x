@@ -4,6 +4,26 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.89.0] - 2027-01-02
+
+
+### Added
+
+- *(web)* Open ADZ disks in the browser Amiga
+- Open disks, tapes and cartridges packed with gzip
+- *(amiga)* Open ADZ disks
+- *(sg-1000)* Let players name a cartridge's own RAM
+- *(atari-800xl)* Play with two joysticks or four paddles
+- *(amiga)* Plug a memory card into an A600 or A1200
+
+
+### Fixed
+
+- *(amiga)* Never save a disk over the zip it came from
+- *(game-gear)* Show the whole picture of Master System games on Game Gear cartridges
+- *(amiga)* Start an A600 with its own Kickstart 2.05
+- *(atari)* Make left and up work on the 5200, and play POKEY noise at the right length
+
 ## [0.88.0] - 2027-01-01
 
 
