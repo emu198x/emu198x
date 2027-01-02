@@ -4,6 +4,22 @@ All notable changes to Emu198x will be documented in this file.
 
 Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 not strictly. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [0.92.0] - 2027-01-02
+
+
+### Added
+
+- *(mattel-aquarius)* Load and save cassettes
+- *(atari-7800)* Play with a light gun or paddles
+- *(runtime-commodore-amiga)* Open the disk in a DMS archive
+- *(amiga)* Open DMS disks
+- *(web)* Open DMS disks in the browser Amiga
+- *(amiga)* Plug a CompactFlash card into an A600 or A1200
+- *(spectrum)* Plug in a ZX Printer, and keep its paper as a PNG
+- *(oric)* Add the 16K Oric-1
+- *(amiga)* Let a device on the parallel port hear and answer a program
+- *(amiga)* Save what the Amiga prints with --printer-output
+
 ## [0.91.0] - 2027-01-02
 
 
