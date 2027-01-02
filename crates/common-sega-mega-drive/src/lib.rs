@@ -16,6 +16,7 @@
 //! | `$A11100` | Z80 bus request: write 1 to ask, read bit 0 as 0 once granted |
 //! | `$A11200` | Z80 reset: write 0 to hold the Z80 and YM2612 in reset |
 //! | `$A130F1` | Cartridge RAM switch, on cartridges that have one |
+//! | `$A14000-$A14003`, `$A14101` | The licence check, on consoles [that have it](tmss) |
 //! | `$C00000-$C0001F` | VDP ports and the PSG, mirrored to `$DFFFFF` |
 //! | `$E00000-$FFFFFF` | 64 KB of work RAM, mirrored |
 //!
@@ -70,9 +71,11 @@
 //! System's VDP and machine scaffolding into the Mega Drive. Moving the
 //! mapper to a crate both can use is follow-up work.
 //!
-//! # Not yet modelled
+//! # Two kinds of console
 //!
-//! TMSS is follow-up work under emu198x/emu198x#2034.
+//! The first consoles run any cartridge. Later ones have [TMSS](tmss), which
+//! stops a game that does not announce itself. [`MegaDriveState::tmss`] is
+//! there on a board that has it.
 
 pub mod adapter;
 pub mod bus;
@@ -80,6 +83,7 @@ pub mod cartridge_eeprom;
 pub mod cartridge_ram;
 pub mod io;
 pub mod power_base;
+pub mod tmss;
 
 pub use emu198x_sega_315_5313::Vdp;
 use emu198x_ti_sn76489::NoiseLfsr;
@@ -101,6 +105,7 @@ pub use cartridge_eeprom::CartridgeEeprom;
 pub use cartridge_ram::CartridgeRam;
 pub use io::{Buttons, Device};
 pub use power_base::{PowerBase, is_master_system_image};
+pub use tmss::Tmss;
 
 /// The NTSC master clock: fifteen times the colour subcarrier.
 pub const NTSC_MASTER_HZ: u64 = 53_693_175;
@@ -187,6 +192,10 @@ pub struct MegaDriveState {
     /// out of the serialisation as the adapter is.
     #[serde(skip)]
     pub bus: BusTiming,
+    /// The licence-check chip, on a board that has one. Left out of the
+    /// serialisation as the adapter is.
+    #[serde(skip)]
+    pub tmss: Option<Tmss>,
 
     rom: Vec<u8>,
     ram: Vec<u8>,
@@ -266,6 +275,7 @@ impl MegaDriveState {
             },
             cartridge_eeprom,
             bus: BusTiming::default(),
+            tmss: None,
             rom,
             ram: vec![0; 0x10000],
             z80_ram: vec![0; 0x2000],
@@ -308,6 +318,16 @@ impl MegaDriveState {
         machine
     }
 
+    /// A console as [`new`](Self::new) makes it with the licence-check chip
+    /// fitted: it starts in the chip's boot ROM if there is one.
+    #[must_use]
+    pub fn new_tmss(rom: Vec<u8>, region: Region, tmss: Tmss) -> Self {
+        let mut machine = Self::new(rom, region);
+        machine.tmss = Some(tmss);
+        machine.reset_68000();
+        machine
+    }
+
     /// Whether the console is in Master System mode.
     #[must_use]
     pub fn master_system_mode(&self) -> bool {
@@ -345,6 +365,9 @@ impl MegaDriveState {
     }
 
     fn rom_word(&self, address: u32) -> u16 {
+        if let Some(word) = self.boot_word(address) {
+            return word;
+        }
         let a = address as usize & !1;
         let byte = |i: usize| self.rom.get(i).copied().unwrap_or(0xFF);
         u16::from(byte(a)) << 8 | u16::from(byte(a + 1))
@@ -353,6 +376,9 @@ impl MegaDriveState {
     /// The word at `address` in the cartridge, from whichever of its ROM and
     /// RAM answers there.
     fn cartridge_word(&self, address: u32, open_bus: u16) -> u16 {
+        if let Some(word) = self.boot_word(address) {
+            return word;
+        }
         let saved = if let Some(eeprom) = &self.cartridge_eeprom {
             eeprom.read_word(address, open_bus)
         } else {
@@ -577,6 +603,26 @@ impl MegaDriveState {
         self.mclk
     }
 
+    // ---- The licence check. ----
+
+    fn boot_word(&self, address: u32) -> Option<u16> {
+        self.tmss.as_ref().and_then(|tmss| tmss.boot_word(address))
+    }
+
+    /// A bus cycle to the VDP's addresses ends. A locked console stops there:
+    /// the chip holds the reset line, which takes the Z80 and YM2612 with it.
+    fn end_vdp_cycle(&mut self) {
+        if self.region.overseas()
+            && let Some(tmss) = &mut self.tmss
+            && tmss.vdp_cycle()
+            && !self.z80_reset
+        {
+            self.z80_reset = true;
+            self.bus.abandon();
+            self.current_ym().reset();
+        }
+    }
+
     // ---- The 68000. ----
 
     fn tick_68000(&mut self) {
@@ -614,6 +660,9 @@ impl MegaDriveState {
             } else {
                 self.access_wait(addr & 0x00FF_FFFF)
             };
+        }
+        if self.tmss.as_ref().is_some_and(Tmss::tripped) {
+            return;
         }
         self.cpu.ipl = self.vdp.interrupt_level();
         self.service_68000_bus();
@@ -660,6 +709,9 @@ impl MegaDriveState {
             return;
         }
         self.bus.transferred(self.mclk);
+        if address < 0x8000 {
+            self.end_vdp_cycle();
+        }
     }
 
     /// Answer the 68000's bus cycle, or hold it.
@@ -704,6 +756,9 @@ impl MegaDriveState {
             self.write_68000(address, is_word, data.unwrap_or(0))
                 .map(|()| BusStatus::Ready(0))
         };
+        if result.is_some() && (0xC0_0000..0xE0_0000).contains(&address) {
+            self.end_vdp_cycle();
+        }
         self.cpu.bus_status = result.unwrap_or(BusStatus::Wait);
     }
 
@@ -739,6 +794,10 @@ impl MegaDriveState {
                 let granted = u16::from(!self.z80_bus_granted());
                 (open_bus & 0xFEFE) | granted << 8 | granted
             }
+            0xA1_4000..=0xA1_4003 => self
+                .tmss
+                .as_ref()
+                .map_or(open_bus, |tmss| tmss.key_word(address)),
             0xC0_0000..=0xDF_FFFF => {
                 if address & 0x0700E0 != 0 {
                     return Some(open_bus);
@@ -822,6 +881,16 @@ impl MegaDriveState {
                     ram.write_register(value as u8);
                 }
             }
+            0xA1_4000..=0xA1_4003 if is_word => {
+                if let Some(tmss) = &mut self.tmss {
+                    tmss.write_key(address, value);
+                }
+            }
+            0xA1_4100..=0xA1_4101 if address & 1 == 1 || is_word => {
+                if let Some(tmss) = &mut self.tmss {
+                    tmss.select(value as u8);
+                }
+            }
             0xC0_0000..=0xDF_FFFF => {
                 if address & 0x0700E0 != 0 {
                     return Some(());
@@ -862,9 +931,13 @@ impl MegaDriveState {
 
     fn read_io(&self, register: u32) -> u8 {
         match register {
-            // Version: overseas, PAL, no expansion unit, version 0.
+            // Version: overseas, PAL, no expansion unit, and version 1 on the
+            // boards with the licence check.
             0 => {
-                (u8::from(self.region.overseas()) << 7) | (u8::from(self.region.pal()) << 6) | 0x20
+                (u8::from(self.region.overseas()) << 7)
+                    | (u8::from(self.region.pal()) << 6)
+                    | 0x20
+                    | u8::from(self.tmss.is_some())
             }
             1..=3 => {
                 let index = register as usize - 1;
@@ -1216,6 +1289,8 @@ mod bus_tests;
 mod power_base_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tmss_tests;
 
 mod board;
 pub use board::{MegaDriveBoard, MegaDriveCore};

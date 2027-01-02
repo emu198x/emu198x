@@ -4,6 +4,8 @@ use super::*;
 pub trait MegaDriveBoard {
     const REGION: Region;
     const MACHINE_ID: &'static str;
+    /// Whether the board has the licence-check chip. See [`tmss`](crate::tmss).
+    const TMSS: bool = false;
 }
 /// One fixed regional board, encoded as the original hardware payload.
 pub struct MegaDriveCore<B: MegaDriveBoard> {
@@ -18,21 +20,47 @@ impl<B: MegaDriveBoard> Serialize for MegaDriveCore<B> {
 impl<B: MegaDriveBoard> MegaDriveCore<B> {
     /// Construct this physical board with a native cartridge.
     pub fn new(rom: Vec<u8>) -> Self {
+        let mut state = MegaDriveState::new(rom, B::REGION);
+        state.tmss = Self::licence_check();
         Self {
-            state: MegaDriveState::new(rom, B::REGION),
+            state,
             board: std::marker::PhantomData,
         }
     }
+    /// The board's licence-check chip, if it has one, without its boot ROM.
+    fn licence_check() -> Option<Tmss> {
+        B::TMSS.then(Tmss::without_boot_rom)
+    }
+    /// Construct a board that has the licence check, with its boot ROM and a
+    /// native cartridge.
+    ///
+    /// # Errors
+    ///
+    /// Returns a message if the board has no such chip, or the ROM is the
+    /// wrong size for it.
+    pub fn with_boot_rom(rom: Vec<u8>, boot_rom: Vec<u8>) -> Result<Self, String> {
+        if !B::TMSS {
+            return Err("this board has no TMSS boot ROM".into());
+        }
+        Ok(Self {
+            state: MegaDriveState::new_tmss(rom, B::REGION, Tmss::with_boot_rom(boot_rom)?),
+            board: std::marker::PhantomData,
+        })
+    }
     /// Construct this physical board with a Power Base Converter cartridge.
     pub fn new_power_base(rom: Vec<u8>) -> Self {
+        let mut state = MegaDriveState::new_power_base(rom, B::REGION);
+        state.tmss = Self::licence_check();
         Self {
-            state: MegaDriveState::new_power_base(rom, B::REGION),
+            state,
             board: std::marker::PhantomData,
         }
     }
     /// Bind legacy hardware only when region, VDP standard and RAM/geometry match.
     pub fn from_state(state: MegaDriveState) -> Result<Self, String> {
         if state.region != B::REGION
+            || state.tmss.is_some() != B::TMSS
+            || !state.tmss.as_ref().is_none_or(Tmss::is_valid)
             || state.vdp.pal_machine != B::REGION.pal()
             || state.ram.len() != 0x10000
             || state.z80_ram.len() != 0x2000
@@ -168,6 +196,10 @@ impl<B: MegaDriveBoard> MegaDriveCore<B> {
     /// Who has the 68000's bus, for a host that saves the machine.
     pub fn bus_timing(&self) -> &BusTiming {
         &self.state.bus
+    }
+    /// The licence-check chip, on a board that has one.
+    pub fn tmss(&self) -> Option<&Tmss> {
+        self.state.tmss.as_ref()
     }
     /// The cartridge's serial EEPROM, if any.
     pub fn cartridge_eeprom(&self) -> Option<&CartridgeEeprom> {

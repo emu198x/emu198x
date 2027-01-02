@@ -25,12 +25,12 @@ impl Asm {
         self.long(imm).long(to)
     }
     /// MOVE.B #imm,(abs).L
-    fn move_b(&mut self, imm: u8, to: u32) -> &mut Self {
+    pub(crate) fn move_b(&mut self, imm: u8, to: u32) -> &mut Self {
         self.0.extend([0x13FC, u16::from(imm)]);
         self.long(to)
     }
     /// MOVE.B (abs).L,(abs).L
-    fn copy_b(&mut self, from: u32, to: u32) -> &mut Self {
+    pub(crate) fn copy_b(&mut self, from: u32, to: u32) -> &mut Self {
         self.0.push(0x13F9);
         self.long(from).long(to)
     }
