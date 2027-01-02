@@ -14,6 +14,8 @@
 //!   RESTORE, which is off the matrix, is F12.
 //! - **Gamepad / keyboard-joystick**: [`C64_JOYSTICK_MAP`] drives gameport 2
 //!   (port 0); every face button is the single C64 fire.
+//! - **Paddles**: `--input paddles` puts a pair in each control port instead,
+//!   turned by the mouse and the gamepads' sticks, and port 1's come first.
 //! - **Variants**: the four C64 models and the PAL and NTSC C128 as the
 //!   Machine-menu radio. [`switch_variant`](UiSystem::switch_variant) rebuilds
 //!   the runtime from the model's ROMs by convention.
@@ -43,11 +45,13 @@ use emu198x_shell::launch::{LaunchError, MachineApp};
 use emu198x_shell::{FirmwareOverrides, MachineCore, MachineError, ResetKind, build_variant};
 use emu198x_ui::launch::UiApp;
 use emu198x_ui::{
-    ButtonInputMap, ButtonTarget, DriveOption, DrivePortInfo, HostControl, KeyCode, MediaEvent,
-    PlayerInputMap, UiSystem, VariantInfo,
+    AxisInputMap, AxisTarget, ButtonInputMap, ButtonTarget, DriveOption, DrivePortInfo, HostAxis,
+    HostControl, KeyCode, MediaEvent, MouseButton, PlayerInputMap, UiSystem, VariantInfo,
 };
 
-use crate::app::{C64, CARTRIDGE_SLOT, INTERNAL_ROM_SLOT, hold_commodore_key, start_in_c64_mode};
+use crate::app::{
+    C64, CARTRIDGE_SLOT, Controllers, INTERNAL_ROM_SLOT, hold_commodore_key, start_in_c64_mode,
+};
 
 const DEFAULT_SCALE: u32 = 2;
 const INPUT_SLICES_PER_FRAME: u32 = 8;
@@ -91,6 +95,50 @@ static OTHER_PLAYERS: [PlayerInputMap<'static>; 3] = [
     PlayerInputMap::digital(&PLAYER_2_MAP),
     PlayerInputMap::digital(&PLAYER_3_MAP),
     PlayerInputMap::digital(&PLAYER_4_MAP),
+];
+
+/// The button of the paddle in `port` whose button is on joystick line `line`.
+const fn paddle_button(port: u8, line: &'static str) -> [(HostControl, ButtonTarget); 4] {
+    [
+        (HostControl::South, ButtonTarget::new(port, line)),
+        (HostControl::East, ButtonTarget::new(port, line)),
+        (HostControl::West, ButtonTarget::new(port, line)),
+        (HostControl::North, ButtonTarget::new(port, line)),
+    ]
+}
+
+// Two paddles share a port: one is its "x", with its button on the joystick's
+// left line, and the other its "y", with its button on the right. The pair in
+// port 1 comes first because games ask for the paddle there: the instructions
+// for Clowns and Omega Race (Commodore, 1982) both say port 1.
+const PADDLE_1_BUTTONS: ButtonInputMap = ButtonInputMap::new(&const { paddle_button(1, "left") });
+const PADDLE_2_BUTTONS: ButtonInputMap = ButtonInputMap::new(&const { paddle_button(1, "right") });
+const PADDLE_3_BUTTONS: ButtonInputMap = ButtonInputMap::new(&const { paddle_button(2, "left") });
+const PADDLE_4_BUTTONS: ButtonInputMap = ButtonInputMap::new(&const { paddle_button(2, "right") });
+
+static NO_AXES: AxisInputMap = AxisInputMap::new(&[]);
+static PADDLE_1_AXIS: AxisInputMap =
+    AxisInputMap::new(&[(HostAxis::LeftStickX, AxisTarget::new(1, "x"))]);
+const PADDLE_2_AXIS: AxisInputMap =
+    AxisInputMap::new(&[(HostAxis::LeftStickX, AxisTarget::new(1, "y"))]);
+const PADDLE_3_AXIS: AxisInputMap =
+    AxisInputMap::new(&[(HostAxis::LeftStickX, AxisTarget::new(2, "x"))]);
+const PADDLE_4_AXIS: AxisInputMap =
+    AxisInputMap::new(&[(HostAxis::LeftStickX, AxisTarget::new(2, "y"))]);
+
+static OTHER_PADDLES: [PlayerInputMap<'static>; 3] = [
+    PlayerInputMap {
+        buttons: &PADDLE_2_BUTTONS,
+        axes: &PADDLE_2_AXIS,
+    },
+    PlayerInputMap {
+        buttons: &PADDLE_3_BUTTONS,
+        axes: &PADDLE_3_AXIS,
+    },
+    PlayerInputMap {
+        buttons: &PADDLE_4_BUTTONS,
+        axes: &PADDLE_4_AXIS,
+    },
 ];
 
 /// Maps one physical host key to one or more C64-matrix key names. Lifted
@@ -228,6 +276,8 @@ fn map_c64_joystick_key(code: KeyCode) -> Option<HostControl> {
 pub struct C64System {
     model: C64Variant,
     keyboard_joystick: bool,
+    /// What is in the control ports.
+    controllers: Controllers,
     /// A user-port adapter is plugged in.
     four_joysticks: bool,
     /// `--turbo-tape`: start with the tape fast-forwarding.
@@ -273,15 +323,35 @@ impl UiSystem for C64System {
     }
 
     fn button_map(&self) -> &'static ButtonInputMap {
-        &C64_JOYSTICK_MAP
+        match self.controllers {
+            Controllers::Joysticks => &C64_JOYSTICK_MAP,
+            Controllers::Paddles => &PADDLE_1_BUTTONS,
+        }
+    }
+
+    fn axis_map(&self) -> &'static AxisInputMap {
+        match self.controllers {
+            Controllers::Joysticks => &NO_AXES,
+            Controllers::Paddles => &PADDLE_1_AXIS,
+        }
     }
 
     fn other_players(&self) -> &'static [PlayerInputMap<'static>] {
-        if self.four_joysticks {
-            &OTHER_PLAYERS
-        } else {
-            &OTHER_PLAYERS[..1]
+        match self.controllers {
+            Controllers::Paddles => &OTHER_PADDLES,
+            Controllers::Joysticks if self.four_joysticks => &OTHER_PLAYERS,
+            Controllers::Joysticks => &OTHER_PLAYERS[..1],
         }
+    }
+
+    /// The mouse turns the first paddle.
+    fn aim_port(&self) -> Option<u8> {
+        (self.controllers == Controllers::Paddles).then_some(1)
+    }
+
+    /// The first paddle's button is the joystick's left line.
+    fn map_aim_button(&self, button: MouseButton) -> Option<&'static str> {
+        (button == MouseButton::Left).then_some("left")
     }
 
     fn map_keys(&self, code: KeyCode) -> Option<&'static [&'static str]> {
@@ -357,7 +427,8 @@ impl UiSystem for C64System {
             return true;
         }
         if code == KeyCode::PageUp {
-            if pressed {
+            // With paddles plugged in there is no joystick to switch to.
+            if pressed && self.controllers == Controllers::Joysticks {
                 self.keyboard_joystick = !self.keyboard_joystick;
                 eprintln!(
                     "input: keyboard joystick {}",
@@ -565,6 +636,7 @@ impl UiApp for C64 {
         C64System {
             model: self.model,
             keyboard_joystick: false,
+            controllers: self.controllers,
             four_joysticks: self.user_port_joysticks.is_some(),
             turbo_tape: self.turbo_tape,
             c64_mode: self.c64_mode,
@@ -649,6 +721,7 @@ mod tests {
         let system = C64System {
             model: Model::C64cNtsc.into(),
             keyboard_joystick: false,
+            controllers: Controllers::Joysticks,
             four_joysticks: false,
             turbo_tape: false,
             c64_mode: false,
@@ -663,6 +736,7 @@ mod tests {
         let mut system = C64System {
             model: Model::C64PalBreadbin.into(),
             keyboard_joystick: false,
+            controllers: Controllers::Joysticks,
             four_joysticks: false,
             turbo_tape: false,
             c64_mode: false,
@@ -693,6 +767,7 @@ mod tests {
         let mut system = C64System {
             model: Model::C64PalBreadbin.into(),
             keyboard_joystick: false,
+            controllers: Controllers::Joysticks,
             four_joysticks: false,
             turbo_tape: false,
             c64_mode: false,
@@ -713,6 +788,7 @@ mod tests {
         C64System {
             model: Model::C64PalBreadbin.into(),
             keyboard_joystick: false,
+            controllers: Controllers::Joysticks,
             four_joysticks: false,
             turbo_tape: false,
             c64_mode: false,
@@ -785,6 +861,7 @@ mod tests {
         let mut system = C64System {
             model: C128Model::C128Pal.into(),
             keyboard_joystick: false,
+            controllers: Controllers::Joysticks,
             four_joysticks: false,
             turbo_tape: false,
             c64_mode: false,
@@ -1127,5 +1204,64 @@ mod tests {
         insert(&mut session, "drive-8", MediaKind::Disk, &disk, false);
         type_text(&mut session, "LOAD\"*\",8\rRUN\r");
         wait_for(&mut session, 1_800, |text| text.contains("ROUNDTRIP"));
+    }
+
+    #[test]
+    fn the_mouse_and_four_gamepads_turn_the_paddles() {
+        let system = C64 {
+            controllers: Controllers::Paddles,
+            ..C64::default()
+        }
+        .ui_system();
+        assert_eq!(system.aim_port(), Some(1));
+        assert_eq!(system.map_aim_button(MouseButton::Left), Some("left"));
+        assert_eq!(system.map_aim_button(MouseButton::Right), None);
+        let first = PlayerInputMap {
+            buttons: system.button_map(),
+            axes: system.axis_map(),
+        };
+        let players: Vec<_> = std::iter::once(&first)
+            .chain(system.other_players())
+            .map(|player| {
+                (
+                    player.axes.target(HostAxis::LeftStickX),
+                    player.buttons.target(HostControl::South),
+                )
+            })
+            .collect();
+        let paddle = |port, axis, button| {
+            (
+                Some(AxisTarget::new(port, axis)),
+                Some(ButtonTarget::new(port, button)),
+            )
+        };
+        assert_eq!(
+            players,
+            [
+                paddle(1, "x", "left"),
+                paddle(1, "y", "right"),
+                paddle(2, "x", "left"),
+                paddle(2, "y", "right"),
+            ]
+        );
+        // A joystick's directions share the paddles' button lines.
+        assert_eq!(first.buttons.target(HostControl::Left), None);
+    }
+
+    #[test]
+    fn page_up_leaves_the_cursor_keys_alone_with_paddles() {
+        for (controllers, joystick) in [
+            (Controllers::Joysticks, true),
+            (Controllers::Paddles, false),
+        ] {
+            let mut system = C64 {
+                controllers,
+                ..C64::default()
+            }
+            .ui_system();
+            let mut runtime = C64RuntimeKind::blank(system.model);
+            assert!(system.handle_key(&mut runtime, KeyCode::PageUp, true));
+            assert_eq!(system.map_keys(KeyCode::ArrowDown).is_none(), joystick);
+        }
     }
 }

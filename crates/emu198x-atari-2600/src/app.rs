@@ -8,12 +8,24 @@ use emu198x_shell::{FirmwareOverrides, build_variant};
 use emu198x_shell::{MediaKind, read_media_asset};
 use serde_json::{Map, Value};
 
+/// What is plugged into the two controller jacks.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Controllers {
+    /// A joystick in each.
+    #[default]
+    Joysticks,
+    /// A pair of paddles in each, the first turned by the mouse.
+    Paddles,
+}
+
 /// The machine configuration the flags build up.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Atari2600 {
     /// `--cart PATH`, or the one positional argument.
     pub cart: Option<PathBuf>,
     pub model: Model,
+    /// `--input`: what the window's mouse and gamepads stand in for.
+    pub controllers: Controllers,
 }
 
 impl MachineApp for Atari2600 {
@@ -28,7 +40,9 @@ impl MachineApp for Atari2600 {
                     append #NAME or #INDEX to pick another, e.g. game.zip#poleposc
                     (a bare PATH is accepted too)
     --model ID      atari-2600-ntsc | atari-2600-pal
-    --region MODE   ntsc | pal [default: ntsc]";
+    --region MODE   ntsc | pal [default: ntsc]
+    --input NAME    joysticks | paddles, what is in the two controller
+                    jacks [default: joysticks]";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
     Cmd/Ctrl+Shift+R  emulator hard reset
     Cmd/Ctrl+P      pause / resume
@@ -36,7 +50,14 @@ impl MachineApp for Atari2600 {
     Gamepads        one per player, in the order first used
     X / Z / Space   fire
     Enter           console RESET switch
-    Right Shift     console SELECT switch";
+    Right Shift     console SELECT switch
+    Paddles (with --input paddles)
+      Mouse         paddle 1: left and right across the picture turn it,
+                    the left button is its button
+      Gamepads      paddles 1 to 4 in order: left stick, and the south or
+                    east button. 1 and 2 are in the left jack, 3 and 4 in
+                    the right
+      X / Z / Space paddle 1's button";
 
     fn parse_flag(&mut self, flag: &str, args: &mut Args) -> Result<bool, LaunchError> {
         match flag {
@@ -57,6 +78,17 @@ impl MachineApp for Atari2600 {
                     other => {
                         return Err(LaunchError::Usage(format!(
                             "--region expects ntsc|pal, got {other}"
+                        )));
+                    }
+                };
+            }
+            "--input" => {
+                self.controllers = match args.value(flag)?.as_str() {
+                    "joysticks" => Controllers::Joysticks,
+                    "paddles" => Controllers::Paddles,
+                    other => {
+                        return Err(LaunchError::Usage(format!(
+                            "--input expects joysticks|paddles, got {other}"
                         )));
                     }
                 };
@@ -180,6 +212,23 @@ mod tests {
         assert_eq!(
             err,
             LaunchError::Usage("--region expects ntsc|pal, got secam".to_owned())
+        );
+    }
+
+    #[test]
+    fn input_chooses_what_is_plugged_in() {
+        for (list, expected) in [
+            (&[][..], Controllers::Joysticks),
+            (&["--input", "paddles"], Controllers::Paddles),
+            (&["--input", "joysticks"], Controllers::Joysticks),
+        ] {
+            let (app, _, mode) = run(list);
+            assert_eq!(app.controllers, expected);
+            assert_eq!(mode, Mode::Ui);
+        }
+        assert_eq!(
+            parse::<Atari2600>(&args(&["--input", "trackball"])).expect_err("rejects"),
+            LaunchError::Usage("--input expects joysticks|paddles, got trackball".to_owned())
         );
     }
 
