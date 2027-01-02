@@ -50,6 +50,12 @@ change that "gains" them breaks them:
   `11l3`, `11l4`, `15l1`, `15l3` and `15l4`, in `Agnus/Blitter`. They draw lines
   with a `BLTSIZE` width other than two words, which vAmiga ignores (#2791).
   The owner approved these 16 results on 2 January 2027.
+- `onoff1_ecs`, `diwvert1_ecs`, `diwv9_ecs` and `diwv12_ecs` to `diwv15_ecs`.
+  A window write reopens the picture partway along a line, and vAmiga leaves
+  that part black. The next section has the measurements.
+- `diwswitch1_plus`. The A500+ photo shows six steps, with the edge moved in
+  the second and fourth only. vAmiga moves it in the fifth as well, because a
+  write to one of `DIWSTRT` and `DIWSTOP` doesn't reset the other's high bit.
 - `_plus` scripts with a super-hires section, such as `shres`, `colorlag`,
   `spralign` and `diwclip1`. The A500+ pairs its colour registers in
   super-hires and hides sprites 4 to 7. The reference images show neither.
@@ -68,6 +74,44 @@ match with `--ecs-model a500-a501`.
 
 Before citing a gain, or a smaller difference, as evidence, open the script's
 `*_A500_*.JPG` and check that it shows what the new output shows.
+
+### Display-window photos
+
+I measured these against Dirk's photos on 2 January 2027 (#2492). For each
+photo, I fitted a smooth map from the reference picture to the photo, using
+only features that both emulators draw in the same place: the ruler dashes, or
+the stripes and red lines. I kept half of them out of the fit to check it. The
+typical error was under half a photo pixel, where one reference pixel is about
+1.4 photo pixels wide.
+
+In `onoff1` and `diwvert1` I then read which 16-pixel words have stripes.
+
+| Script | Lines that differ | Photo agrees with |
+|---|---|---|
+| `onoff1_ecs` | $84, $8A, $92, $B4, $BA, $E4, $EA, $F2 | Emu198x |
+| `onoff1_ecs` | $C2 | neither: one word before Emu198x, and vAmiga draws nothing |
+| `diwvert1_ecs` | $86, $8B, $92 | Emu198x |
+
+In the others I correlated the photo with each picture over the region that
+differs. A value of 1 is a perfect match.
+
+| Script | Emu198x | vAmiga | Photo agrees with |
+|---|---|---|---|
+| `diwv9_ecs` | 0.93 | -0.20 | Emu198x |
+| `diwv12_ecs` | 0.78 | 0.29 | Emu198x |
+| `diwv13_ecs` | 0.90 | 0.29 | Emu198x |
+| `diwv14_ecs` | 0.86 | 0.09 | Emu198x |
+| `diwv15_ecs` | 0.93 | 0.08 | Emu198x |
+| `diwv12_ocs` | 0.66 | 0.92 | vAmiga (#2493) |
+
+The `diwv12` and `diwv13` ECS photos also show the noise of uninitialised
+memory in blue, which neither emulator can be expected to match.
+
+Two sets can't be settled this way. `diwsub_plus` and the `diwclip` scripts
+show `COLOR05`, which the programs never set, so the colour depends on what ran
+before. `diwsub2_aga` moves an edge by less than the photo of the whole screen
+can show. I didn't measure the other difference in the `diwclip` scripts, three
+pixels at the left edge of the sprites.
 
 - **Models:** `A500_OCS_1MB` runs as `a500-a501`, an exact match.
   `A500_ECS_1MB` runs as `a2000`: the same 8372A Agnus and OCS Denise, but
