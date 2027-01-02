@@ -9,6 +9,16 @@ use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant, read_media_asse
 use serde_json::{Map, Value};
 use std::path::PathBuf;
 
+/// What is plugged into the two controller jacks.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Controllers {
+    /// A joystick in each.
+    #[default]
+    Joysticks,
+    /// A pair of paddles in each, the first turned by the mouse.
+    Paddles,
+}
+
 /// The machine configuration the flags build up.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Atari800xl {
@@ -22,6 +32,8 @@ pub struct Atari800xl {
     /// `--no-basic` clears this: OPTION is held at boot to disable BASIC.
     pub basic_enabled: bool,
     pub model: Model,
+    /// `--input`: what the window's mouse and gamepads stand in for.
+    pub controllers: Controllers,
 }
 
 impl Default for Atari800xl {
@@ -33,6 +45,7 @@ impl Default for Atari800xl {
             disk: None,
             basic_enabled: true,
             model: Model::A800xlNtsc,
+            controllers: Controllers::default(),
         }
     }
 }
@@ -81,15 +94,23 @@ impl MachineApp for Atari800xl {
                     standard | oss-m091 | oss-043m | oss-034m | oss-8k | xegs | mega
     --disk PATH     ATR disk image for D1: (a .zip holding one .atr works too)
     --no-basic      hold OPTION at boot to disable the built-in BASIC
+    --input NAME    joysticks | paddles, what is in the two controller
+                    jacks [default: joysticks]
     --region MODE   ntsc | pal [default: ntsc]";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
     Cmd/Ctrl+Shift+R  emulator hard reset
     Cmd/Ctrl+P      pause / resume
     A-Z 0-9 etc.    the Atari keyboard
     Enter / Space / Delete / Tab   the matching Atari keys
-    Arrow keys      joystick (player 1)
+    Arrow keys      joystick 1 directions
     F2 / F3 / F4    Start / Select / Option console keys
-    Gamepad         joystick + fire (player 1)";
+    Gamepads        joystick 1, then joystick 2: d-pad or left stick, and
+                    the south or east button to fire
+    Paddles (with --input paddles)
+      Mouse         paddle 1: left and right across the picture turn it,
+                    the left button is its button
+      Gamepads      paddles 1 to 4 in order: left stick, and the south or
+                    east button";
 
     fn firmware_help() -> String {
         emu198x_shell::firmware_help::<Self::Runtime>()
@@ -127,6 +148,17 @@ impl MachineApp for Atari800xl {
             }
             "--disk" => self.disk = Some(args.path(flag)?),
             "--no-basic" => self.basic_enabled = false,
+            "--input" => {
+                self.controllers = match args.value(flag)?.as_str() {
+                    "joysticks" => Controllers::Joysticks,
+                    "paddles" => Controllers::Paddles,
+                    other => {
+                        return Err(LaunchError::Usage(format!(
+                            "--input expects joysticks|paddles, got {other}"
+                        )));
+                    }
+                };
+            }
             "--region" => {
                 // The region keeps the board already chosen: an XE stays an XE.
                 let xe = matches!(self.model, Model::A130xeNtsc | Model::A130xePal);
@@ -274,6 +306,26 @@ mod tests {
             panic!("expected a usage error");
         };
         assert!(matches!(err, LaunchError::Usage(ref text) if text.contains("--cart PATH")));
+    }
+
+    #[test]
+    fn input_chooses_what_is_plugged_in() {
+        for (list, expected) in [
+            (&[][..], Controllers::Joysticks),
+            (&["--input", "paddles"], Controllers::Paddles),
+            (&["--input", "joysticks"], Controllers::Joysticks),
+        ] {
+            let Parsed::Run { app, mode, .. } = parse::<Atari800xl>(&args(list)).expect("parses")
+            else {
+                panic!("expected a run");
+            };
+            assert_eq!(app.controllers, expected);
+            assert_eq!(mode, Mode::Ui);
+        }
+        assert_eq!(
+            parse::<Atari800xl>(&args(&["--input", "trackball"])).expect_err("rejects"),
+            LaunchError::Usage("--input expects joysticks|paddles, got trackball".to_owned())
+        );
     }
 
     #[test]
