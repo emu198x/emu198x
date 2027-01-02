@@ -12,10 +12,7 @@
 //! | SEL | CIA-B PA2 | joystick 3 fire |
 //! | BUSY | CIA-B PA0 | joystick 4 fire |
 
-/// CIA-B port A bit of the parallel port's BUSY line.
-const BUSY: u8 = 1 << 0;
-/// CIA-B port A bit of the parallel port's SEL line.
-const SEL: u8 = 1 << 2;
+use crate::parallel_port::{BUSY, SEL};
 
 /// The switches of one joystick on the adapter.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

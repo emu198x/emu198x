@@ -49,6 +49,7 @@ use crate::cia::{Cia, CiaDecoder};
 use crate::clock::{CpuClock, CpuDomainPhase};
 use crate::copper::Copper;
 use crate::memory::Memory;
+use crate::parallel_port::ParallelPort;
 use crate::rtc::Msm6242Rtc;
 use emu198x_commodore_agnus_ocs::{
     Agnus, AgnusRegion, BlitterCckOutcome, CckBusPlan, DmaStrobe, DmaTransferTarget, SlotOwner,
@@ -488,6 +489,25 @@ pub trait AmigaDriver {
         }
     }
     fn refresh_cia_a_external_inputs(&mut self);
+    /// The parallel port, and whatever is plugged into it.
+    fn parallel_port(&self) -> &ParallelPort;
+    /// The same, for the E clock and its device to change.
+    fn parallel_port_mut(&mut self) -> &mut ParallelPort;
+    /// One E-clock count at the parallel port. The device sees the levels on
+    /// CIA-A port B; its `ACK*` is CIA-A's `FLAG*`, and its BUSY, POUT and SEL
+    /// are on CIA-B port A.
+    fn clock_parallel_port(&mut self) {
+        let data = self.cia_a().port_b_output();
+        let e_clock_hz = self.e_clock_hz();
+        let lines = self.parallel_port().control_lines();
+        if self.parallel_port_mut().clock(data, e_clock_hz) {
+            self.cia_a_mut().flag_falling_edge();
+        }
+        let after = self.parallel_port().control_lines();
+        if after != lines {
+            self.cia_b_mut().set_external_a(after);
+        }
+    }
     /// Tick the variant's *own* CPU after loading IPL — `Cpu68000` for
     /// OCS / ECS, `Cpu68020` for AGA. Kept per-variant so it is not
     /// routed through the Deref base (which would silently impose 68000
@@ -931,6 +951,9 @@ pub trait AmigaDriver {
                 self.set_e_clock_phase(0);
                 self.cia_a_mut().phi2_pulse();
                 self.cia_b_mut().phi2_pulse();
+                if self.parallel_port().needs_clock() {
+                    self.clock_parallel_port();
+                }
 
                 // Floppy drives run at E-clock rate (same rate as CIA
                 // internal ticks). CIA-B PRB updates the control pins on

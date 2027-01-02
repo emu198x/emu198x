@@ -17,6 +17,9 @@
 use emu198x_commodore_gayle::decode_pcmcia_window;
 pub use emu198x_mos_cia_8520::Cia8520 as Cia;
 
+/// Register number of port B's data register.
+pub const PRB: u8 = 1;
+
 /// Machine-side extension methods on top of `Cia8520`.
 pub trait CiaExt {
     /// OVL output — CIA-A PRA bit 0 effective value. When `true`,

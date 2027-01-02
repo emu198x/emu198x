@@ -16,8 +16,8 @@ use common_commodore_amiga::driver::{AmigaDriver, CpuBoundary};
 pub use common_commodore_amiga::{
     AMIGA_CPU_BOUNDARY_QUEUE_CAPACITY, AmigaInputDiagnosticSnapshot, AmigaMemoryWriteRecord,
     AmigaMemoryWriteSource, AmigaSchedulerDiagnosticSnapshot, AmigaTrackStreamDiagnosticSnapshot,
-    BlitterInterruptStage, ExtraJoysticks, ParallelJoysticks, PaulaIplStage, PcmciaSlot,
-    PcmciaSlotSave, PcmciaSlotState, RamCard, SlotCard,
+    BlitterInterruptStage, ExtraJoysticks, ParallelJoysticks, ParallelPort, PaulaIplStage,
+    PcmciaSlot, PcmciaSlotSave, PcmciaSlotState, RamCard, SlotCard,
 };
 use common_commodore_amiga::{ActiveCpu, CpuClock, CpuDomainPhase, cia, copper, memory, rtc};
 
@@ -271,8 +271,7 @@ pub struct EcsCore<C: Configuration> {
     /// A digital joystick in control port 1, where the mouse usually is.
     joystick0: JoystickState,
     joystick1: JoystickState,
-    /// Joysticks 3 and 4, when the parallel port adapter is fitted.
-    parallel_joysticks: Option<ParallelJoysticks>,
+    parallel_port: ParallelPort,
     agnus: AgnusEcs,
     copper: Copper,
     denise: Denise,
@@ -778,7 +777,7 @@ impl<C: Configuration> EcsCore<C> {
             port1_left_button_pressed: false,
             joystick0: JoystickState::default(),
             joystick1: JoystickState::default(),
-            parallel_joysticks: None,
+            parallel_port: ParallelPort::default(),
             agnus: AgnusEcs::from_ocs(Agnus::new_with_region(region)),
             copper: Copper::new(),
             denise: Denise::new(),
@@ -1330,8 +1329,8 @@ impl<C: Configuration> EcsCore<C> {
             1 => self.set_port1_joystick_control(name, pressed),
             2 | 3 => {
                 let set = self
-                    .parallel_joysticks
-                    .as_mut()
+                    .parallel_port
+                    .joysticks_mut()
                     .is_some_and(|adapter| adapter.set_control(port + 1, name, pressed));
                 self.refresh_parallel_port_inputs();
                 set
@@ -1386,8 +1385,23 @@ impl<C: Configuration> EcsCore<C> {
 
     /// Fit or remove the four-player adapter in the parallel port.
     pub fn set_parallel_joysticks(&mut self, fitted: bool) {
-        self.parallel_joysticks = fitted.then(ParallelJoysticks::default);
+        self.change_parallel_port(|port| {
+            port.set_joysticks(fitted.then(ParallelJoysticks::default));
+        });
+    }
+
+    /// The parallel port, and whatever is plugged into it.
+    #[must_use]
+    pub fn parallel_port(&self) -> &ParallelPort {
+        &self.parallel_port
+    }
+
+    /// Change what is plugged into the parallel port, or its state, and put
+    /// the levels it then drives on the CIAs' pins.
+    pub fn change_parallel_port<R>(&mut self, change: impl FnOnce(&mut ParallelPort) -> R) -> R {
+        let result = change(&mut self.parallel_port);
         self.refresh_parallel_port_inputs();
+        result
     }
 
     /// The joysticks a saved state keeps outside [`Self::snapshot_state`].
@@ -1395,7 +1409,7 @@ impl<C: Configuration> EcsCore<C> {
     pub fn extra_joysticks(&self) -> ExtraJoysticks {
         ExtraJoysticks {
             control_port_1: self.joystick0.switches(),
-            parallel: self.parallel_joysticks,
+            parallel: self.parallel_port.joysticks(),
         }
     }
 
@@ -1403,14 +1417,13 @@ impl<C: Configuration> EcsCore<C> {
     /// levels they put on the chips.
     pub fn restore_extra_joysticks(&mut self, joysticks: ExtraJoysticks) {
         self.joystick0 = JoystickState::from_switches(joysticks.control_port_1);
-        self.parallel_joysticks = joysticks.parallel;
-        self.refresh_parallel_port_inputs();
+        self.change_parallel_port(|port| port.set_joysticks(joysticks.parallel));
     }
 
     fn refresh_parallel_port_inputs(&mut self) {
-        let adapter = self.parallel_joysticks.unwrap_or_default();
-        self.cia_a.set_external_b(adapter.data_lines());
-        self.cia_b.set_external_a(adapter.control_lines());
+        self.cia_a.set_external_b(self.parallel_port.data_lines());
+        self.cia_b
+            .set_external_a(self.parallel_port.control_lines());
     }
 
     fn set_port0_joystick_control(&mut self, name: &str, pressed: bool) -> bool {
@@ -2366,6 +2379,9 @@ impl<C: Configuration> EcsCore<C> {
             };
             let low = |amiga: &mut Self| {
                 if select.a {
+                    if reg == cia::PRB {
+                        amiga.parallel_port.port_b_accessed();
+                    }
                     amiga.cia_a.read(reg)
                 } else {
                     floating as u8
@@ -2407,6 +2423,9 @@ impl<C: Configuration> EcsCore<C> {
             ));
             self.cia_a.write(reg, low_byte);
             self.memory.set_overlay(self.cia_a.ovl());
+            if reg == cia::PRB {
+                self.parallel_port.port_b_accessed();
+            }
         }
         Some(BusResponse::WriteAck)
     }
@@ -2905,6 +2924,7 @@ impl<C: Configuration> AmigaDriver for EcsCore<C> {
         self.cia_b.reset();
         self.memory.set_overlay(self.cia_a.ovl());
         self.apply_drive_control_from_cia_b();
+        self.change_parallel_port(ParallelPort::reset);
         self.agnus.write_dmacon(0x7FFF);
         self.paula.write_intena(0x7FFF);
         self.paula.write_intreq(0x7FFF);
@@ -3195,6 +3215,12 @@ impl<C: Configuration> AmigaDriver for EcsCore<C> {
     }
     fn feed_next_mfm_word(&mut self) -> u16 {
         EcsCore::<C>::feed_next_mfm_word(self)
+    }
+    fn parallel_port(&self) -> &ParallelPort {
+        &self.parallel_port
+    }
+    fn parallel_port_mut(&mut self) -> &mut ParallelPort {
+        &mut self.parallel_port
     }
     fn refresh_cia_a_external_inputs(&mut self) {
         EcsCore::<C>::refresh_cia_a_external_inputs(self);
