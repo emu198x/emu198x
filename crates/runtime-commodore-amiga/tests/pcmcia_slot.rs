@@ -317,6 +317,8 @@ on_both_boards! {
     the_guest_writes_a_ram_card_unless_it_is_protected
     gayle_identifies_itself_when_a_card_is_in
     a_save_holds_a_ram_card_and_its_contents
+    a_ram_card_never_looks_busy
+    a_save_from_when_a_ram_card_looked_busy_raises_no_interrupt
     a_save_keeps_the_place_in_the_identification
     a_version_88_save_still_loads
     a_save_with_an_impossible_card_is_refused
@@ -772,8 +774,9 @@ fn the_guest_writes_a_ram_card_unless_it_is_protected<M: SlotMachine>() {
         let word = u16::from_be_bytes([expected[0x10], expected[0x11]]);
         assert_eq!(machine.peek_word(RESULTS + 4), word);
         assert!(machine.ram_card().expect("still there").bytes() == expected);
-        // Detected, batteries good and ready, with the switch on bit 3.
-        let status = if writable { 0x7C } else { 0x74 };
+        // Detected and batteries good, with the switch on bit 3. Bit 2 is
+        // clear: the card isn't busy.
+        let status = if writable { 0x78 } else { 0x70 };
         assert_eq!(machine.gayle().registers.card_status, status);
     }
 }
@@ -816,6 +819,47 @@ fn a_save_holds_a_ram_card_and_its_contents<M: SlotMachine>() {
     }
     // The running card was copied, not shared.
     assert_eq!(source.peek_word(0x0060_0020), 0x7A7B);
+}
+
+fn a_ram_card_never_looks_busy<M: SlotMachine>() {
+    let mut machine = M::boot(Guest::new().build());
+    for writable in [true, false] {
+        machine.insert_ram(ram_card(writable));
+        machine.step(2_000);
+        assert_eq!(machine.gayle().registers.card_status & BSY, 0);
+        assert_eq!(machine.change_bits() & BSY, 0);
+    }
+}
+
+/// Up to release 0.92.0 a RAM card that was ready showed a busy line, and the
+/// save held it. Loading one corrects the line without Gayle seeing a change.
+fn a_save_from_when_a_ram_card_looked_busy_raises_no_interrupt<M: SlotMachine>() {
+    let rom = Guest::new()
+        .write_byte(INTERRUPT_ENABLE, BSY)
+        .with_handlers(0);
+    let mut source = M::boot(rom.clone());
+    source.insert_ram(ram_card(true));
+    source.step(4_000);
+    let saved = source.snapshot().expect("save");
+    // The save ends with the slot's reset line, the card's five lines and
+    // three sizes, the identification, then the card: its length, its bytes
+    // and its switch.
+    let end = saved.len() - 1 - 64 * 1024 - 4;
+    let slot = end - 15;
+    let sizes = [1, 0x80, 0x80, 0x04, 1, 12, 0];
+    assert_eq!(saved[slot..slot + 7], [0, 1, 1, 1, 1, 1, 0]);
+    assert_eq!(saved[slot + 7..slot + 14], sizes);
+    let mut old = saved.clone();
+    old[slot + 6] = 1;
+
+    let mut restored = M::boot(rom);
+    restored.restore(&old).expect("load");
+    assert_eq!(restored.gayle().registers.card_status & BSY, 0);
+    restored.step(2_000);
+    assert_eq!(restored.change_bits() & BSY, 0);
+    assert_eq!(restored.counts(), source.counts());
+    restored.restore(&old).expect("load");
+    assert!(restored.snapshot().expect("save again") == saved);
 }
 
 fn a_save_keeps_the_place_in_the_identification<M: SlotMachine>() {

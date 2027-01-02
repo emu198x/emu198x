@@ -315,6 +315,7 @@ impl PcmciaSlot {
             self.card = save.ram_card.map(Inserted::Ram);
         }
         self.seen = state.and_then(|state| state.seen);
+        self.correct_ram_card_ready();
         if let Some(lines) = self.seen {
             // The change bits are already in the registers.
             let changes = gayle.irq_register();
@@ -323,6 +324,22 @@ impl PcmciaSlot {
         }
         if state.is_some_and(|state| state.reset) {
             gayle.write_pcmcia(None, PCMCIA_RESET_START, 0);
+        }
+    }
+
+    /// Up to release 0.92.0, a RAM card that was ready showed Gayle a busy
+    /// line, and a save kept that. Correct it, so that Gayle doesn't see the
+    /// line change as the save loads and interrupt the program.
+    fn correct_ram_card_ready(&mut self) {
+        let Some(ready) = self.ram_card().map(PcmciaCard::status) else {
+            return;
+        };
+        let busy = PcmciaCardStatus {
+            irq_pending: true,
+            ..ready
+        };
+        if self.seen == Some(busy) {
+            self.seen = Some(ready);
         }
     }
 }
