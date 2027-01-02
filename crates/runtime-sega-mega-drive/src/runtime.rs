@@ -6,7 +6,10 @@
 //! clocks.
 
 use crate::machine::MegaDrive;
-use common_sega_mega_drive::{AUDIO_SAMPLE_RATE, CartridgeEeprom, CartridgeRam, FRAME_STRIDE};
+use common_sega_mega_drive::tmss::BOOT_ROM_LEN;
+use common_sega_mega_drive::{
+    AUDIO_SAMPLE_RATE, CartridgeEeprom, CartridgeRam, FRAME_STRIDE, Tmss,
+};
 use emu198x_shell::{
     AudioPacket, CapabilitySet, ControlCommand, FramePacket, HostIo, MachineCore, MachineError,
     MachineProfile, MachineTime, MediaKind, MediaSet, PixelFormat, ResetKind, RunResult,
@@ -17,7 +20,7 @@ use crate::InputDevices;
 use crate::Model;
 use crate::cartridge;
 use crate::input::apply_input_event;
-use crate::profiles::profile_for;
+use crate::profiles::{TMSS_FIRMWARE_ID, profile_for};
 use crate::snapshot;
 use emu198x_shell::display::Display;
 
@@ -48,6 +51,9 @@ pub struct MegaDriveRuntime {
     /// Whether the cartridge goes in through the Power Base Converter.
     power_base: bool,
     input_devices: InputDevices,
+    /// The licence check's boot ROM, on a console that has one, if the player
+    /// has supplied it.
+    tmss_rom: Option<Vec<u8>>,
     pub(crate) time: MachineTime,
     rgba_framebuffer: Vec<u8>,
     rgba_width: u32,
@@ -64,6 +70,7 @@ impl MegaDriveRuntime {
             cart_bytes: None,
             power_base: false,
             input_devices: InputDevices::default(),
+            tmss_rom: None,
             time: MachineTime::default(),
             rgba_framebuffer: Vec::new(),
             rgba_width: 0,
@@ -163,6 +170,9 @@ impl MegaDriveRuntime {
         if let Some(machine) = &machine {
             self.cart_bytes = Some(machine.rom().to_vec());
             self.power_base = machine.master_system_mode();
+            if let Some(rom) = machine.tmss().and_then(Tmss::boot_rom) {
+                self.tmss_rom = Some(rom.to_vec());
+            }
         }
         self.machine = machine;
         self.update_rgba_framebuffer();
@@ -266,6 +276,9 @@ impl MegaDriveRuntime {
         let region = self.model;
         let mut machine = if self.power_base {
             MegaDrive::new_power_base(rom, region)
+        } else if let Some(boot_rom) = self.tmss_rom.clone() {
+            MegaDrive::with_boot_rom(rom, boot_rom, region)
+                .expect("the ROM was checked against the model when it was supplied")
         } else {
             MegaDrive::new(rom, region)
         };
@@ -324,18 +337,31 @@ impl emu198x_shell::FamilyRuntime for MegaDriveRuntime {
     fn rom_convention() -> emu198x_shell::RomConvention {
         emu198x_shell::RomConvention {
             env_var: None,
-            dirs: &[],
+            dirs: &["sega-mega-drive"],
         }
     }
-    fn firmware_sources(_model: Model) -> Vec<emu198x_shell::FirmwareSource> {
-        Vec::new()
+    fn firmware_sources(model: Model) -> Vec<emu198x_shell::FirmwareSource> {
+        model.firmware_sources()
+    }
+    fn known_firmware(model: Model) -> &'static [emu198x_shell::KnownFirmware] {
+        crate::known_firmware::known_firmware(model)
     }
     fn from_firmware(
         model: Model,
         firmware: &emu198x_shell::FirmwareSet<'_>,
     ) -> Result<Self, MachineError> {
         firmware.validate_for_profile(&profile_for(model))?;
-        Ok(Self::blank(model))
+        let mut runtime = Self::blank(model);
+        if let Some(rom) = firmware.bytes(TMSS_FIRMWARE_ID) {
+            if rom.len() != BOOT_ROM_LEN {
+                return Err(MachineError::InvalidFirmware {
+                    id: TMSS_FIRMWARE_ID.to_owned(),
+                    reason: format!("expected {BOOT_ROM_LEN} bytes, got {}", rom.len()),
+                });
+            }
+            runtime.tmss_rom = Some(rom.to_vec());
+        }
+        Ok(runtime)
     }
     /// The machine is not `Clone`, so a switch cold-boots the new model
     /// from the kept cartridge bytes.

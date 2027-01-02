@@ -132,6 +132,13 @@ fn output(r: &mut MegaDriveRuntime) -> Vec<u8> {
     }
     postcard::to_allocvec(&(fields, r.snapshot().expect("final state"))).expect("output")
 }
+/// The boards the saves were made on.
+const ORIGINAL: [Model; 3] = [
+    Model::MegaDriveJapan,
+    Model::Genesis,
+    Model::MegaDriveEurope,
+];
+
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test-data/sega-mega-drive/board-split-v2")
 }
@@ -214,7 +221,7 @@ fn original_market_boards_keep_v2_bytes_pixels_clocks_and_stereo_samples() {
         }
     }
 
-    for model in Model::ALL {
+    for model in ORIGINAL {
         for pbc in [false, true] {
             let name = format!(
                 "{}-{}",
@@ -383,7 +390,7 @@ impl Recaptured {
 /// still loads, and every byte it held is kept.
 #[test]
 fn a_version_3_save_loads_without_the_interrupt_level_history() {
-    for model in Model::ALL {
+    for model in ORIGINAL {
         let live = specimen(model, false);
         let legacy = in_v3_layout(&live);
         let mut restored = MegaDriveRuntime::blank(model);
@@ -399,7 +406,7 @@ fn a_version_3_save_loads_without_the_interrupt_level_history() {
 /// restores low.
 #[test]
 fn a_version_4_save_restores_what_it_held() {
-    for model in Model::ALL {
+    for model in ORIGINAL {
         let saved = std::fs::read(root().join(format!("{}-native.state", model.variant_id())))
             .expect("original state");
         let mut original = MegaDriveRuntime::blank(model);

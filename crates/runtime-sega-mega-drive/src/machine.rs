@@ -2,13 +2,15 @@
 use crate::Model;
 use common_sega_mega_drive::{
     Adapter, BusTiming, Buttons, CartridgeEeprom, CartridgeRam, Cpu68000, InputDevices,
-    MegaDriveState, Region, Sn76489, Vdp, Z80, io,
+    MegaDriveState, Region, Sn76489, Tmss, Vdp, Z80, io,
 };
 /// The concrete board held by the family runtime.
 pub enum MegaDrive {
     Japan(machine_sega_mega_drive_japan::MegaDrive),
     Americas(machine_sega_genesis::MegaDrive),
     Europe(machine_sega_mega_drive_europe::MegaDrive),
+    AmericasTmss(machine_sega_genesis_tmss::MegaDrive),
+    EuropeTmss(machine_sega_mega_drive_europe_tmss::MegaDrive),
 }
 macro_rules! dispatch {
     ($s:expr,$m:ident=>$body:expr) => {
@@ -16,6 +18,8 @@ macro_rules! dispatch {
             MegaDrive::Japan($m) => $body,
             MegaDrive::Americas($m) => $body,
             MegaDrive::Europe($m) => $body,
+            MegaDrive::AmericasTmss($m) => $body,
+            MegaDrive::EuropeTmss($m) => $body,
         }
     };
 }
@@ -34,6 +38,12 @@ impl MegaDrive {
             Model::MegaDriveEurope => {
                 Self::Europe(machine_sega_mega_drive_europe::MegaDrive::new(rom))
             }
+            Model::GenesisTmss => {
+                Self::AmericasTmss(machine_sega_genesis_tmss::MegaDrive::new(rom))
+            }
+            Model::MegaDriveEuropeTmss => {
+                Self::EuropeTmss(machine_sega_mega_drive_europe_tmss::MegaDrive::new(rom))
+            }
         }
     }
     pub(crate) fn new_power_base(rom: Vec<u8>, model: Model) -> Self {
@@ -44,6 +54,12 @@ impl MegaDrive {
             Model::Genesis => Self::Americas(machine_sega_genesis::MegaDrive::new_power_base(rom)),
             Model::MegaDriveEurope => Self::Europe(
                 machine_sega_mega_drive_europe::MegaDrive::new_power_base(rom),
+            ),
+            Model::GenesisTmss => {
+                Self::AmericasTmss(machine_sega_genesis_tmss::MegaDrive::new_power_base(rom))
+            }
+            Model::MegaDriveEuropeTmss => Self::EuropeTmss(
+                machine_sega_mega_drive_europe_tmss::MegaDrive::new_power_base(rom),
             ),
         }
     }
@@ -58,7 +74,38 @@ impl MegaDrive {
             Model::MegaDriveEurope => {
                 machine_sega_mega_drive_europe::MegaDrive::from_state(state).map(Self::Europe)
             }
+            Model::GenesisTmss => {
+                machine_sega_genesis_tmss::MegaDrive::from_state(state).map(Self::AmericasTmss)
+            }
+            Model::MegaDriveEuropeTmss => {
+                machine_sega_mega_drive_europe_tmss::MegaDrive::from_state(state)
+                    .map(Self::EuropeTmss)
+            }
         }
+    }
+    /// A console that has the licence check, starting in its boot ROM.
+    pub(crate) fn with_boot_rom(
+        rom: Vec<u8>,
+        boot_rom: Vec<u8>,
+        model: Model,
+    ) -> Result<Self, String> {
+        match model {
+            Model::GenesisTmss => {
+                machine_sega_genesis_tmss::MegaDrive::with_boot_rom(rom, boot_rom)
+                    .map(Self::AmericasTmss)
+            }
+            Model::MegaDriveEuropeTmss => {
+                machine_sega_mega_drive_europe_tmss::MegaDrive::with_boot_rom(rom, boot_rom)
+                    .map(Self::EuropeTmss)
+            }
+            Model::MegaDriveJapan | Model::Genesis | Model::MegaDriveEurope => {
+                Err("this console has no TMSS boot ROM".to_owned())
+            }
+        }
+    }
+    /// The licence-check chip, on a console that has one.
+    pub fn tmss(&self) -> Option<&Tmss> {
+        dispatch!(self,m=>m.tmss())
     }
     /// Immutable physical identity.
     pub fn board_id(&self) -> &'static str {

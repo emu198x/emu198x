@@ -34,6 +34,9 @@ use crate::runtime::MegaDriveRuntime;
 /// adds who has the 68000's bus (#2034); an older save restores with the
 /// 68000 holding it, and a whole refresh interval to go.
 const SNAPSHOT_VERSION: u16 = 11;
+/// Version 12 is version 11 followed by the licence-check chip, boot ROM and
+/// all. It is written only for a console that has one.
+const TMSS_VERSION: u16 = 12;
 /// Version 8 is version 7 followed by the adapter in the controller ports.
 const ADAPTER_VERSION: u16 = 8;
 /// Version 9 is version 7 followed by the adapter, if any, and the
@@ -97,8 +100,13 @@ pub(crate) fn encode(runtime: &MegaDriveRuntime) -> Result<Vec<u8>, MachineError
         .map_or(fresh.as_ref(), |machine| machine.adapter());
     let cartridge_ram = runtime.machine().and_then(MegaDrive::cartridge_ram);
     let cartridge_eeprom = runtime.machine().and_then(MegaDrive::cartridge_eeprom);
+    let tmss = runtime.machine().and_then(MegaDrive::tmss);
     let snapshot = MegaDriveSnapshotRefV1 {
-        version: SNAPSHOT_VERSION,
+        version: if tmss.is_some() {
+            TMSS_VERSION
+        } else {
+            SNAPSHOT_VERSION
+        },
         time: runtime.time().get(),
         model_id: runtime.model_id(),
         machine: runtime.machine(),
@@ -112,7 +120,11 @@ pub(crate) fn encode(runtime: &MegaDriveRuntime) -> Result<Vec<u8>, MachineError
         cartridge_ram: cartridge_ram.map(CartridgeRam::state),
         cartridge_eeprom: cartridge_eeprom.map(CartridgeEeprom::state),
     };
-    postcard::to_extend(&extras, bytes).map_err(encode_failed)
+    let bytes = postcard::to_extend(&extras, bytes).map_err(encode_failed)?;
+    match tmss {
+        Some(tmss) => postcard::to_extend(tmss, bytes).map_err(encode_failed),
+        None => Ok(bytes),
+    }
 }
 
 fn encode_failed(reason: postcard::Error) -> MachineError {
@@ -127,10 +139,10 @@ pub(crate) fn decode(runtime: &mut MegaDriveRuntime, bytes: &[u8]) -> Result<(),
             reason: format!("decode failed: {reason}"),
         }
     })?;
-    if !(BEFORE_PREFETCH_LATCH..=SNAPSHOT_VERSION).contains(&version) {
+    if !(BEFORE_PREFETCH_LATCH..=TMSS_VERSION).contains(&version) {
         return Err(MachineError::InvalidSnapshot {
             reason: format!(
-                "unsupported snapshot version {version}; expected {BEFORE_PREFETCH_LATCH} to {SNAPSHOT_VERSION}"
+                "unsupported snapshot version {version}; expected {BEFORE_PREFETCH_LATCH} to {TMSS_VERSION}"
             ),
         });
     }
@@ -148,6 +160,7 @@ pub(crate) fn decode(runtime: &mut MegaDriveRuntime, bytes: &[u8]) -> Result<(),
         reason: format!("decode failed: {reason}"),
     })?;
     debug_assert_eq!(snapshot.version, version);
+    let mut tmss = None;
     let extras = match version {
         ADAPTER_VERSION | ADAPTER_BEFORE_NOISE_CLOCK => {
             postcard::from_bytes(rest).map(|adapter| SavedExtras {
@@ -170,6 +183,10 @@ pub(crate) fn decode(runtime: &mut MegaDriveRuntime, bytes: &[u8]) -> Result<(),
             })
         }
         SNAPSHOT_VERSION => postcard::from_bytes(rest),
+        TMSS_VERSION => postcard::from_bytes(rest).map(|(extras, chip)| {
+            tmss = Some(chip);
+            extras
+        }),
         // The rest hold nothing but the machine.
         _ => Ok(SavedExtras::default()),
     }
@@ -187,6 +204,7 @@ pub(crate) fn decode(runtime: &mut MegaDriveRuntime, bytes: &[u8]) -> Result<(),
         .map_or(InputDevices::Controllers, Adapter::devices);
     if let Some(machine) = &mut snapshot.machine {
         machine.bus = bus;
+        machine.tmss = tmss;
         machine.adapter = adapter;
         machine.cartridge_eeprom = restored_cartridge_eeprom(runtime, machine, eeprom_state)?;
         machine.cartridge_ram = if machine.cartridge_eeprom.is_some() {
@@ -285,14 +303,14 @@ fn restored_cartridge_eeprom(
 
 #[cfg(test)]
 mod tests {
-    use super::{SNAPSHOT_VERSION, decode};
+    use super::{TMSS_VERSION, decode};
     use crate::{Model, blank};
     use emu198x_shell::{MachineCore, MachineError};
 
     #[test]
     fn decode_rejects_future_version_before_payload_decode() {
         let mut runtime = blank(Model::Genesis);
-        let future_version = SNAPSHOT_VERSION + 1;
+        let future_version = TMSS_VERSION + 1;
         let bytes = postcard::to_allocvec(&future_version).expect("future version should encode");
 
         let err = decode(&mut runtime, &bytes).expect_err("future version should reject");
