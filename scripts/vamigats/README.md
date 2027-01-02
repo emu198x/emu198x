@@ -46,6 +46,10 @@ change that "gains" them breaks them:
 - `CPU/IPL/DIV` `DIVS1`, `DIVS2`, `DIVU1` and `DIVU2` on the 68000. The real
   68000 takes the interrupt after the divide in bands where vAmiga takes it
   one instruction later.
+- `line12`, `line13`, and the `irqtim` and `timing` scripts `1l`, `11l1`,
+  `11l3`, `11l4`, `15l1`, `15l3` and `15l4`, in `Agnus/Blitter`. They draw lines
+  with a `BLTSIZE` width other than two words, which vAmiga ignores (#2791).
+  The owner approved these 16 results on 2 January 2027.
 - `_plus` scripts with a super-hires section, such as `shres`, `colorlag`,
   `spralign` and `diwclip1`. The A500+ pairs its colour registers in
   super-hires and hides sprites 4 to 7. The reference images show neither.
