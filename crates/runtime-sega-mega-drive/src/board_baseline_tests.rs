@@ -138,19 +138,31 @@ fn root() -> PathBuf {
 /// One field: elapsed and absolute clocks, frame size, pixels and samples.
 type Field = (u64, u64, u32, u32, Vec<u32>, Vec<u32>);
 
+/// The machine in a save of `r`'s, without what version 11 added after it.
+/// These boards have nothing plugged in, so that is the bus and three absent
+/// parts.
+fn without_extras(r: &MegaDriveRuntime) -> Vec<u8> {
+    let mut bytes = r.snapshot().expect("snapshot");
+    assert_eq!(bytes[0], 11, "current writer");
+    let bus = r.machine().expect("machine").bus_timing();
+    let bus = postcard::to_allocvec(bus).expect("bus");
+    bytes.truncate(bytes.len() - bus.len() - 3);
+    bytes
+}
+
 /// A save in the version-2 layout, without the 68000's prefetch latch.
-fn in_v2_layout(save: impl FnOnce() -> Vec<u8>) -> Vec<u8> {
-    let mut bytes = motorola_68000::snapshot_layout::with_layout_before_prefetch_latch(save);
-    assert_eq!(bytes[0], 7, "current writer");
+fn in_v2_layout(r: &MegaDriveRuntime) -> Vec<u8> {
+    let mut bytes =
+        motorola_68000::snapshot_layout::with_layout_before_prefetch_latch(|| without_extras(r));
     bytes[0] = 2;
     bytes
 }
 
 /// A save in the version-3 layout, without the 68000's interrupt level
 /// history: the bytes the re-captured fingerprints were taken from.
-fn in_v3_layout(save: impl FnOnce() -> Vec<u8>) -> Vec<u8> {
-    let mut bytes = motorola_68000::snapshot_layout::with_layout_before_interrupt_history(save);
-    assert_eq!(bytes[0], 7, "current writer");
+fn in_v3_layout(r: &MegaDriveRuntime) -> Vec<u8> {
+    let mut bytes =
+        motorola_68000::snapshot_layout::with_layout_before_interrupt_history(|| without_extras(r));
     bytes[0] = 3;
     bytes
 }
@@ -178,7 +190,7 @@ fn without_changed_sound_state(model: Model, save: &[u8]) -> Vec<u8> {
     let mut r = MegaDriveRuntime::blank(model);
     r.restore(save).expect("original save");
     clear_changed_sound_state(&mut r);
-    in_v2_layout(|| r.snapshot().expect("snapshot, v2 layout"))
+    in_v2_layout(&r)
 }
 
 #[test]
@@ -212,12 +224,12 @@ fn original_market_boards_keep_v2_bytes_pixels_clocks_and_stereo_samples() {
             let mut r = specimen(model, pbc);
             clear_changed_sound_state(&mut r);
             let state = r.snapshot().expect("snapshot");
-            let state_v2 = in_v2_layout(|| r.snapshot().expect("snapshot, v2 layout"));
-            let state_v3 = in_v3_layout(|| r.snapshot().expect("snapshot, v3 layout"));
+            let state_v2 = in_v2_layout(&r);
+            let state_v3 = in_v3_layout(&r);
             let out = output(&mut r);
             clear_changed_sound_state(&mut r);
-            let final_v2 = in_v2_layout(|| r.snapshot().expect("final, v2 layout"));
-            let final_v3 = in_v3_layout(|| r.snapshot().expect("final, v3 layout"));
+            let final_v2 = in_v2_layout(&r);
+            let final_v3 = in_v3_layout(&r);
             if let Some(dir) = std::env::var_os("EMU198X_MEGA_DRIVE_CAPTURE") {
                 let dir = PathBuf::from(dir);
                 std::fs::create_dir_all(&dir).expect("directory");
@@ -265,11 +277,8 @@ fn original_market_boards_keep_v2_bytes_pixels_clocks_and_stereo_samples() {
             // Restored path: the original v2 envelope migrates byte-exactly.
             let mut restored = MegaDriveRuntime::blank(model);
             restored.restore(&saved).expect("original save");
-            assert_eq!(restored.snapshot().expect("current save")[0], 7);
-            assert!(
-                in_v2_layout(|| restored.snapshot().expect("reencoded")) == saved,
-                "{name}: reencoded save"
-            );
+            assert_eq!(restored.snapshot().expect("current save")[0], 11);
+            assert!(in_v2_layout(&restored) == saved, "{name}: reencoded save");
             let out = output(&mut restored);
             let (fields, _): (Vec<Field>, Vec<u8>) =
                 postcard::from_bytes(&out).expect("restored fields");
@@ -278,8 +287,8 @@ fn original_market_boards_keep_v2_bytes_pixels_clocks_and_stereo_samples() {
                 "{name}: restored pixels, clocks and stereo samples"
             );
             clear_changed_sound_state(&mut restored);
-            let final_v2 = in_v2_layout(|| restored.snapshot().expect("final, v2 layout"));
-            let final_v3 = in_v3_layout(|| restored.snapshot().expect("final, v3 layout"));
+            let final_v2 = in_v2_layout(&restored);
+            let final_v3 = in_v3_layout(&restored);
             recaptured.check(
                 &format!("{name}.restored-final"),
                 &final_v3,
@@ -376,11 +385,11 @@ impl Recaptured {
 fn a_version_3_save_loads_without_the_interrupt_level_history() {
     for model in Model::ALL {
         let live = specimen(model, false);
-        let legacy = in_v3_layout(|| live.snapshot().expect("save"));
+        let legacy = in_v3_layout(&live);
         let mut restored = MegaDriveRuntime::blank(model);
         restored.restore(&legacy).expect("version-3 restore");
         assert!(
-            in_v3_layout(|| restored.snapshot().expect("resave")) == legacy,
+            in_v3_layout(&restored) == legacy,
             "every saved byte survives the migration"
         );
     }

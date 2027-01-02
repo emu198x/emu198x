@@ -29,6 +29,44 @@ fn run_to(runtime: &mut MegaDriveRuntime, target: u64) {
         .expect("the runtime should run without a host-sink error");
 }
 
+/// What the current version writes.
+const CURRENT: u8 = 11;
+
+/// The save `runtime` makes now in the layout of `version`, which had nothing
+/// of the bus: the machine, then whichever extras that version held.
+fn as_older(runtime: &MegaDriveRuntime, version: u8) -> Vec<u8> {
+    let machine = runtime.machine().expect("machine");
+    let adapter = machine.adapter();
+    let ram = machine.cartridge_ram().map(|ram| ram.state());
+    let eeprom = machine.cartridge_eeprom().map(|eeprom| eeprom.state());
+    let extras =
+        postcard::to_allocvec(&(machine.bus_timing(), adapter, ram, eeprom)).expect("extras");
+    let mut save = runtime.snapshot().expect("save");
+    assert_eq!(save[0], CURRENT, "older releases must refuse it");
+    assert!(save.ends_with(&extras));
+    save.truncate(save.len() - extras.len());
+    save[0] = version;
+    save.extend(match version {
+        5 | 8 => postcard::to_allocvec(adapter.expect("adapter")).expect("adapter"),
+        6 | 9 => postcard::to_allocvec(&(adapter, ram.expect("RAM"))).expect("RAM"),
+        10 => postcard::to_allocvec(&(adapter, eeprom.expect("EEPROM"))).expect("EEPROM"),
+        _ => Vec::new(),
+    });
+    save
+}
+
+/// `older` loads into `into` and leaves the machine it was made from, apart
+/// from the bus, which it says nothing of.
+fn assert_loads(into: &mut MegaDriveRuntime, older: &[u8], from: &MegaDriveRuntime) {
+    into.restore(older).expect("older save");
+    let version = older[0];
+    assert!(
+        as_older(into, version) == as_older(from, version),
+        "version {version} came back different"
+    );
+    assert_eq!(into.input_devices(), from.input_devices());
+}
+
 #[test]
 fn snapshot_round_trip_preserves_live_state() {
     let mut runtime = with_cartridge(MODEL, common::cartridge());
@@ -103,7 +141,6 @@ fn an_adapter_is_saved_only_while_it_is_plugged_in() {
         buttons.c = true;
         machine.set_buttons(3, buttons);
         let snap = runtime.snapshot().expect("with an adapter");
-        assert_eq!(snap[0], 8, "older releases must refuse it");
 
         let mut restored = blank(MODEL);
         restored.restore(&snap).expect("restore");
@@ -113,10 +150,10 @@ fn an_adapter_is_saved_only_while_it_is_plugged_in() {
             Some(buttons)
         );
         assert_eq!(restored.snapshot().expect("again"), snap);
-        let mut version_5 = snap.clone();
-        version_5[0] = 5;
-        restored.restore(&version_5).expect("version-5 restore");
-        assert_eq!(restored.snapshot().expect("again"), snap);
+        for version in [5, 8] {
+            let older = as_older(&runtime, version);
+            assert_loads(&mut restored, &older, &runtime);
+        }
 
         restored.restore(&plain).expect("restore two pads");
         assert_eq!(restored.input_devices(), InputDevices::Controllers);
@@ -211,17 +248,16 @@ fn a_snapshot_carries_cartridge_ram_with_and_without_an_adapter() {
         poke_save(&mut runtime, 0x5A);
         run_to(&mut runtime, WARMUP);
         let snap = runtime.snapshot().expect("snapshot");
-        assert_eq!(snap[0], 9, "older releases must refuse it");
 
         let mut restored = blank(MODEL);
         restored.restore(&snap).expect("restore");
         assert_eq!(save_byte(&restored), 0x5A);
         assert_eq!(restored.input_devices(), devices);
         assert_eq!(restored.snapshot().expect("again"), snap);
-        let mut version_6 = snap.clone();
-        version_6[0] = 6;
-        restored.restore(&version_6).expect("version-6 restore");
-        assert_eq!(restored.snapshot().expect("again"), snap);
+        for version in [6, 9] {
+            let older = as_older(&runtime, version);
+            assert_loads(&mut restored, &older, &runtime);
+        }
 
         poke_save(&mut restored, 0x77);
         restored.restore(&snap).expect("rewind");
@@ -239,11 +275,7 @@ fn a_snapshot_carries_cartridge_ram_with_and_without_an_adapter() {
 fn a_snapshot_without_cartridge_ram_leaves_the_battery_ram_alone() {
     let mut runtime = with_cartridge(MODEL, battery_cartridge());
     run_to(&mut runtime, WARMUP);
-    // Version 9 for two pads ends with the absent adapter's byte, the RAM's
-    // two-byte length and contents, and its two switches.
-    let mut old = runtime.snapshot().expect("snapshot");
-    old.truncate(old.len() - (1 + 2 + 0x2000 + 2));
-    old[0] = 4;
+    let old = as_older(&runtime, 4);
 
     poke_save(&mut runtime, 0x5A);
     runtime.restore(&old).expect("older snapshot");
@@ -331,13 +363,14 @@ fn a_snapshot_carries_a_serial_eeprom_with_and_without_an_adapter() {
         assert_ne!(*chip.state(), idle);
         run_to(&mut runtime, WARMUP);
         let snap = runtime.snapshot().expect("snapshot");
-        assert_eq!(snap[0], 10, "older releases must refuse it");
 
         let mut restored = blank(MODEL);
         restored.restore(&snap).expect("restore");
         assert_eq!(eeprom(&restored), [0x5A; 0x80]);
         assert_eq!(restored.input_devices(), devices);
         assert_eq!(restored.snapshot().expect("again"), snap);
+        let older = as_older(&runtime, 10);
+        assert_loads(&mut restored, &older, &runtime);
 
         fill_eeprom(&mut restored, 0x77);
         restored.restore(&snap).expect("rewind");
@@ -354,16 +387,8 @@ fn a_snapshot_carries_a_serial_eeprom_with_and_without_an_adapter() {
 #[test]
 fn a_snapshot_without_a_serial_eeprom_leaves_it_alone() {
     let mut runtime = with_cartridge(MODEL, eeprom_cartridge(X24C01_GAME));
-    let eeprom_len = {
-        let machine = runtime.machine().expect("machine");
-        let state = machine.cartridge_eeprom().expect("EEPROM").state();
-        postcard::to_allocvec(state).expect("encode").len()
-    };
-    // Version 10 for two pads ends with the absent adapter's byte and the
-    // EEPROM. Version 7 is what earlier releases wrote for this cartridge.
-    let mut old = runtime.snapshot().expect("snapshot");
-    old.truncate(old.len() - (1 + eeprom_len));
-    old[0] = 7;
+    // Version 7 is what earlier releases wrote for this cartridge.
+    let old = as_older(&runtime, 7);
 
     fill_eeprom(&mut runtime, 0x5A);
     runtime.restore(&old).expect("older snapshot");
@@ -380,10 +405,7 @@ fn a_snapshot_without_a_serial_eeprom_leaves_it_alone() {
 #[test]
 fn a_game_once_given_ram_in_error_still_loads_its_older_files() {
     let mut rom = battery_cartridge();
-    let ram = with_cartridge(MODEL, rom.clone())
-        .snapshot()
-        .expect("snapshot");
-    assert_eq!(ram[0], 9);
+    let ram = as_older(&with_cartridge(MODEL, rom.clone()), 9);
     rom[0x183..0x18B].copy_from_slice(WRONG_HEADER_GAME);
     // The same save state, of a cartridge with this serial number.
     let plain = battery_cartridge();

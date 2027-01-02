@@ -97,7 +97,7 @@ can't load a save from a newer save version.
 | Amiga | 92 | 66 to 91 |
 | ColecoVision | 7 | 5 and 6 |
 | Master System and Game Gear | 12, or 13 with paddles plugged in | 10 to 12 |
-| Mega Drive | 7, or 8 with an adapter plugged in, 9 with cartridge RAM and 10 with a cartridge EEPROM | 2 to 6 |
+| Mega Drive | 11 | 2 to 10 |
 | Memotech MTX | 9 | 5 to 8 |
 | SG-1000 | 8 | 6 and 7, and 5 for the NTSC models |
 | Sord M5 | 7 | 5 and 6 |
