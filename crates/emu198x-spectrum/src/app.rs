@@ -28,6 +28,7 @@ use thiserror::Error;
 
 use crate::mcp::tools::SpectrumSession;
 use crate::portable_snapshot::{is_portable_snapshot_path, parse_portable_snapshot_at};
+use crate::printer;
 use crate::script::runner::{ScriptInputs, resolve_boot_model, run_script};
 
 const DEFAULT_TAPE_SLOT: &str = "tape-1";
@@ -91,6 +92,20 @@ pub enum AppError {
     #[error("--ulaplus: {reason}")]
     Ulaplus {
         /// Why the machine refused it.
+        reason: String,
+    },
+
+    /// The machine hosts no ZX Printer.
+    #[error("--zx-printer: {reason}")]
+    ZxPrinter {
+        /// Why the machine refused it.
+        reason: String,
+    },
+
+    /// The printout wasn't kept.
+    #[error("{reason}")]
+    Printout {
+        /// Why, starting with the flag.
         reason: String,
     },
 
@@ -200,9 +215,33 @@ pub struct Spectrum {
     /// `--ulaplus`: fit a ULAplus, on the machines that host one (16K, 48K,
     /// +, 128K, +2).
     pub ulaplus: bool,
+    /// `--zx-printer`: fit a ZX Printer, on the same machines.
+    pub zx_printer: bool,
+    /// `--printer-output FILE.png`: fit a ZX Printer, and write what it has
+    /// printed here at the end.
+    pub printer_output: Option<PathBuf>,
 }
 
 impl Spectrum {
+    /// Whether the flags ask for a ZX Printer. Somewhere to put a printout
+    /// asks for one too.
+    fn fits_zx_printer(&self) -> bool {
+        self.zx_printer || self.printer_output.is_some()
+    }
+
+    /// Where the printouts go, if `--printer-output` says.
+    ///
+    /// # Errors
+    ///
+    /// When the file can't be one.
+    pub(crate) fn printer_output(&self) -> Result<Option<printer::Output>, LaunchError> {
+        self.printer_output
+            .as_deref()
+            .map(printer::Output::new)
+            .transpose()
+            .map_err(LaunchError::Usage)
+    }
+
     /// The variant to boot, and the snapshot to put in it. `--machine` picks
     /// the variant, then the snapshot, else 48K.
     ///
@@ -356,7 +395,13 @@ impl MachineApp for Spectrum {
                     DivMMC; needs --divmmc
     --ulaplus       fit a ULAplus, which gives programs written for it 64
                     colours of their choice, on classic PCB/RAM profiles
-                    and the 128K/+2. Works headless and with --mcp too";
+                    and the 128K/+2. Works headless and with --mcp too
+    --zx-printer    plug in a ZX Printer, for LPRINT, LLIST and COPY, on
+                    the same machines; the 128K and +2 print to it only
+                    from 48 BASIC. Works headless and with --mcp too
+    --printer-output FILE.png
+                    plug in a ZX Printer, and save what it prints to this
+                    new file at the end";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
     Cmd/Ctrl+T         start / stop tape
     Cmd/Ctrl+Shift+F   toggle fast-load (turbo)
@@ -398,6 +443,8 @@ impl MachineApp for Spectrum {
             "--divmmc" => self.divmmc = Some(args.path(flag)?),
             "--sd-card" => self.sd_card = Some(args.path(flag)?),
             "--ulaplus" => self.ulaplus = true,
+            "--zx-printer" => self.zx_printer = true,
+            "--printer-output" => self.printer_output = Some(args.path(flag)?),
             // A zip can hold either, and has always been a tape here.
             positional
                 if !positional.starts_with('-')
@@ -488,6 +535,10 @@ impl MachineApp for Spectrum {
 
         if self.ulaplus {
             attach_ulaplus(&mut runtime).map_err(|e| e.to_string())?;
+        }
+        if self.fits_zx_printer() {
+            self.printer_output()?;
+            printer::attach(&mut runtime).map_err(|e| e.to_string())?;
         }
 
         // A cartridge restarts the machine, so the snapshot goes in after it.
@@ -615,6 +666,8 @@ impl MachineApp for Spectrum {
             play_tape: self.play_tape,
             autoload_tape: self.autoload_tape,
             ulaplus: self.ulaplus,
+            zx_printer: self.fits_zx_printer(),
+            printer_output: self.printer_output()?,
             rom: self.rom.clone(),
         })?;
 
@@ -640,7 +693,12 @@ impl MachineApp for Spectrum {
                 "--snapshot is not for MCP mode; call its load_snapshot tool".to_owned(),
             ));
         }
-        crate::mcp::run(self.boot()?.0, &self.rom, self.ulaplus).map_err(LaunchError::from)
+        let fittings = crate::mcp::Fittings {
+            ulaplus: self.ulaplus,
+            zx_printer: self.fits_zx_printer(),
+            printer_output: self.printer_output()?,
+        };
+        crate::mcp::run(self.boot()?.0, &self.rom, fittings).map_err(LaunchError::from)
     }
 
     fn register_mcp_tools(
@@ -847,6 +905,19 @@ mod tests {
             SpectrumRuntimeKind::SpectrumPlus3(Box::new(SpectrumPlus3Runtime::blank()));
         let refused = attach_ulaplus(&mut runtime).expect_err("the +3 does not");
         assert!(refused.to_string().starts_with("--ulaplus: "));
+    }
+
+    #[test]
+    fn a_zx_printer_is_fitted_only_when_asked_for() {
+        assert!(!parsed(&["game.tap"]).0.fits_zx_printer());
+        assert!(parsed(&["--zx-printer", "game.tap"]).0.fits_zx_printer());
+        let (app, _, _) = parsed(&["--printer-output", "page.png"]);
+        assert!(app.fits_zx_printer());
+        assert_eq!(app.printer_output, Some(PathBuf::from("page.png")));
+        let (app, _, _) = parsed(&["--printer-output", "page.txt"]);
+        assert!(matches!(app.printer_output(), Err(LaunchError::Usage(_))));
+        let usage = usage::<Spectrum>();
+        assert!(usage.contains("--zx-printer") && usage.contains("--printer-output"));
     }
 
     #[test]

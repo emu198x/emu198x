@@ -26,6 +26,7 @@
 mod app;
 mod mcp;
 mod portable_snapshot;
+mod printer;
 mod script;
 
 #[cfg(feature = "ui")]

@@ -33,6 +33,7 @@ use crate::app::{
     AppError, DEFAULT_DISK_SLOT, attach_ulaplus, firmware_overrides, insert_rom_cartridge,
 };
 use crate::portable_snapshot::{is_portable_snapshot_path, parse_portable_snapshot_at};
+use crate::printer;
 
 const DEFAULT_TAPE_SLOT: &str = "tape-1";
 
@@ -54,6 +55,10 @@ pub struct ScriptInputs {
     pub cartridge: Option<PathBuf>,
     /// Fit a ULAplus before anything runs.
     pub ulaplus: bool,
+    /// Fit a ZX Printer before anything runs.
+    pub zx_printer: bool,
+    /// Write what it has printed here at the end.
+    pub(crate) printer_output: Option<printer::Output>,
     /// Start tape transport on `tape-1` immediately.
     pub play_tape: bool,
     /// Run the BASIC autoload sequence on `tape-1` once boot is detected.
@@ -134,6 +139,9 @@ pub fn run_script(inputs: ScriptInputs) -> Result<RunnerReport, AppError> {
     let mut runtime = boot_variant(boot_model, &rom_overrides)?;
     if inputs.ulaplus {
         attach_ulaplus(&mut runtime)?;
+    }
+    if inputs.zx_printer {
+        printer::attach(&mut runtime)?;
     }
     // A cartridge restarts the machine, so any snapshot goes in after it.
     if let Some(path) = &inputs.cartridge {
@@ -230,6 +238,14 @@ pub fn run_script(inputs: ScriptInputs) -> Result<RunnerReport, AppError> {
         if let Some(observation) = execute_step(&step, &mut session)? {
             observations.push(observation);
         }
+    }
+
+    // A run that was asked for a printout and made none has failed.
+    if let Some(mut output) = inputs.printer_output {
+        output
+            .save(session.machine())
+            .and_then(|path| path.ok_or_else(|| "--printer-output: nothing was printed".to_owned()))
+            .map_err(|reason| AppError::Printout { reason })?;
     }
 
     Ok(RunnerReport {

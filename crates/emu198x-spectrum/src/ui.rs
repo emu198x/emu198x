@@ -41,6 +41,7 @@ use emu198x_ui::{
 };
 
 use crate::app::{DEFAULT_DISK_SLOT, Spectrum, has_beta_disk};
+use crate::printer;
 
 const DEFAULT_SCALE: u32 = 2;
 
@@ -162,6 +163,20 @@ pub struct SpectrumSystem {
     kempston_mouse: bool,
     /// `--turbo-tape`: start with the tape fast-forwarding.
     turbo_tape: bool,
+    /// `--printer-output`: where the ZX Printer's printouts go.
+    printer_output: Option<printer::Output>,
+}
+
+impl SpectrumSystem {
+    /// Keeps the printout before the paper goes, and says where it is.
+    fn save_printout(&mut self, runtime: &SpectrumRuntimeKind) -> Result<(), String> {
+        if let Some(output) = &mut self.printer_output
+            && let Some(path) = output.save(runtime)?
+        {
+            println!("ZX Printer: saved {}", path.display());
+        }
+        Ok(())
+    }
 }
 
 impl UiApp for Spectrum {
@@ -177,6 +192,8 @@ impl UiApp for Spectrum {
                 .map_or(Model::SpectrumIssue3Ram48kPal, |(model, _)| model),
             kempston_mouse: self.kempston_mouse,
             turbo_tape: self.turbo_tape,
+            // `build_runtime` has already reported a path that won't do.
+            printer_output: self.printer_output().ok().flatten(),
         }
     }
 }
@@ -339,12 +356,24 @@ impl UiSystem for SpectrumSystem {
         // from its conventional location, then the family-enum runtime
         // rebuilt in place. The harness re-paces and refreshes; state/media
         // are not preserved (a hardware swap).
-        *runtime = build_variant::<SpectrumRuntimeKind>(model, &FirmwareOverrides::none())
+        let next = build_variant::<SpectrumRuntimeKind>(model, &FirmwareOverrides::none())
             .map_err(|err| MachineError::Host {
                 reason: format!("switching to {}: {err}", model.menu_label()),
             })?;
+        self.save_printout(runtime)
+            .map_err(|reason| MachineError::Host { reason })?;
+        *runtime = next;
         self.current = model;
         Ok(())
+    }
+
+    /// A state brings its own paper, or none.
+    fn state_loading(&mut self, runtime: &mut Self::Runtime) -> Result<(), String> {
+        self.save_printout(runtime)
+    }
+
+    fn on_exit(&mut self, runtime: &mut Self::Runtime) -> Result<(), String> {
+        self.save_printout(runtime)
     }
 
     fn state_open_filter(&self) -> Option<(&'static str, &'static [&'static str])> {
@@ -429,6 +458,7 @@ mod tests {
             current: Model::SpectrumIssue3Ram48kPal,
             kempston_mouse: false,
             turbo_tape: false,
+            printer_output: None,
         };
         assert_eq!(system.mouse_device(), None);
         system.kempston_mouse = true;
@@ -446,6 +476,7 @@ mod tests {
             current,
             kempston_mouse: false,
             turbo_tape: false,
+            printer_output: None,
         };
         for model in Model::ALL {
             let clone = matches!(model, Model::Pentagon128 | Model::ScorpionZS256);
@@ -485,6 +516,7 @@ mod tests {
             current: Model::SpectrumIssue3Ram48kPal,
             kempston_mouse: true,
             turbo_tape: false,
+            printer_output: None,
         };
         let runtime = SpectrumRuntimeKind::Issue3Ram48k(Box::new(
             emu198x_runtime_sinclair_zx_spectrum::SpectrumIssue3Ram48kRuntime::blank(),
@@ -499,6 +531,7 @@ mod tests {
             current: Model::SpectrumIssue3Ram48kPal,
             kempston_mouse: false,
             turbo_tape: false,
+            printer_output: None,
         };
         let runtime = Spectrum::default().build_runtime().expect("configured ROM");
         assert!(system.host_character_keys(&runtime, '€').is_none());
@@ -571,6 +604,7 @@ mod tests {
             current: Model::SpectrumIssue3Ram48kPal,
             kempston_mouse: false,
             turbo_tape: false,
+            printer_output: None,
         };
         let runtime = Spectrum::default().build_runtime().expect("configured ROM");
         let ticks = u64::from(runtime.frame_halfcycles());
@@ -619,6 +653,7 @@ mod tests {
             current: Model::SpectrumIssue3Ram48kPal,
             kempston_mouse: false,
             turbo_tape: false,
+            printer_output: None,
         };
         let keyword = system
             .host_keyword_modifier()
@@ -687,6 +722,7 @@ mod tests {
             current: Model::SpectrumIssue3Ram48kPal,
             kempston_mouse: false,
             turbo_tape: false,
+            printer_output: None,
         };
         let runtime = Spectrum::default().build_runtime().expect("configured ROM");
         let ticks = u64::from(runtime.frame_halfcycles());
@@ -743,6 +779,7 @@ mod tests {
             current: Model::SpectrumIssue3Ram48kPal,
             kempston_mouse: false,
             turbo_tape: false,
+            printer_output: None,
         };
         let app = Spectrum::default();
         let runtime = app.build_runtime().expect("configured 48K ROM");
@@ -830,5 +867,31 @@ mod tests {
         assert!(uses_if2(Model::SpectrumPlus3));
         assert!(!uses_if2(Model::SpectrumIssue3Ram48kPal));
         assert!(!uses_if2(Model::Spectrum128KPal));
+    }
+
+    /// The window has no other way to keep a printout, so it must not lose
+    /// one.
+    #[test]
+    fn a_printout_is_kept_before_its_paper_goes() {
+        use crate::printer::tests::{Folder, machine, print};
+        let folder = Folder::new("window");
+        let path = folder.0.join("page.png");
+        let app = Spectrum {
+            printer_output: Some(path.clone()),
+            ..Spectrum::default()
+        };
+        let mut system = app.ui_system();
+        let mut runtime = machine();
+        system.on_exit(&mut runtime).expect("exit");
+        assert!(!path.exists(), "a blank roll");
+
+        print(&mut runtime);
+        system.state_loading(&mut runtime).expect("load a state");
+        let first = std::fs::read(&path).expect("the printout");
+        print(&mut runtime);
+        system.on_exit(&mut runtime).expect("exit");
+        let second = std::fs::read(folder.0.join("page-2.png")).expect("the printout");
+        assert_ne!(first, second);
+        assert_eq!(std::fs::read(&path).expect("still there"), first);
     }
 }
