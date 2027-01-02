@@ -24,6 +24,7 @@ use emu198x_shell::{
 };
 
 use crate::app::{AppError, attach_ulaplus, firmware_overrides};
+use crate::printer;
 use crate::script::runner::boot_variant;
 
 /// Register the full MCP surface. Same uniform layering as the Amiga:
@@ -46,24 +47,37 @@ pub(crate) fn register_full_surface(
     tools::register_spectrum_tools(registry);
 }
 
+/// What the command line fits to the first machine.
+pub(crate) struct Fittings {
+    pub(crate) ulaplus: bool,
+    pub(crate) zx_printer: bool,
+    /// Where the printout goes when the client goes away.
+    pub(crate) printer_output: Option<printer::Output>,
+}
+
 /// Runs MCP mode. Boots the selected variant eagerly, wrapped in the
 /// family-level [`SpectrumRuntimeKind`] enum, registers every tool,
 /// and runs the stdio loop until stdin closes. Clients can switch the
 /// active variant at any time via the `set_machine` tool.
 ///
-/// `ulaplus` fits a ULAplus to that first machine. `set_machine` starts a
-/// new one, which has none.
+/// The fittings go to that first machine. `set_machine` starts a new one,
+/// which has none. A printout goes with the old machine unless the client
+/// exports it first.
 ///
 /// # Errors
 ///
 /// Returns an error if the selected ROM bundle cannot be loaded, the
-/// variant hosts no ULAplus and one was asked for, or the stdio loop hits an I/O failure.
-pub fn run(model: Model, rom_specs: &[String], ulaplus: bool) -> Result<(), AppError> {
+/// variant doesn't host something that was asked for, the stdio loop hits an
+/// I/O failure, or the printout can't be written.
+pub(crate) fn run(model: Model, rom_specs: &[String], fittings: Fittings) -> Result<(), AppError> {
     let rom_overrides =
         firmware_overrides(rom_specs, model).map_err(|path| AppError::MissingRom { path })?;
     let mut kind = boot_variant(model, &rom_overrides)?;
-    if ulaplus {
+    if fittings.ulaplus {
         attach_ulaplus(&mut kind)?;
+    }
+    if fittings.zx_printer {
+        printer::attach(&mut kind)?;
     }
     let frame_halfcycles = u64::from(kind.frame_halfcycles());
     let mut session = HeadlessSession::new_with_query_provider(
@@ -78,7 +92,14 @@ pub fn run(model: Model, rom_specs: &[String], ulaplus: bool) -> Result<(), AppE
     ));
     register_full_surface(server.registry_mut(), &session);
 
-    serve_stdio(&mut server, &mut session).map_err(AppError::from)?;
+    // Keep the printout even if the connection failed.
+    let served = serve_stdio(&mut server, &mut session).map_err(AppError::from);
+    if let Some(mut output) = fittings.printer_output {
+        output
+            .save(session.machine())
+            .map_err(|reason| AppError::Printout { reason })?;
+    }
+    served?;
     Ok(())
 }
 

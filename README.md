@@ -70,6 +70,7 @@ Do not treat this README as the detailed status matrix. For boot depth, required
 Examples:
 
 - Spectrum `--autoload-tape` drives the real ROM editor and tape transport; it is not an instant-load trap.
+- Spectrum `--printer-output page.png` plugs in a ZX Printer and saves what LPRINT, LLIST and COPY print when you close the window; it never replaces a file.
 - Spectrum `--snapshot game.z80` starts from a saved machine state, `.sna`, `.z80` or `.szx`; it skips the boot and any tape.
 - C64 `--disk game.d64 --autoload-disk` mounts media into the drive path and types the real load command.
 - Dragon `--tape game.cas --autoload` runs through the ROM cassette path.
@@ -84,7 +85,7 @@ can't load a save from a newer save version.
 
 | Machine | Save version | Also loads |
 |---|---|---|
-| Spectrum 16K, 48K, 128K and +2 | 27, or 30 with a ULAplus fitted | 26, from after v0.72.0, and 27 |
+| Spectrum 16K, 48K, 128K and +2 | 27, or 30 with a ULAplus fitted and 31 with a ZX Printer | 26, from after v0.72.0, and 27 and 30 |
 | Spectrum +3 | 29 | 20 and 22 to 25 |
 | Pentagon 128 and Scorpion ZS 256 | 28 | 19 and 21 |
 | Atari 5200 | 21 | 20 |
