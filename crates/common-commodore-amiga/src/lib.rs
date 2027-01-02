@@ -31,6 +31,7 @@ pub mod denise_window;
 pub mod driver;
 pub mod extra_joysticks;
 pub mod memory;
+pub mod parallel_port;
 pub mod paula_ipl;
 pub mod pcmcia;
 pub mod ram_card;
@@ -54,6 +55,7 @@ pub use driver::{
 
 pub use blitter_interrupt::{BLITTER_INTERRUPT_DELAY_CCKS, BlitterInterruptStage};
 pub use extra_joysticks::{ExtraJoysticks, ParallelJoysticks};
+pub use parallel_port::{ParallelPort, PrinterHandshake};
 pub use paula_ipl::{PAULA_IPL_DELAY_TICKS, PaulaIplStage};
 pub use pcmcia::{PcmciaSlot, PcmciaSlotSave, PcmciaSlotState, SlotCard};
 pub use ram_card::{InvalidRamCardSize, RamCard};
