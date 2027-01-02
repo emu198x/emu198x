@@ -29,7 +29,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use common_commodore_amiga::PcmciaSlotState;
+use common_commodore_amiga::{PcmciaSlotSave, RamCard};
 use emu198x_commodore_gayle::{GayleIdeState, IdeGeometry};
 
 use crate::live_access::AmigaLiveAccess;
@@ -254,14 +254,14 @@ pub trait AmigaMachine {
         None
     }
 
-    /// PCMCIA slot state outside the saved-state layout. `None` while the slot
-    /// is empty and not held in reset, and on a board without one.
-    fn pcmcia_slot_state(&self) -> Option<PcmciaSlotState> {
+    /// The PCMCIA slot, outside the saved-state layout. `None` while the slot is
+    /// empty and not held in reset, and on a board without one.
+    fn save_pcmcia_slot(&self) -> Option<PcmciaSlotSave> {
         None
     }
 
     /// Restore the PCMCIA slot on a fresh board candidate.
-    fn restore_pcmcia_slot_state(&mut self, _state: PcmciaSlotState) -> Result<(), String> {
+    fn restore_pcmcia_slot(&mut self, _save: PcmciaSlotSave) -> Result<(), String> {
         Err("the board has no PCMCIA slot".into())
     }
 
@@ -2152,12 +2152,12 @@ impl<C: EcsConfiguration> AmigaMachine for EcsCore<C> {
         crate::runtime::build_amiga_ecs(config, firmware)
     }
 
-    fn pcmcia_slot_state(&self) -> Option<PcmciaSlotState> {
-        EcsCore::<C>::pcmcia_slot_state(self)
+    fn save_pcmcia_slot(&self) -> Option<PcmciaSlotSave> {
+        EcsCore::<C>::save_pcmcia_slot(self)
     }
 
-    fn restore_pcmcia_slot_state(&mut self, state: PcmciaSlotState) -> Result<(), String> {
-        EcsCore::<C>::restore_pcmcia_slot_state(self, state)
+    fn restore_pcmcia_slot(&mut self, save: PcmciaSlotSave) -> Result<(), String> {
+        EcsCore::<C>::restore_pcmcia_slot(self, save)
     }
 
     fn keep_pcmcia_card_from(&mut self, previous: &mut Self) {
@@ -2616,12 +2616,12 @@ impl<C: A1200Configuration> AmigaMachine for A1200Core<C> {
         A1200Core::<C>::export_writable_ide(self)
     }
 
-    fn pcmcia_slot_state(&self) -> Option<PcmciaSlotState> {
-        A1200Core::<C>::pcmcia_slot_state(self)
+    fn save_pcmcia_slot(&self) -> Option<PcmciaSlotSave> {
+        A1200Core::<C>::save_pcmcia_slot(self)
     }
 
-    fn restore_pcmcia_slot_state(&mut self, state: PcmciaSlotState) -> Result<(), String> {
-        A1200Core::<C>::restore_pcmcia_slot_state(self, state);
+    fn restore_pcmcia_slot(&mut self, save: PcmciaSlotSave) -> Result<(), String> {
+        A1200Core::<C>::restore_pcmcia_slot(self, save);
         Ok(())
     }
 
@@ -2938,6 +2938,7 @@ pub enum AmigaRuntimeKind {
 }
 
 pub(crate) const HDF_SLOT: &str = "ide-0";
+const PCMCIA_SLOT: &str = "pcmcia-0";
 
 // Build198x's 2 MiB qualification geometry. Kickstart reads RDB and FFS
 // through the same ATA ports as any guest data.
@@ -2985,6 +2986,40 @@ impl AmigaRuntimeKind {
             slot: HDF_SLOT.into(),
             reason: "expected a 2 MiB raw HDF (128 cylinders, 1 head, 32 sectors)".into(),
         })
+    }
+
+    /// Put a battery-backed RAM card holding `image` in the PCMCIA slot of an
+    /// A600 or A1200. The guest can write to it if `writable`, in memory only;
+    /// a save holds the card and what was written.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`emu198x_shell::MachineError::InvalidMedia`] for a size no card
+    /// has, and for a model without the slot.
+    pub fn insert_memory_card(
+        &mut self,
+        image: Vec<u8>,
+        writable: bool,
+    ) -> Result<(), emu198x_shell::MachineError> {
+        let invalid = |reason: String| emu198x_shell::MachineError::InvalidMedia {
+            slot: PCMCIA_SLOT.into(),
+            reason,
+        };
+        let card = RamCard::new(image, writable).map_err(|err| invalid(err.to_string()))?;
+        match self {
+            Self::A600Pal(runtime) => runtime.machine_mut().insert_ram_card(card).map(drop),
+            Self::A600Ntsc(runtime) => runtime.machine_mut().insert_ram_card(card).map(drop),
+            Self::AgaPal(runtime) => {
+                runtime.machine_mut().insert_ram_card(card);
+                Ok(())
+            }
+            Self::AgaNtsc(runtime) => {
+                runtime.machine_mut().insert_ram_card(card);
+                Ok(())
+            }
+            _ => Err(card),
+        }
+        .map_err(|_| invalid("only an A600 or A1200 has a PCMCIA slot".into()))
     }
 
     /// This runtime's save in the version-68 layout; see

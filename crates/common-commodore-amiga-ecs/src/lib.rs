@@ -17,7 +17,7 @@ pub use common_commodore_amiga::{
     AMIGA_CPU_BOUNDARY_QUEUE_CAPACITY, AmigaInputDiagnosticSnapshot, AmigaMemoryWriteRecord,
     AmigaMemoryWriteSource, AmigaSchedulerDiagnosticSnapshot, AmigaTrackStreamDiagnosticSnapshot,
     BlitterInterruptStage, ExtraJoysticks, ParallelJoysticks, PaulaIplStage, PcmciaSlot,
-    PcmciaSlotState, SlotCard,
+    PcmciaSlotSave, PcmciaSlotState, RamCard, SlotCard,
 };
 use common_commodore_amiga::{ActiveCpu, CpuClock, CpuDomainPhase, cia, copper, memory, rtc};
 
@@ -32,8 +32,8 @@ pub use denise::{Denise, DeniseEcs, FB_HEIGHT, FB_WIDTH};
 pub use emu198x_commodore_amiga_autoconfig::{AutoconfigBoard, AutoconfigState};
 pub use emu198x_commodore_denise_ecs::DeniseEcsBlankingStages;
 pub use emu198x_commodore_gary::{ChipSelect, Gary};
+use emu198x_commodore_gayle::{AGA_GAYLE_ID_PORT, GayleRegisterState, PCMCIA_ATTR_START};
 pub use emu198x_commodore_gayle::{Gayle, GayleDiagnosticSnapshot};
-use emu198x_commodore_gayle::{GayleRegisterState, PCMCIA_ATTR_START};
 use emu198x_commodore_paula_8364::bits::{
     POTGOR_BTN_PORT0_MIDDLE, POTGOR_BTN_PORT0_RIGHT, POTGOR_BTN_PORT1_MIDDLE,
     POTGOR_BTN_PORT1_RIGHT, POTGOR_DAT_ALL,
@@ -780,7 +780,7 @@ impl<C: Configuration> EcsCore<C> {
             agnus: AgnusEcs::from_ocs(Agnus::new_with_region(region)),
             copper: Copper::new(),
             denise: Denise::new(),
-            gayle: has_gayle.then_some(Gayle::new()),
+            gayle: has_gayle.then_some(Gayle::new().for_a600()),
             pcmcia: PcmciaSlot::default(),
             tick_count: 0,
             cck_phase: 0,
@@ -911,6 +911,25 @@ impl<C: Configuration> EcsCore<C> {
         }
     }
 
+    /// Put a RAM card in an A600's PCMCIA slot, where a save will hold it.
+    ///
+    /// # Errors
+    ///
+    /// Gives the card back when the board has no slot.
+    pub fn insert_ram_card(&mut self, card: RamCard) -> Result<Option<SlotCard>, RamCard> {
+        if C::HAS_GAYLE {
+            Ok(self.pcmcia.insert_ram(card))
+        } else {
+            Err(card)
+        }
+    }
+
+    /// The RAM card in the PCMCIA slot.
+    #[must_use]
+    pub fn ram_card(&self) -> Option<&RamCard> {
+        self.pcmcia.ram_card()
+    }
+
     /// Take the card out of the PCMCIA slot.
     pub fn remove_pcmcia_card(&mut self) -> Option<SlotCard> {
         self.pcmcia.remove()
@@ -928,10 +947,11 @@ impl<C: Configuration> EcsCore<C> {
         self.pcmcia.keep_card_from(&mut previous.pcmcia);
     }
 
-    /// Slot state that the board snapshot's Gayle registers don't hold.
+    /// The slot as a save holds it, beyond the board snapshot's Gayle
+    /// registers. `None` when those are enough.
     #[must_use]
-    pub fn pcmcia_slot_state(&self) -> Option<PcmciaSlotState> {
-        self.pcmcia.state(self.gayle.as_ref()?)
+    pub fn save_pcmcia_slot(&self) -> Option<PcmciaSlotSave> {
+        self.pcmcia.save(self.gayle.as_ref()?)
     }
 
     /// Restore the slot state after restoring the board registers.
@@ -939,9 +959,9 @@ impl<C: Configuration> EcsCore<C> {
     /// # Errors
     ///
     /// Returns the reason when the board has no slot.
-    pub fn restore_pcmcia_slot_state(&mut self, state: PcmciaSlotState) -> Result<(), String> {
+    pub fn restore_pcmcia_slot(&mut self, save: PcmciaSlotSave) -> Result<(), String> {
         let gayle = self.gayle.as_mut().ok_or("the board has no PCMCIA slot")?;
-        self.pcmcia.restore_state(gayle, Some(state));
+        self.pcmcia.restore(gayle, Some(save));
         Ok(())
     }
 
@@ -1640,7 +1660,7 @@ impl<C: Configuration> EcsCore<C> {
             self.dispatch_custom_write(offset, val);
             return;
         }
-        if (0x00DA_0000..0x00DC_0000).contains(&addr24)
+        if self.selects_gayle(addr24)
             && let Some(gayle) = self.gayle.as_mut()
         {
             gayle.write_word(addr24, val);
@@ -1955,10 +1975,10 @@ impl<C: Configuration> EcsCore<C> {
             // halves, as on the CPU bus path.
             let word = u16::from(val) << 8 | u16::from(val);
             self.dispatch_custom_write(offset, word);
-        } else if (0x00DA_0000..0x00DC_0000).contains(&(addr & 0xFF_FFFF))
+        } else if self.selects_gayle(addr & 0xFF_FFFF)
             && let Some(gayle) = self.gayle.as_mut()
         {
-            gayle.write(addr, val);
+            gayle.write(addr & 0xFF_FFFF, val);
         } else if self.gary.decode(addr) == ChipSelect::Rtc {
             self.rtc.write_byte(addr, val);
         } else {
@@ -2149,7 +2169,7 @@ impl<C: Configuration> EcsCore<C> {
         if let Some(reg) = cia::decode_cia_b(addr24) {
             return u16::from(self.cia_b.peek(reg));
         }
-        if (0x00DA_0000..0x00DC_0000).contains(&addr24)
+        if self.selects_gayle(addr24)
             && let Some(gayle) = self.gayle.as_ref()
         {
             return gayle.read_word(addr24);
@@ -2303,6 +2323,14 @@ impl<C: Configuration> EcsCore<C> {
         Some(BusResponse::WriteAck)
     }
 
+    /// Gayle's registers, and its identification port at `$DE1000`. Every real
+    /// Gayle identifies itself. Here one does only with a card in the slot, so
+    /// that a machine without one still boots as it always has.
+    fn selects_gayle(&self, addr: u32) -> bool {
+        (0x00DA_0000..0x00DC_0000).contains(&addr)
+            || (addr == AGA_GAYLE_ID_PORT && self.pcmcia.has_card())
+    }
+
     /// A600 Gayle gate-array window at `$DA0000-$DBFFFF`.
     ///
     /// IDE task-file registers at `$DA0000-$DA3FFF` currently expose the
@@ -2310,15 +2338,15 @@ impl<C: Configuration> EcsCore<C> {
     /// control registers occupy `$DA8000-$DABFFF`. A500+ configurations
     /// return `None` without claiming the address.
     fn dispatch_gayle(&mut self, tx: &BusTransaction) -> Option<BusResponse> {
-        let gayle = self.gayle.as_mut()?;
-        if !(0x00DA_0000..0x00DC_0000).contains(&tx.addr) {
+        if !self.selects_gayle(tx.addr) {
             return None;
         }
+        let gayle = self.gayle.as_mut()?;
         Some(if tx.is_read {
             if tx.is_word {
-                BusResponse::Word(gayle.read_word(tx.addr))
+                BusResponse::Word(gayle.read_bus_word(tx.addr))
             } else {
-                BusResponse::Byte(gayle.read(tx.addr))
+                BusResponse::Byte(gayle.read_bus(tx.addr))
             }
         } else {
             if tx.is_word {
@@ -2638,9 +2666,11 @@ impl<C: Configuration> EcsCore<C> {
         self.agnus = snap.agnus;
         self.copper = snap.copper;
         self.denise = snap.denise;
-        self.gayle = snap.gayle.map(Gayle::from_register_state);
+        self.gayle = snap
+            .gayle
+            .map(|registers| Gayle::from_register_state(registers).for_a600());
         if let Some(gayle) = self.gayle.as_mut() {
-            self.pcmcia.restore_state(gayle, None);
+            self.pcmcia.restore(gayle, None);
         }
         self.tick_count = snap.tick_count;
         self.cck_phase = snap.cck_phase;

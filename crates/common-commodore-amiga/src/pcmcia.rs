@@ -28,7 +28,7 @@ use emu198x_commodore_gayle::{
 };
 use emu198x_commodore_paula_8364::{IntSource, Paula8364};
 
-use crate::{BusResponse, BusTransaction};
+use crate::{BusResponse, BusTransaction, RamCard};
 
 /// Gayle's Interrupt Request register.
 const INTERRUPT_REQUEST: u32 = 0x00DA_9000;
@@ -36,23 +36,65 @@ const INTERRUPT_REQUEST: u32 = 0x00DA_9000;
 /// A card that fits the slot.
 pub type SlotCard = Box<dyn PcmciaCard + Send>;
 
+/// The card in the slot.
+enum Inserted {
+    /// A RAM card, which a save can hold.
+    Ram(RamCard),
+    /// Any other card, which stays outside the save.
+    Other(SlotCard),
+}
+
+impl Inserted {
+    fn card(&self) -> &dyn PcmciaCard {
+        match self {
+            Self::Ram(card) => card,
+            Self::Other(card) => &**card,
+        }
+    }
+
+    fn card_mut(&mut self) -> &mut dyn PcmciaCard {
+        match self {
+            Self::Ram(card) => card,
+            Self::Other(card) => &mut **card,
+        }
+    }
+
+    fn into_card(self) -> SlotCard {
+        match self {
+            Self::Ram(card) => Box::new(card),
+            Self::Other(card) => card,
+        }
+    }
+}
+
 /// The slot, and the card in it.
 #[derive(Default)]
 pub struct PcmciaSlot {
-    card: Option<SlotCard>,
+    card: Option<Inserted>,
     /// The card's lines when Gayle last saw them.
     seen: Option<PcmciaCardStatus>,
 }
 
 /// What Gayle holds about the slot beyond its four registers, for a save.
 ///
-/// The card itself is media, like a floppy disk. It isn't part of this.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PcmciaSlotState {
     /// Whether the card was held in reset.
     reset: bool,
     /// The card's lines when Gayle last saw them.
     seen: Option<PcmciaCardStatus>,
+}
+
+/// Everything a save needs about a slot with a card in it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct PcmciaSlotSave {
+    /// The slot's lines.
+    pub state: PcmciaSlotState,
+    /// How far software has read Gayle's identification.
+    pub id_register: u8,
+    /// The RAM card and its contents. `None` for any other card, which stays
+    /// in the slot when a save is loaded.
+    pub ram_card: Option<RamCard>,
 }
 
 /// A card that is only its status lines, to show Gayle saved ones.
@@ -78,12 +120,31 @@ impl PcmciaSlot {
     /// Put `card` in the slot, returning any card it replaces. Gayle sees the
     /// change at the next [`Self::service`].
     pub fn insert(&mut self, card: SlotCard) -> Option<SlotCard> {
-        self.card.replace(card)
+        self.card
+            .replace(Inserted::Other(card))
+            .map(Inserted::into_card)
+    }
+
+    /// Put a RAM card in the slot, returning any card it replaces. A save
+    /// then holds the card and its contents.
+    pub fn insert_ram(&mut self, card: RamCard) -> Option<SlotCard> {
+        self.card
+            .replace(Inserted::Ram(card))
+            .map(Inserted::into_card)
+    }
+
+    /// The RAM card in the slot, if that is what is there.
+    #[must_use]
+    pub fn ram_card(&self) -> Option<&RamCard> {
+        match &self.card {
+            Some(Inserted::Ram(card)) => Some(card),
+            _ => None,
+        }
     }
 
     /// Take the card out. Gayle sees the change at the next [`Self::service`].
     pub fn remove(&mut self) -> Option<SlotCard> {
-        self.card.take()
+        self.card.take().map(Inserted::into_card)
     }
 
     /// Run once per system tick: show Gayle the card's lines, then drive its
@@ -109,10 +170,10 @@ impl PcmciaSlot {
     }
 
     fn show_lines(&mut self, gayle: &mut Gayle) {
-        let lines = self.card.as_ref().map(|card| card.status());
+        let lines = self.card.as_ref().map(|card| card.card().status());
         if lines != self.seen {
             self.seen = lines;
-            gayle.sync_pcmcia_card(self.card.as_deref().map(|card| card as &dyn PcmciaCard));
+            gayle.sync_pcmcia_card(self.card.as_ref().map(Inserted::card));
         }
     }
 
@@ -126,15 +187,12 @@ impl PcmciaSlot {
             && self
                 .card
                 .as_ref()
-                .is_some_and(|card| card.status().card_detected)
+                .is_some_and(|card| card.card().status().card_detected)
     }
 
     /// Run a CPU cycle that [`Self::answers`] claimed.
     pub fn access(&mut self, gayle: &mut Gayle, tx: &BusTransaction) -> BusResponse {
-        let card = self
-            .card
-            .as_deref_mut()
-            .map(|card| card as &mut dyn PcmciaCard);
+        let card = self.card.as_mut().map(Inserted::card_mut);
         match (tx.is_read, tx.is_word) {
             (true, true) => BusResponse::Word(gayle.read_pcmcia_word(card, tx.addr)),
             (true, false) => BusResponse::Byte(gayle.read_pcmcia(card, tx.addr)),
@@ -156,7 +214,7 @@ impl PcmciaSlot {
             (Some(card), Some(PcmciaWindow::Space { space, offset }))
                 if !gayle.pcmcia_reset_asserted() =>
             {
-                card.read_word(space, offset)
+                card.card().read_word(space, offset)
             }
             _ => u16::from(PCMCIA_OPEN_BUS) * 0x0101,
         }
@@ -171,7 +229,7 @@ impl PcmciaSlot {
         if gayle.pcmcia_reset_asserted()
             && let Some(card) = &mut self.card
         {
-            card.set_reset(false);
+            card.card_mut().set_reset(false);
         }
         gayle.reset();
         self.seen = None;
@@ -182,33 +240,45 @@ impl PcmciaSlot {
     /// Move the card from a board that has been switched off and on again.
     pub fn power_cycle_from(&mut self, previous: &mut Self, gayle: &mut Gayle) {
         if let Some(mut card) = previous.card.take() {
-            card.set_reset(true);
-            card.set_reset(false);
+            card.card_mut().set_reset(true);
+            card.card_mut().set_reset(false);
             self.card = Some(card);
             self.reset_gayle(gayle);
         }
     }
 
-    /// Move the card from the board that a loaded save replaces. If its lines
-    /// aren't the saved ones, Gayle sees them change.
+    /// Move the card from the board that a loaded save replaces, unless the
+    /// save held a card itself. If its lines aren't the saved ones, Gayle sees
+    /// them change.
     pub fn keep_card_from(&mut self, previous: &mut Self) {
-        self.card = previous.card.take();
+        if self.card.is_none() {
+            self.card = previous.card.take();
+        }
     }
 
     /// The state to save beside Gayle's registers, or `None` when those are
     /// enough.
     #[must_use]
-    pub fn state(&self, gayle: &Gayle) -> Option<PcmciaSlotState> {
+    pub fn save(&self, gayle: &Gayle) -> Option<PcmciaSlotSave> {
         let state = PcmciaSlotState {
             reset: gayle.pcmcia_reset_asserted(),
             seen: self.seen,
         };
-        (state.reset || state.seen.is_some()).then_some(state)
+        (state.reset || self.card.is_some() || self.seen.is_some()).then(|| PcmciaSlotSave {
+            state,
+            id_register: gayle.id_register(),
+            ram_card: self.ram_card().cloned(),
+        })
     }
 
     /// Restore the state onto a Gayle that has just had its registers
     /// restored. `None` is a slot that was empty and not in reset.
-    pub fn restore_state(&mut self, gayle: &mut Gayle, state: Option<PcmciaSlotState>) {
+    pub fn restore(&mut self, gayle: &mut Gayle, save: Option<PcmciaSlotSave>) {
+        let state = save.as_ref().map(|save| save.state);
+        if let Some(save) = save {
+            gayle.restore_id_register(save.id_register);
+            self.card = save.ram_card.map(Inserted::Ram);
+        }
         self.seen = state.and_then(|state| state.seen);
         if let Some(lines) = self.seen {
             // The change bits are already in the registers.
