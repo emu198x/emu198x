@@ -919,9 +919,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-atari-pokey"
-version = "0.1.2"
+version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2fdce2b9582656b653be7b8d61736ad4403a335eaa4f53d6679756eaefb92fdf"
+checksum = "b3860577bb9c97c51212eef02d0c399c49b995cf4ced7450b5c24ba9f6473f3e"
 dependencies = [
  "serde",
  "serde-big-array",
@@ -1249,9 +1249,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-atari-5200"
-version = "0.53.6"
+version = "0.53.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "38e48e63a6ce1123085219f80de2b52b89e44f64a34e115c94388fee67d4f37e"
+checksum = "56a1538809de90a1d0bb5c1051c0d8534bb1aa89ac7dc41f30b917c20fb4db20"
 dependencies = [
  "emu198x-atari-antic",
  "emu198x-atari-gtia",
@@ -1263,9 +1263,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-atari-7800"
-version = "0.47.3"
+version = "0.47.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8ab632ebdbcdfd5e16078f1d6765138685ea3a16efbcdf4eea1626f28d3e4676"
+checksum = "2049a4d65eb10e16ae4691163de35e3fb9966a3e87597296c26ab95c48e2ccd8"
 dependencies = [
  "emu198x-atari-maria",
  "emu198x-atari-pokey",
@@ -1278,9 +1278,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-atari-800xl"
-version = "0.53.6"
+version = "0.53.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "65f2b5ccb79be96bd96e8b7406fb9b3175a79ccf0e0911639506b3541cfa182b"
+checksum = "030977503256973455089a39eec2ab9225abccaccc8b03bfbfacbe98ce23d475"
 dependencies = [
  "emu198x-atari-antic",
  "emu198x-atari-gtia",
@@ -1932,18 +1932,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-atari-130xe-ntsc"
-version = "0.53.6"
+version = "0.53.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "79333c5931cf6207b776c05e1b5e2cc5ffaed03fd33e271fa094de2a97f722aa"
+checksum = "6d3323d91f816fcd98b3c74a6c76e4099af7ba552af51cd50bb56eecaeadf5c1"
 dependencies = [
  "emu198x-common-atari-800xl",
 ]
 
 [[package]]
 name = "emu198x-machine-atari-130xe-pal"
-version = "0.53.6"
+version = "0.53.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c267c20ba5a1e10e828a25d31bc0e4d650949186bc6d569d3fa7664ce454f32c"
+checksum = "b12ff91aa22e3cf863d7192d96b3f56bc0931092a7f4a9b6d6da0af54637ddc7"
 dependencies = [
  "emu198x-common-atari-800xl",
 ]
@@ -1968,63 +1968,63 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-atari-5200-ca018087"
-version = "0.53.6"
+version = "0.53.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "23dcc96a8d8bd396a82a9bea85d25df7454c8526b3ecb5cad859d72e7c867cfc"
+checksum = "69fc964af1a5014abb25991d96f36f06023745623aae873daa47bf3644d7ea22"
 dependencies = [
  "emu198x-common-atari-5200",
 ]
 
 [[package]]
 name = "emu198x-machine-atari-5200-ca020108"
-version = "0.53.6"
+version = "0.53.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dc8f307673529b16c09fc4bed1957cd0e9a6fb125f357ed995cff0ccd89566a2"
+checksum = "cb0fe7efbd0e689eb46031813273fd897fea77ca2c9a8949865d757ae9429d0d"
 dependencies = [
  "emu198x-common-atari-5200",
 ]
 
 [[package]]
 name = "emu198x-machine-atari-5200-ca021374"
-version = "0.53.6"
+version = "0.53.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e69f86e1d0b527b41cc61a130c2f60ce02e3f774e3cadc5f1edaf8e7ff0b74ba"
+checksum = "b86b46d74ae4f8c14064264633c514013cc32e949e75022ce0c5cfbd0258d502"
 dependencies = [
  "emu198x-common-atari-5200",
 ]
 
 [[package]]
 name = "emu198x-machine-atari-7800"
-version = "0.47.3"
+version = "0.47.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "118cffc6b26533b9f36f850e0142b07de546cfeacd3d3436400604e0f117f3a2"
+checksum = "90b1feba1a94c30493a5e7ee62eb9d54ac20927bdfe145649c525a0fdbfa26db"
 dependencies = [
  "emu198x-common-atari-7800",
 ]
 
 [[package]]
 name = "emu198x-machine-atari-7800-pal"
-version = "0.47.3"
+version = "0.47.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "34dcd9557b20ffdbf369439796b6ca1ba04afff4f7c32058ac0e8438d8e25908"
+checksum = "b31e384d6939ed599bfd55dc6be6f5d277118bf328c4f2997dabd0844d4ea836"
 dependencies = [
  "emu198x-common-atari-7800",
 ]
 
 [[package]]
 name = "emu198x-machine-atari-800xl"
-version = "0.53.6"
+version = "0.53.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "571ad9beb2f2800ab32996107b47510217c556d0e797b2678c6e13f1704eadab"
+checksum = "7bfad376fee85d205546ac982a9d95d3979d9668ff1a739a0e4e3f2ddce8a9df"
 dependencies = [
  "emu198x-common-atari-800xl",
 ]
 
 [[package]]
 name = "emu198x-machine-atari-800xl-pal"
-version = "0.53.6"
+version = "0.53.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "df237744f13daa80a6cd292b729d710915809b21b83c656f8fc5dae89aa225f7"
+checksum = "82179267bdc784e28d38e9cdafebf0d064bfba5ffdf84ccb832600035b8e5534"
 dependencies = [
  "emu198x-common-atari-800xl",
 ]
@@ -3428,9 +3428,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-atari-2600"
-version = "0.54.2"
+version = "0.54.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2bc6fb7d49f20f3710c6e52e888e7eb65c294f8120b15f2789daf7c5dacea34a"
+checksum = "cc423405eb6a125ddde86b4f1efe7a9c38e0008b160e3fbc2c227c5dc3bdf0f8"
 dependencies = [
  "emu198x-atari-tia",
  "emu198x-common-atari-2600",
@@ -3444,9 +3444,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-atari-5200"
-version = "0.54.4"
+version = "0.54.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d1ff57357fc493cf00d0b16f0206376470e77ed74721deeefe9f56313752d850"
+checksum = "16c6d24d2d33268ec9f4c88c35c2b5c72f40c9c4cb8cf872a80d4bce5e6e37e5"
 dependencies = [
  "emu198x-atari-gtia",
  "emu198x-common-atari-5200",
@@ -3461,9 +3461,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-atari-7800"
-version = "0.48.4"
+version = "0.48.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3ee717974991fb018a75cef45d76bcbdb0a38123594fdc6798e42bb9da255b9c"
+checksum = "f50b66e30fd000203ead7a46362ac291f922dc8ab09299f63a208d3db12568b1"
 dependencies = [
  "emu198x-atari-maria",
  "emu198x-common-atari-7800",
@@ -3477,9 +3477,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-atari-800xl"
-version = "0.54.3"
+version = "0.54.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f3beacd4eb530931b4aa053679476ca60c4be3673e8a40fa0ddb0ec62045cac6"
+checksum = "55fdeae11614b61119d31aeea7fd28520edffbdca892604feea20970a06031f9"
 dependencies = [
  "emu198x-atari-gtia",
  "emu198x-common-atari-800xl",
