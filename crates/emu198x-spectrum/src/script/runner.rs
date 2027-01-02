@@ -29,7 +29,9 @@ use emu198x_shell::{
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use crate::app::{AppError, DEFAULT_DISK_SLOT, firmware_overrides, insert_rom_cartridge};
+use crate::app::{
+    AppError, DEFAULT_DISK_SLOT, attach_ulaplus, firmware_overrides, insert_rom_cartridge,
+};
 use crate::portable_snapshot::{is_portable_snapshot_path, parse_portable_snapshot_at};
 
 const DEFAULT_TAPE_SLOT: &str = "tape-1";
@@ -50,6 +52,8 @@ pub struct ScriptInputs {
     pub disk: Option<PathBuf>,
     /// ROM cartridge to put in the Interface 2 before anything runs.
     pub cartridge: Option<PathBuf>,
+    /// Fit a ULAplus before anything runs.
+    pub ulaplus: bool,
     /// Start tape transport on `tape-1` immediately.
     pub play_tape: bool,
     /// Run the BASIC autoload sequence on `tape-1` once boot is detected.
@@ -128,6 +132,9 @@ pub fn run_script(inputs: ScriptInputs) -> Result<RunnerReport, AppError> {
         .map_err(|path| AppError::MissingRom { path })?;
 
     let mut runtime = boot_variant(boot_model, &rom_overrides)?;
+    if inputs.ulaplus {
+        attach_ulaplus(&mut runtime)?;
+    }
     // A cartridge restarts the machine, so any snapshot goes in after it.
     if let Some(path) = &inputs.cartridge {
         insert_rom_cartridge(&mut runtime, path)?;
