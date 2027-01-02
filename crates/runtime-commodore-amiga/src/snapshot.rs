@@ -898,6 +898,7 @@ mod tests {
 
     #[test]
     fn extra_joysticks_survive_a_save_and_the_adapter_survives_a_reset() {
+        use common_commodore_amiga::rtc::Msm6242Rtc;
         use emu198x_shell::{InputEvent, MachineCore, ResetKind};
 
         fn press(runtime: &mut AmigaA500PlusPalRuntime, port: u8, name: &'static str, on: bool) {
@@ -908,11 +909,18 @@ mod tests {
             };
             crate::input::apply_input_event(runtime.machine_mut(), &event);
         }
-        let mut source = AmigaA500PlusPalRuntime::blank();
+        /// Its clock counts the machine's time, not the host's, so a second
+        /// that passes during the test changes nothing.
+        fn blank() -> AmigaA500PlusPalRuntime {
+            let mut runtime = AmigaA500PlusPalRuntime::blank();
+            *runtime.machine_mut().rtc_mut() = Msm6242Rtc::with_unix_seconds(0);
+            runtime
+        }
+        let mut source = blank();
         press(&mut source, 3, "up", true);
         assert_eq!(
             encode(&source).expect("encode"),
-            encode(&AmigaA500PlusPalRuntime::blank()).expect("encode"),
+            encode(&blank()).expect("encode"),
             "with no adapter, port 3 is dropped"
         );
 
@@ -923,7 +931,7 @@ mod tests {
         press(&mut source, 4, "fire", true);
         let saved = encode(&source).expect("encode");
         assert_eq!(saved[0], SNAPSHOT_VERSION as u8);
-        let mut restored = AmigaA500PlusPalRuntime::blank();
+        let mut restored = blank();
         decode(&mut restored, &saved).expect("restore");
         assert_eq!(encode(&restored).expect("encode again"), saved);
 
@@ -941,7 +949,7 @@ mod tests {
         assert!(source.parallel_joysticks_fitted());
 
         // A save without the adapter restores a machine without it.
-        let plain = encode(&AmigaA500PlusPalRuntime::blank()).expect("encode");
+        let plain = encode(&blank()).expect("encode");
         decode(&mut source, &plain).expect("restore");
         assert!(!source.parallel_joysticks_fitted());
     }
