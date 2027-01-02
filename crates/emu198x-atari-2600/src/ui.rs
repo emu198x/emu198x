@@ -3,9 +3,9 @@
 //! A native Atari 2600 window built on the shared `emu198x-ui` harness: wgpu
 //! video with `raw`/`lcd`/`crt` filters, framed TIA audio, and keyboard/gamepad
 //! input. `--input paddles` swaps the joysticks for two pairs of paddles, turned
-//! by the mouse and the gamepads' sticks. Compiled only with the `ui` Cargo
-//! feature; the shared launcher opens the window when no automation flag is
-//! given.
+//! by the mouse and the gamepads' sticks; `--paddle` says which the mouse turns.
+//! Compiled only with the `ui` Cargo feature; the shared launcher opens the
+//! window when no automation flag is given.
 
 use emu198x_runtime_atari_2600::{Atari2600Runtime, Model};
 use emu198x_shell::Region;
@@ -17,7 +17,7 @@ use emu198x_ui::{
 };
 use std::borrow::Cow;
 
-use crate::app::{Atari2600, Controllers};
+use crate::app::{Atari2600, Controllers, Paddle};
 
 const DEFAULT_SCALE: u32 = 3;
 const NTSC_COLOUR_HZ: f64 = 3_579_545.0;
@@ -51,54 +51,65 @@ static OTHER_JOYSTICKS: [PlayerInputMap<'static>; 1] =
 
 // Two paddles share a jack: the first is its "x" and the second its "y". Their
 // buttons are on the joystick's right and left lines.
-const PADDLE_1_BUTTONS: ButtonInputMap = ButtonInputMap::new(&[
-    (HostControl::South, ButtonTarget::new(1, "right")),
-    (HostControl::East, ButtonTarget::new(1, "right")),
-    (HostControl::Start, ButtonTarget::new(1, "reset")),
-    (HostControl::Select, ButtonTarget::new(1, "select")),
-]);
-const PADDLE_2_BUTTONS: ButtonInputMap = ButtonInputMap::new(&[
-    (HostControl::South, ButtonTarget::new(1, "left")),
-    (HostControl::East, ButtonTarget::new(1, "left")),
-]);
-const PADDLE_3_BUTTONS: ButtonInputMap = ButtonInputMap::new(&[
-    (HostControl::South, ButtonTarget::new(2, "right")),
-    (HostControl::East, ButtonTarget::new(2, "right")),
-]);
-const PADDLE_4_BUTTONS: ButtonInputMap = ButtonInputMap::new(&[
-    (HostControl::South, ButtonTarget::new(2, "left")),
-    (HostControl::East, ButtonTarget::new(2, "left")),
-]);
+const fn paddle_buttons(jack: u8, button: &'static str) -> [(HostControl, ButtonTarget); 2] {
+    [
+        (HostControl::South, ButtonTarget::new(jack, button)),
+        (HostControl::East, ButtonTarget::new(jack, button)),
+    ]
+}
+
+/// The first gamepad also has the console switches.
+const fn first_paddle_buttons(jack: u8, button: &'static str) -> [(HostControl, ButtonTarget); 4] {
+    let [south, east] = paddle_buttons(jack, button);
+    [
+        south,
+        east,
+        (HostControl::Start, ButtonTarget::new(1, "reset")),
+        (HostControl::Select, ButtonTarget::new(1, "select")),
+    ]
+}
+
+static FIRST_PADDLE_BUTTONS: [ButtonInputMap; 4] = [
+    ButtonInputMap::new(&first_paddle_buttons(1, "right")),
+    ButtonInputMap::new(&first_paddle_buttons(1, "left")),
+    ButtonInputMap::new(&first_paddle_buttons(2, "right")),
+    ButtonInputMap::new(&first_paddle_buttons(2, "left")),
+];
+static PADDLE_BUTTONS: [ButtonInputMap; 4] = [
+    ButtonInputMap::new(&paddle_buttons(1, "right")),
+    ButtonInputMap::new(&paddle_buttons(1, "left")),
+    ButtonInputMap::new(&paddle_buttons(2, "right")),
+    ButtonInputMap::new(&paddle_buttons(2, "left")),
+];
 
 static NO_AXES: AxisInputMap = AxisInputMap::new(&[]);
-static PADDLE_1_AXIS: AxisInputMap =
-    AxisInputMap::new(&[(HostAxis::LeftStickX, AxisTarget::new(1, "x"))]);
-const PADDLE_2_AXIS: AxisInputMap =
-    AxisInputMap::new(&[(HostAxis::LeftStickX, AxisTarget::new(1, "y"))]);
-const PADDLE_3_AXIS: AxisInputMap =
-    AxisInputMap::new(&[(HostAxis::LeftStickX, AxisTarget::new(2, "x"))]);
-const PADDLE_4_AXIS: AxisInputMap =
-    AxisInputMap::new(&[(HostAxis::LeftStickX, AxisTarget::new(2, "y"))]);
+static PADDLE_AXES: [AxisInputMap; 4] = [
+    AxisInputMap::new(&[(HostAxis::LeftStickX, AxisTarget::new(1, "x"))]),
+    AxisInputMap::new(&[(HostAxis::LeftStickX, AxisTarget::new(1, "y"))]),
+    AxisInputMap::new(&[(HostAxis::LeftStickX, AxisTarget::new(2, "x"))]),
+    AxisInputMap::new(&[(HostAxis::LeftStickX, AxisTarget::new(2, "y"))]),
+];
 
-static OTHER_PADDLES: [PlayerInputMap<'static>; 3] = [
+const fn paddle_player(index: usize) -> PlayerInputMap<'static> {
     PlayerInputMap {
-        buttons: &PADDLE_2_BUTTONS,
-        axes: &PADDLE_2_AXIS,
-    },
-    PlayerInputMap {
-        buttons: &PADDLE_3_BUTTONS,
-        axes: &PADDLE_3_AXIS,
-    },
-    PlayerInputMap {
-        buttons: &PADDLE_4_BUTTONS,
-        axes: &PADDLE_4_AXIS,
-    },
+        buttons: &PADDLE_BUTTONS[index],
+        axes: &PADDLE_AXES[index],
+    }
+}
+
+/// The other gamepads' paddles, by the first one's.
+static OTHER_PADDLES: [[PlayerInputMap<'static>; 3]; 4] = [
+    [paddle_player(1), paddle_player(2), paddle_player(3)],
+    [paddle_player(0), paddle_player(2), paddle_player(3)],
+    [paddle_player(0), paddle_player(1), paddle_player(3)],
+    [paddle_player(0), paddle_player(1), paddle_player(2)],
 ];
 
 /// The Atari 2600 as a [`UiSystem`] for the shared harness.
 pub struct Atari2600System {
     model: Model,
     controllers: Controllers,
+    first_paddle: Paddle,
 }
 
 impl UiApp for Atari2600 {
@@ -108,6 +119,7 @@ impl UiApp for Atari2600 {
         Atari2600System {
             model: self.model,
             controllers: self.controllers,
+            first_paddle: self.first_paddle(),
         }
     }
 }
@@ -192,32 +204,38 @@ impl UiSystem for Atari2600System {
     fn button_map(&self) -> &'static ButtonInputMap {
         match self.controllers {
             Controllers::Joysticks => &ATARI_2600_BUTTON_MAP,
-            Controllers::Paddles => &PADDLE_1_BUTTONS,
+            Controllers::Paddles => &FIRST_PADDLE_BUTTONS[self.first_paddle as usize],
         }
     }
 
     fn axis_map(&self) -> &'static AxisInputMap {
         match self.controllers {
             Controllers::Joysticks => &NO_AXES,
-            Controllers::Paddles => &PADDLE_1_AXIS,
+            Controllers::Paddles => &PADDLE_AXES[self.first_paddle as usize],
         }
     }
 
     fn other_players(&self) -> &'static [PlayerInputMap<'static>] {
         match self.controllers {
             Controllers::Joysticks => &OTHER_JOYSTICKS,
-            Controllers::Paddles => &OTHER_PADDLES,
+            Controllers::Paddles => &OTHER_PADDLES[self.first_paddle as usize],
         }
     }
 
-    /// The mouse turns the first paddle.
+    /// The mouse turns the same paddle as the first gamepad. The runtime knows
+    /// which of the jack's two that is.
     fn aim_port(&self) -> Option<u8> {
-        (self.controllers == Controllers::Paddles).then_some(1)
+        (self.controllers == Controllers::Paddles).then_some(self.first_paddle.jack())
     }
 
-    /// The first paddle's button is the joystick's right line.
+    /// A jack's first paddle has its button on the joystick's right line, and
+    /// the second on its left.
     fn map_aim_button(&self, button: MouseButton) -> Option<&'static str> {
-        (button == MouseButton::Left).then_some("right")
+        (button == MouseButton::Left).then_some(if self.first_paddle.is_second() {
+            "left"
+        } else {
+            "right"
+        })
     }
 
     fn map_key(&self, code: KeyCode) -> Option<HostControl> {
@@ -251,6 +269,7 @@ impl UiSystem for Atari2600System {
 mod tests {
     use super::*;
     use emu198x_runtime_atari_2600::Model;
+    use emu198x_shell::launch::MachineApp;
     use emu198x_shell::{
         HostIo, InputEvent, MachineCore, NullAudioSink, NullFrameSink, NullTraceSink,
     };
@@ -309,21 +328,22 @@ mod tests {
         assert_eq!(sys.map_key(KeyCode::KeyQ), None);
     }
 
-    #[test]
-    fn the_mouse_and_four_gamepads_turn_the_paddles() {
-        let system = Atari2600 {
+    /// The app with paddles plugged in and the mouse on `paddle`.
+    fn with_paddle(paddle: Paddle) -> Atari2600 {
+        Atari2600 {
             controllers: Controllers::Paddles,
+            chosen_paddle: Some(paddle),
             ..Atari2600::default()
         }
-        .ui_system();
-        assert_eq!(system.aim_port(), Some(1));
-        assert_eq!(system.map_aim_button(MouseButton::Left), Some("right"));
-        assert_eq!(system.map_aim_button(MouseButton::Right), None);
+    }
+
+    /// What each gamepad's stick and south button reach, in order.
+    fn players(system: &Atari2600System) -> Vec<(Option<AxisTarget>, Option<ButtonTarget>)> {
         let first = PlayerInputMap {
             buttons: system.button_map(),
             axes: system.axis_map(),
         };
-        let players: Vec<_> = std::iter::once(&first)
+        std::iter::once(&first)
             .chain(system.other_players())
             .map(|player| {
                 (
@@ -331,27 +351,53 @@ mod tests {
                     player.buttons.target(HostControl::South),
                 )
             })
-            .collect();
-        let paddle = |port, axis, button| {
-            (
-                Some(AxisTarget::new(port, axis)),
-                Some(ButtonTarget::new(port, button)),
-            )
+            .collect()
+    }
+
+    #[test]
+    fn the_mouse_and_four_gamepads_turn_the_paddles() {
+        let paddles = [
+            (1, "x", "right"),
+            (1, "y", "left"),
+            (2, "x", "right"),
+            (2, "y", "left"),
+        ];
+        for (first, order) in
+            Paddle::ALL
+                .into_iter()
+                .zip([[0, 1, 2, 3], [1, 0, 2, 3], [2, 0, 1, 3], [3, 0, 1, 2]])
+        {
+            let system = with_paddle(first).ui_system();
+            let (port, _, button) = paddles[order[0]];
+            assert_eq!(system.aim_port(), Some(port));
+            assert_eq!(system.map_aim_button(MouseButton::Left), Some(button));
+            assert_eq!(system.map_aim_button(MouseButton::Right), None);
+            let expected = order.map(|index| {
+                let (port, axis, button) = paddles[index];
+                (
+                    Some(AxisTarget::new(port, axis)),
+                    Some(ButtonTarget::new(port, button)),
+                )
+            });
+            assert_eq!(players(&system), expected, "{first:?} first");
+            // A joystick's directions share the paddles' button lines.
+            assert_eq!(system.button_map().target(HostControl::Left), None);
+            assert_eq!(
+                system.button_map().target(HostControl::Start),
+                Some(ButtonTarget::new(1, "reset"))
+            );
+        }
+    }
+
+    #[test]
+    fn the_mouse_has_the_first_paddle_by_default() {
+        let app = Atari2600 {
+            controllers: Controllers::Paddles,
+            ..Atari2600::default()
         };
         assert_eq!(
-            players,
-            [
-                paddle(1, "x", "right"),
-                paddle(1, "y", "left"),
-                paddle(2, "x", "right"),
-                paddle(2, "y", "left"),
-            ]
-        );
-        // A joystick's directions share the paddles' button lines.
-        assert_eq!(first.buttons.target(HostControl::Left), None);
-        assert_eq!(
-            first.buttons.target(HostControl::Start),
-            Some(ButtonTarget::new(1, "reset"))
+            players(&app.ui_system()),
+            players(&with_paddle(Paddle::One).ui_system())
         );
     }
 
@@ -430,29 +476,66 @@ mod tests {
         }
     }
 
+    /// A console launched as `app` says, with the cartridge in it.
+    fn launched(app: &Atari2600) -> Atari2600Runtime {
+        let mut runtime = app.build_mcp_runtime().expect("runtime");
+        runtime.insert_cartridge(paddle_reader()).expect("cart");
+        runtime
+    }
+
     #[test]
-    fn the_mouse_turns_and_fires_the_first_paddle() {
-        let system = Atari2600 {
-            controllers: Controllers::Paddles,
-            ..Atari2600::default()
+    fn the_mouse_turns_and_fires_the_chosen_paddle() {
+        for (index, (paddle, held)) in Paddle::ALL
+            .into_iter()
+            .zip([0x7F, 0xBF, 0xF7, 0xFB])
+            .enumerate()
+        {
+            let app = with_paddle(paddle);
+            let system = app.ui_system();
+            let port = system.aim_port().expect("paddles follow the mouse");
+            let name = system.map_aim_button(MouseButton::Left).expect("button");
+            let mut runtime = launched(&app);
+            let events = [
+                InputEvent::Aim {
+                    port,
+                    at: Some((i16::MAX, 0)),
+                },
+                InputEvent::Button {
+                    port,
+                    name: name.into(),
+                    pressed: true,
+                },
+            ];
+            run(&mut runtime, &events);
+            let charged = [0, 1, 2, 3].map(|line| line == index);
+            assert_eq!(seen(&runtime), (held, charged), "{paddle:?}");
         }
-        .ui_system();
-        let port = system.aim_port().expect("paddles follow the mouse");
-        let name = system.map_aim_button(MouseButton::Left).expect("button");
-        let mut runtime =
-            Atari2600Runtime::new(Model::default(), paddle_reader()).expect("runtime");
-        let events = [
-            InputEvent::Aim {
-                port,
-                at: Some((i16::MAX, 0)),
-            },
-            InputEvent::Button {
-                port,
-                name: name.into(),
-                pressed: true,
-            },
-        ];
-        run(&mut runtime, &events);
-        assert_eq!(seen(&runtime), (0x7F, [true, false, false, false]));
+    }
+
+    /// An idle paddle charges its line in two or three frames.
+    #[test]
+    fn joysticks_leave_the_paddle_lines_empty() {
+        // A cartridge that leaves the capacitors alone: JMP to itself.
+        let mut rom = vec![0xEA; 4096];
+        rom[..3].copy_from_slice(&[0x4C, 0x00, 0x10]);
+        rom[0x0FFC..0x0FFE].copy_from_slice(&[0x00, 0x10]);
+        for (controllers, charges) in [
+            (Controllers::Joysticks, false),
+            (Controllers::Paddles, true),
+        ] {
+            let app = Atari2600 {
+                controllers,
+                ..Atari2600::default()
+            };
+            let mut runtime = app.build_mcp_runtime().expect("runtime");
+            runtime.insert_cartridge(rom.clone()).expect("cart");
+            for _ in 0..4 {
+                run(&mut runtime, &[]);
+            }
+            let tia = runtime.machine().expect("machine").tia();
+            for inpt in 8..12 {
+                assert_eq!(tia.read(inpt) & 0x80 != 0, charges, "{controllers:?}");
+            }
+        }
     }
 }

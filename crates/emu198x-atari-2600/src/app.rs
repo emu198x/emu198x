@@ -14,8 +14,37 @@ pub enum Controllers {
     /// A joystick in each.
     #[default]
     Joysticks,
-    /// A pair of paddles in each, the first turned by the mouse.
+    /// A pair of paddles in each, one of them turned by the mouse.
     Paddles,
+}
+
+/// One of the four paddles, in the order of the lines they charge: the first
+/// two are in the left jack.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Paddle {
+    #[default]
+    One,
+    Two,
+    Three,
+    Four,
+}
+
+impl Paddle {
+    #[cfg(test)]
+    pub const ALL: [Self; 4] = [Self::One, Self::Two, Self::Three, Self::Four];
+
+    /// The controller jack it is in, 1 (left) or 2.
+    pub fn jack(self) -> u8 {
+        match self {
+            Self::One | Self::Two => 1,
+            Self::Three | Self::Four => 2,
+        }
+    }
+
+    /// Whether it is the second of its pair.
+    pub fn is_second(self) -> bool {
+        matches!(self, Self::Two | Self::Four)
+    }
 }
 
 /// The machine configuration the flags build up.
@@ -26,6 +55,15 @@ pub struct Atari2600 {
     pub model: Model,
     /// `--input`: what the window's mouse and gamepads stand in for.
     pub controllers: Controllers,
+    /// `--paddle`, if it was given: see [`Atari2600::first_paddle`].
+    pub chosen_paddle: Option<Paddle>,
+}
+
+impl Atari2600 {
+    /// The paddle that the mouse and the first gamepad turn.
+    pub fn first_paddle(&self) -> Paddle {
+        self.chosen_paddle.unwrap_or_default()
+    }
 }
 
 impl MachineApp for Atari2600 {
@@ -42,7 +80,10 @@ impl MachineApp for Atari2600 {
     --model ID      atari-2600-ntsc | atari-2600-pal
     --region MODE   ntsc | pal [default: ntsc]
     --input NAME    joysticks | paddles, what is in the two controller
-                    jacks [default: joysticks]";
+                    jacks [default: joysticks]
+    --paddle N      with --input paddles: 1 to 4, the paddle that the mouse
+                    and the first gamepad turn [default: 1]. Astroblast,
+                    Canyon Bomber and Demons to Diamonds want 2";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
     Cmd/Ctrl+Shift+R  emulator hard reset
     Cmd/Ctrl+P      pause / resume
@@ -52,12 +93,13 @@ impl MachineApp for Atari2600 {
     Enter           console RESET switch
     Right Shift     console SELECT switch
     Paddles (with --input paddles)
-      Mouse         paddle 1: left and right across the picture turn it,
-                    the left button is its button
-      Gamepads      paddles 1 to 4 in order: left stick, and the south or
-                    east button. 1 and 2 are in the left jack, 3 and 4 in
-                    the right
-      X / Z / Space paddle 1's button";
+      Mouse         paddle 1, or the one --paddle names: left and right
+                    across the picture turn it, the left button is its
+                    button
+      Gamepads      the same paddle first, then the rest in order: left
+                    stick, and the south or east button. 1 and 2 are in the
+                    left jack, 3 and 4 in the right
+      X / Z / Space the button of the mouse's paddle";
 
     fn parse_flag(&mut self, flag: &str, args: &mut Args) -> Result<bool, LaunchError> {
         match flag {
@@ -93,6 +135,19 @@ impl MachineApp for Atari2600 {
                     }
                 };
             }
+            "--paddle" => {
+                self.chosen_paddle = Some(match args.value(flag)?.as_str() {
+                    "1" => Paddle::One,
+                    "2" => Paddle::Two,
+                    "3" => Paddle::Three,
+                    "4" => Paddle::Four,
+                    other => {
+                        return Err(LaunchError::Usage(format!(
+                            "--paddle expects 1 to 4, got {other}"
+                        )));
+                    }
+                });
+            }
             _ if flag.starts_with('-') => return Ok(false),
             _ if self.cart.is_none() => self.cart = Some(PathBuf::from(flag)),
             _ => {
@@ -122,8 +177,19 @@ impl MachineApp for Atari2600 {
     }
 
     fn build_mcp_runtime(&self) -> Result<Atari2600Runtime, LaunchError> {
+        if self.chosen_paddle.is_some() && self.controllers != Controllers::Paddles {
+            return Err(LaunchError::Usage(
+                "--paddle needs --input paddles".to_owned(),
+            ));
+        }
         let mut runtime = build_variant::<Atari2600Runtime>(self.model, &FirmwareOverrides::none())
             .map_err(|err| LaunchError::Run(err.to_string()))?;
+        // Before the cartridge: Astroblast looks for paddles as it starts.
+        for jack in [1, 2] {
+            runtime.set_paddles_fitted(jack, self.controllers == Controllers::Paddles);
+        }
+        let paddle = self.first_paddle();
+        runtime.set_aim_paddle(paddle.jack(), paddle.is_second());
         if let Some(path) = &self.cart {
             runtime
                 .insert_cartridge(load_cart_bytes(path)?)
@@ -230,6 +296,38 @@ mod tests {
             parse::<Atari2600>(&args(&["--input", "trackball"])).expect_err("rejects"),
             LaunchError::Usage("--input expects joysticks|paddles, got trackball".to_owned())
         );
+    }
+
+    #[test]
+    fn paddle_chooses_which_one_player_one_turns() {
+        assert_eq!(run(&[]).0.first_paddle(), Paddle::One);
+        for (number, paddle) in ["1", "2", "3", "4"].into_iter().zip(Paddle::ALL) {
+            let (app, _, _) = run(&["--input", "paddles", "--paddle", number]);
+            assert_eq!(app.first_paddle(), paddle);
+            assert!(app.build_mcp_runtime().is_ok());
+        }
+        for bad in ["0", "5", "two"] {
+            assert_eq!(
+                parse::<Atari2600>(&args(&["--paddle", bad])).expect_err("rejects"),
+                LaunchError::Usage(format!("--paddle expects 1 to 4, got {bad}"))
+            );
+        }
+    }
+
+    #[test]
+    fn a_paddle_needs_paddles() {
+        for list in [
+            &["--paddle", "2"][..],
+            &["--input", "joysticks", "--paddle", "2"],
+        ] {
+            let (app, _, _) = run(list);
+            assert_eq!(
+                app.build_mcp_runtime().err(),
+                Some(LaunchError::Usage(
+                    "--paddle needs --input paddles".to_owned()
+                ))
+            );
+        }
     }
 
     #[test]
