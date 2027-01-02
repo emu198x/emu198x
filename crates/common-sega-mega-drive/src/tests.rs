@@ -690,3 +690,170 @@ fn the_z80_reaches_save_ram_through_its_window() {
     assert_eq!(md.z80_ram()[0x1000], 0x5A);
     assert_eq!(md.cartridge_ram.as_ref().expect("RAM").bytes()[0], 0x5A);
 }
+
+/// How a maker's games work the two wires of their serial EEPROM.
+struct EepromGame {
+    serial: &'static [u8; 8],
+    /// The first bytes of a write and of the read that follows it.
+    write: &'static [u8],
+    read: &'static [u8],
+    /// Put levels on SCL and SDA.
+    wires: fn(&mut Asm, u8, u8),
+    /// The byte SDA is read from, and its bit there.
+    sda: u32,
+    bit: u8,
+}
+
+impl EepromGame {
+    fn send(&self, p: &mut Asm, bytes: &[u8]) {
+        for (scl, sda) in [(0, 1), (1, 1), (1, 0), (0, 0)] {
+            (self.wires)(p, scl, sda);
+        }
+        for byte in bytes {
+            for bit in (0..8).rev().map(|n| byte >> n & 1).chain([1]) {
+                for scl in [0, 1, 0] {
+                    (self.wires)(p, scl, bit);
+                }
+            }
+        }
+    }
+
+    /// A program that stores $A5, waits for the write cycle, and reads it
+    /// back to the first eight bytes of work RAM, a bit to each.
+    fn program(&self) -> Asm {
+        let mut p = Asm::default();
+        p.move_w(0, 0x20_0000);
+        self.send(&mut p, &[self.write, &[0xA5]].concat());
+        for (scl, sda) in [(0, 0), (1, 0), (1, 1)] {
+            (self.wires)(&mut p, scl, sda);
+        }
+        // MOVE.W #6000,D0; DBRA D0,*: 7.8 ms.
+        p.0.extend([0x303C, 6000, 0x51C8, 0xFFFE]);
+        self.send(&mut p, self.write);
+        self.send(&mut p, self.read);
+        for n in 0..8 {
+            (self.wires)(&mut p, 1, 1);
+            p.copy_b(self.sda, RAM + n);
+            (self.wires)(&mut p, 0, 1);
+        }
+        p.move_w(1, 0x20_0000).halt();
+        p
+    }
+}
+
+/// Each maker's wiring, worked by a 68000 program the way its games do.
+#[test]
+fn a_game_reads_back_what_it_stored_in_its_serial_eeprom() {
+    for (game, size) in [
+        (
+            EepromGame {
+                serial: b"G-4060  ",
+                write: &[0x24],
+                read: &[0x25],
+                wires: |p, scl, sda| {
+                    p.move_b(scl << 1 | sda, 0x20_0001);
+                },
+                sda: 0x20_0001,
+                bit: 0,
+            },
+            0x80,
+        ),
+        (
+            EepromGame {
+                serial: b"T-50396 ",
+                write: &[0x24],
+                read: &[0x25],
+                wires: |p, scl, sda| {
+                    p.move_w((scl << 6 | sda << 7).into(), 0x20_0000);
+                },
+                sda: 0x20_0001,
+                bit: 7,
+            },
+            0x80,
+        ),
+        (
+            EepromGame {
+                serial: b"T-081326",
+                write: &[0xA0, 0x12],
+                read: &[0xA1],
+                wires: |p, scl, sda| {
+                    p.move_w((scl << 1 | sda).into(), 0x20_0000);
+                },
+                sda: 0x20_0001,
+                bit: 1,
+            },
+            0x100,
+        ),
+        (
+            EepromGame {
+                serial: b"T-81576 ",
+                write: &[0xA0, 0x00, 0x12],
+                read: &[0xA1],
+                wires: |p, scl, sda| {
+                    p.move_b(scl, 0x20_0000).move_b(sda, 0x20_0001);
+                },
+                sda: 0x20_0001,
+                bit: 0,
+            },
+            0x2000,
+        ),
+        (
+            EepromGame {
+                serial: b"T-120096",
+                write: &[0xA0, 0x12],
+                read: &[0xA1],
+                wires: |p, scl, sda| {
+                    p.move_b(scl << 1 | sda, 0x30_0000);
+                },
+                sda: 0x38_0001,
+                bit: 7,
+            },
+            0x400,
+        ),
+    ] {
+        let name = String::from_utf8_lossy(game.serial);
+        let program = game.program();
+        let mut rom = cart(&Asm::default(), None, &[]);
+        rom.truncate(0x200);
+        rom[0x183..0x18B].copy_from_slice(game.serial);
+        rom.extend(program.0.iter().flat_map(|word| word.to_be_bytes()));
+        rom.resize(0x40_0000, 0x22);
+        let mut md = MegaDriveState::new(rom.clone(), Region::Americas);
+        frames(&mut md, 4);
+        let read = md.ram()[..8]
+            .iter()
+            .fold(0, |byte, read| byte << 1 | read >> game.bit & 1);
+        assert_eq!(read, 0xA5, "{name}");
+        let eeprom = md.cartridge_eeprom.as_ref().expect("EEPROM");
+        assert_eq!((eeprom.bytes()[0x12], eeprom.bytes().len()), (0xA5, size));
+        assert!(eeprom.dirty() && md.cartridge_ram.is_none());
+        assert_eq!(md.rom(), rom, "the ROM is never written");
+    }
+}
+
+/// Acclaim's larger games reach the chip and the ROM at the same addresses.
+#[test]
+fn a_word_write_switches_acclaims_eeprom_and_rom() {
+    let mut p = Asm::default();
+    p.copy_b(0x20_0001, RAM)
+        .move_w(0, 0x20_0000)
+        .copy_b(0x20_0001, RAM + 1)
+        .copy_b(0x30_0001, RAM + 2)
+        .move_w(1, 0x20_0000)
+        .copy_b(0x20_0001, RAM + 3)
+        .move_w(0, 0x20_0000)
+        .halt();
+    let mut rom = cart(&p, None, &[]);
+    rom[0x183..0x18B].copy_from_slice(b"T-81576 ");
+    rom.resize(0x40_0000, 0x22);
+    let mut md = MegaDriveState::new(rom, Region::Americas);
+    frames(&mut md, 1);
+    let sda = md.ram()[1] & 1;
+    assert_eq!(
+        [md.ram()[0], sda, md.ram()[2], md.ram()[3]],
+        [0x22, 1, 0x22, 0x22]
+    );
+    assert_eq!(md.peek(0x20_0001) & 1, 1);
+    md.reset();
+    assert_eq!(md.peek(0x20_0001), 0x22);
+}

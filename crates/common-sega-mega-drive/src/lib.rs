@@ -10,7 +10,7 @@
 //!
 //! | Range | Contents |
 //! |---|---|
-//! | `$000000-$3FFFFF` | Cartridge ROM, and RAM if it has any: see [`cartridge_ram`] |
+//! | `$000000-$3FFFFF` | Cartridge ROM, and [RAM](cartridge_ram) or a [serial EEPROM](cartridge_eeprom) if it has one |
 //! | `$A00000-$A0FFFF` | The Z80's space, while the 68000 holds the Z80's bus |
 //! | `$A10000-$A1001F` | Version register and the three I/O ports |
 //! | `$A11100` | Z80 bus request: write 1 to ask, read bit 0 as 0 once granted |
@@ -67,12 +67,12 @@
 //!
 //! # Not yet modelled
 //!
-//! Cartridges that save to a serial EEPROM, TMSS, the extra wait a Z80
-//! access to the 68000 window costs both CPUs, and the 68000's own access to
-//! the Z80 bus while the Z80 runs, are follow-up work under
-//! emu198x/emu198x#2034.
+//! TMSS, the extra wait a Z80 access to the 68000 window costs both CPUs,
+//! and the 68000's own access to the Z80 bus while the Z80 runs, are
+//! follow-up work under emu198x/emu198x#2034.
 
 pub mod adapter;
+pub mod cartridge_eeprom;
 pub mod cartridge_ram;
 pub mod io;
 pub mod power_base;
@@ -91,6 +91,7 @@ use serde::{Deserialize, Serialize};
 
 use adapter::Player;
 pub use adapter::{Adapter, InputDevices};
+pub use cartridge_eeprom::CartridgeEeprom;
 pub use cartridge_ram::CartridgeRam;
 pub use io::{Buttons, Device};
 pub use power_base::{PowerBase, is_master_system_image};
@@ -175,6 +176,10 @@ pub struct MegaDriveState {
     /// the adapter is.
     #[serde(skip)]
     pub cartridge_ram: Option<CartridgeRam>,
+    /// The cartridge's serial EEPROM, if any: one with an EEPROM has no RAM.
+    /// Left out of the serialisation as the adapter is.
+    #[serde(skip)]
+    pub cartridge_eeprom: Option<CartridgeEeprom>,
 
     rom: Vec<u8>,
     ram: Vec<u8>,
@@ -229,6 +234,7 @@ impl MegaDriveState {
         // The PSG and YM2612 are clocked from the master clock's dividers;
         // their constructors take the resulting rate.
         let z80_hz = (Self::master_hz_for(region) / u64::from(MCLKS_PER_Z80)) as u32;
+        let cartridge_eeprom = CartridgeEeprom::identify(&rom);
         let mut machine = Self {
             cpu: Cpu68000::new(),
             z80: Z80::new(),
@@ -244,7 +250,12 @@ impl MegaDriveState {
             ],
             region,
             adapter: None,
-            cartridge_ram: CartridgeRam::from_header(&rom),
+            cartridge_ram: if cartridge_eeprom.is_none() {
+                CartridgeRam::from_header(&rom)
+            } else {
+                None
+            },
+            cartridge_eeprom,
             rom,
             ram: vec![0; 0x10000],
             z80_ram: vec![0; 0x2000],
@@ -311,6 +322,9 @@ impl MegaDriveState {
         if let Some(ram) = &mut self.cartridge_ram {
             ram.reset();
         }
+        if let Some(eeprom) = &mut self.cartridge_eeprom {
+            eeprom.reset();
+        }
         self.reset_68000();
         self.z80_reset = true;
         self.z80_busreq = false;
@@ -328,10 +342,14 @@ impl MegaDriveState {
     /// The word at `address` in the cartridge, from whichever of its ROM and
     /// RAM answers there.
     fn cartridge_word(&self, address: u32, open_bus: u16) -> u16 {
-        self.cartridge_ram
-            .as_ref()
-            .and_then(|ram| ram.read_word(address, open_bus))
-            .unwrap_or_else(|| self.rom_word(address))
+        let saved = if let Some(eeprom) = &self.cartridge_eeprom {
+            eeprom.read_word(address, open_bus)
+        } else {
+            self.cartridge_ram
+                .as_ref()
+                .and_then(|ram| ram.read_word(address, open_bus))
+        };
+        saved.unwrap_or_else(|| self.rom_word(address))
     }
 
     /// One master clock.
@@ -684,6 +702,8 @@ impl MegaDriveState {
                     } else {
                         ram.write(address, byte);
                     }
+                } else if let Some(eeprom) = &mut self.cartridge_eeprom {
+                    eeprom.write(address, value, is_word, self.mclk);
                 }
             }
             0xA0_0000..=0xA0_FFFF => {
@@ -964,6 +984,9 @@ impl MegaDriveState {
                     self.ram[(target & 0xFFFF) as usize] = value;
                 } else if let Some(ram) = &mut self.cartridge_ram {
                     ram.write(target, value);
+                } else if let Some(eeprom) = &mut self.cartridge_eeprom {
+                    let value = u16::from_be_bytes([value, value]);
+                    eeprom.write(target, value, false, self.mclk);
                 }
             }
             _ => {}

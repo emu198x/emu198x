@@ -18,9 +18,9 @@
 //!
 //! # Not modelled
 //!
-//! Serial EEPROMs, whose wiring the header does not give, so a cartridge
-//! with one has no RAM here. Neither does a cartridge whose header leaves
-//! its RAM out or gives addresses outside the cartridge's.
+//! A cartridge whose header leaves its RAM out or gives addresses outside
+//! the cartridge's has no RAM here. Neither does one with a serial EEPROM:
+//! see [`cartridge_eeprom`](crate::cartridge_eeprom).
 
 use serde::{Deserialize, Serialize};
 
