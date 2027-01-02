@@ -21,6 +21,6 @@ fi
 PYTHONDONTWRITEBYTECODE=1 python3 -B scripts/verify-amiga-closure-assets.py \
     --lane catalogue-ten
 
-cargo run --locked --release -q -p emu198x-catalogue -- \
+cargo run --locked --release -q -p emu198x-catalogue --bin catalogue -- \
     run \
     --manifest crates/emu198x-catalogue/manifest/amiga.toml
