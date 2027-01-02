@@ -164,11 +164,14 @@ Against vAmiga's reference images, the two changes contribute as follows:
 | Three CCKs after the last admission | No priority | 7,616 | 21 |
 | **Three CCKs after the last admission** | **Priority** | **0** | **29** |
 
-Seven of the 29 match vAmiga but not the photo: `irqtim1l`, `irqtim11l1`,
-`irqtim11l3`, `irqtim11l4`, `irqtim15l1`, `irqtim15l3` and `irqtim15l4`. They
-draw lines with a blit width other than two words. The suite's own notes say
-vAmiga gets those widths wrong, and the photos show that Emu198x does too
-([#2791](https://github.com/emu198x/emu198x/issues/2791)).
+Those counts are from before line widths were modelled. Seven of the 29 then
+matched vAmiga but not the photo: `irqtim1l`, `irqtim11l1`, `irqtim11l3`,
+`irqtim11l4`, `irqtim15l1`, `irqtim15l3` and `irqtim15l4`. They draw lines with
+a blit width other than two words, which vAmiga ignores. Since 2 January 2027 a
+line takes height x width x 2 CCKs, or 3 with channel B on, and every mark in
+those photos that can be measured matches
+([#2791](https://github.com/emu198x/emu198x/issues/2791)). They now differ from
+vAmiga, so 22 of the 29 match it.
 
 Alice raises its source later for a D-enabled area blit (the table above).
 Emu198x counts the same three CCKs from that source, so `INTREQ` changes two
