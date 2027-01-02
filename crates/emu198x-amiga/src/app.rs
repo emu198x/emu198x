@@ -53,6 +53,9 @@ pub struct Amiga {
     pub disk_writable: bool,
     pub hdf: Option<PathBuf>,
     pub hdf_writable: bool,
+    /// The contents of a RAM card for the PCMCIA slot (`--memory-card`).
+    pub memory_card: Option<PathBuf>,
+    pub memory_card_writable: bool,
     /// Disks for DF1 to DF3 (`--disk1` to `--disk3`); each fits its drive.
     pub external_disks: [Option<PathBuf>; 3],
     /// Drives to fit, DF0 included, whether or not they hold a disk.
@@ -80,6 +83,8 @@ impl Default for Amiga {
             disk_writable: false,
             hdf: None,
             hdf_writable: false,
+            memory_card: None,
+            memory_card_writable: false,
             external_disks: [None, None, None],
             drives: None,
             drive_sounds: false,
@@ -143,7 +148,8 @@ impl Amiga {
             media.push(MediaImage::new(*slot, MediaKind::Disk, bytes).writable(self.disk_writable));
         }
         runtime.load_media(&media).map_err(|err| err.to_string())?;
-        self.load_hdf(runtime)
+        self.load_hdf(runtime)?;
+        self.load_memory_card(runtime)
     }
 
     pub(crate) fn load_hdf(&self, runtime: &mut AmigaRuntimeKind) -> Result<(), LaunchError> {
@@ -164,6 +170,26 @@ impl Amiga {
             runtime.mount_read_only_hdf(bytes)
         }
         .map_err(|err| err.to_string().into())
+    }
+
+    pub(crate) fn load_memory_card(
+        &self,
+        runtime: &mut AmigaRuntimeKind,
+    ) -> Result<(), LaunchError> {
+        let Some(path) = &self.memory_card else {
+            return if self.memory_card_writable {
+                Err(LaunchError::Usage(
+                    "--memory-card-writable requires --memory-card PATH".into(),
+                ))
+            } else {
+                Ok(())
+            };
+        };
+        let bytes = std::fs::read(path)
+            .map_err(|err| format!("failed to read memory card {}: {err}", path.display()))?;
+        runtime
+            .insert_memory_card(bytes, self.memory_card_writable)
+            .map_err(|err| err.to_string().into())
     }
 
     /// Every disk named on the command line, with the slot it goes in.
@@ -245,6 +271,16 @@ impl MachineApp for Amiga {
                          The files are never changed [default: protected]
     --hdf PATH           attach a 2 MiB raw HDF on the PAL A1200
     --hdf-writable       allow guest IDE writes in memory (requires --hdf)
+    --memory-card PATH   plug a battery-backed RAM card into the PCMCIA slot of
+                         an A600 or A1200. The file holds its contents and sets
+                         its size: 64K to 4M, in powers of two. Kickstart 3.1
+                         ignores the card with more than 4M of --fast-ram.
+                         An A600 needs Kickstart 2.05: name it with --kickstart
+                         if kick204.rom is in the ROM directory too.
+    --memory-card-writable
+                         turn the card's write protection off. The machine
+                         writes to it in memory; the file is never changed, and
+                         a saved state keeps what was written.
     --drives N           fit N drives, DF0 included, even if empty (1-4)
     --drive-sounds       mix mechanical floppy sounds into playback and captures
     --parallel-joysticks fit the four-player adapter: joysticks 3 and 4 in the
@@ -310,6 +346,8 @@ impl MachineApp for Amiga {
             "--disk-writable" => self.disk_writable = true,
             "--hdf" => self.hdf = Some(args.path(flag)?),
             "--hdf-writable" => self.hdf_writable = true,
+            "--memory-card" => self.memory_card = Some(args.path(flag)?),
+            "--memory-card-writable" => self.memory_card_writable = true,
             "--disk1" => self.external_disks[0] = Some(args.path(flag)?),
             "--disk2" => self.external_disks[1] = Some(args.path(flag)?),
             "--disk3" => self.external_disks[2] = Some(args.path(flag)?),
@@ -424,6 +462,37 @@ mod tests {
             Parsed::Run { app, common, mode } => (app, common, mode),
             Parsed::Help => panic!("expected a run"),
         }
+    }
+
+    #[test]
+    fn a_memory_card_plugs_in_and_its_file_stays_as_it_was() {
+        let path = std::env::temp_dir().join(format!("emu198x-card-{}", std::process::id()));
+        let contents = vec![0x5A; 64 * 1024];
+        std::fs::write(&path, &contents).expect("write the card");
+        let name = path.to_str().expect("a plain path");
+        let (app, _, _) = parsed(&[
+            "--model",
+            "a600",
+            "--memory-card",
+            name,
+            "--memory-card-writable",
+        ]);
+        let mut runtime = AmigaRuntimeKind::blank(app.model);
+        app.load_memory_card(&mut runtime).expect("plug it in");
+        let AmigaRuntimeKind::A600Pal(runtime) = &mut runtime else {
+            panic!("an A600");
+        };
+        runtime.machine_mut().poke_word(0x0060_0000, 0x1234);
+        assert_eq!(runtime.machine().read_word(0x0060_0000), 0x1234);
+        assert!(std::fs::read(&path).expect("read it back") == contents);
+
+        let (app, _, _) = parsed(&["--memory-card", name]);
+        let a500 = app.load_memory_card(&mut AmigaRuntimeKind::blank(app.model));
+        assert!(a500.is_err(), "an A500 has no slot");
+        let (app, _, _) = parsed(&["--model", "a600", "--memory-card-writable"]);
+        let no_card = app.load_memory_card(&mut AmigaRuntimeKind::blank(app.model));
+        assert!(matches!(no_card, Err(LaunchError::Usage(_))));
+        std::fs::remove_file(&path).expect("tidy up");
     }
 
     #[test]

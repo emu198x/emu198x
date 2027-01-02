@@ -6,6 +6,7 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use common_commodore_amiga::RamCard;
 use emu198x_commodore_gayle::{GayleDiagnosticSnapshot, PcmciaCard, PcmciaCardStatus, PcmciaSpace};
 use emu198x_shell::{MachineCore, ResetKind};
 use runtime_commodore_amiga::{AmigaA600PalRuntime, AmigaA1200PalRuntime, AmigaConfig, Model};
@@ -187,7 +188,11 @@ fn rom(parts: &[(usize, Vec<u16>)]) -> Vec<u8> {
 trait SlotMachine: MachineCore + Sized {
     const MODEL: Model;
     fn with(config: AmigaConfig, rom: Vec<u8>) -> Self;
+    /// What Gayle answers at its identification port.
+    const IDENTITY: u8;
     fn insert(&mut self, card: &ScriptedCard);
+    fn insert_ram(&mut self, card: RamCard);
+    fn ram_card(&self) -> Option<&RamCard>;
     fn remove(&mut self);
     fn step(&mut self, ticks: u32);
     fn poke_word(&mut self, addr: u32, value: u16);
@@ -208,15 +213,23 @@ trait SlotMachine: MachineCore + Sized {
 }
 
 macro_rules! slot_machine {
-    ($runtime:ty, $model:expr, $insert:expr) => {
+    ($runtime:ty, $model:expr, $identity:expr, $insert:expr) => {
         impl SlotMachine for $runtime {
             const MODEL: Model = $model;
+            const IDENTITY: u8 = $identity;
             fn with(config: AmigaConfig, rom: Vec<u8>) -> Self {
                 Self::with_config(config, rom).expect("build the machine")
             }
             fn insert(&mut self, card: &ScriptedCard) {
                 let insert: fn(&mut Self, ScriptedCard) = $insert;
                 insert(self, card.clone());
+            }
+            fn insert_ram(&mut self, card: RamCard) {
+                let _ = self.machine_mut().insert_ram_card(card);
+                assert!(self.ram_card().is_some());
+            }
+            fn ram_card(&self) -> Option<&RamCard> {
+                self.machine().ram_card()
             }
             fn remove(&mut self) {
                 assert!(self.machine_mut().remove_pcmcia_card().is_some());
@@ -244,13 +257,23 @@ macro_rules! slot_machine {
         }
     };
 }
-slot_machine!(AmigaA600PalRuntime, Model::A600EcsPal, |runtime, card| {
-    let slot = runtime.machine_mut().insert_pcmcia_card(Box::new(card));
-    assert!(slot.is_ok(), "an A600 has a slot");
-});
-slot_machine!(AmigaA1200PalRuntime, Model::A1200AgaPal, |runtime, card| {
-    runtime.machine_mut().insert_pcmcia_card(Box::new(card));
-});
+slot_machine!(
+    AmigaA600PalRuntime,
+    Model::A600EcsPal,
+    0xD0,
+    |runtime, card| {
+        let slot = runtime.machine_mut().insert_pcmcia_card(Box::new(card));
+        assert!(slot.is_ok(), "an A600 has a slot");
+    }
+);
+slot_machine!(
+    AmigaA1200PalRuntime,
+    Model::A1200AgaPal,
+    0xD1,
+    |runtime, card| {
+        runtime.machine_mut().insert_pcmcia_card(Box::new(card));
+    }
+);
 
 /// Run each named check on both boards.
 macro_rules! on_both_boards {
@@ -280,6 +303,13 @@ on_both_boards! {
     a_save_keeps_an_outstanding_card_interrupt
     a_save_keeps_the_slot_in_reset
     loading_over_a_different_slot_is_a_card_change
+    the_guest_writes_a_ram_card_unless_it_is_protected
+    gayle_identifies_itself_when_a_card_is_in
+    a_save_holds_a_ram_card_and_its_contents
+    a_save_keeps_the_place_in_the_identification
+    a_version_88_save_still_loads
+    a_save_with_an_impossible_card_is_refused
+    a_cold_reset_keeps_what_a_ram_card_holds
 }
 
 // ---------- the windows ----------
@@ -638,7 +668,7 @@ fn a_save_keeps_an_outstanding_card_interrupt<M: SlotMachine>() {
     assert_eq!(source.change_bits(), BSY);
     assert_eq!(source.counts(), (0, 0));
     let saved = source.snapshot().expect("save");
-    assert_eq!(saved[0], 88);
+    assert_eq!(saved[0], 89);
 
     let mut restored = M::boot(rom);
     restored.insert(&card);
@@ -694,6 +724,160 @@ fn loading_over_a_different_slot_is_a_card_change<M: SlotMachine>() {
     assert_eq!(empty.gayle().registers.card_status, 0);
 }
 
+// ---------- the RAM card ----------
+
+fn ram_card(writable: bool) -> RamCard {
+    let bytes = (0..64 * 1024).map(|at| at as u8 ^ 0x5A).collect();
+    RamCard::new(bytes, writable).expect("64 KiB is a card")
+}
+
+fn the_guest_writes_a_ram_card_unless_it_is_protected<M: SlotMachine>() {
+    for writable in [true, false] {
+        let mut machine = M::boot(
+            Guest::new()
+                .copy_word(0x0060_0010, RESULTS)
+                .copy_word(0x00A0_0000, RESULTS + 2)
+                .write_word(0x0060_0010, 0x1234)
+                .write_byte(0x0060_FFFF, 0x56)
+                .copy_word(0x0060_0010, RESULTS + 4)
+                .build(),
+        );
+        machine.insert_ram(ram_card(writable));
+        machine.step(3_000);
+        assert_eq!(machine.peek_word(RESULTS), 0x4A4B);
+        assert_eq!(machine.peek_word(RESULTS + 2), 0x01FF);
+        let mut expected = ram_card(writable).bytes().to_vec();
+        if writable {
+            expected[0x10..0x12].copy_from_slice(&[0x12, 0x34]);
+            expected[0xFFFF] = 0x56;
+        }
+        let word = u16::from_be_bytes([expected[0x10], expected[0x11]]);
+        assert_eq!(machine.peek_word(RESULTS + 4), word);
+        assert!(machine.ram_card().expect("still there").bytes() == expected);
+        // Detected, batteries good and ready, with the switch on bit 3.
+        let status = if writable { 0x7C } else { 0x74 };
+        assert_eq!(machine.gayle().registers.card_status, status);
+    }
+}
+
+/// A program that starts the identification and reads `bits` bits of it.
+fn identify(bits: u32) -> Guest {
+    (0..bits).fold(Guest::new().write_byte(0x00DE_1000, 0), |guest, bit| {
+        guest.copy_byte(0x00DE_1000, RESULTS + bit)
+    })
+}
+
+fn gayle_identifies_itself_when_a_card_is_in<M: SlotMachine>() {
+    let mut machine = M::boot(identify(8).build());
+    machine.insert_ram(ram_card(true));
+    machine.step(4_000);
+    let id = (0..8).fold(0, |id, bit| {
+        let word = machine.peek_word((RESULTS + bit) & !1);
+        id << 1 | (word >> if bit % 2 == 0 { 15 } else { 7 } & 1) as u8
+    });
+    assert_eq!(id, M::IDENTITY);
+}
+
+fn a_save_holds_a_ram_card_and_its_contents<M: SlotMachine>() {
+    let rom = Guest::new().write_word(0x0060_0010, 0x1234).build();
+    let mut source = M::boot(rom.clone());
+    source.insert_ram(ram_card(true));
+    source.step(3_000);
+    let saved = source.snapshot().expect("save");
+    assert_eq!(saved[0], 89);
+
+    let mut empty = M::boot(rom.clone());
+    let mut other = M::boot(rom);
+    other.insert(&ScriptedCard::inserted());
+    for restored in [&mut empty, &mut other] {
+        restored.restore(&saved).expect("load");
+        assert!(restored.ram_card() == source.ram_card());
+        assert!(restored.snapshot().expect("save again") == saved);
+        restored.poke_word(0x0060_0020, 0x5678);
+        assert_eq!(restored.peek_word(0x0060_0020), 0x5678);
+    }
+    // The running card was copied, not shared.
+    assert_eq!(source.peek_word(0x0060_0020), 0x7A7B);
+}
+
+fn a_save_keeps_the_place_in_the_identification<M: SlotMachine>() {
+    let mut source = M::boot(identify(3).build());
+    source.insert_ram(ram_card(true));
+    source.step(4_000);
+    let saved = source.snapshot().expect("save");
+    let mut restored = M::boot(identify(3).build());
+    restored.restore(&saved).expect("load");
+    // Three ones and a nought have gone by either way: 1, 1, 0, then 1.
+    assert_eq!(source.peek_word(0x00DE_1000), 0x8000);
+    assert_eq!(restored.peek_word(0x00DE_1000), 0x8000);
+    assert!(restored.snapshot().expect("save again") == saved);
+}
+
+/// Version 88 ended with the slot's lines. Version 89 adds the identification,
+/// one byte, and a RAM card, one byte when there is none.
+fn a_version_88_save_still_loads<M: SlotMachine>() {
+    let rom = Guest::new().build();
+    let card = ScriptedCard::inserted();
+    let mut source = M::boot(rom.clone());
+    source.insert(&card);
+    source.step(2_000);
+    let saved = source.snapshot().expect("save");
+    let mut old = saved[..saved.len() - 2].to_vec();
+    old[0] = 88;
+
+    let mut restored = M::boot(rom);
+    restored.insert(&card);
+    restored.restore(&old).expect("load");
+    restored.step(2);
+    source.step(2);
+    assert_eq!(restored.gayle(), source.gayle());
+}
+
+fn a_save_with_an_impossible_card_is_refused<M: SlotMachine>() {
+    let rom = Guest::new().build();
+    let mut source = M::boot(rom.clone());
+    source.insert_ram(ram_card(true));
+    let saved = source.snapshot().expect("save");
+    // The card ends the save: its length, its bytes and its switch. Take one
+    // byte out, and correct the length. 65,535 is FF FF 03 in place of
+    // 80 80 04.
+    let length = saved.len() - 1 - 64 * 1024 - 3;
+    assert_eq!(saved[length..length + 3], [0x80, 0x80, 0x04]);
+    let mut short = saved.clone();
+    short.splice(length..length + 4, [0xFF, 0xFF, 0x03]);
+    let mut machine = M::boot(rom);
+    let before = machine.snapshot().expect("save");
+    assert!(machine.restore(&short).is_err());
+    assert!(machine.snapshot().expect("save") == before);
+}
+
+fn a_cold_reset_keeps_what_a_ram_card_holds<M: SlotMachine>() {
+    let mut machine = M::boot(Guest::new().build());
+    machine.insert_ram(ram_card(true));
+    machine.poke_word(0x0060_0010, 0x1234);
+    machine.reset(ResetKind::Hard);
+    machine.step(2_000);
+    assert_eq!(machine.peek_word(0x0060_0010), 0x1234);
+}
+
+#[test]
+fn only_an_a600_or_a1200_takes_a_memory_card() {
+    use runtime_commodore_amiga::AmigaRuntimeKind;
+    let insert =
+        |model, size| AmigaRuntimeKind::blank(model).insert_memory_card(vec![0; size], true);
+    for model in [
+        Model::A600EcsPal,
+        Model::A600EcsNtsc,
+        Model::A1200AgaPal,
+        Model::A1200AgaNtsc,
+    ] {
+        assert!(insert(model, 128 * 1024).is_ok());
+        assert!(insert(model, 100_000).is_err());
+    }
+    assert!(insert(Model::A500OcsPal, 128 * 1024).is_err());
+    assert!(insert(Model::A500PlusEcsPal, 128 * 1024).is_err());
+}
+
 #[test]
 fn a_board_without_a_slot_gives_the_card_back() {
     use runtime_commodore_amiga::AmigaA500PlusPalRuntime;
@@ -706,91 +890,136 @@ fn a_board_without_a_slot_gives_the_card_back() {
 
 // ---------- Commodore's own software ----------
 
-/// Boot an A1200's Kickstart 3.1 with a 64 KiB RAM card. Returns the card, the
-/// machine, and the address of the card's region in the system memory list.
-///
-/// `card.resource` starts only if Gayle's identification port answers, which
-/// it does here only with an IDE drive fitted. So the machine has a blank one.
-fn boot_kickstart_31(fast_ram: u32) -> (ScriptedCard, AmigaA1200PalRuntime, Option<u32>) {
-    use emu198x_commodore_gayle::IdeGeometry;
+const SECOND: u32 = 7_093_790;
+
+fn kickstart<M: SlotMachine>(name: &str, fast_ram: u32) -> M {
     let home = std::env::var("HOME").expect("HOME is set");
-    let path = format!("{home}/.emu198x/roms/commodore-amiga/kick31a1200.rom");
+    let path = format!("{home}/.emu198x/roms/commodore-amiga/{name}");
     let rom = std::fs::read(&path).unwrap_or_else(|err| panic!("read {path}: {err}"));
-    let config = Model::A1200AgaPal
+    let config = M::MODEL
         .config()
         .with_memory(None, None, Some(fast_ram))
         .expect("a size that fits");
-    let mut machine = AmigaA1200PalRuntime::with_config(config, rom).expect("build the machine");
-    let geometry = IdeGeometry {
-        cylinders: 128,
-        heads: 1,
-        sectors: 32,
-    };
-    machine
-        .machine_mut()
-        .attach_read_only_ide(vec![0; 2 * 1024 * 1024], geometry)
-        .expect("a 2 MiB drive");
+    M::with(config, rom)
+}
 
+/// The nodes of an ExecBase list. Exec must have built it: before that the
+/// pointers are rubbish, and following them could read the card.
+fn exec_list<M: SlotMachine>(machine: &M, offset: u32) -> Vec<u32> {
+    let long =
+        |addr| u32::from(machine.peek_word(addr)) << 16 | u32::from(machine.peek_word(addr + 2));
+    let mut nodes = Vec::new();
+    let mut node = long(long(4) + offset);
+    while long(node) != 0 {
+        nodes.push(node);
+        node = long(node);
+    }
+    nodes
+}
+
+fn has_card_resource<M: SlotMachine>(machine: &M) -> bool {
+    exec_list(machine, 336).iter().any(|node| {
+        let name =
+            u32::from(machine.peek_word(node + 10)) << 16 | u32::from(machine.peek_word(node + 12));
+        "card.resource\0"
+            .bytes()
+            .zip(name..)
+            .all(|(byte, at)| machine.peek_word(at & !1).to_be_bytes()[(at & 1) as usize] == byte)
+    })
+}
+
+/// Where the card's RAM starts in the system's memory list.
+fn card_memory<M: SlotMachine>(machine: &M) -> Option<u32> {
+    exec_list(machine, 322)
+        .iter()
+        .map(|node| {
+            u32::from(machine.peek_word(node + 20)) << 16 | u32::from(machine.peek_word(node + 22))
+        })
+        .find(|lower| (0x0060_0000..0x00A0_0000).contains(lower))
+}
+
+fn a_described_card(tuples: &[u8]) -> ScriptedCard {
     let card = ScriptedCard::inserted();
-    {
-        let mut script = card.script();
-        script.status.writable = true;
-        script.status.battery_voltage_detect_1 = true;
-        script.status.battery_voltage_detect_2 = true;
-        // On a memory card this pin is READY.
-        script.status.irq_pending = true;
-        // A device tuple: 100 ns static RAM, eight units of 8 KiB. Attribute
-        // memory has only even bytes.
-        for (offset, byte) in (0..).step_by(2).zip([0x01, 0x03, 0x64, 0x3A, 0xFF, 0xFF]) {
-            script.bytes.insert((index(AttributeMemory), offset), byte);
-        }
+    let mut script = card.script();
+    script.status = ram_card(true).status();
+    for (offset, byte) in (0..).step_by(2).zip(tuples) {
+        script.bytes.insert((index(AttributeMemory), offset), *byte);
     }
-    machine.insert(&card);
+    drop(script);
+    card
+}
 
-    let long = |machine: &AmigaA1200PalRuntime, addr| {
-        u32::from(machine.peek_word(addr)) << 16 | u32::from(machine.peek_word(addr + 2))
-    };
-    // Exec builds the list in the first seconds. Before that the pointers are
-    // rubbish, and following them would read the card.
-    machine.step(3 * 7_093_790);
-    for _ in 0..30 {
-        machine.step(7_093_790 / 4);
-        // ExecBase's MemList, and each MemHeader's lower bound.
-        let mut node = long(&machine, long(&machine, 4) + 322);
-        while node != 0 && long(&machine, node) != 0 {
-            let lower = long(&machine, node + 20);
-            if (0x0060_0000..0x0061_0000).contains(&lower) {
-                return (card, machine, Some(lower));
-            }
-            node = long(&machine, node);
-        }
-    }
-    (card, machine, None)
+/// `card.resource` on a machine with no drive finds the card and reads its
+/// description, as far as the size.
+fn kickstart_reads_the_description<M: SlotMachine>(rom: &str) {
+    let mut machine = kickstart::<M>(rom, 0);
+    let card = a_described_card(&[0x01, 0x03, 0x64, 0x3A, 0xFF, 0xFF]);
+    machine.insert(&card);
+    machine.step(8 * SECOND);
+    assert!(has_card_resource(&machine), "{rom}");
+    assert!(card.take_log().contains(&Seen::Read(1, 6, 0x3A)), "{rom}");
+}
+
+#[test]
+#[ignore = "FIXTURE: boots the A600 Kickstart 2.05 ROM"]
+fn kickstart_205_reads_the_description() {
+    kickstart_reads_the_description::<AmigaA600PalRuntime>("kick205.rom");
+}
+
+#[test]
+#[ignore = "FIXTURE: boots the A1200 Kickstart 3.0 ROM"]
+fn kickstart_30_reads_the_description() {
+    kickstart_reads_the_description::<AmigaA1200PalRuntime>("kick30.rom");
 }
 
 #[test]
 #[ignore = "FIXTURE: boots the A1200 Kickstart 3.1 ROM"]
 fn kickstart_31_adds_a_ram_card_to_its_memory() {
-    let (card, machine, region) = boot_kickstart_31(0);
-    assert!(region.is_some(), "the card's RAM is in the memory list");
-    let log = card.take_log();
-    assert!(log.contains(&Seen::Read(index(AttributeMemory), 0, 0x01)));
-    assert!(
-        log.iter()
-            .any(|seen| matches!(seen, Seen::Write(0, _, value) if *value != 0))
-    );
-    assert_eq!(
-        machine.gayle().registers.card_status & (CCDET | DISABLE),
-        CCDET
-    );
+    let mut machine = kickstart::<AmigaA1200PalRuntime>("kick31a1200.rom", 0);
+    machine.insert_ram(ram_card(true));
+    machine.step(10 * SECOND);
+    assert!((0x0060_0000..0x0061_0000).contains(&card_memory(&machine).expect("the card's RAM")));
+}
+
+/// Kickstart must not write to a protected card, or use it as memory.
+#[test]
+#[ignore = "FIXTURE: boots the A1200 Kickstart 3.1 ROM"]
+fn kickstart_31_leaves_a_protected_card_alone() {
+    let mut machine = kickstart::<AmigaA1200PalRuntime>("kick31a1200.rom", 0);
+    machine.insert_ram(ram_card(false));
+    machine.step(10 * SECOND);
+    assert!(has_card_resource(&machine));
+    assert_eq!(card_memory(&machine), None);
+    assert!(machine.ram_card() == Some(&ram_card(false)));
+}
+
+/// A malformed description doesn't stop the machine, and keeps the card out of
+/// its memory. With no description at all, the ROM measures the RAM and uses it.
+#[test]
+#[ignore = "FIXTURE: boots the A1200 Kickstart 3.1 ROM"]
+fn kickstart_31_refuses_a_malformed_description() {
+    // An end tuple first; a tuple of no length; a device of no type.
+    for (tuples, used) in [
+        (&[0xFF][..], true),
+        (&[0x01, 0x00, 0x01, 0x00], false),
+        (&[0x01, 0x03, 0x00, 0x3A, 0xFF, 0xFF], false),
+    ] {
+        let mut machine = kickstart::<AmigaA1200PalRuntime>("kick31a1200.rom", 0);
+        machine.insert(&a_described_card(tuples));
+        machine.step(10 * SECOND);
+        assert_eq!(card_memory(&machine).is_some(), used, "{tuples:02X?}");
+    }
 }
 
 /// With RAM at `$600100`, `card.resource` leaves the slot disabled.
 #[test]
 #[ignore = "FIXTURE: boots the A1200 Kickstart 3.1 ROM"]
 fn kickstart_31_disables_the_slot_when_fast_ram_covers_it() {
-    let (card, machine, region) = boot_kickstart_31(8192);
-    assert_eq!(region, None);
+    let mut machine = kickstart::<AmigaA1200PalRuntime>("kick31a1200.rom", 8192);
+    let card = a_described_card(&[0x01, 0x03, 0x64, 0x3A, 0xFF, 0xFF]);
+    machine.insert(&card);
+    machine.step(10 * SECOND);
+    assert!(!has_card_resource(&machine));
     assert_eq!(machine.gayle().registers.card_status & DISABLE, DISABLE);
     let common = |seen: &Seen| matches!(seen, Seen::Read(0, ..) | Seen::Write(0, ..));
     assert!(!card.take_log().iter().any(common));

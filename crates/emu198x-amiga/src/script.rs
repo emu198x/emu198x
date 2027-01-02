@@ -135,6 +135,7 @@ fn run_cli(cli: &Amiga, common: &CommonCli) -> Result<RunnerReport, LaunchError>
         .map_err(|err| format!("machine preparation failed: {err}"))?;
 
     cli.load_hdf(session.machine_mut())?;
+    cli.load_memory_card(session.machine_mut())?;
 
     let mut observations = Vec::new();
     if let Some(max_frames) = cli.wait_for_boot {
