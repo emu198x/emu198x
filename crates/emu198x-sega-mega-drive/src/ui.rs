@@ -661,4 +661,44 @@ mod battery_save_tests {
         assert_eq!(ram(&runtime), 0x11);
         assert_eq!(folder.saved("first.sav"), 0x12);
     }
+
+    /// A cartridge with an X24C01, named as [`cart`] does.
+    fn eeprom_cart(name: &str) -> Vec<u8> {
+        let mut rom = cart(name);
+        rom[0x183..0x18B].copy_from_slice(b"G-4060  ");
+        rom[0x1B0..0x1BC].fill(b' ');
+        rom
+    }
+
+    fn eeprom(runtime: &MegaDriveRuntime) -> &[u8] {
+        runtime
+            .machine()
+            .and_then(|machine| machine.cartridge_eeprom())
+            .expect("EEPROM")
+            .bytes()
+    }
+
+    /// A serial EEPROM has the same file as battery RAM, and the same care
+    /// taken over whose it is.
+    #[test]
+    fn a_serial_eeprom_saves_to_its_own_cartridges_file() {
+        let folder = Folder::new();
+        for name in ["first.md", "second.md"] {
+            std::fs::write(folder.path(name), eeprom_cart(name)).expect("cartridge");
+        }
+        std::fs::write(folder.path("first.sav"), [0x11; 0x80]).expect("save");
+        std::fs::write(folder.path("second.sav"), [0x22; 0x80]).expect("save");
+        let (mut system, mut runtime) = open(&folder.app());
+        assert_eq!(eeprom(&runtime), [0x11; 0x80]);
+        let first = runtime.snapshot().expect("snapshot");
+        swap(&mut system, &mut runtime, &folder.path("second.md")).expect("swap");
+        assert_eq!(eeprom(&runtime), [0x22; 0x80]);
+
+        // The first cartridge's state is not the second's to save.
+        runtime.restore(&first).expect("restore");
+        assert!(runtime.cartridge_save_image().is_some());
+        system.on_exit(&mut runtime).expect("exit");
+        assert_eq!(folder.saved("second.sav"), 0x22);
+        assert_eq!(folder.saved("first.sav"), 0x11);
+    }
 }
