@@ -291,6 +291,12 @@ impl UiSystem for AmigaSystem {
         self.model = model;
         Ok(())
     }
+
+    /// Take the printer away, which saves the page that is still in it.
+    fn on_exit(&mut self, runtime: &mut Self::Runtime) -> Result<(), String> {
+        drop(runtime.disconnect_printer());
+        Ok(())
+    }
 }
 
 // ---- The launcher's window driver -------------------------------------------
@@ -309,6 +315,8 @@ impl UiApp for Amiga {
 
 #[cfg(test)]
 mod tests {
+    use runtime_commodore_amiga::PrinterOutput;
+
     use super::*;
 
     #[test]
@@ -329,6 +337,15 @@ mod tests {
                 .collect();
             assert_eq!(found, expected);
         }
+    }
+
+    #[test]
+    fn closing_the_window_takes_the_printer_away() {
+        let mut runtime = AmigaRuntimeKind::blank(Model::A500OcsPal);
+        runtime.connect_printer(PrinterOutput::new(std::io::sink()));
+        let mut system = Amiga::default().ui_system();
+        system.on_exit(&mut runtime).expect("nothing to fail");
+        assert!(runtime.disconnect_printer().is_none());
     }
 
     #[test]

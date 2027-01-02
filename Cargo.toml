@@ -21,6 +21,7 @@ members = [
     "crates/video-validation",
     "crates/format-snk-neo-geo-romset",
     "crates/gvp-a530",
+    "crates/epson-fx-80",
     "crates/common-commodore-amiga-ocs",
     "crates/machine-commodore-amiga-a1000-pal",
     "crates/machine-commodore-amiga-a1000-ntsc",

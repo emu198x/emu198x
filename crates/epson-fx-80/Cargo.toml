@@ -1,0 +1,15 @@
+[package]
+name = "epson-fx-80"
+description = "An Epson FX-80 nine-pin printer: turns the bytes a computer sends it into pictures of the pages."
+edition.workspace = true
+version.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+emu198x-shell = { workspace = true }
+png = { workspace = true }
+
+[lints]
+workspace = true

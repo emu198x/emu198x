@@ -766,6 +766,7 @@ dependencies = [
  "emu198x-shell",
  "emu198x-test-skip",
  "emu198x-ui",
+ "epson-fx-80",
  "motorola-68000",
  "png",
  "runtime-commodore-amiga",
@@ -4450,6 +4451,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c55805f78b46630e5fe2cf2872e78f8b39bdeab27604bf79d71ae6f47ff2cef9"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "epson-fx-80"
+version = "0.93.0"
+dependencies = [
+ "emu198x-shell",
+ "png",
 ]
 
 [[package]]
