@@ -1,10 +1,16 @@
 //! The Tatung Einstein as a [`MachineApp`]: its flags, runtime, and report fields.
 
-use std::path::PathBuf;
+use std::fs::File;
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
 
-use emu198x_runtime_tatung_einstein::{EinsteinRuntime, EinsteinSessionQueryProvider, Model};
+use emu198x_runtime_tatung_einstein::{
+    EinsteinRuntime, EinsteinSessionQueryProvider, Model, PortOutput,
+};
 use emu198x_shell::launch::{Args, LaunchError, MachineApp, read_media};
-use emu198x_shell::{FirmwareOverrides, MediaKind, build_variant, build_variant_or_blank};
+use emu198x_shell::{
+    FirmwareOverrides, HeadlessSession, MediaKind, build_variant, build_variant_or_blank,
+};
 use serde_json::{Map, Value};
 
 // The frame-granular runtime always finishes the current frame, so a budget
@@ -30,6 +36,63 @@ pub struct Einstein {
     /// `--disk PATH` and `--disk-1 PATH` to `--disk-3 PATH`: a disk for each
     /// drive, with the numbers XtalDOS gives them.
     pub disks: [Option<PathBuf>; 4],
+    /// A printer in the printer socket, and the file for what it prints.
+    pub printer_output: Option<PathBuf>,
+    /// A cable in the RS-232 socket, and the file for what comes down it.
+    pub serial_output: Option<PathBuf>,
+}
+
+impl Einstein {
+    /// Plug in what `--printer-output` and `--serial-output` ask for.
+    fn plug_in_outputs(&self, runtime: &mut EinsteinRuntime) -> Result<(), LaunchError> {
+        if let Some(path) = &self.printer_output {
+            runtime.connect_printer(new_output(path, "printer")?);
+        }
+        if let Some(path) = &self.serial_output {
+            runtime.connect_serial(new_output(path, "serial cable")?);
+        }
+        Ok(())
+    }
+}
+
+/// Somewhere for `device` to send what it receives. The file must be new, so
+/// that a mistyped name can't cost someone a file.
+fn new_output(path: &Path, device: &'static str) -> Result<PortOutput, LaunchError> {
+    let file = File::create_new(path).map_err(|err| {
+        format!(
+            "failed to create {} for the {device}: {err}",
+            path.display()
+        )
+    })?;
+    Ok(PortOutput::new(OutputFile {
+        file,
+        path: path.to_owned(),
+        device,
+    }))
+}
+
+/// A file that says so when a write fails, because in the window the machine
+/// only sees its device go away.
+struct OutputFile {
+    file: File,
+    path: PathBuf,
+    device: &'static str,
+}
+
+impl Write for OutputFile {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.file.write(bytes).inspect_err(|error| {
+            eprintln!(
+                "{}: off line, as {} could not be written: {error}",
+                self.device,
+                self.path.display()
+            );
+        })
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.file.flush()
+    }
 }
 
 impl MachineApp for Einstein {
@@ -45,7 +108,13 @@ impl MachineApp for Einstein {
     --rom-dir DIR   firmware directory (or set EMU198X_EINSTEIN_ROM_DIR)
     --disk PATH     .dsk floppy, or a .zip of one, for drive 0
     --disk-1 PATH   the same for drive 1, and --disk-2 and --disk-3 for the
-                    external drives 2 and 3. These disks are write-protected";
+                    external drives 2 and 3. These disks are write-protected
+    --printer-output FILE
+                    plug in a printer and save every byte the Einstein sends it
+                    to FILE, which must not exist yet
+    --serial-output FILE
+                    plug in an RS-232 cable and save every byte the Einstein
+                    sends down it to FILE, which must not exist yet";
     const CONTROLS: &'static str = "    Close window    quit (or use the platform Quit shortcut)
     Cmd/Ctrl+Shift+R  hard reset
     Cmd/Ctrl+P      pause / resume
@@ -77,6 +146,8 @@ impl MachineApp for Einstein {
             "--disk-1" => self.disks[1] = Some(args.path(flag)?),
             "--disk-2" => self.disks[2] = Some(args.path(flag)?),
             "--disk-3" => self.disks[3] = Some(args.path(flag)?),
+            "--printer-output" => self.printer_output = Some(args.path(flag)?),
+            "--serial-output" => self.serial_output = Some(args.path(flag)?),
             _ => return Ok(false),
         }
         Ok(true)
@@ -91,13 +162,18 @@ impl MachineApp for Einstein {
     }
 
     fn build_runtime(&self) -> Result<EinsteinRuntime, LaunchError> {
-        build_variant::<EinsteinRuntime>(Model::Einstein, &self.firmware)
-            .map_err(|err| LaunchError::Run(err.to_string()))
+        let mut runtime = build_variant::<EinsteinRuntime>(Model::Einstein, &self.firmware)
+            .map_err(|err| LaunchError::Run(err.to_string()))?;
+        self.plug_in_outputs(&mut runtime)?;
+        Ok(runtime)
     }
 
     fn build_mcp_runtime(&self) -> Result<EinsteinRuntime, LaunchError> {
-        build_variant_or_blank(Model::Einstein, &self.firmware, EinsteinRuntime::blank)
-            .map_err(|err| LaunchError::Run(err.to_string()))
+        let mut runtime =
+            build_variant_or_blank(Model::Einstein, &self.firmware, EinsteinRuntime::blank)
+                .map_err(|err| LaunchError::Run(err.to_string()))?;
+        self.plug_in_outputs(&mut runtime)?;
+        Ok(runtime)
     }
 
     fn startup_media(&self) -> Result<Vec<(String, MediaKind, Vec<u8>)>, LaunchError> {
@@ -119,6 +195,26 @@ impl MachineApp for Einstein {
         self.startup_media()
     }
 
+    fn requests_capture(&self) -> bool {
+        self.printer_output.is_some() || self.serial_output.is_some()
+    }
+
+    fn after_run(
+        &self,
+        session: &mut HeadlessSession<EinsteinRuntime, EinsteinSessionQueryProvider>,
+    ) -> Result<(), LaunchError> {
+        let runtime = session.machine();
+        for (device, error) in [
+            ("printer", runtime.printer_error()),
+            ("serial port", runtime.serial_error()),
+        ] {
+            if let Some(error) = error {
+                return Err(format!("the {device}'s output could not be written: {error}").into());
+            }
+        }
+        Ok(())
+    }
+
     fn report(&self, runtime: &EinsteinRuntime, report: &mut Map<String, Value>) {
         let frames_run = runtime.machine().map_or(0, |m| m.frame_count());
         report.insert("mos_loaded".to_owned(), runtime.machine().is_some().into());
@@ -129,7 +225,6 @@ impl MachineApp for Einstein {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use emu198x_shell::HeadlessSession;
     use emu198x_shell::launch::{Mode, Parsed, parse};
 
     fn args(list: &[&str]) -> Vec<String> {
@@ -205,6 +300,62 @@ mod tests {
         assert_eq!(common.scale, Some(4));
         assert_eq!(common.video.as_deref(), Some("crt"));
         assert_eq!(mode, Mode::Ui);
+    }
+
+    /// An MOS that prints `P` and sends `S`: each value goes to its port, as
+    /// the real one does it, and then it loops.
+    fn printing_mos() -> Vec<u8> {
+        let mut mos = Vec::new();
+        for (port, value) in [
+            (0x28, 0x47),
+            (0x28, 13),
+            (0x11, 0xCE),
+            (0x11, 0x27),
+            (0x31, 0x0F),
+            (0x30, b'P'),
+            (0x10, b'S'),
+        ] {
+            mos.extend([0x3E, value, 0xD3, port]); // LD A,value : OUT (port),A
+        }
+        mos.extend([0x18, 0xFE]);
+        mos.resize(8 * 1024, 0);
+        mos
+    }
+
+    #[test]
+    fn the_outputs_go_to_new_files_and_never_over_an_old_one() {
+        use emu198x_shell::launch::{CommonCli, script_report};
+
+        let directory =
+            std::env::temp_dir().join(format!("einstein-outputs-{}", std::process::id()));
+        std::fs::create_dir(&directory).expect("a new directory");
+        let [mos, paper, line] = ["mos.rom", "paper", "line"].map(|name| directory.join(name));
+        std::fs::write(&mos, printing_mos()).expect("write the MOS");
+        let flags = [
+            ("--mos", &mos),
+            ("--printer-output", &paper),
+            ("--serial-output", &line),
+        ];
+        let list: Vec<String> = flags
+            .iter()
+            .flat_map(|(flag, path)| [(*flag).to_owned(), path.display().to_string()])
+            .collect();
+        let Parsed::Run { app, .. } = parse::<Einstein>(&list).expect("parses") else {
+            panic!("expected a run");
+        };
+        let common = CommonCli {
+            frames: 2,
+            ..CommonCli::default()
+        };
+        script_report(&app, &common).expect("runs");
+        let written = [&paper, &line].map(|path| std::fs::read(path).expect("a file"));
+        let again = script_report(&app, &common).map(|_| ());
+        let kept = [&paper, &line].map(|path| std::fs::read(path).expect("a file"));
+        std::fs::remove_dir_all(&directory).expect("tidy up");
+        assert_eq!(written, [b"P", b"S"]);
+        let error = again.expect_err("the files exist").to_string();
+        assert!(error.contains(&paper.display().to_string()), "{error}");
+        assert_eq!(kept, written);
     }
 
     #[test]
