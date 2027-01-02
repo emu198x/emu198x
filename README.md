@@ -198,6 +198,18 @@ the disk or changing machine, Emu198x asks first. The Spectrum's and Jupiter
 Ace's tape recordings are covered too. Emu198x can't ask when you quit from the
 Mac's Dock, log out or shut down, or on Linux without the GTK window.
 
+### Keeping work from a Tatung Einstein
+
+Open a disk or choose **File → Insert Blank in** the drive, and save to it. When
+the drive has finished, choose **File → Export** for the drive and pick a new
+`.dsk` filename. A script or MCP client loads the disk with `"writable": true`
+and then uses `export_media`.
+
+A blank disk has no system on it, so the machine can't start from it, or go back
+to XtalDOS from a program while it is in the drive. To make one that starts,
+run `BACKUP` from your XtalDOS disk and press `F` to format. Insert the blank
+after you choose the drive.
+
 Representative commands:
 
 ```bash
