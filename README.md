@@ -248,9 +248,10 @@ Amiga disks are write-protected, and some games will not start that way. Add
 export the disk with the `export_media` script action or MCP tool to keep what
 was saved.
 
-On the PAL A1200, add `--hdf qualify.hdf` to attach a 2 MiB raw IDE disk.
-See [PAL A1200 IDE hard disks](docs/amiga-hdf.md) for writable export,
-save states, and the Workbench boot recipe.
+On an A600 or A1200, add `--hdf disk.hdf` to fit an IDE hard disk of up to
+4 GiB. See [Amiga IDE hard disks](docs/amiga-hdf.md) for the images and
+Kickstarts that work, writable export, save states, and the Workbench boot
+recipe.
 
 ## ROMs and software
 

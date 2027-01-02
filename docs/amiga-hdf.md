@@ -1,8 +1,38 @@
-# PAL A1200 IDE hard disks
+# Amiga IDE hard disks
 
-The PAL A1200 takes a raw 2 MiB HDF with 128 cylinders, one head, 32 sectors
-per track and 512-byte sectors. Kickstart reads the Rigid Disk Block (RDB) and
-mounts the filesystem in the guest. For a data disk, use the
+`--hdf disk.hdf` fits a hard disk to an A600 or A1200, PAL or NTSC. The file is
+a raw image of a whole drive. It is never changed.
+
+## Which images work
+
+| Image | What happens |
+|---|---|
+| Whole drive with a Rigid Disk Block (RDB) | Kickstart mounts its partitions, and can start from one |
+| Blank drive | Accepted, for partitioning on the Amiga. HDToolBox on one is untested |
+| One partition with no RDB | Refused: Kickstart wouldn't mount it. Copy it into a whole-drive image with `rdbtool`, as [below](#boot-workbench-from-hdf) |
+| Cut short, so that a partition runs past its end | Refused |
+| Larger than 4 GiB | Refused: the ROM's driver and filing system use 32-bit byte offsets |
+
+The drive reports the cylinders, heads and sectors in the RDB when they describe
+the whole file and an IDE drive can have them: up to 65,535 cylinders, 16 heads
+and 63 sectors a track. Otherwise it reports others that multiply to the same
+size. That includes an RDB made for a SCSI drive. The partitions stay
+where they are, because Kickstart turns these numbers back into a sector number.
+An image whose size no such numbers make is refused.
+
+## Which Kickstarts work
+
+The ROM needs its own `scsi.device`. These do, and each starts from a disk here:
+
+| Machine | Kickstart |
+|---|---|
+| A600 | 2.05 revision 37.300 or 37.350, or 3.1 revision 40.63 |
+| A1200 | 3.0 revision 39.106, or 3.1 revision 40.68 |
+
+The first A600 ROM, 2.05 revision 37.299, has no working hard disk driver, so
+`--hdf` is refused with it. Name another with `--kickstart`.
+
+For a small data disk, use the
 [Build198x qualification recipe](https://github.com/build198x/build198x/blob/main/docs/amiga-hdf.md)
 and boot Workbench from a floppy.
 
@@ -24,6 +54,17 @@ fresh session and mount `edited.hdf` with `--hdf`.
 Save states include the mounted HDF, its write permission and any ATA transfer
 in progress. Restoring a save restores that image and continues the transfer.
 An older save made with an empty IDE slot restores an empty slot.
+
+A save is as large as the disk, and the disk is held in memory:
+
+| Disk | Save file | Time to save | Time to load |
+|---|---|---|---|
+| 81 MiB | 88 MiB | 0.2 s | 0.1 s |
+| 1 GiB | 1 GiB | 3 s | 1 s |
+| 4 GiB | 4 GiB | 8 s | 6 s |
+
+These are from one Mac with an Apple processor. Making a save takes at least as
+much memory again as the disk.
 
 ## Boot Workbench from HDF
 
