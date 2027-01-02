@@ -13,9 +13,9 @@
 use emu198x_shell::FamilyRuntime;
 use std::time::Duration;
 
-use emu198x_runtime_mattel_aquarius::AquariusRuntime;
+use emu198x_runtime_mattel_aquarius::{AquariusRuntime, TAPE_SLOT};
 use emu198x_ui::launch::UiApp;
-use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, UiSystem};
+use emu198x_ui::{ButtonInputMap, ButtonTarget, HostControl, KeyCode, MediaEvent, UiSystem};
 
 use crate::app::Aquarius;
 
@@ -78,6 +78,33 @@ impl UiSystem for AquariusSystem {
 
     fn frame_duration(&self, runtime: &Self::Runtime) -> Duration {
         Duration::from_secs_f64(1.0 / runtime.model().machine_region().frame_hz())
+    }
+
+    fn tape_export_filter(&self) -> Option<(&'static str, &'static str)> {
+        Some(("Aquarius tape recording", "caq"))
+    }
+
+    fn export_tape(&self, runtime: &Self::Runtime) -> Result<Vec<u8>, String> {
+        runtime.recorded_tape().map_err(|reason| {
+            format!(
+                "There is no tape recording to export: {reason}. Insert a blank tape, type \
+                 CSAVE and a name in quotes, and wait for Ok."
+            )
+        })
+    }
+
+    fn blank_media(&self, slot: &str) -> Option<Vec<u8>> {
+        (slot == TAPE_SLOT).then(Vec::new)
+    }
+
+    /// A reset leaves the tape in the recorder.
+    fn keeps_media(&self, slot: &str, event: MediaEvent) -> bool {
+        slot == TAPE_SLOT && event == MediaEvent::Reset
+    }
+
+    fn tape_playing(&self, runtime: &Self::Runtime) -> bool {
+        let now = runtime.machine().map_or(0, |machine| machine.cpu_tstates());
+        runtime.cassette().is_playing(now)
     }
 
     fn button_map(&self) -> &'static ButtonInputMap {
@@ -202,6 +229,83 @@ mod tests {
         std::fs::remove_file(cart).expect("remove cartridge");
         assert!(app.build_ui_runtime().is_err());
         std::fs::remove_dir_all(dir).expect("cleanup");
+    }
+
+    /// Firmware that saves one array: a leader, its mark, a byte and 15 zeros.
+    fn saves_an_array() -> Vec<u8> {
+        #[rustfmt::skip]
+        let mut rom = vec![
+            0x31, 0x00, 0x40,       // LD SP,$4000
+            0x21, 0x40, 0x00,       // LD HL,$0040
+            0x06, 35,               // LD B,35
+            0x4E,                   // byte: LD C,(HL)
+            0x23,                   // INC HL
+            0x16, 11,               // LD D,11
+            0xB7,                   // OR A: a zero for the start bit
+            0xCD, 0x80, 0x00,       // bit: CALL wave
+            0x37,                   // SCF: ones for the stop bits
+            0xCB, 0x11,             // RL C
+            0x15,                   // DEC D
+            0x20, 0xF7,             // JR NZ,bit
+            0x10, 0xF0,             // DJNZ byte
+            0x18, 0xFE,             // JR $
+        ];
+        rom.resize(0x40, 0);
+        rom.extend([0xFF; 12]);
+        rom.extend(b"\0######\x2A");
+        rom.resize(0x80, 0);
+        #[rustfmt::skip]
+        rom.extend([
+            0xC5,                   // wave: PUSH BC
+            0x0E, 0x80,             // LD C,$80 for a zero
+            0x30, 0x02,             // JR NC,+2
+            0x0E, 0x40,             // LD C,$40 for a one
+            0x06, 4,                // LD B,4
+            0x78,                   // LD A,B
+            0xD3, 0xFC,             // OUT ($FC),A
+            0x79,                   // LD A,C
+            0x3D,                   // DEC A
+            0x20, 0xFD,             // JR NZ,-3
+            0x10, 0xF7,             // DJNZ -9
+            0xC1,                   // POP BC
+            0xC9,                   // RET
+        ]);
+        rom.resize(8192, 0);
+        rom
+    }
+
+    #[test]
+    fn a_reset_keeps_a_recording_and_other_events_do_not() {
+        use emu198x_shell::{
+            HeadlessSession, MachineCore, MediaImage, MediaKind, MediaSet, ResetKind,
+        };
+        let system = AquariusSystem;
+        assert_eq!(system.blank_media(TAPE_SLOT), Some(Vec::new()));
+        assert_eq!(system.blank_media("cartridge-1"), None);
+        for event in [MediaEvent::Reset, MediaEvent::Eject, MediaEvent::Replace] {
+            let model = emu198x_runtime_mattel_aquarius::Model::Aquarius;
+            let mut runtime = AquariusRuntime::new(model, saves_an_array()).expect("runtime");
+            let error = system.export_tape(&runtime).expect_err("no tape");
+            assert!(error.contains("CSAVE"), "{error}");
+            runtime.insert_blank_tape();
+            let ticks = runtime.native_frame_ticks();
+            let mut session = HeadlessSession::new(runtime, ticks);
+            session.run_frames(80).expect("run");
+            let mut runtime = session.into_machine();
+            let saved = system.export_tape(&runtime).expect("recording");
+            assert_eq!(saved.len(), 35);
+            match event {
+                MediaEvent::Reset => runtime.reset(ResetKind::Hard),
+                MediaEvent::Eject => runtime.eject_media(TAPE_SLOT).expect("eject"),
+                _ => {
+                    let mut media = MediaSet::new();
+                    media.push(MediaImage::new(TAPE_SLOT, MediaKind::Tape, &saved));
+                    runtime.load_media(&media).expect("insert");
+                }
+            }
+            let kept = system.export_tape(&runtime).ok().as_ref() == Some(&saved);
+            assert_eq!(system.keeps_media(TAPE_SLOT, event), kept, "{event:?}");
+        }
     }
 
     #[test]

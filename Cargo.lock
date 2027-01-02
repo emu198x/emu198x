@@ -1429,9 +1429,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-common-mattel-aquarius"
-version = "0.49.2"
+version = "0.49.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a0f33291b8ad95230ead7b7065694ecadbfd350bfc3846fa4f10b3960ca090ba"
+checksum = "f7e9005c1ef8cdbdf8ad64521703976f9ddf1534d1265a05f1b48ab05c42eb65"
 dependencies = [
  "emu198x-gi-ay-3-8910",
  "emu198x-z80-cadence",
@@ -2239,18 +2239,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-mattel-aquarius"
-version = "0.49.2"
+version = "0.49.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6ffc5c8aa3ce4606a99da6e42214880e83a42ce5e29e9e38242552a02b6b88c0"
+checksum = "3c978ce0575b195a38d279c1d2cb57482a8827dde0e7be8caa49421385f93612"
 dependencies = [
  "emu198x-common-mattel-aquarius",
 ]
 
 [[package]]
 name = "emu198x-machine-mattel-aquarius-pal"
-version = "0.49.2"
+version = "0.49.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "51b2b86185b23ea3405c9265a2d00c949989741415181333eef2dbda7b9a8bf9"
+checksum = "0734547089950d312283b0c9fc18b6dfaa26c5445b805fe281d2eb446606d9c3"
 dependencies = [
  "emu198x-common-mattel-aquarius",
 ]
@@ -3624,15 +3624,16 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-mattel-aquarius"
-version = "0.49.3"
+version = "0.49.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "833cb75696c50d39ca112b464bb4e2f9b86b5c53ae9015b46d70cb62cc025346"
+checksum = "5d250c5830b250de336ae281561e90e3da05ae09fe6269de0382dd1269f540f4"
 dependencies = [
  "emu198x-common-mattel-aquarius",
  "emu198x-machine-mattel-aquarius",
  "emu198x-machine-mattel-aquarius-pal",
  "emu198x-shell",
  "emu198x-zilog-z80",
+ "format198x-mattel-aquarius-caq",
  "postcard",
  "serde",
  "serde_json",
@@ -4719,6 +4720,12 @@ name = "format198x-jupiter-ace-tap"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a97f5589079a5df4d70d965a7293c8882e4b26d4be7434f97ee6f5162c2db102"
+
+[[package]]
+name = "format198x-mattel-aquarius-caq"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8e2e4282bbde522d3f9b9c53fab3d5d5979eb33a58e387cffd0dfa4fbfe1ff61"
 
 [[package]]
 name = "format198x-memotech-mtx-mtx"

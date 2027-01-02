@@ -199,6 +199,20 @@ the disk or changing machine, Emu198x asks first. The Spectrum's and Jupiter
 Ace's tape recordings are covered too. Emu198x can't ask when you quit from the
 Mac's Dock, log out or shut down, or on Linux without the GTK window.
 
+### Using tapes with a Mattel Aquarius
+
+Open a `.caq` tape from the **File** menu, or start with
+`--tape game.caq --autoload-tape`, which types `CLOAD` and starts the tape for
+you. The Aquarius can't control its recorder. To load by hand, type `CLOAD`,
+press RETURN at the prompt, and only then start the tape with Cmd+T or Ctrl+T.
+The ROM reads the tape at its real speed, so a long game takes several minutes.
+**Tape → Fast-Forward While Playing** shortens the wait. Type `RUN` when it says
+`Ok`.
+
+To save, choose **File → Insert Blank in Cassette (.caq)**. Type `CSAVE "NAME"`
+and press RETURN at the prompt. When BASIC says `Ok`, choose
+**Tape → Export Recording…** and pick a new `.caq` filename.
+
 ### Keeping work from a Tatung Einstein
 
 Open a disk or choose **File → Insert Blank in** the drive, and save to it. When
